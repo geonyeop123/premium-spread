@@ -185,8 +185,74 @@ DELETE FROM owner_market_alert_state WHERE signal_key LIKE 'market.<pk>.%';
 
 기준선 구역·쿨다운이 사라지므로 같은 pair 를 다시 쓰면 기준선은 재설정(알림 없음)부터 시작한다. 요약의 `summary_date` 도 지워지므로 오늘 요약 시각 이후라면 그날 요약이 한 번 더 나갈 수 있다.
 
+## 30일 김프 박스 기준선
+
+전일까지 30일 분봉으로 김프의 진입·중간·청산 분위수(기본 30%·50%·80%)와 고가·저가를 계산해 하루 1행으로 저장한다(#159). 알림을 직접 보내는 판정이 아니라
+이후 판정이 읽는 기준값이다. 대상은 `batch.market` 의 기본 pair 하나다.
+
+### 실행 시각
+
+- Job `PremiumBoxBaselineJob` 은 cron `30 * * * * *`(매분 30초, `PREMIUM_BOX_CRON`)로 호출된다. 분 집계 cron(0초)이 쓴 뒤에 읽기 위해 30초로 둔다.
+- 매일 `OWNER_ALERT_BOX_COMPUTE_AT`(기본 `00:05`, KST `Asia/Seoul` 고정 — `AGGREGATION_ZONE` 과 무관) 이전 회차는 건너뛴다. 박스 날짜·입력 구간·마감도 같은 KST 기준이다. 이후 그날 행이 저장될 때까지 매분 다시 시도한다.
+- `OWNER_ALERT_BOX_COMPUTE_DEADLINE`(기본 `01:00`)은 마감이다. 마감 전까지 못 하면 `BOX_UNAVAILABLE` 을 낸다. 마감 뒤에도 **그날 끝까지 매분 재시도**하며, 성공하면 그때 저장한다.
+- 그날 행이 이미 있으면 계산하지 않는다(이 회차는 Job 성공으로 기록돼 연속 실패 기록을 지운다). 저장은 `saveIfAbsent` 이고 **저장된 행은 갱신하지 않는다**(재계산·덮어쓰기 없음). 날짜·pair 가 유일 키다.
+
+### 계산 선행조건
+
+1. 직전 날짜 **23:59 분봉이 있어야 한다.** 없으면 30일 조회를 하지 않고 대기한다(자정 직후 대기는 정상이라 Job 실패가 아닌 건너뜀이다).
+2. 창(기본 30일)의 분봉 표본 수가 기대 수의 **80% 이상**(`OWNER_ALERT_BOX_MIN_EVIDENCE`, 기본 `0.8`)이어야 한다. 근거는 시장 알림의 창별 bucket 기준과 같다(위 [근거가 부족하면 쉰다](#근거가-부족하면-쉰다)).
+
+### BOX_UNAVAILABLE 대응
+
+마감까지 저장하지 못하면 운영 알림 `BOX_UNAVAILABLE`(OPS 채널·소리, 메일 없음 `email=false`)이 나간다. **날짜·pair 당 채널별 1건**이며 마감 뒤 회차가 다시 넣어도 `(event_key, channel)` 유일로 늘어나지 않는다.
+- 메일: Discord 채널을 쓸 수 없어도 메일로 대체되지 않는다. 메일 대체는 `OWNER_ALERT_BOX_UNAVAILABLE_EMAIL=true` override 가 있을 때만이다(owner 알림 공통 규칙, [account-pnl-alert.md](account-pnl-alert.md#종류별-override-env)).
+
+알림 본문의 `사유` 줄로 두 경우를 구분한다.
+
+| 사유 | 의미 | 조치 |
+|---|---|---|
+| `23:59 분봉 없음` | 직전 날짜 마지막 분 집계가 없다 | 분 집계 cron·시세 수집 상태를 확인한다. 집계가 복구되면 마감 뒤에도 매분 재시도하므로 저장된다 |
+| `표본 N / 기대 M (xx.xx%)` | 30일 분봉 수가 기대 수의 80% 미만이다 | 수집 공백 구간을 확인한다. 수집이 복구돼도 과거 공백은 채워지지 않아 며칠 이어질 수 있다 |
+
+- **근거 기준(80%, 창 길이)을 낮추지 않는다.** 표본이 모자란 기준선은 가짜 박스이므로 `OWNER_ALERT_BOX_MIN_EVIDENCE` 를 낮춰 알림을 없애지 말고 수집 공백을 해결한다.
+- 23:59 분봉이 있는데 표본이 부족한 상태가 이어지면 **매분 30일 분봉 조회가 반복된다.** 조회가 Job 실행 제한(`PREMIUM_BOX_BASELINE_TIMEOUT`, 40s)을 넘기면 Job 이 실패하고
+  연속 실패 알림 `JOB_CONSECUTIVE_FAILURES`(신호 `job-failures.premium_box_baseline`)가 울릴 수 있다([owner-ops-alert.md](owner-ops-alert.md)). 이 경우 표본 부족의 원인부터 해결한다.
+- OPS 채널을 끄려면 `OWNER_ALERT_BOX_UNAVAILABLE_EMAIL`·`_DISCORD`·`_PUSH`(빈 값 = 기본)로 경로를 덮어쓴다. 값 의미는 [account-pnl-alert.md](account-pnl-alert.md#종류별-override-env)와 같다.
+
+### 설정
+
+| env | property | 기본 | 의미 |
+|---|---|---|---|
+| `OWNER_ALERT_BOX_ENABLED` | `owner-alert.market.box.enabled` | `true` | 박스 기준선 on/off |
+| `OWNER_ALERT_BOX_WINDOW_DAYS` | `owner-alert.market.box.window-days` | `30` | 조회 창 일수 |
+| `OWNER_ALERT_BOX_ENTRY_PERCENTILE` | `owner-alert.market.box.entry-percentile` | `0.30` | 진입 분위수 |
+| `OWNER_ALERT_BOX_MID_PERCENTILE` | `owner-alert.market.box.mid-percentile` | `0.50` | 중간 분위수 |
+| `OWNER_ALERT_BOX_EXIT_PERCENTILE` | `owner-alert.market.box.exit-percentile` | `0.80` | 청산 분위수. `0 < 진입 < 중간 < 청산 < 1` |
+| `OWNER_ALERT_BOX_MIN_EVIDENCE` | `owner-alert.market.box.min-evidence` | `0.8` | 필요 표본 비율 |
+| `OWNER_ALERT_BOX_COMPUTE_AT` | `owner-alert.market.box.compute-at` | `00:05` | 계산 시작 시각(KST 고정) |
+| `OWNER_ALERT_BOX_COMPUTE_DEADLINE` | `owner-alert.market.box.compute-deadline` | `01:00` | 마감. 넘기면 BOX_UNAVAILABLE |
+| `PREMIUM_BOX_CRON` | `batch.scheduling.premium-box.cron` | `30 * * * * *` | Job 호출 cron |
+| `PREMIUM_BOX_BASELINE_LOCK_KEY`·`_LEASE`·`_TIMEOUT` | `batch.jobs.premium-box-baseline.*` | `lock:owner-market:box-baseline` · `50s` · `40s` | Job lock (lease > timeout) |
+| `OWNER_ALERT_BOX_UNAVAILABLE_EMAIL`·`_DISCORD`·`_PUSH` | `owner-alert.routes.box-unavailable.*` | 빈 값 | 기본은 OPS·소리·메일 없음 |
+
+잘못된 값(분위수 순서 위반 등)은 기동 실패다. 매일 BOX_UNAVAILABLE 만 내는 설정을 막기 위해서다.
+
+### 저장 테이블과 조회
+
+테이블은 `premium_box_baseline`(V32)이고 날짜·pair(`korea_exchange`·`foreign_exchange`·`symbol`·`box_date`)당 1행이다. `sample_count`/`expected_count` 가 근거 표본 수다.
+
+거래소 값은 enum 이름(`BITHUMB`·`BINANCE`)으로 저장된다. 기본 pair 가 다르면 값을 바꾼다.
+
+```sql
+SELECT box_date, entry_value, mid_value, exit_value, high, low, sample_count, expected_count, computed_at
+FROM premium_box_baseline
+WHERE korea_exchange = 'BITHUMB' AND foreign_exchange = 'BINANCE' AND symbol = 'BTC'
+ORDER BY box_date DESC LIMIT 7;
+```
+
 ## 배포
 
+- **V32(`premium_box_baseline` 신규 테이블)는 additive 다.** 순수 `CREATE TABLE` 이라 롤백 SQL 은 없다. V22 와 같이 **API 를 먼저 배포한다.**
 - **V22(`owner_market_alert_state`·`account_pnl_latest` 신규 테이블 둘)는 additive 다.** 순수 `CREATE TABLE` 이라 구 binary 와 호환되고 **롤백 SQL 은 없다.** 스키마는 되돌리지 않는다.
 - **API 를 먼저 배포한다.** Flyway 는 API 만 실행한다. 신 batch 가 V22 적용 전에 뜨면 첫 회차 상태 조회와 PnL 최신값 저장이 테이블 없음으로 실패한다.
 - 신 → 구 batch 로 되돌리면 시장 알림만 멈춘다. 상태 행은 마지막 값으로 남고 다시 올리면 이어서 판정한다.

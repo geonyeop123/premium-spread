@@ -43,6 +43,10 @@ class V22OwnerMarketAlertStateMigrationIntegrationTest {
             "net_krw:decimal:YES",
             "calculated_at:datetime:NO",
             "updated_at:datetime:NO",
+            // V31(#160) 현금 열
+            "bithumb_krw_balance:decimal:YES",
+            "binance_available_usdt:decimal:YES",
+            "bithumb_usdt_price_krw:decimal:YES",
         )
         assertThat(primaryKey("owner_market_alert_state")).containsExactly("signal_key")
         assertThat(primaryKey("account_pnl_latest")).containsExactly("id")

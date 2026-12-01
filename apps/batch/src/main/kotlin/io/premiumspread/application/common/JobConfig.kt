@@ -120,5 +120,12 @@ object DefaultJobConfigProvider : JobConfigProvider {
             Duration.ofSeconds(150),
             Duration.ofSeconds(120),
         )
+
+        JobId.PREMIUM_BOX_BASELINE -> JobConfig(
+            jobId,
+            "lock:owner-market:box-baseline",
+            Duration.ofSeconds(50),
+            Duration.ofSeconds(40),
+        )
     }
 }

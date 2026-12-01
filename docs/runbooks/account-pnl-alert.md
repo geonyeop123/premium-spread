@@ -136,6 +136,7 @@ owner 알림(실계정 순손익 4종, 계정 알림 6종, 운영 알림 4종)�
 | 기준선 돌파(`PREMIUM_THRESHOLD_CROSSED`) | market | 소리 | **아니오** |
 | 신고가·신저가(`PREMIUM_NEW_EXTREME`) | 없음(기본 꺼짐) | — | **아니오** |
 | 일일 요약(`DAILY_SUMMARY`) | market | 무음 | **아니오** |
+| 박스 기준선 계산 불가(`BOX_UNAVAILABLE`) | ops | 소리 | **아니오** |
 | 기준 포지션 대비 단계(`REFERENCE_STEP`) | pnl | 무음 | **아니오** |
 | 청산 근접(`LIQUIDATION_PROXIMITY`) | pnl | `@here` | **아니오** |
 | 청산 위험 완화(`LIQUIDATION_EASED`) | pnl | 무음 | **아니오** |
@@ -146,11 +147,14 @@ owner 알림(실계정 순손익 4종, 계정 알림 6종, 운영 알림 4종)�
 - 푸시 변경(#157): 포지션 변경·수익 알림 `@here`→무음, 기준 포지션 단계 소리→무음, 청산 근접 소리→`@here`.
 - 운영 알림 4종은 [#91](https://github.com/geonyeop123/premium-spread/issues/91) 에서, 계정 알림 3종은 [#89](https://github.com/geonyeop123/premium-spread/issues/89) 에서, 시장 알림 4종은 [#90](https://github.com/geonyeop123/premium-spread/issues/90) 에서 이 표에 추가됐다([owner-ops-alert.md](owner-ops-alert.md), [owner-market-alert.md](owner-market-alert.md)).
 - PnL 모니터는 매 회차 최신 순수익률을 `account_pnl_latest`(단일 행, V22)에 남긴다. 일일 요약 전용이며 이 저장이 실패해도 모니터 결과·알림에는 영향이 없다.
+  - V31부터 같은 행에 현금 3값(빗썸 원화 잔고·Binance 사용 가능 USDT·빗썸 USDT/KRW 가격)도 성공 회차마다 남긴다(수동 모드는 Binance 값 null, 조회 실패한 값만 null, 이전 값은 이어 쓰지 않는다). 갱신은 조건부다: 새 `calculated_at` 이 저장된 값과 같거나 늦을 때만 모든 열을 갱신하고 더 이른 기록은 무시한다.
+  - **되돌리기 주의:** V31 적용 뒤 batch 를 이전 버전으로 되돌리면 이전 SQL 이 현금 열을 남긴 채 `calculated_at` 만 갱신한다. 오래된 현금 값에 새 시각이 붙는다.
+  - **복구:** 시계 오류 등으로 `calculated_at` 이 미래인 행이 생기면 그 시각까지 기록이 무시된다. `DELETE FROM account_pnl_latest WHERE id = 1` 로 지우면 다음 회차에 다시 채워진다.
 - **무음** = 알림 소리·배지 없이 채널에만 쌓인다. **`@here`** = 채널 멤버 전원에게 알림이 간다. **소리** = 일반 알림.
 
 ### 종류별 override env
 
-기본 라우팅을 종류별로 바꾼다. `{KIND}` 는 `PROFIT`·`HOURLY_REPORT`·`MONITORING_OUTAGE`·`MONITORING_RECOVERED`·`POSITION_CHANGED`·`NET_PERCENT_SWING`·`UNRECOVERED_REMINDER`·`FX_INGESTION_DELAYED`·`MARKET_STREAM_DOWN`·`JOB_CONSECUTIVE_FAILURES`·`OPS_RECOVERED`·`PREMIUM_SWING`·`PREMIUM_THRESHOLD_CROSSED`·`PREMIUM_NEW_EXTREME`·`DAILY_SUMMARY`·`REFERENCE_STEP`·`LIQUIDATION_PROXIMITY`·`LIQUIDATION_EASED` 18개. 값은 앞뒤 공백·대소문자를 무시하고 빈 값 = 지정 안 함.
+기본 라우팅을 종류별로 바꾼다. `{KIND}` 는 `PROFIT`·`HOURLY_REPORT`·`MONITORING_OUTAGE`·`MONITORING_RECOVERED`·`POSITION_CHANGED`·`NET_PERCENT_SWING`·`UNRECOVERED_REMINDER`·`FX_INGESTION_DELAYED`·`MARKET_STREAM_DOWN`·`JOB_CONSECUTIVE_FAILURES`·`OPS_RECOVERED`·`PREMIUM_SWING`·`PREMIUM_THRESHOLD_CROSSED`·`PREMIUM_NEW_EXTREME`·`DAILY_SUMMARY`·`REFERENCE_STEP`·`LIQUIDATION_PROXIMITY`·`LIQUIDATION_EASED`·`BOX_UNAVAILABLE` 19개. 값은 앞뒤 공백·대소문자를 무시하고 빈 값 = 지정 안 함.
 잘못된 값이면 기동이 실패한다(오류에는 key 만 찍히고 값은 찍히지 않는다).
 
 | env | 값 | 의미 |
@@ -223,7 +227,7 @@ footer `매시 정각 발송 · 환율 1,400.00원/USD`, timestamp 로 구성된
 - 채널을 끄면 그 채널로 쌓여 있던 행은 다음 회차에 1회 시도 후 `FAILED` 가 된다(보낼 수단이 없다).
 - 발송은 at-least-once 다. 드물게(성공 직후 프로세스 종료 등) 같은 알림이 두 번 올 수 있다.
 - 기동 INFO(Discord 가 켜졌을 때): `owner-alert discord webhooks: pnl=set, market=fallback(PNL), ops=set` — URL 이 아니라 `set` 또는 `fallback(대상)` 만 나온다.
-- 기동 INFO(항상): 종류별로 최종 해석된 경로를 한 줄로 남긴다 — 예 `owner-alert routes: profit=discord(PNL,SILENT), hourly-report=discord(PNL,SILENT), monitoring-outage=discord(OPS,SOUND), monitoring-recovered=discord(OPS,SOUND), position-changed=discord(PNL,SILENT), net-percent-swing=off, unrecovered-reminder=discord(PNL,SILENT), reference-step=discord(PNL,SILENT), liquidation-proximity=discord(PNL,HERE), liquidation-eased=discord(PNL,SILENT), fx-ingestion-delayed=discord(OPS,SOUND), market-stream-down=discord(OPS,SOUND), job-consecutive-failures=discord(OPS,SOUND), ops-recovered=discord(OPS,SILENT), premium-swing=off, premium-threshold-crossed=discord(MARKET,SOUND), premium-new-extreme=off, daily-summary=discord(MARKET,SILENT)`. 형식은 `종류=email+discord(대상,푸시)` 이고 두 채널 부분을 `+` 로 잇는다. 어느 채널로도 가지 않는 종류는 `off` 로 나온다(기본 상태의 끈 3종, `_DISCORD=none`, 또는 메일 채널만 있고 종류별 `_EMAIL=true` override 가 없을 때). override 가 의도대로 들어갔는지 여기서 확인한다.
+- 기동 INFO(항상): 종류별로 최종 해석된 경로를 한 줄로 남긴다 — 예 `owner-alert routes: profit=discord(PNL,SILENT), hourly-report=discord(PNL,SILENT), monitoring-outage=discord(OPS,SOUND), monitoring-recovered=discord(OPS,SOUND), position-changed=discord(PNL,SILENT), net-percent-swing=off, unrecovered-reminder=discord(PNL,SILENT), reference-step=discord(PNL,SILENT), liquidation-proximity=discord(PNL,HERE), liquidation-eased=discord(PNL,SILENT), fx-ingestion-delayed=discord(OPS,SOUND), market-stream-down=discord(OPS,SOUND), job-consecutive-failures=discord(OPS,SOUND), ops-recovered=discord(OPS,SILENT), premium-swing=off, premium-threshold-crossed=discord(MARKET,SOUND), premium-new-extreme=off, daily-summary=discord(MARKET,SILENT), box-unavailable=discord(OPS,SOUND)`. 형식은 `종류=email+discord(대상,푸시)` 이고 두 채널 부분을 `+` 로 잇는다. 어느 채널로도 가지 않는 종류는 `off` 로 나온다(기본 상태의 끈 3종, `_DISCORD=none`, 또는 메일 채널만 있고 종류별 `_EMAIL=true` override 가 없을 때). override 가 의도대로 들어갔는지 여기서 확인한다.
 - **Discord 를 꺼 둔 상태여도 webhook env 에 잘못된 값(`http://` 또는 URL 이 아닌 값)이 있으면 기동이 실패한다.** 비우거나 https URL 로 고친다.
 - **검증 시점(#91):** 채널 구성이 ready 이면 PnL 모니터 켜짐 여부와 Discord 켜짐 여부에 무관하게 webhook 형식과 `OWNER_ALERT_*_EMAIL/_DISCORD/_PUSH` override 값을 검증하고 틀리면 기동이 실패한다. 이전에는 PnL 모니터가 뜰 때만 검증했다.
   오류 메시지에는 `owner-alert.discord.webhook.pnl must be an https URL` 처럼 key 만 찍히고 값은 찍히지 않는다.

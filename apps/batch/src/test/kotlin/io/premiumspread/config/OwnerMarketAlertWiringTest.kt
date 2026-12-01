@@ -216,7 +216,8 @@ class OwnerMarketAlertWiringTest {
         val marketAt = section.indexOf("  market:")
         assertThat(marketAt).isGreaterThanOrEqualTo(0)
         val block = section.drop(marketAt + 1).takeWhile { it.startsWith("    ") }
-        val actual = block.filter { it.isNotBlank() && !it.trim().startsWith("#") }
+        // 하위 블록 `box:`(#159, OwnerMarketBoxPropertiesTest 소유)은 이 12키에 포함하지 않는다
+        val actual = block.filter { it.isNotBlank() && !it.trim().startsWith("#") && !it.startsWith("      ") && it.trim() != "box:" }
             .associate { it.trim().substringBefore(":") to it.trim().substringAfter(": ").trim() }
         assertThat(actual).containsExactlyInAnyOrderEntriesOf(
             mapOf(

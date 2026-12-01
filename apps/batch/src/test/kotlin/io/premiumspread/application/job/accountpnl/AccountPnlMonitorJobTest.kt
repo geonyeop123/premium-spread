@@ -17,6 +17,7 @@ import io.premiumspread.domain.accountpnl.ClaimedAccountPnlMail
 import io.premiumspread.domain.accountpnl.ForeignPerpAccountReadPort
 import io.premiumspread.domain.accountpnl.ForeignPerpAccountSnapshot
 import io.premiumspread.domain.accountpnl.ForeignPerpBalance
+import io.premiumspread.domain.accountpnl.ForeignPerpPositionSource
 import io.premiumspread.domain.accountpnl.KoreaSpotAccountReadPort
 import io.premiumspread.domain.accountpnl.KoreaSpotAccountSnapshot
 import io.premiumspread.domain.accountpnl.OutageState
@@ -684,6 +685,7 @@ class AccountPnlMonitorJobTest {
         var failure: Exception? = null
         var onRead: () -> Unit = {}
         var balance: ForeignPerpBalance? = null
+        var positionSource: ForeignPerpPositionSource = ForeignPerpPositionSource.EXCHANGE_API
 
         override fun read(): ForeignPerpAccountSnapshot {
             onRead()
@@ -698,6 +700,7 @@ class AccountPnlMonitorJobTest {
                 lastPrice = BigDecimal("70000"),
                 askObservedAt = clock.instant().minus(age),
                 balance = balance,
+                positionSource = positionSource,
             )
         }
     }
@@ -759,6 +762,7 @@ class AccountPnlMonitorJobTest {
         val claimTimes = mutableListOf<Instant>()
         var failOn: String? = null
         var concurrentWriteBeforeSave = false
+        var onSaved: () -> Unit = {}
         var fenceMarks = false
 
         private fun enter(operation: String, detail: String = operation) {
@@ -778,6 +782,7 @@ class AccountPnlMonitorJobTest {
             this.state = state.copy(version = expectedVersion + 1)
             mails.filter { mail -> rows.none { it.mail.eventKey == mail.eventKey } }
                 .forEach { rows += Row(rows.size + 1L, it) }
+            onSaved()
             return true
         }
 
