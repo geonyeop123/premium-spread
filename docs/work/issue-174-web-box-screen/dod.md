@@ -1,0 +1,108 @@
+---
+feature: 웹 박스 화면 — 30일 박스 계단선·구역 음영·1분봉 전환·지표 타일 (C)
+slug: issue-174-web-box-screen
+status: DRAFT
+frozen_at:
+verdict_commit:
+source: https://github.com/geonyeop123/premium-spread/issues/174 · 상위 설계 docs/work/kimp-box-chart-ui/design.md D13~D20 · 이 디렉터리 design.md I1~I13
+---
+
+## 범위
+
+**포함**
+
+- `apps/web/src/app/box/page.tsx`(새 경로 `/box`), `components/BoxChart.tsx`, 박스 타일·표 컴포넌트
+- `lib/box/boxApi.ts`(박스 API 클라이언트·요청 날짜 구간), `lib/box/boxTiles.ts`, `lib/box/boxTable.ts`
+- `lib/chart/boxSeries.ts`(계단선·결손 whitespace·두 패널 시각 맞춤·툴팁 조회), `lib/chart/boxZonesPrimitive.ts`(구역 음영)
+- `components/chart/ChartParts.tsx`(PremiumChart 에서 옮긴 공통 부품), `PremiumChart.tsx`(import 만 바뀜)
+- 대시보드 박스 위치 타일(`PremiumDisplay` `trailing` prop, `app/page.tsx`), 헤더 `NAV_ITEMS` 한 줄
+
+**제외**
+
+- API·DB 변경, 1일봉 박스 보기, 과거 구간 무한 스크롤, `globals.css` 토큰 변경, 로그인·포지션 화면(#175)
+
+## 기존 gate 조사
+
+| 찾아본 것 | 있었나 | 쓸 수 있나 |
+|---|---|---|
+| architecture test | 있음 — root `architectureTest`(Kotlin 모듈만) | 아니오 — 웹은 대상 밖 |
+| lint 규칙 | 있음 — `apps/web/eslint.config.mjs`, `npm run lint` | 회귀로 사용 |
+| custom gradle/npm task | 있음 — `npm run test`(vitest jsdom), `npm run build`(타입 검사 포함) | test 는 신규 테스트 실행 수단, build 는 회귀 |
+| CI job | 있음 — `.github/workflows/quality-gate.yml` 웹 잡: `npm ci`·lint·test·audit | 예 — 신규 vitest 가 CI 에서 돈다 |
+| 기존 테스트 | 있음 — #173 `noHexColors.test.ts`(hex 직기입 0건), `premiumSeries`·`syncVisibleRange`·`format`·`StatTile`·`theme` 테스트, `TrackingNotices`·`useTrackings` | 회귀. hex 금지는 새 파일에도 자동 적용 |
+| 팔레트 검증 | #173 PR 본문에 김프·진입·정리 3색 `--pairs all` 두 모드 PASS 기록 | 새 계열 색을 만들지 않아 재검증 불필요 |
+
+## 수용기준
+
+| # | 수용기준 (관찰 가능) | 근거 | 출처 | 티어 | 검증 수단 | 검증 명령 | 통과 조건 |
+|---|---|---|---|---|---|---|---|
+| AC1 | `toBoxOverlay` 에 박스 2일(`2026-11-30`·`2026-12-01`)과 창 `[2026-11-30 06:00 KST, 2026-12-01 12:00 KST]` 를 넣으면 P30 줄 점이 `[창 시작(11-30 값), 12-01 00:00 KST(12-01 값), 창 끝(12-01 값)]` 이고, `12-01 00:00 KST` 점의 `time` 은 `observedAt: '2026-11-30T15:00:00Z'` 집계 행을 `toPremiumSeries` 에 넣은 김프 점의 `time` 과 같다(= epoch 초 + 32400). P50·P80·최고·최저 줄도 같은 시각에 각 값이다. 창 끝보다 늦은 날은 점이 없다 | D15·D19, 이슈 수용 기준 1 | `요구` | T1 | `신규테스트` `src/lib/chart/boxSeries.steps.test.ts` | `npm --prefix apps/web run test -- src/lib/chart/boxSeries.steps.test.ts` | exit 0 |
+| AC2 | 박스 `11-29`·`11-30`·`12-01` 중 `11-30` 을 결손(`missingDates`)으로 바꾼 입력이면 다섯 줄 모두 `11-30 00:00 KST` 점이 값 없는 whitespace 점이고, 결손 없는 입력의 P30 줄과 결과가 다르다. 음영 구간(`segments`)에 `11-30` 이 없다 | D15·D16, 이슈 수용 기준 2 | `요구` | T1 | `신규테스트` `src/lib/chart/boxSeries.missing.test.ts` | `npm --prefix apps/web run test -- src/lib/chart/boxSeries.missing.test.ts` | exit 0 |
+| AC3 | 김프 점에 없는 박스 경계 시각(김프 데이터가 그 자정에 빠진 경우)이 있을 때 `alignToTimes` 로 맞춘 김프·환율 계열의 `time` 배열이 서로 같고 박스선 점 시각을 모두 포함하며, 끼워 넣은 시각의 점은 whitespace 다 | D11(#173 CR1), design I3 — 두 패널 logical 동기화 전제 | `상위` | T1 | `신규테스트` `src/lib/chart/boxSeries.align.test.ts` | `npm --prefix apps/web run test -- src/lib/chart/boxSeries.align.test.ts` | exit 0 |
+| AC4 | `boxAt(segments, time)` 은 박스 날 안의 시각이면 그 날 박스(P30·P50·P80)를, 결손 날·첫 구간 이전 시각이면 `null` 을 낸다 | D12 툴팁 "해당 날짜 P30·P50·P80" | `상위` | T1 | `신규테스트` `src/lib/chart/boxSeries.lookup.test.ts` | `npm --prefix apps/web run test -- src/lib/chart/boxSeries.lookup.test.ts` | exit 0 |
+| AC5 | `boxTodayTiles` 가 position `WITHIN 38` → 위치 값 `약 P38`, `ABOVE_HIGH` → `30일 최고 위`, `BELOW_LOW` → `30일 최저 아래`, 거리 `0.25`·`-0.4` → `+0.25%p`·`-0.40%p` 를 낸다. box null 이면 타일 2개(현재 김프 + 값 `오늘 박스 없음`·보조 `00:05 계산`). current null 이면 현재 김프 값 `—`·상태 `시세 없음`, 위치 값 `—`. current.fresh=false 이면 현재 김프 상태 `지연`, 위치 값 `—`. `dashboardBoxTile` 은 같은 위치 문구와 `href: '/box'` 를 낸다 | D13·D14·D2, 이슈 수용 기준 3 | `요구` | T1 | `신규테스트` `src/lib/box/boxTiles.test.ts` | `npm --prefix apps/web run test -- src/lib/box/boxTiles.test.ts` | exit 0 |
+| AC6 | `kstBoxDateRange` 가 `[2026-12-01T01:00Z, 2026-12-02T01:00Z]`(24시간, KST 10:00~10:00) → `{from:'2026-12-01', to:'2026-12-03'}`, `[2026-11-30T16:00Z, 2026-12-01T16:00Z]`(KST 자정 넘김) → `{from:'2026-12-01', to:'2026-12-03'}`, 30일 창 → 31일 구간을 낸다. 시스템 시간대를 UTC 로 두어도 같다 | D1 `[from,to)`·D17 "걸치는 box_date 2개" | `상위` | T1 | `신규테스트` `src/lib/box/boxApi.test.ts` | `npm --prefix apps/web run test -- src/lib/box/boxApi.test.ts` | exit 0 |
+| AC7 | `toBoxTableRows(range, '2026-12-02', 7)` 가 `12-02`부터 `11-26`까지 7행을 날짜 내림차순으로 내고, 결손 날 행은 `missing: true`, 박스 행의 표본은 `42,684 / 43,200`, 입력 구간은 `11-02 00:00 ~ 12-02 00:00`(KST), 계산 시각은 `12-02 01:17:30`(KST) 이다 | D18 | `상위` | T1 | `신규테스트` `src/lib/box/boxTable.test.ts` | `npm --prefix apps/web run test -- src/lib/box/boxTable.test.ts` | exit 0 |
+| AC8 | 로컬 api(실데이터)로 띄운 `/box` 의 1시간봉·1분봉 화면을 다크·라이트로 캡처한 PNG 에서 지표 타일 줄, 김프 패널의 P30·P50·P80 계단선·최고·최저 점선·직접 라벨·진입/정리 음영, 환율 패널, 오늘 박스 표가 보이고, 김프 패널을 pan/zoom 한 뒤 두 패널의 같은 시각이 같은 x 에 있다. 대시보드 `/` 캡처에 박스 위치 타일과 헤더 내비 `박스` 가 보인다 | 이슈 수용 기준 4 "화면 캡처와 pan/zoom 시 두 패널 동기화 확인(사람 확인)" | `요구` | T4 | 사람 육안(조율 세션) | headless Chromium 캡처 PNG(경로는 승인 요청에) | 조율 세션 확인 회신 |
+
+**기준 개수**: 8개
+
+**분할하지 않는 이유**: 8개 이하라 해당 없음.
+
+**티어 강등 사유**
+
+- AC8 → T4: 이슈가 사람 확인을 요구한다. jsdom 은 canvas 를 그리지 않아 계단선·음영·동기화를 자동 단정할 수 없다(정본 §7). 동기화 함수 자체는 #173 `syncVisibleRange.test.ts` 가 T1 으로 지키고, 이 이슈는 그 전제(두 패널 time 배열 동일)를 AC3 로 T1 단정한다.
+
+## 검사 산출물
+
+해당 없음(신규스크립트 없음).
+
+## 회귀 방어선
+
+| # | 지켜야 할 동작 | 검증 명령 |
+|---|---|---|
+| R1 | 기존·신규 vitest 전부 통과(이슈 수용 기준 5, hex 직기입 0건 `noHexColors` 포함) | `npm --prefix apps/web run test` |
+| R2 | lint 통과(이슈 수용 기준 5) | `npm --prefix apps/web run lint` |
+| R3 | 타입 검사·프로덕션 빌드 통과 | `npm --prefix apps/web run build` |
+| R4 | 대시보드 두 패널 차트가 부품 이동(I9) 뒤에도 같게 그려진다 | AC8 대시보드 캡처 |
+
+## 증거 로그
+
+> 구현 중 append only. 지우거나 고쳐 쓰지 말 것.
+
+### 작성 시점 실행 (Gate 1)
+
+```
+[기준선] 2026-12-02 e285a04 (Node 24.23.0)
+$ npm --prefix apps/web run test -- src/lib/chart/boxSeries.steps.test.ts
+No test files found → exit 1   (AC1~AC7 신규 테스트 파일 모두 같은 상태 — 아직 없음)
+$ npm --prefix apps/web run test -- src/lib/chart/premiumSeries.test.ts -t 없는이름
+Tests 6 skipped → exit 0
+→ vitest `-t` 이름 필터는 이름이 틀리면 전부 skip 되고 exit 0 이라 죽은 검증이 된다.
+  그래서 AC1~AC4 는 한 파일의 describe 필터 대신 파일 하나씩으로 나눴다.
+```
+
+## 사람 확인 (T4)
+
+> 판정 주체는 사람뿐이다. AI가 이 표를 채우지 않는다.
+
+| # | 확인 사항 | 확인자 | 날짜 | 앵커 |
+|---|---|---|---|---|
+| AC8 | | | | |
+
+## 변경 요청
+
+| 대상 | 변경 전 | 변경 후 | 사유 | 승인 |
+|---|---|---|---|---|
+
+## 최종 판정
+
+```
+DoD VERDICT: issue-174-web-box-screen @ <commit SHA>
+  수용기준 표:     8개  (T1 7 · T2 0 · T3 0 · T4 1)
+  T1/T2 자동:      7개 중 <p>개 PASS
+  T3 기록 제출:    0개 중 0건
+  T4 사람 확인:    1개 중 <r>건 완료, <1-r>건 대기
+  변경 요청:       <k>건
+  =>
+```
