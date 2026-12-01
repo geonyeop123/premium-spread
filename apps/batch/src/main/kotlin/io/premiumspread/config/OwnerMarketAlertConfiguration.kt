@@ -2,6 +2,7 @@ package io.premiumspread.config
 
 import io.premiumspread.application.common.JobConfigProvider
 import io.premiumspread.application.common.JobExecutor
+import io.premiumspread.application.job.ownermarket.BoxSignalSource
 import io.premiumspread.application.job.ownermarket.OwnerMarketSignalJob
 import io.premiumspread.domain.accountpnl.AccountPnlLatestStore
 import io.premiumspread.domain.aggregation.PremiumAggregationReadPort
@@ -9,9 +10,11 @@ import io.premiumspread.domain.batch.BatchMarketProvider
 import io.premiumspread.domain.market.FxRateReadPort
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.domain.ownermarket.OwnerMarketAlertStore
+import io.premiumspread.domain.ownermarket.PremiumBoxStore
 import io.premiumspread.domain.premium.PremiumReadPort
 import io.premiumspread.interfaces.scheduling.ConditionalOnBatchScheduling
 import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.ObjectProvider
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
@@ -66,6 +69,8 @@ class OwnerMarketAlertConfiguration {
         properties: OwnerMarketAlertProperties,
         @Value("\${aggregation.zone:Asia/Seoul}") zone: String,
         jobConfigs: JobConfigProvider,
+        boxProperties: ObjectProvider<OwnerMarketBoxProperties>,
+        boxes: ObjectProvider<PremiumBoxStore>,
     ): OwnerMarketSignalJob = OwnerMarketSignalJob(
         premiums,
         aggregations,
@@ -79,5 +84,10 @@ class OwnerMarketAlertConfiguration {
         properties.toSettings(),
         ZoneId.of(zone),
         jobConfigs,
+        boxSignalSource(boxProperties.ifAvailable, boxes.ifAvailable),
     )
+
+    /** 박스 설정과 저장소가 둘 다 있을 때만 박스 신호를 켠다(`owner-alert.market.box.enabled=false` 면 설정 bean 이 없다). */
+    private fun boxSignalSource(properties: OwnerMarketBoxProperties?, boxes: PremiumBoxStore?): BoxSignalSource? =
+        if (properties != null && boxes != null) BoxSignalSource(boxes, properties.toSignalSettings()) else null
 }

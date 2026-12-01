@@ -171,6 +171,8 @@ PremiumBoxBaselineScheduler (cron 매분 30초) → PremiumBoxBaselineJob (JobEx
 
 운영 절차는 [`docs/runbooks/owner-market-alert.md`](../../docs/runbooks/owner-market-alert.md#30일-김프-박스-기준선)를 따른다.
 
+박스 진입·정리·근접 신호(#161)는 시장 알림 Job 이 판정한다. 직전 완성 분봉 close 를 당일 박스(`PremiumBoxStore`)와 `account_pnl_latest` 포지션에 견줘 `BOX_ENTRY`·`BOX_EXIT`·`BOX_APPROACH` 를 enqueue 하고, 무장 상태는 `owner_market_alert_state` 의 `lastNotifiedAt` 으로 둔다(새 테이블 없음). 박스·포지션·분봉 중 하나라도 없거나 오래되면 그 회차는 판정을 보류하고 상태를 바꾸지 않는다. 절차는 [runbook](../../docs/runbooks/owner-market-alert.md#박스-진입정리근접-신호)을 따른다.
+
 알림 문구(owner 21종과 회원 김프 메일 1종)는 `domain.alertmessage` 템플릿 계층(`MailDocument`·`EmbedDocument`)이 만들고, Discord 는 embed author·fields·footer·timestamp 로 보낸다. 칸 배치는 outbox `account_pnl_mail.discord_layout`(V23)에 JSON 으로 저장하며 `NULL`·손상 행은 제목·설명 embed 로 보낸다. 문구 정본은 [message-spec](../../docs/work/alert-message-template/message-spec.md) 이다.
 
 ### 알림 구독과 전달

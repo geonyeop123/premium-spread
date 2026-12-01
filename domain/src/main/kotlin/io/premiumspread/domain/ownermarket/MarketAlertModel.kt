@@ -37,6 +37,12 @@ object MarketKeys {
 
     fun dailySummary(pairKey: String): String = "market.$pairKey.daily-summary"
 
+    fun boxEntry(pairKey: String): String = "market.$pairKey.box-entry"
+
+    fun boxExit(pairKey: String): String = "market.$pairKey.box-exit"
+
+    fun boxApproach(pairKey: String): String = "market.$pairKey.box-approach"
+
     /** 정책 공통 key 검사. 다르면 IllegalArgumentException("market state key mismatch."). */
     fun requireKey(state: MarketAlertState, expected: String) {
         require(state.signalKey == expected) { "market state key mismatch." }

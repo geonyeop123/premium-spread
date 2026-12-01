@@ -39,6 +39,9 @@ enum class OwnerAlertKind(val defaultRoute: OwnerAlertRoute) {
     BOX_UNAVAILABLE(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.OPS, DiscordPush.SOUND))),
     HEDGE_BROKEN(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.PNL, DiscordPush.HERE))),
     BOX_TIMEOUT(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.PNL, DiscordPush.SOUND))),
+    BOX_ENTRY(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.MARKET, DiscordPush.HERE))),
+    BOX_EXIT(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.PNL, DiscordPush.HERE))),
+    BOX_APPROACH(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.MARKET, DiscordPush.SILENT))),
     ;
 
     /** 설정 key — `HOURLY_REPORT` → `hourly-report`. */
