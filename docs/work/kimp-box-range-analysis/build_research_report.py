@@ -1,0 +1,471 @@
+"""수익 극대화 방법론 탐색 리포트 → research.html. 수치는 lab_*_results.json 에서 읽고, 인용 라인은 소스에서 찾는다."""
+import json, os, re, sys, html, math
+from datetime import date
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TPL = os.path.expanduser("~/.claude/skills/analysis-report/template.html")
+branch, sha, today = sys.argv[1:4]
+tpl = open(TPL, encoding="utf-8").read()
+CSS = re.search(r"<style>(.*?)</style>", tpl, re.S).group(1)
+JS = re.search(r"<script>(.*?)</script>", tpl, re.S).group(1)
+e = html.escape
+J = lambda n: json.load(open(f"{HERE}/{n}"))
+def f(x, d=1): return "—" if x is None else f"{x:.{d}f}"
+def sg(x, d=1): return f"{x:+.{d}f}"
+def pct(x): return f"{x*100:.0f}%"
+def src_lines(fn): return open(f"{HERE}/{fn}").read().splitlines()
+def ln(fn, marker):
+    for i, l in enumerate(src_lines(fn), 1):
+        if marker in l: return i
+    raise KeyError(marker)
+def loc(fn, marker, n): a = ln(fn, marker); return f"docs/work/kimp-box-range-analysis/{fn}:{a}-{a + n - 1}"
+def code(fn, marker, n, note):
+    a = ln(fn, marker); body = e("\n".join(src_lines(fn)[a - 1:a + n - 1]))
+    return f'<div class="code"><div class="loc"><span>{fn}:{a}-{a + n - 1}</span><em>{note}</em></div><pre>{body}</pre></div>'
+def table(head, rows, num=()):
+    th = "".join(f"<th>{h}</th>" for h in head)
+    tr = "".join("<tr>" + "".join(f'<td class="{"num" if j in num else ""}">{c}</td>' for j, c in enumerate(r)) + "</tr>" for r in rows)
+    return f'<div class="tbl-wrap"><table class="rules"><thead><tr>{th}</tr></thead><tbody>{tr}</tbody></table></div>'
+
+# ── 결과 읽기 ─────────────────────────────────────────────────────────
+btc = J("lab_btc_results.json"); btc2 = J("lab_btc2_results.json"); fin = J("lab_final_results.json")
+multi = J("lab_multi_results.json"); rot2 = J("lab_rotation2_results.json"); sec = J("lab_sec_results.json")
+xv = J("lab_xvenue_results.json"); teth = J("lab_tether_upbit_results.json"); usdt_b = J("lab_usdt_bithumb_results.json")
+fxm = J("lab_fxmin_results.json"); width = J("lab_width_results.json"); wf = J("lab_wf_bithumb_results.json")
+def fam(name, pred):
+    return next(x for x in btc[name] if pred(x["params"]))
+def te(x, c): return x["r"][c]["test"]
+B = fam("B", lambda p: p["halflife_h"] == 24.0 and p["k"] == 1.0 and p["exit_z"] == 1.0)
+Cg = fam("C", lambda p: p["N"] == 60 and list(p["los"]) == [0.4, 0.25, 0.1] and p["hi"] == 0.8)
+Don = fam("D", lambda p: p["mode"] == "always_on")
+Dfu = fam("D", lambda p: p["mode"] == "box+funding" and p.get("N") == 60 and p.get("lo") == 0.2 and p.get("trail3d_gt") == 0.0)
+FIN = {(r["coin"], r["N"], r["lo"], r["hi"]): r for r in fin}
+A_btc = FIN[("BTC", 30, 0.3, 0.8)]; A_xrp = FIN[("XRP", 60, 0.3, 0.8)]; A_eth = FIN[("ETH", 30, 0.3, 0.7)]
+pf = {(p["cost"], p["N"], p["lo"], p["hi"], p["slots"]): p for p in multi["portfolio"]}
+P1 = {c: pf[(c, 60, 0.3, 0.8, 1)]["test"] for c in (0.12, 0.3)}
+R08 = {c: next(r for r in rot2 if r["window"] == "BTC 박스" and r["delta"] == 0.8 and r["cost"] == c) for c in (0.12, 0.3)}
+rot_rng = {c: [r["test"]["real"] for r in rot2 if r["window"] == "BTC 박스" and r["delta"] is not None and r["cost"] == c] for c in (0.12, 0.3)}
+lev = {(r["cost"], r["L"], r["N"], r["lo"], r["hi"]): r for r in btc2["leverage"]}
+short = btc2["short_box"]
+yr = lambda r, c, y: r["years"][f"{c}_{y}"]
+
+FAMS = [("박스 BTC 30일 P30→P80", A_btc["test_0.12"]["real"], A_btc["test_0.3"]["real"]),
+        ("박스 XRP 60일 P30→P80", A_xrp["test_0.12"]["real"], A_xrp["test_0.3"]["real"]),
+        ("로테이션 BTC·ETH·XRP δ0.8", R08[0.12]["test"]["real"], R08[0.3]["test"]["real"]),
+        ("포트폴리오 4코인 60일 P30→P80", P1[0.12]["real"], P1[0.3]["real"]),
+        ("분할 진입 60일 3단", te(Cg, "0.12")["real"], te(Cg, "0.3")["real"]),
+        ("박스+펀딩 필터 60일", te(Dfu, "0.12")["real"], te(Dfu, "0.3")["real"]),
+        ("z-score 24h (1시간 환율)", te(B, "0.12")["real"], te(B, "0.3")["real"]),
+        ("계속 보유(펀딩 수취)", te(Don, "0.12")["real"], te(Don, "0.3")["real"])]
+
+# ── 차트 ─────────────────────────────────────────────────────────────
+CHARTS = []
+def bar_chart(cid, title, rows, unit="%", note=""):
+    """rows: [(label, v1, v2)] 두 계열(비용 0.12 / 0.3) 가로 막대."""
+    W, rowh, PL, PR, PT = 1000, 34, 250, 60, 26
+    H = PT + rowh * len(rows) + 30
+    vals = [v for _, a, b in rows for v in (a, b)]
+    lo, hi = min(0, min(vals)), max(vals) * 1.08
+    X = lambda v: PL + (W - PL - PR) * (v - lo) / (hi - lo)
+    g = ""
+    step = 5 if hi - lo < 50 else 10
+    v = math.ceil(lo / step) * step
+    while v <= hi:
+        g += f'<line x1="{X(v):.1f}" x2="{X(v):.1f}" y1="{PT - 6}" y2="{H - 24}" class="g{" z" if v == 0 else ""}"/><text x="{X(v):.1f}" y="{H - 8}" class="ax" text-anchor="middle">{v:g}{unit}</text>'
+        v += step
+    b = ""
+    for i, (lab, a, c) in enumerate(rows):
+        y = PT + i * rowh
+        b += f'<text x="{PL - 10}" y="{y + 17}" class="lb" text-anchor="end">{e(lab)}</text>'
+        for k, (val, cls, off) in enumerate(((a, "c1", 3), (c, "c2", 16))):
+            x0, x1 = sorted((X(0), X(val)))
+            b += f'<rect x="{x0:.1f}" y="{y + off}" width="{max(x1 - x0, 1):.1f}" height="11" rx="2" class="bar {cls}"><title>{e(lab)} · 비용 {"0.12" if k == 0 else "0.3"}%p: {val:.1f}{unit}</title></rect>'
+            b += f'<text x="{(x1 + 4) if val >= 0 else (x0 - 4):.1f}" y="{y + off + 10}" class="vl" text-anchor="{"start" if val >= 0 else "end"}">{val:.1f}</text>'
+    legend = '<span class="lg"><i class="sq c1"></i>비용 0.12%p</span><span class="lg"><i class="sq c2"></i>비용 0.3%p</span>'
+    return f'<figure class="chart" id="{cid}"><figcaption><b>{title}</b></figcaption><div class="legend">{legend}</div><div class="chart-box"><svg viewBox="0 0 {W} {H}" role="img" aria-label="{e(title)}">{g}{b}</svg></div>{f"<p class=cap-note>{note}</p>" if note else ""}</figure>'
+
+def dnum(s): return date(int(s[:4]), int(s[5:7]), int(s[8:10])).toordinal()
+def line_chart(cid, title, series, unit="%", height=280, note="", xkind="date", xs_label=None):
+    W, H, PL, PR, PT, PB = 1000, height, 52, 16, 14, 28
+    if xkind == "date":
+        conv = dnum
+    else:
+        conv = float
+    allx = [conv(p[0]) for s in series for p in s["pts"]]; ally = [p[1] for s in series for p in s["pts"]]
+    x0, x1 = min(allx), max(allx); lo, hi = min(ally + [0]), max(ally)
+    pad = (hi - lo) * 0.08 or 1; lo -= pad if lo < 0 else 0; hi += pad
+    X = lambda x: PL + (W - PL - PR) * (x - x0) / (x1 - x0); Y = lambda v: PT + (H - PT - PB) * (hi - v) / (hi - lo)
+    step = [s for s in (0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50) if (hi - lo) / s <= 7][0]
+    g = ""; v = math.ceil(lo / step) * step
+    while v <= hi:
+        g += f'<line x1="{PL}" x2="{W - PR}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" class="g{" z" if abs(v) < 1e-9 else ""}"/><text x="{PL - 6}" y="{Y(v) + 4:.1f}" class="ax" text-anchor="end">{v:g}{unit}</text>'
+        v += step
+    if xkind == "date":
+        d0, d1 = date.fromordinal(int(x0)), date.fromordinal(int(x1))
+        for yy in range(d0.year + 1, d1.year + 1):
+            xx = X(date(yy, 1, 1).toordinal()); g += f'<line x1="{xx:.1f}" x2="{xx:.1f}" y1="{PT}" y2="{H - PB}" class="g"/><text x="{xx + 3:.1f}" y="{H - 9}" class="ax">{yy}</text>'
+    else:
+        for xv in xs_label:
+            g += f'<text x="{X(xv):.1f}" y="{H - 9}" class="ax" text-anchor="middle">{xv:g}초</text>'
+    body = ""
+    for s in series:
+        pts = [(X(conv(p[0])), Y(p[1])) for p in s["pts"]]
+        body += f'<path class="ln {s["cls"]}{" dash" if s.get("dash") else ""}" d="M' + " L".join(f"{a:.1f},{c:.1f}" for a, c in pts) + '"/>'
+        if s.get("dots"): body += "".join(f'<circle cx="{a:.1f}" cy="{c:.1f}" r="4" class="dt {s["cls"]}"/>' for a, c in pts)
+    legend = "".join(f'<span class="lg"><i class="sw {s["cls"]}{" dash" if s.get("dash") else ""}"></i>{e(s["name"])}</span>' for s in series)
+    data = {"x0": x0, "x1": x1, "W": W, "PL": PL, "PR": PR, "unit": unit,
+            "s": [{"n": s["name"], "c": s["cls"], "x": [conv(p[0]) for p in s["pts"]], "d": [str(p[0]) for p in s["pts"]], "v": [p[1] for p in s["pts"]]} for s in series]}
+    CHARTS.append((cid, data))
+    return f'<figure class="chart" id="{cid}"><figcaption><b>{title}</b></figcaption><div class="legend">{legend}</div><div class="chart-box"><svg viewBox="0 0 {W} {H}" role="img" aria-label="{e(title)}">{g}{body}<line class="xh" x1="-9" x2="-9" y1="{PT}" y2="{H - PB}"/></svg><div class="tip" hidden></div></div>{f"<p class=cap-note>{note}</p>" if note else ""}</figure>'
+
+HOVER_JS = """(function(){var C=__C__;C.forEach(function(p){var fig=document.getElementById(p[0]),D=p[1];if(!fig)return;var svg=fig.querySelector('svg'),tip=fig.querySelector('.tip'),xh=fig.querySelector('.xh');
+function near(a,x){var lo=0,hi=a.length-1;while(hi-lo>1){var m=(lo+hi)>>1;if(a[m]<x)lo=m;else hi=m;}return Math.abs(a[lo]-x)<Math.abs(a[hi]-x)?lo:hi;}
+svg.addEventListener('mousemove',function(ev){var r=svg.getBoundingClientRect(),px=(ev.clientX-r.left)/r.width*D.W;if(px<D.PL||px>D.W-D.PR){tip.hidden=true;return;}
+var x=D.x0+(px-D.PL)/(D.W-D.PL-D.PR)*(D.x1-D.x0),h='',head='';D.s.forEach(function(s){var i=near(s.x,x);if(!head)head=s.d[i];h+='<div><i class="sw '+s.c+'"></i>'+s.n+' <b>'+s.v[i].toFixed(2)+D.unit+'</b></div>';});
+tip.innerHTML='<div class="th">'+head+'</div>'+h;tip.hidden=false;var l=(px/D.W)*r.width;tip.style.left=Math.max(0,Math.min(l+12,r.width-230))+'px';tip.style.top='6px';xh.setAttribute('x1',px);xh.setAttribute('x2',px);});
+svg.addEventListener('mouseleave',function(){tip.hidden=true;xh.setAttribute('x1',-9);xh.setAttribute('x2',-9);});});})();"""
+
+ch_fam = bar_chart("chFam", "전략군별 검증 성과 — 2023-01 ~ 2026-12, 6배·95% 정리·실계좌, 자본 대비 연 %", FAMS,
+                   note="같은 엔진(다음 분 체결, 펀딩·환율 포함)으로 계산했다. 막대에 마우스를 올리면 값이 보인다.")
+yrs = list(range(2021, 2027))
+ch_year = line_chart("chYear", "연도별 수익 — 비용 0.12%p, 실계좌 (2021~2022 는 학습 구간)",
+    [{"name": "BTC 30일 P30→P80", "cls": "c1", "dots": True, "pts": [[f"{y}-07-01", yr(A_btc, 0.12, y)["real"]] for y in yrs]},
+     {"name": "XRP 60일 P30→P80", "cls": "c2", "dots": True, "pts": [[f"{y}-07-01", yr(A_xrp, 0.12, y)["real"]] for y in yrs]},
+     {"name": "ETH 30일 P30→P70", "cls": "c3", "dots": True, "pts": [[f"{y}-07-01", yr(A_eth, 0.12, y)["real"]] for y in yrs]}],
+    note="점 하나가 그 해의 연 수익이다. 2025 년에 세 코인 모두 크게 떨어졌다.")
+ch_curve = line_chart("chCurve", "검증 구간 누적 손익 — 실계좌, 자본 대비 % (단순 합)",
+    [{"name": "XRP 60일 · 비용 0.12", "cls": "c2", "pts": A_xrp["curve"]["0.12"]},
+     {"name": "XRP 60일 · 비용 0.3", "cls": "c2", "dash": True, "pts": A_xrp["curve"]["0.3"]},
+     {"name": "BTC 30일 · 비용 0.12", "cls": "c1", "pts": A_btc["curve"]["0.12"]},
+     {"name": "BTC 30일 · 비용 0.3", "cls": "c1", "dash": True, "pts": A_btc["curve"]["0.3"]}])
+ll = sec["leadlag_upbit_follow_ratio"]
+ch_ll = line_chart("chLL", "업비트가 Binance 1초 급변을 따라가는 비율 (1초 데이터, 2026-09~12)",
+    [{"name": "따라간 비율", "cls": "c1", "dots": True, "pts": [[float(k), v * 100] for k, v in ll.items() if float(k) <= 120]}],
+    xkind="num", xs_label=[0, 10, 20, 30, 60, 120], height=240)
+
+EXTRA_CSS = """
+:root{--s1:#1f5fa8;--s2:#c2560e;--s3:#0b6b74}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--s1:#7fb0ee;--s2:#f0954a;--s3:#4ec5cf}}
+:root[data-theme="dark"]{--s1:#7fb0ee;--s2:#f0954a;--s3:#4ec5cf}
+.chart{margin:18px 0;background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:12px 14px}
+.chart figcaption{font-size:var(--t-cap);color:var(--dim)} .chart figcaption b{color:var(--text)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:6px 0 8px;font-size:var(--t-sm);color:var(--dim)}
+.lg{display:inline-flex;align-items:center;gap:6px}
+.sw{display:inline-block;width:18px;height:0;border-top:2px solid currentColor;vertical-align:middle;margin-right:4px}.sw.dash{border-top-style:dashed}
+.sq{display:inline-block;width:12px;height:10px;border-radius:2px;background:currentColor}
+.c1{color:var(--s1);stroke:var(--s1)} .c2{color:var(--s2);stroke:var(--s2)} .c3{color:var(--s3);stroke:var(--s3)}
+.bar.c1{fill:var(--s1)} .bar.c2{fill:var(--s2)} .dt.c1{fill:var(--s1);stroke:var(--surface)} .dt.c2{fill:var(--s2);stroke:var(--surface)} .dt.c3{fill:var(--s3);stroke:var(--surface)}
+.chart-box{position:relative;overflow-x:auto} .chart svg{width:100%;min-width:600px;height:auto;display:block}
+.chart .g{stroke:var(--border);stroke-width:1} .chart .g.z{stroke:var(--border-hi)}
+.chart .ax{fill:var(--faint);font-family:var(--mono);font-size:11px} .chart .lb{fill:var(--text);font-size:12px} .chart .vl{fill:var(--dim);font-family:var(--mono);font-size:11px}
+.chart .ln{fill:none;stroke-width:1.8;stroke-linejoin:round} .chart .ln.dash{stroke-dasharray:6 4}
+.chart .xh{stroke:var(--faint);stroke-width:1;stroke-dasharray:3 3}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--border-hi);border-radius:4px;padding:6px 9px;font-family:var(--mono);font-size:12px;line-height:1.55;color:var(--text);min-width:200px;z-index:2}
+.tip .th{color:var(--dim)} .tip .sw{width:12px}
+.cap-note{font-size:var(--t-cap);color:var(--dim);margin:8px 0 0} .sevmap{font-size:var(--t-cap);color:var(--dim)}
+td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:9px;margin:18px 0}
+.kpi div{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:12px 14px}
+.kpi b{display:block;font-family:var(--mono);font-size:22px;font-variant-numeric:tabular-nums} .kpi span{font-size:var(--t-sm);color:var(--dim)}
+@media (max-width:920px){.wrap{grid-template-columns:minmax(0,1fr);padding:0 16px 72px}} main{min-width:0}
+"""
+
+# ── 표 ───────────────────────────────────────────────────────────────
+fam_tbl = table(["전략", "비용 0.12%p", "비용 0.3%p", "판정"],
+    [[n, f"{a:.1f}%", f"{b:.1f}%", j] for (n, a, b), j in zip(FAMS, ["기준선", "최고 후보(2023~24 에 강함)", "+0~2%p, 들쭉날쭉", "XRP 단독과 비슷",
+                                                                 "박스보다 낮음", "효과 없음", "비용·환율에 매우 민감", "수익 낮고 MDD −13.9%"])], num=(1, 2))
+year_tbl = table(["후보 (비용 0.12%p, 실계좌 / 환율 제외)"] + [str(y) for y in range(2023, 2027)],
+    [[f"{r['coin']} {r['N']}일 P{int(r['lo']*100)}→P{int(r['hi']*100)}"] + [f"{yr(r, 0.12, y)['real']:.1f} / {yr(r, 0.12, y)['hedged']:.1f}" for y in range(2023, 2027)] for r in (A_btc, A_xrp, A_eth)],
+    num=(1, 2, 3, 4))
+lev_tbl = table(["레버리지", "필요 자본", "30일 P30→P70 (0.12)", "30일 P30→P80 (0.3)", "95% 정리 (검증)"],
+    [[f"{L}배", f"{1 + 1 / L:.2f}배", f"{lev[(0.12, L, 30, 0.3, 0.7)]['test']['real']:.1f}%", f"{lev[(0.3, L, 30, 0.3, 0.8)]['test']['real']:.1f}%",
+      f"{lev[(0.12, L, 30, 0.3, 0.7)]['test'].get('stops', 0)}회"] for L in (3, 6, 8, 10)], num=(1, 2, 3, 4))
+import statistics as st_
+sb = lambda N, c: statistics_med([r["test"]["real"] for r in short if r["N"] == N and r["cost"] == c])
+def statistics_med(a): return st_.median(a)
+box_tbl = table(["박스 기간", "검증 중앙값 (0.12)", "검증 중앙값 (0.3)", "판정"],
+    [[f"{N}일", f"{sb(N, 0.12):.1f}%", f"{sb(N, 0.3):.1f}%", j] for N, j in ((7, "과적합 — 학습 45%대 → 검증 붕괴"), (14, "비용에 흔들림"), (21, "양호"), (30, "가장 견고"), (45, "견고"))], num=(1, 2))
+fxm_rows = []
+for rn in ("A 30일 P30→P70", "A 60일 P20→P80", "B z 24h k1.0 x1.0", "B z 72h k1.0 x1.0"):
+    for seg in sorted({r["seg"] for r in fxm}):
+        h = next(r for r in fxm if r["fx"] == "1시간" and r["rule"] == rn and r["seg"] == seg and r["cost"] == 0.12)
+        mm = next(r for r in fxm if r["fx"] == "1분" and r["rule"] == rn and r["seg"] == seg and r["cost"] == 0.12)
+        fxm_rows.append([rn, seg, f"{h['real']:.1f}%", f"{mm['real']:.1f}%", f"{mm['real'] - h['real']:+.1f}"])
+fxm_tbl = table(["전략", "구간", "1시간 환율", "1분 환율", "차이(%p)"], fxm_rows, num=(2, 3, 4))
+ub = sorted(usdt_b["usdt_box"], key=lambda r: -r.get("real", -99))
+usdt_rows = [[f"USDT {r['N']}일 P{int(r['lo']*100)}→P{int(r['hi']*100)}", f"{r['cost']}%p", f"{r['real']:.1f}%", f"{r['per_year']:.0f}회", f"{r['worst']:.2f}%"] for r in ub[:3]]
+usdt_rows += [[f"BTC 헤지 {r['N']}일 P{int(r['lo']*100)}→P{int(r['hi']*100)} (6배)", f"{r['cost']}%p", f"{r['real']:.1f}%", f"{r['per_year']:.0f}회", f"MDD {r['mdd_real']:.1f}%"] for r in usdt_b["btc_box_same_period"] if r["N"] == 30 and r["lo"] == 0.3]
+usdt_tbl = table(["전략 (Bithumb, 2024-01 ~ 2026-12)", "비용", "실계좌 연", "연 거래", "최악 / MDD"], usdt_rows, num=(2, 3, 4))
+wfm = {c: [o for o in wf if o["cost"] == c] for c in (0.12, 0.3)}
+wf_tbl = table(["연도", "직전 3년 선택 (0.12)", "고정 30일 P30→P80 (0.12)", "고정 (0.3)"],
+    [[o["year"], f"{o['pick_test']:.1f}%", f"{o['fixed_test']:.1f}%", f"{next(p for p in wfm[0.3] if p['year'] == o['year'])['fixed_test']:.1f}%"] for o in wfm[0.12]], num=(0, 1, 2, 3))
+w2526 = {(r["coin"], r["N"], r["w"], r["cost"]): r for r in width}
+recent_tbl = table(["조합", "2025~26 (0.12)", "2025~26 (0.3)", "2023~26 (0.12)"],
+    [[f"{c} {N}일 P30→P80", f"{w2526[(c, N, 0, 0.12)]['y2025_26']['real']:.1f}%", f"{w2526[(c, N, 0, 0.3)]['y2025_26']['real']:.1f}%", f"{w2526[(c, N, 0, 0.12)]['test']['real']:.1f}%"]
+     for c, N in (("BTC", 30), ("BTC", 60), ("XRP", 30), ("XRP", 60))], num=(1, 2, 3))
+spk = sec["spike_reversion"]; exu = sec["execution_upside"]
+spike_rows = [[f"−{s['x']:.2f}%p", f"{s['T']}초", f"{s['per_day']:.0f}회", f"{s['gross_mean']:.3f}%p", pct(s["win_0.12"])] for s in spk if s["T"] == 600]
+spike_tbl = table(["10분 평균 대비 이탈", "최대 보유", "하루 기회", "거래당 이익(비용 전)", "0.12%p 초과 비율"], spike_rows, num=(2, 3, 4))
+xvy = xv["yearly"]
+xv_med = xv["dist"]
+
+# 현재 기대 범위
+cur_lo = min(w2526[("BTC", 30, 0, 0.3)]["y2025_26"]["real"], w2526[("BTC", 60, 0, 0.3)]["y2025_26"]["real"])
+cur_hi = max(w2526[("BTC", 30, 0, 0.12)]["y2025_26"]["real"], w2526[("BTC", 60, 0, 0.12)]["y2025_26"]["real"])
+body = f"""
+<div class="wrap">
+<aside class="side"><p class="kicker">목차</p><nav id="toc">
+<a href="#summary"><span class="n">1</span>요약</a><a href="#flow"><span class="n">2</span>동작 흐름</a><a href="#rules"><span class="n">3</span>핵심 규칙</a>
+<a href="#findings"><span class="n">4</span>발견 사항</a><a href="#compare"><span class="n">5</span>대조</a><a href="#actions"><span class="n">6</span>권장 조치</a><a href="#verify"><span class="n">7</span>검증 기록</a></nav>
+<button class="theme-btn" id="themeBtn" type="button">테마 전환</button></aside>
+<main>
+<header>
+  <h1>김프 수익 극대화 탐색</h1>
+  <div class="meta" data-required="meta">
+    <div><b>저장소</b><span>premium-spread</span></div><div><b>브랜치</b><span>{branch} @ {sha}</span></div>
+    <div><b>분석 일시</b><span>{today}</span></div><div><b>관점</b><span>레버리지 · 1분 · 1초 · 다중 코인 · 테더</span></div>
+    <div><b>데이터</b><span>1분봉 약 3,330만 · 1초봉 약 1,040만</span></div>
+  </div>
+  <p class="verdict" data-required="verdict"><span class="kicker">결론</span>
+  가장 높고 견고한 방법은 여전히 <b>분 단위 박스 평균회귀(직전 30~60일 백분위, 6배, 95% 정리)</b>다. 바꿀 것은 세 가지다 — <b>비용을 0.12%p 수준으로 낮추기</b>(가장 큰 레버, 연 +5%p), <b>BTC 외에 XRP 를 함께 보기</b>(검증 평균 연 +5%p — 2023~24 에 집중, 2025~26 엔 오히려 낮음), <b>1초 감시로 체결 개선</b>(연 +1.5~2.5%p). 2023~26 검증 평균은 연 20~25%(비용 0.12%p)지만 <b>2025~26 국면은 BTC 기준 연 {cur_lo:.0f}~{cur_hi:.0f}% 수준</b>(비용 0.3~0.12%p)이라 기대치를 낮춰야 한다. 새로 확인한 사실: <b>김프 = 한국 코인 시장의 테더(달러) 프리미엄</b>(상관 {teth['corr_kimp_tether']:.3f})이라, 선물 없이 <b>원화로 USDT 를 사고파는 것</b>도 같은 기회를 잡는 단순한 대안이다.
+  </p>
+</header>
+
+<section id="summary">
+  <h2><span class="num">1</span>요약</h2>
+  <div class="stat-row" data-required="stats">
+    <button class="stat" data-sev="crit" aria-pressed="false"><span class="n">0</span><span class="l">치명</span></button>
+    <button class="stat" data-sev="high" aria-pressed="false"><span class="n">4</span><span class="l">높음</span></button>
+    <button class="stat" data-sev="med" aria-pressed="false"><span class="n">3</span><span class="l">보통</span></button>
+    <button class="stat" data-sev="low" aria-pressed="false"><span class="n">0</span><span class="l">낮음</span></button>
+    <button class="stat" data-sev="info" aria-pressed="false"><span class="n">3</span><span class="l">정보</span></button>
+  </div>
+  <p class="sevmap">심각도는 매매 판단에 미치는 무게다 — 높음: 전략 선택을 바꾸는 사실, 보통: 성과를 늘리거나 깎는 조건, 정보: 근거 기록·효과 없던 시도. 수익률은 모두 <b>자본 대비 연 %</b>(자본 = 한국 진입금 × (1 + 1/레버리지)), 실계좌(USDT 증거금 환율까지 포함)다. 진입·정리는 기존 표현대로 "정리"를 쓴다.</p>
+  <div class="kpi">
+    <div><b>{A_xrp['test_0.12']['real']:.1f}%</b><span>XRP 60일 P30→P80 · 검증 2023~ (비용 0.12)</span></div>
+    <div><b>{A_btc['test_0.12']['real']:.1f}%</b><span>BTC 30일 P30→P80 · 검증 2023~ (비용 0.12)</span></div>
+    <div><b>{cur_lo:.0f}~{cur_hi:.0f}%</b><span>2025~26 국면 BTC 실계좌 (비용 0.3~0.12)</span></div>
+    <div><b>{teth['corr_kimp_tether']:.3f}</b><span>김프 ↔ 테더 프리미엄 상관</span></div>
+  </div>
+  <div data-required="summary-body">
+    <p><b>무엇을 시험했나:</b> 박스 백분위, 이동평균 z-score, 분할 진입, 펀딩 필터, 계속 보유, 레버리지 3~10배, 이익 끌고 가기 정리, 환율 해상도(1시간·1분), 4개 코인 단독·포트폴리오·로테이션, 업비트↔Bithumb 차익, 테더 김프, USDT 직접 매매, 1초 미시구조. 모두 같은 엔진(다음 분 체결, 6배 95% 정리, 펀딩·환율 포함)으로 2020-04~2022 학습 / 2023~2026 검증했다.</p>
+    <p><b>무엇이 통했나:</b> 30~60일 분 단위 박스(BTC·XRP), 낮은 비용, 1초 체결 개선. <b>무엇이 안 통했나:</b> 초 단위 순간 이탈 매매, 거래소 간 차익, 테더 김프 신호, 펀딩·폭 필터, 분할 진입, 7~14일 짧은 박스, 8배 이상 레버리지.</p>
+  </div>
+  {ch_fam}
+</section>
+
+<section id="flow">
+  <h2><span class="num">2</span>동작 흐름</h2>
+  <div data-required="flow"><div class="flow">
+    <div class="flow-node"><div class="t">데이터 수집 (이어받기 가능)</div><div class="loc">{loc("fetch_multi.py", "def korea(", 24)}</div>
+      <div class="d">Bithumb BTC·ETH·XRP·SOL·USDT, 업비트 BTC·USDT 1분봉, Binance 선물 BTC·ETH·XRP·SOL 1분봉(2020-01~), 업비트 BTC·Binance 현물 BTC 1초봉(2026-09~), 1분 환율(2020-04~2023-11, 나머지 수집 예약), 코인별 펀딩.</div></div>
+    <div class="flow-arrow">↓</div>
+    <div class="flow-node"><div class="t">공통 엔진 — 손익과 체결</div><div class="loc">{loc("lab.py", "def run_rule(", 24)}</div>
+      <div class="d">진입/정리 신호 → 다음 분 종가 체결, 최대 보유 60일, 6배 95% 정리. 손익 = 앱 공식 + USDT 증거금 환율 재평가 + 펀딩 − 비용.</div></div>
+    <div class="flow-arrow">↓</div>
+    <div class="flow-node"><div class="t">전략군 비교 · 견고성 검증</div><div class="loc">docs/work/kimp-box-range-analysis/lab_btc.py:1-120</div>
+      <div class="d">학습 구간에서 고르고 검증 구간에서 확인, 주변 파라미터·롤링 선택·비용 0.12/0.3%p·연도별 분해.</div></div>
+  </div></div>
+</section>
+
+<section id="rules">
+  <h2><span class="num">3</span>핵심 규칙</h2>
+  <div data-required="rules">
+    <h3>전략군 검증 성과 (2023-01~2026-12)</h3>
+    {fam_tbl}
+    <h3>추천 규칙 — 박스 평균회귀</h3>
+    {table(["단계", "규칙"], [
+      ["기준선", "매일 KST 00:00, 직전 N일(30 또는 60일) 분 단위 김프의 P30 · P80"],
+      ["진입", "김프 &lt; P30 → 한국 현물 매수 + Binance 선물 Short 같은 수량(6배)"],
+      ["정리", "김프 ≥ P80, 또는 60일 경과, 또는 선물가가 진입가 대비 +15.4%(6배 강제청산선의 95%)"],
+      ["체결", "신호 다음 분(1초 감시면 그 분 안의 좋은 가격)"],
+      ["코인", "BTC 기본, XRP 병행 검토(국면 의존)"],
+    ])}
+    <h3>박스 기간별 견고성 (BTC, 검증 중앙값)</h3>
+    {box_tbl}
+  </div>
+</section>
+
+<section id="findings">
+  <h2><span class="num">4</span>발견 사항</h2>
+  <div id="findingList" data-required="findings">
+
+    <article class="finding high" data-sev="high">
+      <h3><span class="id">F1</span><span class="badge high">높음</span>비용이 가장 큰 레버다 — 0.3%p → 0.12%p 면 연 +5%p, 잦은 매매 전략은 부호가 바뀐다</h3>
+      <p class="locline">{loc("lab.py", "def pnl(", 6)}</p>
+      {code("lab.py", "def pnl(", 6, "손익 공식 — 비용은 거래마다 한 번")}
+      <div class="field"><span class="k">실패 시나리오 (실제 데이터)</span><div class="scenario"><ol>
+        <li>z-score(반감기 24시간, k1.0) 전략을 시장가 위주로 운용(왕복 0.3%p). 연 {te(B,'0.3')['per_year']:.0f}회 거래</li>
+        <li>같은 전략이 비용 0.12%p 에선 검증 연 {te(B,'0.12')['real']:.1f}%</li>
+        <li class="then">비용 0.3%p 에선 연 {te(B,'0.3')['real']:.1f}%, MDD {te(B,'0.3')['mdd_real']:.1f}% — 이익이 전부 수수료로 나간다</li></ol></div></div>
+      <div class="field"><span class="k">근거</span><p>박스 BTC 30일 P30→P80: {A_btc['test_0.12']['real']:.1f}% → {A_btc['test_0.3']['real']:.1f}%, XRP 60일: {A_xrp['test_0.12']['real']:.1f}% → {A_xrp['test_0.3']['real']:.1f}%. Bithumb 쿠폰(0.04%)·Binance 지정가(0.02%)면 0.12%p 근처가 가능하다 <span class="badge guess">추정 — 실제 수수료 등급 미확인</span>.</p></div>
+    </article>
+
+    <article class="finding high" data-sev="high">
+      <h3><span class="id">F2</span><span class="badge high">높음</span>김프는 테더(달러) 프리미엄이다 — 선물 없는 USDT 직접 매매가 같은 기회를 잡는다</h3>
+      <p class="locline">{loc("lab_tether.py", "R[\"corr_kimp_tether\"]", 1)}</p>
+      {usdt_tbl}
+      <div class="field"><span class="k">실패 시나리오</span><div class="scenario"><ol>
+        <li>"테더 김프"(BTC 원화가 ÷ (Binance가 × USDT 원화가))로 박스를 그려 매매</li>
+        <li>이 값은 P5~P95 가 {teth['tether_kimp_dist']['5']:.2f}~{teth['tether_kimp_dist']['95']:.2f}% 뿐이라 잡음이 신호가 된다</li>
+        <li class="then">연 수만 회 거래로 대손실 — 김프의 거의 전부는 테더 프리미엄(공식 김프와 상관 {teth['corr_kimp_tether']:.3f})이기 때문</li></ol></div></div>
+      <div class="field"><span class="k">근거</span><p>USDT 직접 매매는 거래소 하나, 체결 2번, 선물·강제청산·증거금 없음, 자본 1배다. 대신 Short 펀딩 수입이 없어 펀딩이 높던 2024 년이 포함된 3년 기준 BTC 헤지보다 연 약 6%p 낮고, 펀딩이 낮은 국면(업비트 2025~26)에선 차이가 2%p 안팎이다. 두 방식 모두 달러 Long 이라 환율 위험은 같다.</p></div>
+    </article>
+
+    <article class="finding high" data-sev="high">
+      <h3><span class="id">F3</span><span class="badge high">높음</span>2025~26 국면은 모든 후보가 약하다 — 기대치는 연 10% 안팎으로</h3>
+      <p class="locline">{loc("lab_final.py", "for y in range(2021, 2027):", 5)}</p>
+      {ch_year}
+      {year_tbl}
+      {recent_tbl}
+      <div class="field"><span class="k">실패 시나리오</span><div class="scenario"><ol>
+        <li>2023~26 검증 평균(XRP 60일 {A_xrp['test_0.12']['real']:.1f}%)을 그대로 자동화 기대수익으로 잡는다</li>
+        <li>2025 년 같은 국면이 오면 XRP 60일은 연 {yr(A_xrp,0.12,2025)['real']:.1f}% (환율 제외 {yr(A_xrp,0.12,2025)['hedged']:.1f}%)</li>
+        <li class="then">기대의 1/6 수준. 비용 0.3%p 면 연 {yr(A_xrp,0.3,2025)['real']:.1f}%</li></ol></div></div>
+      <div class="field"><span class="k">근거</span><p>원인은 셋이다 — 박스가 잠잠해져 거래 수 급감(XRP 60일: 2023 연 {yr(A_xrp,0.12,2023)['per_year']:.0f}회 → 2025 {yr(A_xrp,0.12,2025)['per_year']:.0f}회), 펀딩 급감(XRP 연 14.2% → 3.5% → 0.6%, BTC 12.0 → 5.1 → 3.1%), 원화 강세. 박스 폭 필터는 도움이 안 됐다(거래만 줄고 수익도 줄음). 롤링으로 매년 다시 골라도 고정 조합과 비슷했다.</p></div>
+    </article>
+
+    <article class="finding high" data-sev="high">
+      <h3><span class="id">F4</span><span class="badge high">높음</span>1초 단위 순간 이탈 매매는 개인이 할 수 없다 — 1초 데이터는 체결 개선에 쓴다</h3>
+      <p class="locline">{loc("lab_sec.py", "spike = []", 22)}</p>
+      {ch_ll}
+      {spike_tbl}
+      <div class="field"><span class="k">실패 시나리오</span><div class="scenario"><ol>
+        <li>Binance 급등으로 업비트 김프가 순간 꺼질 때(10분 평균 대비 −0.1~0.5%p) 진입, 회복 시 정리</li>
+        <li>업비트는 1초 안에 {ll['1']*100:.0f}%, 10초 안에 {ll['10']*100:.0f}%, 60초 안에 {ll['60']*100:.0f}% 를 따라잡는다</li>
+        <li class="then">거래당 이익 0.02~0.08%p 로 최저 비용(0.12%p)도 못 넘는다 — 봇의 영역</li></ol></div></div>
+      <div class="field"><span class="k">근거</span><p>대신 1분 종가 대신 그 분 안의 좋은 초에 체결하면 진입 {exu['entry_close_minus_best_med']:.3f}~{exu['entry_mean']:.3f}%p, 정리 {exu['exit_best_minus_close_med']:.3f}~{exu['exit_mean']:.3f}%p 개선(왕복 약 0.05~0.07%p). 연 30~45회 거래면 연 +1.5~2.5%p. 분 안 김프 범위 중앙값 {sec['intra_minute_range']['median']:.3f}%p.</p></div>
+    </article>
+
+    <article class="finding med" data-sev="med">
+      <h3><span class="id">F5</span><span class="badge med">보통</span>XRP 는 김프가 더 크게 출렁여 검증 평균 BTC 보다 연 +5%p — 단, 2023~24 에 몰린 국면 의존 우위</h3>
+      <p class="locline">{loc("lab_multi.py", "def portfolio(", 27)}</p>
+      {ch_curve}
+      <div class="field"><span class="k">실패 시나리오</span><div class="scenario"><ol>
+        <li>검증 평균만 보고 BTC 를 버리고 XRP 만 운용</li>
+        <li>2025~26 국면에서 XRP 60일은 {w2526[('XRP',60,0,0.12)]['y2025_26']['real']:.1f}%, BTC 30일은 {w2526[('BTC',30,0,0.12)]['y2025_26']['real']:.1f}%</li>
+        <li class="then">최근 국면에선 BTC 가 더 낫다. 한 코인에 걸지 말고 둘 다 감시하는 편이 안전하다</li></ol></div></div>
+      <div class="field"><span class="k">근거</span><p>XRP 는 단독 8개 조합 전부 BTC 보다 높았다(검증, 비용 0.12). 4코인 포트폴리오(슬롯 1, 60일 P30→P80)는 {P1[0.12]['real']:.1f}% / {P1[0.3]['real']:.1f}%. BTC·ETH·XRP 로테이션은 δ0.6~1.2 에서 {min(rot_rng[0.12]):.1f}~{max(rot_rng[0.12]):.1f}%(0.12) — XRP 단독 대비 +0~2%p 로 선택 사항. SOL 은 학습 최고·검증 최저로 제외.</p></div>
+    </article>
+
+    <article class="finding med" data-sev="med">
+      <h3><span class="id">F6</span><span class="badge med">보통</span>레버리지는 6배가 적정 — 8~10배는 수익 거의 그대로, 95% 정리만 늘어난다</h3>
+      <p class="locline">{loc("lab.py", "liq = 1 / L - 0.005; stop_r = 0.95 * liq", 1)}</p>
+      {lev_tbl}
+      <div class="field"><span class="k">실패 시나리오</span><div class="scenario"><ol>
+        <li>자본 효율을 위해 10배로 올린다</li>
+        <li>강제청산선이 BTC +9.5% 로 가까워져 95% 정리가 6배 대비 2~3배로 늘어난다</li>
+        <li class="then">정리마다 김프 손실이 확정되고, 비용 0.3%p 에선 6배보다 수익이 낮다</li></ol></div></div>
+      <div class="field"><span class="k">근거</span><p>필요 자본이 1.17배(6배) → 1.10배(10배)로 줄어드는 효과보다 정리 손실이 크다. 3배는 정리가 없지만 자본이 1.33배라 연 2%p 낮다.</p></div>
+    </article>
+
+    <article class="finding med" data-sev="med">
+      <h3><span class="id">F7</span><span class="badge med">보통</span>환율 해상도는 박스엔 거의 무관, 잦은 매매(z-score)엔 연 +4~6%p</h3>
+      <p class="locline">{loc("lab.py", "def fx_series(", 10)}</p>
+      {fxm_tbl}
+      <div class="field"><span class="k">실패 시나리오</span><div class="scenario"><ol>
+        <li>정각 사이 환율을 보간해 백테스트하면 박스도 연 +3~7%p 로 보였다</li>
+        <li>실제 1분 환율로 다시 보면 박스는 ±2%p</li>
+        <li class="then">보간은 미래 환율을 미리 쓴 착시였다. z-score 만 실제로 개선됐다</li></ol></div></div>
+      <div class="field"><span class="k">근거</span><p>1분 환율은 2020-04~2023-11 만 확보(Twelve Data 일일 한도). 나머지는 다음 날 자동 수집이 예약돼 있고, z-score 의 2023-11 이후 검증은 그 뒤에 확정한다 <span class="badge guess">추정 — 검증 구간 일부만 확인</span>.</p></div>
+    </article>
+
+    <article class="finding info" data-sev="info">
+      <h3><span class="id">F8</span><span class="badge info">정보</span>효과가 없던 시도들</h3>
+      <p class="locline">{loc("lab_xvenue.py", "def run(", 20)}</p>
+      {table(["시도", "결과"], [
+        ["업비트↔Bithumb BTC 가격차 재고 회전", f"가격차 중앙 {xv_med['50']:.3f}%, P5~P95 {xv_med['5']:.2f}~{xv_med['95']:.2f}% — 모든 조합 거래당 −0.12~−0.15%p"],
+        ["테더 김프로 박스 신호", "잡음 매매 — 연 수만 회, 대손실"],
+        ["펀딩비 양수일 때만 진입", "박스와 같거나 낮음"],
+        ["박스 폭 ≥ 0.8~1.5%p 일 때만 진입", "거래만 줄고 수익도 줄음"],
+        ["분할 진입(3단)", f"{te(Cg,'0.12')['real']:.1f}% — 박스보다 낮음"],
+        ["계속 보유(펀딩 수취)", f"{te(Don,'0.12')['real']:.1f}%, MDD {te(Don,'0.12')['mdd_real']:.1f}%"],
+        ["7~14일 짧은 박스", "학습 연 45%대 → 검증 붕괴(비용 0.3 에서 7일 중앙 −7.7%)"],
+        ["이익 끌고 가기 정리(고점 −0.1~0.4%p)", "±0.5%p"],
+        ["환율 급락 시 조기 정리 보조", "60일 +1~1.5%p, 30일 무효"],
+      ])}
+      <div class="field"><span class="k">근거</span><p>모두 같은 엔진·같은 기간으로 비교했다. 결과 JSON 은 lab_*_results.json 에 있다.</p></div>
+    </article>
+
+    <article class="finding info" data-sev="info">
+      <h3><span class="id">F9</span><span class="badge info">정보</span>고른 조합은 우연이 아니다 — 롤링 선택·주변 조합에서도 유지</h3>
+      <p class="locline">{loc("lab_wf.py", "for Y in (2023, 2024, 2025, 2026):", 8)}</p>
+      {wf_tbl}
+      <div class="field"><span class="k">근거</span><p>매년 직전 3년으로 다시 골라도 고정 조합과 ±1~2%p. 박스 21~45일은 검증 중앙값이 비슷하게 높다. 다만 2023~26 을 보고 고른 "사후 최고"는 평균보다 4~5%p 높게 나오는 착시가 있다.</p></div>
+    </article>
+
+    <article class="finding info" data-sev="info">
+      <h3><span class="id">F10</span><span class="badge info">정보</span>데이터 보존과 범위</h3>
+      <p class="locline">docs/work/kimp-box-range-analysis/README.md:14-28</p>
+      {table(["데이터", "범위", "비고"], [
+        ["1분봉 (Bithumb BTC·ETH·XRP·SOL·USDT, 업비트 BTC·USDT, Binance 선물 4종)", "2020-01 ~ 2026-12 (SOL 2021-08~, USDT 2023-12~/2024-12~)", "약 509MB"],
+        ["1초봉 (업비트 BTC, Binance 현물 BTC)", "2026-09-01 ~ 2026-12-01", "약 159MB, 업비트는 3개월만 제공"],
+        ["1분 환율 (Twelve Data)", "2020-04-06 ~ 2023-11-13", "나머지 자동 수집 예약"],
+        ["펀딩비 (BTC·ETH·XRP·SOL)", "2019-09 ~ 2026-12", ""],
+      ])}
+      <div class="field"><span class="k">근거</span><p>원시 데이터는 ~/.local/share/premium-spread/kimp-box-range-analysis/data/ 에 보존(약 690MB). 저장소에는 스크립트·결과 JSON·노트(research_notes.md)만 둔다.</p></div>
+    </article>
+  </div>
+</section>
+
+<section id="compare">
+  <h2><span class="num">5</span>대조</h2>
+  <p class="note">같은 기회(테더 프리미엄의 출렁임)를 잡는 두 구조. 2024-01~2026-12 Bithumb.</p>
+  <div data-required="compare"><div class="compare">
+    <div class="pane good"><h4><span>BTC 헤지 (현물 + 선물 6배)</span><span class="p">lab.py:{ln("lab.py", "def run_rule(")}</span></h4>
+<pre>실계좌 연      {next(r for r in usdt_b['btc_box_same_period'] if r['N']==30 and r['lo']==0.3 and r['cost']==0.12)['real']:.1f}% (비용 0.12)
+필요 자본      진입금 × 1.17
+체결           4번 (두 거래소)
+펀딩 수입      있음
+강제청산       있음 (95% 정리로 관리)</pre>
+      <div class="why">수익이 더 높다(펀딩). 대신 선물 계좌·증거금·강제청산 관리가 필요하다.</div></div>
+    <div class="pane good"><h4><span>USDT 직접 매매</span><span class="p">lab_usdt.py:{ln("lab_usdt.py", "def run(")}</span></h4>
+<pre>실계좌 연      {ub[0]['real']:.1f}% (비용 {ub[0]['cost']})
+필요 자본      진입금 × 1.0
+체결           2번 (거래소 하나)
+펀딩 수입      없음
+강제청산       없음</pre>
+      <div class="why">단순·안전하다. 펀딩이 낮은 국면에선 차이가 2%p 안팎으로 좁혀진다.</div></div>
+  </div></div>
+</section>
+
+<section id="actions">
+  <h2><span class="num">6</span>권장 조치</h2>
+  <ol class="actions" data-required="actions">
+    <li><b>비용부터 낮춘다.</b> Bithumb 수수료 쿠폰, 양쪽 지정가 주문으로 왕복 0.12%p 근처를 목표로 한다. 전략 선택보다 효과가 크다. <span class="impact">근거: F1</span></li>
+    <li><b>기본 전략: 분 단위 박스 30~60일 P30→P80, 6배, 95% 정리.</b> BTC 를 기본으로 XRP 를 같이 감시하고, 둘 중 신호가 난 쪽(또는 둘 다 반반)으로 들어간다. <span class="impact">근거: F3·F5·F6·F9 · 기대: 현 국면 연 10% 안팎, 변동 큰 국면 20~40%</span></li>
+    <li><b>자동화는 1초 감시 + 지정가 체결로.</b> 신호 판단은 분 단위로 충분하고, 체결만 그 분 안의 좋은 가격을 노린다. <span class="impact">근거: F4 · 연 +1.5~2.5%p</span></li>
+    <li><b>선물 관리가 부담이면 USDT 직접 매매를 대안으로.</b> 같은 박스 규칙을 원화↔USDT 에 적용한다. <span class="impact">근거: F2 · 펀딩만큼 덜 벌지만 강제청산 없음</span></li>
+    <li><b>잦은 매매(z-score)는 1분 환율 검증이 끝날 때까지 보류.</b> 저비용 + 정밀 환율이 전제다. <span class="impact">근거: F1·F7 · 결과는 수집 후 이 리포트에 보강</span></li>
+  </ol>
+</section>
+
+<section id="verify">
+  <h2><span class="num">7</span>검증 기록</h2>
+  <h3>실행한 것</h3>
+  <ul class="plain" data-required="verify-done">
+    <li>수집: fetch_multi.py(재시도 0회), fetch_fx_minute.py(일일 상한 450회로 보호, 앱 배치 몫 보존), fetch_funding_multi.py</li>
+    <li>엔진 검증: 로테이션 시뮬레이터의 BTC 고정 기준선이 run_rule 결과(20.0/14.7)와 일치하는지 대조해 비용 절반 누락 버그 2건을 찾아 수정. 포트폴리오 시뮬레이터의 다중 슬롯 조기 종료 버그 수정</li>
+    <li>착시 점검: 정각 환율 계단(보간·진입 금지 비교), 사후 최고 vs 롤링 선택, 학습/검증 분리, 비용 2단계</li>
+  </ul>
+  <h3>확인하지 못한 것 · 가정</h3>
+  <ul class="plain" data-required="verify-open">
+    <li><b>체결가</b> — 1분 종가(또는 1초 종가)를 체결가로 가정. 호가 깊이·슬리피지는 비용에 묶었다.</li>
+    <li><b>실제 수수료</b> — 0.12/0.3%p 는 가정이다. 사용자의 실제 등급·쿠폰은 확인하지 않았다.</li>
+    <li><b>강제청산 근사</b> — 6배 격리 마진, 유지증거금 0.5% 근사. 교차 마진이면 달라진다.</li>
+    <li><b>1분 환율 공백</b> — 2023-11 이후는 1시간 환율. z-score 검증은 보강 예정.</li>
+    <li><b>앱 1초 김프 DB</b> — 운영 서버 DB 는 접근하지 않았다(허락 필요).</li>
+    <li><b>투자 조언이 아니다</b> — 과거 데이터 통계다.</li>
+  </ul>
+</section>
+<footer data-required="footer">premium-spread · {branch}@{sha} · {today} · 읽기 전용 분석 (앱 코드 변경 없음)</footer>
+</main></div>
+"""
+hover = HOVER_JS.replace("__C__", json.dumps([[c, d] for c, d in CHARTS], separators=(",", ":")))
+out = f"""<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>김프 수익 극대화 탐색</title><style>{CSS}{EXTRA_CSS}</style></head>
+<body>{body}<script>{JS}</script><script>{hover}</script></body></html>
+"""
+open(f"{HERE}/research.html", "w", encoding="utf-8").write(out)
+print("written", len(out))
