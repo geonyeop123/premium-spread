@@ -1,8 +1,8 @@
 ---
 feature: 웹 박스 화면 — 30일 박스 계단선·구역 음영·1분봉 전환·지표 타일 (C)
 slug: issue-174-web-box-screen
-status: DRAFT
-frozen_at:
+status: FROZEN
+frozen_at: 2026-12-02 (승인: 조율 세션 위임 회신 — D20 AC9 추가·AC8 캡처 두 벌 분리 조건부 승인 반영)
 verdict_commit:
 source: https://github.com/geonyeop123/premium-spread/issues/174 · 상위 설계 docs/work/kimp-box-chart-ui/design.md D13~D20 · 이 디렉터리 design.md I1~I13
 ---
@@ -43,11 +43,12 @@ source: https://github.com/geonyeop123/premium-spread/issues/174 · 상위 설�
 | AC5 | `boxTodayTiles` 가 position `WITHIN 38` → 위치 값 `약 P38`, `ABOVE_HIGH` → `30일 최고 위`, `BELOW_LOW` → `30일 최저 아래`, 거리 `0.25`·`-0.4` → `+0.25%p`·`-0.40%p` 를 낸다. box null 이면 타일 2개(현재 김프 + 값 `오늘 박스 없음`·보조 `00:05 계산`). current null 이면 현재 김프 값 `—`·상태 `시세 없음`, 위치 값 `—`. current.fresh=false 이면 현재 김프 상태 `지연`, 위치 값 `—`. `dashboardBoxTile` 은 같은 위치 문구와 `href: '/box'` 를 낸다 | D13·D14·D2, 이슈 수용 기준 3 | `요구` | T1 | `신규테스트` `src/lib/box/boxTiles.test.ts` | `npm --prefix apps/web run test -- src/lib/box/boxTiles.test.ts` | exit 0 |
 | AC6 | `kstBoxDateRange` 가 `[2026-12-01T01:00Z, 2026-12-02T01:00Z]`(24시간, KST 10:00~10:00) → `{from:'2026-12-01', to:'2026-12-03'}`, `[2026-11-30T16:00Z, 2026-12-01T16:00Z]`(KST 자정 넘김) → `{from:'2026-12-01', to:'2026-12-03'}`, 30일 창 → 31일 구간을 낸다. 시스템 시간대를 UTC 로 두어도 같다 | D1 `[from,to)`·D17 "걸치는 box_date 2개" | `상위` | T1 | `신규테스트` `src/lib/box/boxApi.test.ts` | `npm --prefix apps/web run test -- src/lib/box/boxApi.test.ts` | exit 0 |
 | AC7 | `toBoxTableRows(range, '2026-12-02', 7)` 가 `12-02`부터 `11-26`까지 7행을 날짜 내림차순으로 내고, 결손 날 행은 `missing: true`, 박스 행의 표본은 `42,684 / 43,200`, 입력 구간은 `11-02 00:00 ~ 12-02 00:00`(KST), 계산 시각은 `12-02 01:17:30`(KST) 이다 | D18 | `상위` | T1 | `신규테스트` `src/lib/box/boxTable.test.ts` | `npm --prefix apps/web run test -- src/lib/box/boxTable.test.ts` | exit 0 |
-| AC8 | 로컬 api(실데이터)로 띄운 `/box` 의 1시간봉·1분봉 화면을 다크·라이트로 캡처한 PNG 에서 지표 타일 줄, 김프 패널의 P30·P50·P80 계단선·최고·최저 점선·직접 라벨·진입/정리 음영, 환율 패널, 오늘 박스 표가 보이고, 김프 패널을 pan/zoom 한 뒤 두 패널의 같은 시각이 같은 x 에 있다. 대시보드 `/` 캡처에 박스 위치 타일과 헤더 내비 `박스` 가 보인다 | 이슈 수용 기준 4 "화면 캡처와 pan/zoom 시 두 패널 동기화 확인(사람 확인)" | `요구` | T4 | 사람 육안(조율 세션) | headless Chromium 캡처 PNG(경로는 승인 요청에) | 조율 세션 확인 회신 |
+| AC8 | 캡처 두 벌. **(a) 목 API**(30일 박스, 가운데 하루 결손 포함) `/box` 1시간봉 다크·라이트 PNG 에서 여러 날 P30·P50·P80 계단선·최고·최저 점선·직접 라벨·진입/정리 음영이 보이고, 결손 날에 선과 음영이 끊기며, 범례(김프·P30·P50·P80·최고/최저)가 보인다. **(b) 로컬 api 실데이터** `/box` 1분봉·1시간봉 다크·라이트 PNG 에서 지표 타일 줄·김프/환율 두 패널·범례·오늘 박스 표가 보이고(박스가 12-02 하루뿐이라 결손이 많은 것이 정상), 김프 패널을 pan/zoom 한 뒤 두 패널의 같은 시각이 같은 x 에 있다. 대시보드 `/` 캡처에 박스 위치 타일과 헤더 내비 `박스` 가 보이고 두 패널 차트가 부품 이동(I9) 전과 같다(R4) | 이슈 수용 기준 4 "화면 캡처와 pan/zoom 시 두 패널 동기화 확인(사람 확인)", D12 범례, 조율 세션 승인 회신 | `요구` | T4 | 사람 육안(조율 세션) | headless Chromium 캡처 PNG(경로는 확인 요청에) | 조율 세션 확인 회신 |
+| AC9 | 로딩·오류·빈 상태(D20): 박스 0건(`boxes: []`) 입력이면 `toBoxOverlay` 가 다섯 줄 모두 빈 배열·음영 구간 0개를 내고 `boxLegend` 가 김프 견본과 `박스 없음` 문구를 낸다(박스 조회 실패면 `박스 불러올 수 없음`). 폴링 훅 `usePolling` 은 조회가 실패하면 `error: true` 를 내고 다음 주기(가짜 타이머)에 다시 호출하며, 성공하면 `error: false` 와 데이터를 낸다. `ChartPanelState` 는 로딩 중 지정 높이(`style.height` 280px)의 스켈레톤을, 오류면 패널 안 문구 `불러올 수 없음 — 다음 갱신 때 다시 시도합니다` 를 렌더한다 | D20, 조율 세션 승인 회신 | `상위` | T1 | `신규테스트` `src/lib/box/boxChartStates.test.tsx` | `npm --prefix apps/web run test -- src/lib/box/boxChartStates.test.tsx` | exit 0 |
 
-**기준 개수**: 8개
+**기준 개수**: 9개
 
-**분할하지 않는 이유**: 8개 이하라 해당 없음.
+**분할하지 않는 이유**: 9개 중 AC1~AC4 는 한 변환 모듈(`boxSeries.ts`)을 vitest `-t` 필터의 죽은 검증을 피하려고 파일 단위로 나눈 것이고, AC9 는 조율 세션이 승인 조건으로 더한 D20 기준이다. 화면 하나(`/box`)의 부품이라 이슈를 나누면 같은 컴포넌트를 두 PR 이 고친다.
 
 **티어 강등 사유**
 
@@ -88,19 +89,21 @@ Tests 6 skipped → exit 0
 
 | # | 확인 사항 | 확인자 | 날짜 | 앵커 |
 |---|---|---|---|---|
-| AC8 | | | | |
+| AC8 (a) 목 API 1시간봉 | | | | |
+| AC8 (b) 실데이터·대시보드·동기화 | | | | |
 
 ## 변경 요청
 
 | 대상 | 변경 전 | 변경 후 | 사유 | 승인 |
 |---|---|---|---|---|
+| CR1 AC3 · design I3 | `alignToTimes` 로 김프·환율 **계열 자체**를 합집합 시각의 whitespace 로 채워 두 계열 time 배열을 같게 둔다 | `timeAnchor(premiumTimes, overlay)` 가 김프 점 ∪ 박스선 점 시각(오름차순·중복 없음)을 **전부 whitespace 점**으로 낸다. 박스 경계 시각이 김프 점에 없는 입력에서 이 집합은 박스선 점 시각을 모두 포함하고 김프 점 시각도 모두 포함한다. 환율 패널은 이 점을 가진 보이지 않는 계열을 하나 더 두어 두 패널 시간축 점 집합을 같게 만든다. 김프·환율 계열에는 whitespace 를 끼우지 않는다 | lightweight-charts 는 계열 안 whitespace 점에서 선을 끊는다. 김프 계열을 채우면 박스 경계가 김프 데이터에 없는 시각마다 김프 선이 끊긴다. 시간축은 차트 안 모든 계열 점의 합집합이라, 보이지 않는 whitespace 계열 하나로 같은 효과를 내면서 김프·환율 선은 그대로 둔다 | 대기 |
 
 ## 최종 판정
 
 ```
 DoD VERDICT: issue-174-web-box-screen @ <commit SHA>
-  수용기준 표:     8개  (T1 7 · T2 0 · T3 0 · T4 1)
-  T1/T2 자동:      7개 중 <p>개 PASS
+  수용기준 표:     9개  (T1 8 · T2 0 · T3 0 · T4 1)
+  T1/T2 자동:      8개 중 <p>개 PASS
   T3 기록 제출:    0개 중 0건
   T4 사람 확인:    1개 중 <r>건 완료, <1-r>건 대기
   변경 요청:       <k>건

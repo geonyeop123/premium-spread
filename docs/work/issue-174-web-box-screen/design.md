@@ -19,7 +19,8 @@
 |---|---|---|
 | I1 | 박스 API 클라이언트 `lib/box/boxApi.ts`: 응답 타입(`Box`·`BoxLevel`·`BoxRange`·`BoxToday`·`BoxPosition`), `fetchBoxRange(symbol, from, to)`, `fetchTodayBox(symbol)`. 요청 날짜 구간은 `kstBoxDateRange(start: Date, end: Date)` 가 정한다 — `from` = start 의 KST 날짜, `to` = end 의 KST 날짜 + 1일(반열림 `[from,to)`, D1). 30일 보기는 31일, 1분봉 24시간은 2일(D17 "걸치는 box_date 2개") | D1·D17, F1 |
 | I2 | 계단선 변환 `lib/chart/boxSeries.ts` `toBoxOverlay(range, window)`: 날짜 d 의 시작 시각 = `toKstChartTime(\`${d}T00:00:00+09:00\`)`(D19, 김프 점과 같은 보정). 박스 날짜·결손 날짜를 날짜순으로 보고, 창 시작보다 이른 날은 마지막 하나만 창 시작 시각으로 당겨 남기고, 창 끝보다 늦은 날은 버린다. 박스 날은 P30·P50·P80·최고·최저 다섯 줄에 값 점, **결손 날은 다섯 줄 모두 whitespace 점**. 마지막 날이 박스면 창 끝 시각에 같은 값 점을 하나 더 둬 계단이 현재까지 이어진다. 구역 음영용 구간(`segments`: 시작·끝 시각과 박스)은 박스 날만 만든다 | D15·D16·D19 |
-| I3 | 두 패널 시각 맞춤: `alignToTimes(series, times)` 가 계열에 없는 시각을 whitespace 점으로 채운다. 김프 패널 시각(김프 점 ∪ 박스선 점)의 합집합으로 김프·환율 두 계열을 모두 채워 **두 패널 time 배열을 같게** 둔다(F3) | D11, #173 CR1, 조율 지시 "결손 시각 whitespace" |
+| I3 | (CR1 개정) 두 패널 시각 맞춤: `timeAnchor(premiumTimes, overlay)` 가 김프 점 ∪ 박스선 점 시각을 전부 whitespace 점으로 낸다. 환율 패널에 이 점만 가진 보이지 않는 계열을 하나 더 둬 **두 패널 시간축 점 집합을 같게** 둔다(F3). 김프·환율 계열에는 whitespace 를 끼우지 않는다 — 계열 안 whitespace 는 선을 끊는다 | D11, #173 CR1, 조율 지시 "결손 시각 whitespace" |
+| I2a | 결손 날 앞 박스 날의 계단 닫기: whitespace 뒤로는 선이 그려지지 않아, 결손 날 바로 앞 박스 날은 결손 날 시작 직전의 마지막 김프 시각(1시간봉 23:00, 1분봉 23:59)에 같은 값 점을 하나 더 둬 그 날 가로선을 그린다. 그 사이 김프 시각이 없으면 두지 않는다. 결손 날 00:00 의 whitespace 점은 그대로다(AC2). 캡처 (a) 에서 확인한다 | D15 |
 | I4 | 툴팁: 시각(KST)·김프·그 시각이 속한 날의 P30·P50·P80. `boxAt(segments, time)` 가 구간을 찾고, 결손 날·구간 밖이면 "박스 없음" 한 줄 | D12 |
 | I5 | 구역 음영 `lib/chart/boxZonesPrimitive.ts`: 김프 계열에 붙이는 series primitive(zOrder `bottom`). 구간마다 P30 아래(y(P30)~패널 아래)를 `--entry`, P80 위(패널 위~y(P80))를 `--exit` 색 12% 불투명으로 칠한다. x 는 `timeToCoordinate`(구간 경계 시각은 I2 점이라 항상 시간축에 있다). 결손 날은 구간이 없어 그리지 않는다. 성능·호환 문제가 나면 정본 §9 대로 음영을 빼고 PR 에 적는다 | D16 |
 | I6 | 선 모양: 김프 2px(`--chart-premium`), P30 `--entry`·P80 `--exit`·P50 `--chart-axis` 1px 실선 `WithSteps`, 30일 최고·최저 `--chart-crosshair` 1px 점선 `WithSteps`. 박스선은 `title`(`P30` 등)+마지막 값 축 라벨로 선 끝 직접 라벨(`P30 0.99%`), 크로스헤어 마커·가격선 끔. 새 색 토큰을 만들지 않는다(globals.css 는 #173 소유, 진입·정리·김프 3색은 #173 이 이미 검증) | D11·D12 |
@@ -31,9 +32,11 @@
 | I12 | 화면 `app/box/page.tsx`: 타일 줄(5초 폴링 `/today`) → 차트 → 표. 대시보드 `/` 는 `PremiumDisplay` 에 선택 prop `trailing` 을 더해 5번째 칸에 박스 위치 타일(`lg:grid-cols-5`) | D13 |
 | I13 | 헤더 `NAV_ITEMS` 에 `{ href: '/box', label: '박스' }` 한 줄을 대시보드와 포지션 사이에 더한다(#173 O1=A). `globals.css` 는 바꾸지 않는다 | D10·D13 |
 
+| I14 | 로딩·오류·빈 상태(D20, 조율 세션 승인 조건): `boxLegend(boxCount, boxError)` 순수 함수가 범례 항목을 정한다(0건 → 김프 + `박스 없음`, 실패 → `박스 불러올 수 없음`). 폴링은 훅 `usePolling(fetcher, intervalMs, key)` 하나로 — 즉시 1회 + 주기 호출, 실패하면 `error: true` 로 두고 다음 주기에 다시 부른다, 성공하면 `error: false`. 차트 패널 상태는 `ChartPanelState`(로딩: 지정 높이 스켈레톤, 오류: 패널 안 문구 `불러올 수 없음 — 다음 갱신 때 다시 시도합니다`) | D20 |
+
 ## 열린 결정
 
-없음.
+없음. (계약 승인 2026-12-02 조율 세션: D20 기준 AC9 추가, AC8 캡처를 목 API·실데이터 두 벌로 분리)
 
 ## 하지 않는 것
 
