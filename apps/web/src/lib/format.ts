@@ -33,10 +33,11 @@ export function formatUsd(v: number): string {
   return v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-/** 국내 관례: 양수(상승) 빨강 `--up`, 음수(하락) 파랑 `--down`. */
+/** 국내 관례: 양수(상승) 빨강 `--up`, 음수(하락) 파랑 `--down`. 표시값(소수 2자리) 기준이라 `0.00%` 는 중립이다. */
 export function toneOf(v: number): Tone {
-  if (v > 0) return 'up';
-  if (v < 0) return 'down';
+  const shown = Number(fixed2(v));
+  if (shown > 0) return 'up';
+  if (shown < 0) return 'down';
   return 'neutral';
 }
 

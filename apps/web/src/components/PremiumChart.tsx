@@ -53,11 +53,13 @@ function bindTooltip(
   const handler = (param: MouseEventParams<Time>) => {
     const point = param.point;
     const data = param.seriesData.get(series) as LineData | undefined;
-    // 반대 패널이 맞춰 그린 크로스헤어(sourceEvent 없음)에는 툴팁을 띄우지 않는다 — 축 라벨이 시각·값을 보인다
-    if (!param.sourceEvent || !point || param.time == null || !data || data.value == null) {
+    if (!point || param.time == null || !data || data.value == null) {
       tooltip.style.display = 'none';
       return;
     }
+    // 사용자 마우스가 아닌 알림(폴링 setData 뒤 크로스헤어 갱신)은 이미 보이는 툴팁의 값만 고친다.
+    // 반대 패널이 맞춰 그린 크로스헤어에는 툴팁을 새로 띄우지 않는다 — 축 라벨이 시각·값을 보인다.
+    if (!param.sourceEvent && tooltip.style.display !== 'block') return;
     const [timeEl, valueEl] = tooltip.children as unknown as HTMLElement[];
     timeEl.textContent = typeof param.time === 'number' ? formatChartTime(param.time) : String(param.time);
     valueEl.textContent = formatValue(data.value);
@@ -73,21 +75,32 @@ function bindTooltip(
 
 /**
  * 한 패널에서 마우스가 움직이면 반대 패널에도 같은 시각에 크로스헤어를 그린다.
- * 두 계열은 점 집합·순서가 같아(whitespace) 같은 논리 인덱스로 값을 찾는다. 사용자 마우스 이벤트(sourceEvent 있음)만
- * 넘겨 setCrosshairPosition 이 다시 부르는 이벤트로 핑퐁하지 않는다. 환율 결손 시각은 반대 패널 크로스헤어를 지운다.
+ * - 두 계열은 점 집합·순서가 같아(whitespace) 같은 논리 인덱스로 값을 찾는다. 환율 결손 시각이면 반대쪽을 지운다.
+ * - setCrosshairPosition·clearCrosshairPosition 은 이벤트를 내지 않아 핑퐁이 없다.
+ * - 마지막으로 사용자 마우스가 올라간 패널(active)의 알림만 넘긴다. 마우스가 떠날 때(point 없음)도 그 패널이
+ *   알리므로 반대쪽이 지워진다. 반대 패널의 폴링 갱신 알림이 마우스가 있는 패널을 지우지 않게 한다.
  */
-function bindCrosshairSync(source: IChartApi, target: IChartApi, targetSeries: ISeriesApi<'Line'>) {
-  const handler = (param: MouseEventParams<Time>) => {
-    if (!param.sourceEvent) return;
-    const point = param.logical == null ? null : (targetSeries.dataByIndex(param.logical) as LineData | null);
-    if (param.time == null || !point || point.value == null) {
-      target.clearCrosshairPosition();
-      return;
-    }
-    target.setCrosshairPosition(point.value, param.time, targetSeries);
+function bindCrosshairSync(a: { chart: IChartApi; series: ISeriesApi<'Line'> }, b: { chart: IChartApi; series: ISeriesApi<'Line'> }) {
+  let active: IChartApi | null = null;
+  const follow = (source: IChartApi, target: typeof a) => (param: MouseEventParams<Time>) => {
+    if (param.sourceEvent) active = source;
+    if (active !== source) return;
+    const { point, time, logical } = param;
+    const value =
+      point == null || time == null || logical == null
+        ? null
+        : (target.series.dataByIndex(logical) as LineData | null)?.value;
+    if (value == null || time == null) target.chart.clearCrosshairPosition();
+    else target.chart.setCrosshairPosition(value, time, target.series);
   };
-  source.subscribeCrosshairMove(handler);
-  return () => source.unsubscribeCrosshairMove(handler);
+  const onA = follow(a.chart, b);
+  const onB = follow(b.chart, a);
+  a.chart.subscribeCrosshairMove(onA);
+  b.chart.subscribeCrosshairMove(onB);
+  return () => {
+    a.chart.unsubscribeCrosshairMove(onA);
+    b.chart.unsubscribeCrosshairMove(onB);
+  };
 }
 
 function ChartTooltip({ tooltipRef }: { tooltipRef: React.RefObject<HTMLDivElement | null> }) {
@@ -139,24 +152,12 @@ export function PremiumChart() {
     activeIntervalRef.current = activeInterval;
   }, [activeInterval]);
 
-  const render = useCallback((prepended = false) => {
+  const render = useCallback(() => {
+    // 두 계열을 같은 행에서 함께 다시 만든다. 과거 구간을 앞에 붙여도 라이브러리가 오른쪽 여백(rightOffset)을
+    // 유지해 보던 시각이 그대로이고, 두 패널 점 집합이 같아 logical 동기화도 어긋나지 않는다.
     const { premium, fx } = toPremiumSeries(rawDataRef.current);
-    const premiumChart = premiumChartRef.current;
-    const previousLength = premiumSeriesRef.current?.data().length ?? 0;
-    const previousLogical = premiumChart?.timeScale().getVisibleLogicalRange() ?? null;
-
     premiumSeriesRef.current?.setData(premium);
     fxSeriesRef.current?.setData(fx);
-
-    // 과거 구간을 앞에 붙이면 라이브러리는 논리 인덱스를 그대로 둬 화면이 옛 구간으로 밀린다.
-    // 붙인 점 수만큼 두 패널을 함께 밀어 보던 시각을 유지한다. 환율 패널도 밀리므로 한쪽만 고치면
-    // 밀린 범위가 syncVisibleRange 로 되돌아와 덮어쓴다. 두 계열은 whitespace 점으로 점 수·순서가 같아 같은 만큼 민다.
-    const shift = premium.length - previousLength;
-    if (prepended && previousLogical && shift > 0) {
-      const shifted = { from: previousLogical.from + shift, to: previousLogical.to + shift };
-      premiumChart?.timeScale().setVisibleLogicalRange(shifted);
-      fxChartRef.current?.timeScale().setVisibleLogicalRange(shifted);
-    }
 
     // 초기·인터벌 전환 뒤 첫 데이터: 두 패널을 같은 [from, to] 로 맞춘다
     if (needsFitRef.current && premium.length > 0 && premiumChartRef.current && fxChartRef.current) {
@@ -172,7 +173,7 @@ export function PremiumChart() {
     (newRaw: AggregationRow[], prepend: boolean) => {
       // 초기·폴링·과거 구간 모두 같은 합치기 → 두 계열 동시 재생성(시각 집합이 같아야 logical 동기화가 맞는다)
       rawDataRef.current = mergeAggregationRows(rawDataRef.current, newRaw, prepend ? 'prepend' : 'append');
-      render(prepend);
+      render();
     },
     [render],
   );
@@ -187,6 +188,7 @@ export function PremiumChart() {
         const res = await apiClient<AggregationResponse>(
           `/premiums/aggregation/BTC?interval=${interval}&from=${from.toISOString()}&to=${to.toISOString()}`,
         );
+        if (activeIntervalRef.current !== interval) return; // 전환 전 요청의 늦은 응답은 버린다
         mergeData(res.data ?? [], false);
       } catch {
         // 다음 폴링에서 재시도
@@ -214,6 +216,7 @@ export function PremiumChart() {
           `/premiums/aggregation/BTC?interval=${interval}&from=${from.toISOString()}&to=${to.toISOString()}`,
         );
 
+        if (activeIntervalRef.current !== interval) return; // 전환 전 요청의 늦은 응답은 버린다
         mergeData(res.data ?? [], true);
         loadedFromRef.current = from;
 
@@ -258,8 +261,10 @@ export function PremiumChart() {
     );
     const unbindPremiumTip = bindTooltip(premiumChart, premiumSeries, premiumTipRef.current, formatPercent);
     const unbindFxTip = bindTooltip(fxChart, fxSeries, fxTipRef.current, (v) => `${formatUsd(v)} KRW`);
-    const unbindPremiumCross = bindCrosshairSync(premiumChart, fxChart, fxSeries);
-    const unbindFxCross = bindCrosshairSync(fxChart, premiumChart, premiumSeries);
+    const unbindCrosshair = bindCrosshairSync(
+      { chart: premiumChart, series: premiumSeries },
+      { chart: fxChart, series: fxSeries },
+    );
 
     // 왼쪽 끝 가까이 스크롤하면 과거 구간을 더 불러온다(두 패널이 동기화돼 있어 김프 패널만 본다)
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -280,8 +285,7 @@ export function PremiumChart() {
       unsync();
       unbindPremiumTip();
       unbindFxTip();
-      unbindPremiumCross();
-      unbindFxCross();
+      unbindCrosshair();
       premiumChart.remove();
       fxChart.remove();
       premiumChartRef.current = null;

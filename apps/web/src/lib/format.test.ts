@@ -37,4 +37,10 @@ describe('format', () => {
     expect(toneOf(-0.01)).toBe('down');
     expect(toneOf(0)).toBe('neutral');
   });
+
+  it('toneOf 는 표시값(소수 2자리 반올림) 기준이라 0.00% 로 보이는 값은 중립이다', () => {
+    expect(toneOf(0.004)).toBe('neutral');
+    expect(toneOf(-0.004)).toBe('neutral');
+    expect(toneOf(0.006)).toBe('up');
+  });
 });

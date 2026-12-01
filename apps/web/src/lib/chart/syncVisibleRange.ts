@@ -7,8 +7,9 @@ import type { IRange, ITimeScaleApi, LogicalRangeChangeEventHandler, Time } from
  *   점 집합·순서가 같으므로(toPremiumSeries·mergeAggregationRows) 같은 논리 인덱스가 같은 시각이다.
  *   visible time range 는 마지막 봉 오른쪽 빈 공간과 봉 사이 소수 위치를 표현하지 못해 실측 93px 어긋났다.
  * - 재진입 가드 두 겹:
- *   1) 반대쪽 setRange 를 부르는 동안 들어오는 알림은 무시한다(동기 알림).
- *   2) 라이브러리가 알림을 다음 프레임으로 늦춰 보내는 경우를 대비해, 방금 그쪽에 넣은 범위와 같은 알림은 한 번 삼킨다.
+ *   1) 반대쪽 setRange 를 부르는 동안 들어오는 알림은 무시한다 — 설정 즉시 알리는 스케일 대비.
+ *   2) 방금 그쪽에 넣은 범위와 같은 알림은 한 번 삼킨다 — lightweight-charts 5.3 은 setVisibleLogicalRange 를
+ *      다음 프레임에 적용하고 그때 알리므로 실제로 되돌림을 막는 것은 이쪽이다.
  */
 
 export interface VisibleRange {
