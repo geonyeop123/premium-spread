@@ -5,6 +5,7 @@ import io.premiumspread.domain.owneralert.DiscordPush.SILENT
 import io.premiumspread.domain.owneralert.DiscordPush.SOUND
 import io.premiumspread.domain.owneralert.DiscordTarget.OPS
 import io.premiumspread.domain.owneralert.DiscordTarget.PNL
+import io.premiumspread.domain.owneralert.OwnerAlertKind.BOX_UNAVAILABLE
 import io.premiumspread.domain.owneralert.OwnerAlertKind.HOURLY_REPORT
 import io.premiumspread.domain.owneralert.OwnerAlertKind.PROFIT
 import org.assertj.core.api.Assertions.assertThat
@@ -20,7 +21,7 @@ class OwnerAlertRoutingTest {
     @Test
     fun `종류 목록과 기본 경로는 설계 표와 같다`() {
         assertThat(OwnerAlertKind.entries.map { it.name })
-            .containsExactly("PROFIT", "HOURLY_REPORT", "MONITORING_OUTAGE", "MONITORING_RECOVERED", "POSITION_CHANGED", "NET_PERCENT_SWING", "UNRECOVERED_REMINDER", "REFERENCE_STEP", "LIQUIDATION_PROXIMITY", "LIQUIDATION_EASED", "FX_INGESTION_DELAYED", "MARKET_STREAM_DOWN", "JOB_CONSECUTIVE_FAILURES", "OPS_RECOVERED", "PREMIUM_SWING", "PREMIUM_THRESHOLD_CROSSED", "PREMIUM_NEW_EXTREME", "DAILY_SUMMARY")
+            .containsExactly("PROFIT", "HOURLY_REPORT", "MONITORING_OUTAGE", "MONITORING_RECOVERED", "POSITION_CHANGED", "NET_PERCENT_SWING", "UNRECOVERED_REMINDER", "REFERENCE_STEP", "LIQUIDATION_PROXIMITY", "LIQUIDATION_EASED", "FX_INGESTION_DELAYED", "MARKET_STREAM_DOWN", "JOB_CONSECUTIVE_FAILURES", "OPS_RECOVERED", "PREMIUM_SWING", "PREMIUM_THRESHOLD_CROSSED", "PREMIUM_NEW_EXTREME", "DAILY_SUMMARY", "BOX_UNAVAILABLE")
         val expected = mapOf(
             "PROFIT" to DiscordRoute(PNL, SILENT),
             "HOURLY_REPORT" to DiscordRoute(PNL, SILENT),
@@ -40,6 +41,7 @@ class OwnerAlertRoutingTest {
             "PREMIUM_THRESHOLD_CROSSED" to DiscordRoute(DiscordTarget.MARKET, SOUND),
             "PREMIUM_NEW_EXTREME" to null,
             "DAILY_SUMMARY" to DiscordRoute(DiscordTarget.MARKET, SILENT),
+            "BOX_UNAVAILABLE" to DiscordRoute(OPS, SOUND),
         )
         assertThat(OwnerAlertKind.entries.associate { it.name to it.defaultRoute })
             .isEqualTo(expected.mapValues { OwnerAlertRoute(false, it.value) })
@@ -53,7 +55,7 @@ class OwnerAlertRoutingTest {
     @Test
     fun `key 는 소문자 kebab 이고 fromKey 로 되돌아온다`() {
         assertThat(OwnerAlertKind.entries.map { it.key })
-            .containsExactly("profit", "hourly-report", "monitoring-outage", "monitoring-recovered", "position-changed", "net-percent-swing", "unrecovered-reminder", "reference-step", "liquidation-proximity", "liquidation-eased", "fx-ingestion-delayed", "market-stream-down", "job-consecutive-failures", "ops-recovered", "premium-swing", "premium-threshold-crossed", "premium-new-extreme", "daily-summary")
+            .containsExactly("profit", "hourly-report", "monitoring-outage", "monitoring-recovered", "position-changed", "net-percent-swing", "unrecovered-reminder", "reference-step", "liquidation-proximity", "liquidation-eased", "fx-ingestion-delayed", "market-stream-down", "job-consecutive-failures", "ops-recovered", "premium-swing", "premium-threshold-crossed", "premium-new-extreme", "daily-summary", "box-unavailable")
         OwnerAlertKind.entries.forEach { assertThat(OwnerAlertKind.fromKey(it.key)).isEqualTo(it) }
         assertThat(OwnerAlertKind.fromKey(" Hourly-Report ")).isEqualTo(HOURLY_REPORT)
         assertThat(OwnerAlertKind.fromKey("nope")).isNull()
@@ -133,5 +135,12 @@ class OwnerAlertRoutingTest {
     fun `채널이 모두 없으면 모든 종류가 빈 경로`() {
         val routing = OwnerAlertRouting(OwnerAlertChannels(email = false, discord = false))
         OwnerAlertKind.entries.forEach { assertThat(routing.resolve(it)).isEqualTo(OwnerAlertRoute(false, null)) }
+    }
+
+    @Test
+    fun `box unavailable default route is ops sound without email`() {
+        assertThat(BOX_UNAVAILABLE.defaultRoute).isEqualTo(OwnerAlertRoute(false, DiscordRoute(OPS, SOUND)))
+        assertThat(OwnerAlertKind.fromKey("box-unavailable")).isEqualTo(BOX_UNAVAILABLE)
+        assertThat(OwnerAlertRouting(both).resolve(BOX_UNAVAILABLE)).isEqualTo(OwnerAlertRoute(false, DiscordRoute(OPS, SOUND)))
     }
 }
