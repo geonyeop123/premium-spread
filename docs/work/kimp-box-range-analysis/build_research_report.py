@@ -73,6 +73,28 @@ for v, vl in (("bithumb", "Bithumb 2024-01~"), ("upbit", "업비트 2025-01~")):
                          " · ".join(f"{y} {o['hedged']:.1f}" for y, o in r.get("yearly", {}).items())])
 fut_tbl = table(["거래소 · 기간", "선물 거래시간", "헤지 (자본 대비 연)", "미헤지 (같은 시각)", "연 거래", "최악 거래", "연도별 헤지"], fut_rows, num=(2, 3, 4, 5))
 F11r = UF[("bithumb", 30, 0.3, 0.8, "reg", 0.12, 1.5)]
+# 수동 vs 자동 (lab_manual.py). 비용 가정: 자동 0.12%p(지정가 자동), 수동 0.2%p
+MN = {(r["coin"], r["mode"], r["L"], r["cost"], r["period"]): r for r in J("lab_manual_results.json")}
+CA, CM = 0.12, 0.2
+mr = lambda coin, mode, L, per="2023~": MN[(coin, mode, L, CA if mode == "auto" else CM, per)]
+def plan_row(label, coin, mode, L):
+    a, b = mr(coin, mode, L), mr(coin, mode, L, "2025~")
+    return [label, man(a["profit_won"]), man(b["profit_won"]), man(a["worst_won"]), f"{a['stops']}회",
+            man(a["worst_gap_won"]) if a["stops"] and mode != "auto" else "—", f"{a['calmar']:.1f}"]
+def combo(per, key):
+    x, y = mr("BTC", "auto", 4, per), mr("XRP", "auto", 3, per)
+    return (x[key] + y[key]) / 2
+manual_tbl = table(["운용 · 코인 · 레버리지", "2023~ 연 수익금", "2025~ 연 수익금", "최악 거래", "95% 정리", "정리 뒤 현물 미헤지 최악", "칼마"], [
+    plan_row("수동 하루 4회 · BTC 3배", "BTC", "check4", 3), plan_row("수동 하루 4회 · BTC 4배", "BTC", "check4", 4),
+    plan_row("수동 하루 2회 · BTC 3배", "BTC", "check2", 3), plan_row("수동 하루 4회 · XRP 3배", "XRP", "check4", 3),
+    plan_row("자동 · BTC 3배", "BTC", "auto", 3), plan_row("자동 · BTC 4배", "BTC", "auto", 4),
+    plan_row("자동 · XRP 3배", "XRP", "auto", 3), plan_row("자동 · XRP 4배", "XRP", "auto", 4),
+    ["자동 · BTC 4배 + XRP 3배 (자본 반반)", man(combo("2023~", "profit_won")), man(combo("2025~", "profit_won")), "—",
+     f"{(mr('BTC', 'auto', 4)['stops'] + mr('XRP', 'auto', 3)['stops'])}회 (각 절반 규모)", "—", "—"]], num=range(1, 7))
+M3, M4 = mr("BTC", "check4", 3), mr("BTC", "check4", 4)
+A3, A4, X3, X4 = mr("BTC", "auto", 3), mr("BTC", "auto", 4), mr("XRP", "auto", 3), mr("XRP", "auto", 4)
+M3b, M4b, A3b, A4b = (mr("BTC", m_, L_, "2025~") for m_, L_ in (("check4", 3), ("check4", 4), ("auto", 3), ("auto", 4)))
+XM3 = mr("XRP", "check4", 3)
 
 FAMS = [("박스 BTC 30일 P30→P80", A_btc["test_0.12"]["real"], A_btc["test_0.3"]["real"]),
         ("박스 XRP 60일 P30→P80", A_xrp["test_0.12"]["real"], A_xrp["test_0.3"]["real"]),
@@ -299,11 +321,19 @@ td.num{white-space:nowrap}
 .actions{list-style:none;counter-reset:a;padding:0;margin:0;border-top:1px solid var(--strong)}
 .actions li{counter-increment:a;position:relative;padding:14px 0 14px 2.4em;border-bottom:1px solid var(--rule);word-break:keep-all}
 .actions li::before{content:counter(a);position:absolute;left:0;top:11px;font:600 22px/1.2 var(--serif);color:var(--red)}
+.plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin:8px 0 10px}
+.plan{background:var(--panel);border-top:3px solid var(--strong);padding:16px 18px 6px}
+.plan h4{margin:0;font:600 14px/1.4 var(--sans);color:var(--dim)}
+.pick{font:600 clamp(22px,2.4vw,28px)/1.2 var(--serif);letter-spacing:-.015em;margin:6px 0 12px;word-break:keep-all}
+.plan dl{margin:0}
+.plan dl div{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:12px;padding:9px 0;border-top:1px solid color-mix(in srgb,var(--ink) 13%,transparent)}
+.plan dt{font-size:13px;font-weight:600;color:var(--dim)}
+.plan dd{margin:0;font-size:15px;word-break:keep-all}
 .impact{display:block;font-size:14px;color:var(--dim);margin-top:4px}
 ul.plain{padding-left:20px;margin:0 0 12px}
 ul.plain li{margin:6px 0;font-size:15px}
 footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--strong);font-size:13px;color:var(--faint)}
-@media(max-width:900px){.headgrid{grid-template-columns:minmax(0,1fr)}.compare{grid-template-columns:minmax(0,1fr)}[data-required=summary-body]{grid-template-columns:minmax(0,1fr)}.kpi{grid-auto-rows:auto}}
+@media(max-width:900px){.headgrid{grid-template-columns:minmax(0,1fr)}.compare{grid-template-columns:minmax(0,1fr)}.plans{grid-template-columns:minmax(0,1fr)}[data-required=summary-body]{grid-template-columns:minmax(0,1fr)}.kpi{grid-auto-rows:auto}}
 @media(max-width:600px){.chart svg{min-width:820px}}
 @media(max-width:700px){.flow{grid-template-columns:minmax(0,1fr)}.flow-node{border-right:0;margin-right:0;border-bottom:1px solid var(--rule)}}
 @media(max-width:600px){table{font-size:13px}th,td{padding:6px 8px 6px 0}.tab{font-size:14px;padding:13px 10px 12px}}
@@ -353,7 +383,7 @@ cur_lo = min(w2526[("BTC", 30, 0, 0.3)]["y2025_26"]["real"], w2526[("BTC", 60, 0
 cur_hi = max(w2526[("BTC", 30, 0, 0.12)]["y2025_26"]["real"], w2526[("BTC", 60, 0, 0.12)]["y2025_26"]["real"])
 body = f"""
 <nav class="topnav" aria-label="목차"><div class="navin"><span class="tab">김프 리서치</span><div id="toc">
-<a href="#summary">요약</a><a href="#flow">계산 방법</a><a href="#rules">추천 규칙</a><a href="#findings">발견 11건</a><a href="#compare">구조 비교</a><a href="#actions">할 일</a><a href="#verify">검증</a></div></div></nav>
+<a href="#summary">요약</a><a href="#flow">계산 방법</a><a href="#rules">추천 규칙</a><a href="#findings">발견 12건</a><a href="#compare">구조 비교</a><a href="#actions">할 일</a><a href="#verify">검증</a></div></div></nav>
 <main>
 <header class="head">
   <div class="headgrid">
@@ -362,7 +392,7 @@ body = f"""
       <div class="verdict" data-required="verdict"><ul>
         <li><b>기본 전략</b>은 분 단위 박스 평균회귀(직전 30~60일 P30→P80, 95% 정리)다. 2023~26 검증 연 20~25%(비용 0.12%p)지만 2025~26 은 BTC 기준 연 {cur_lo:.0f}~{cur_hi:.0f}%로 내려왔다.</li>
         <li><b>가장 큰 레버는 비용</b>이다. 왕복 0.3→0.12%p 면 연 +5%p. 그다음이 XRP 병행(+5%p, 2023~24 에 집중)과 1초 감시 체결(+1.5~2.5%p).</li>
-        <li><b>레버리지</b>는 수익률이 아니라 같은 자본으로 사는 빗썸 매수금액만 바꾼다. 1억 원이면 연 {man(CB(3)['profit_won'])}(3배) · {man(CB(6)['profit_won'])}(6배) · {man(CB(10)['profit_won'])}(10배)로 3배 이후 평탄하다.</li>
+        <li><b>레버리지</b>는 같은 자본으로 사는 빗썸 매수금액만 바꿔 3배 이후 수익금이 평탄하다. 그래서 <b>수동은 BTC 3배, 자동은 BTC 4배 + XRP 3배</b>를 채택한다(F12).</li>
         <li><b>김프는 테더(달러) 프리미엄</b>이다(상관 {teth['corr_kimp_tether']:.3f}). 선물 없이 원화로 USDT 를 사고파는 것도 같은 기회를 잡는다.</li>
       </ul></div>
     </div>
@@ -370,7 +400,7 @@ body = f"""
       <div><b>{A_btc['test_0.12']['real']:.1f}%</b><span>BTC 30일 박스, 검증 2023~ 연 수익(비용 0.12%p)</span></div>
       <div><b>{A_xrp['test_0.12']['real']:.1f}%</b><span>XRP 60일 박스, 같은 조건</span></div>
       <div><b class="hot">{cur_lo:.0f}~{cur_hi:.0f}%</b><span>2025~26 국면 BTC (비용 0.3~0.12%p)</span></div>
-      <div><b>{CB(6)['profit_won'] / 1e4:,.0f}만</b><span>자본 1억 원, BTC 6배의 연 수익금</span></div>
+      <div><b>{M3b['profit_won'] / 1e4:,.0f}만</b><span>채택한 수동안(BTC 3배)의 2025~ 연 수익금, 자본 1억 원</span></div>
     </div>
   </div>
   {ch_fam}
@@ -385,7 +415,7 @@ body = f"""
   <h2>무엇을 시험했고 무엇이 통했나</h2>
   <div class="stat-row" data-required="stats">
     <button class="stat" data-sev="crit" aria-pressed="false"><span class="n">0</span><span class="l">치명</span></button>
-    <button class="stat" data-sev="high" aria-pressed="false"><span class="n">4</span><span class="l">높음</span></button>
+    <button class="stat" data-sev="high" aria-pressed="false"><span class="n">5</span><span class="l">높음</span></button>
     <button class="stat" data-sev="med" aria-pressed="false"><span class="n">4</span><span class="l">보통</span></button>
     <button class="stat" data-sev="low" aria-pressed="false"><span class="n">0</span><span class="l">낮음</span></button>
     <button class="stat" data-sev="info" aria-pressed="false"><span class="n">3</span><span class="l">정보</span></button>
@@ -430,7 +460,7 @@ body = f"""
 </section>
 
 <section id="findings">
-  <h2>발견 사항 11건</h2>
+  <h2>발견 사항 12건</h2>
   <div id="findingList" data-required="findings">
 
     <article class="finding high" data-sev="high">
@@ -478,6 +508,20 @@ body = f"""
         <li>업비트는 1초 안에 {ll['1']*100:.0f}%, 10초 안에 {ll['10']*100:.0f}%, 60초 안에 {ll['60']*100:.0f}% 를 따라잡는다</li>
         <li class="then">거래당 이익 0.02~0.08%p 로 최저 비용(0.12%p)도 못 넘는다 — 봇의 영역</li></ol></div></div>
       <div class="field"><span class="k">근거</span><p>대신 1분 종가 대신 그 분 안의 좋은 초에 체결하면 진입 {exu['entry_close_minus_best_med']:.3f}~{exu['entry_mean']:.3f}%p, 정리 {exu['exit_best_minus_close_med']:.3f}~{exu['exit_mean']:.3f}%p 개선(왕복 약 0.05~0.07%p). 연 30~45회 거래면 연 +1.5~2.5%p. 분 안 김프 범위 중앙값 {sec['intra_minute_range']['median']:.3f}%p.</p></div>
+    </article>
+
+    <article class="finding high" data-sev="high">
+      <h3><span class="id">F12</span><span class="badge high">높음</span>수동은 BTC 3배, 자동은 BTC 4배 + XRP 3배 — 4배의 이득은 95% 정리를 양쪽 동시에 할 수 있을 때만 남는다</h3>
+      <p class="locline">{loc("lab_manual.py", "def manual(", 26)}</p>
+      <p class="note">자본 1억 원. 자동 = 1분 신호·95% 정리 시 양쪽 동시 정리, 비용 {CA}%p. 수동 = 정해진 확인 시각(하루 4회 09·13·18·23시, 2회 09·21시)에만 매매, 95% 정리는 Binance 예약 손절로 선물만 먼저 닫히고 빗썸 현물은 다음 확인 때 매도, 비용 {CM}%p. 강제청산선: 3배 +{M3['liq_dist']:.1f}% (정리 +{M3['stop_dist']:.1f}%), 4배 +{M4['liq_dist']:.1f}% (정리 +{M4['stop_dist']:.1f}%).</p>
+      {manual_tbl}
+      <div class="field"><span class="k">실패 시나리오 (실제 데이터)</span><div class="scenario"><ol>
+        <li>수동으로 운용하면서 수익금을 늘리려 BTC 3배 → 4배로 올린다</li>
+        <li>2023 년 이후 BTC 급등 {M4['stops']}번에 예약 손절(+{M4['stop_dist']:.1f}%)이 걸려 선물만 닫히고, 빗썸 현물은 다음 확인 때까지 헤지 없이 남는다</li>
+        <li class="then">최악 거래 {man(M4['worst_won'])}(3배는 {man(M3['worst_won'])}), 그중 현물만 남은 구간에서 {man(M4['worst_gap_won'])} — 연 수익금은 오히려 {man(M3['profit_won'])} → {man(M4['profit_won'])}으로 줄었다</li></ol></div></div>
+      <div class="field"><span class="k">근거</span><p><b>수동 3배 vs 4배</b>: 3배는 정리선(+{M3['stop_dist']:.1f}%)이 멀어 2023 년 이후 한 번도 닿지 않았고, 칼마 {M3['calmar']:.1f} 대 {M4['calmar']:.1f}로 3배가 낫다. 2025 년 이후만 보면 4배가 {man(M4b['profit_won'] - M3b['profit_won'])} 더 벌었지만(정리 없음) 급등 한 번이면 뒤집힌다. 수동은 거래가 연 {M3['n_year']:.0f}회로 적어 비용 영향이 작고, 2025 년 이후엔 자동과 비슷하게 번다(BTC 3배 {man(M3b['profit_won'])} vs 자동 {man(A3b['profit_won'])}).
+      <b>자동 3배 vs 4배</b>: BTC 는 4배가 {man(A4['profit_won'] - A3['profit_won'])}(2023~) · {man(A4b['profit_won'] - A3b['profit_won'])}(2025~) 더 벌고 칼마는 {A3['calmar']:.1f} 대 {A4['calmar']:.1f}로 같다. 대가는 95% 정리 {A4['stops']}회와 최악 거래 {man(A4['worst_won'])}(3배 {man(A3['worst_won'])}). XRP 는 4배로 올리면 정리가 {X3['stops']} → {X4['stops']}회로 늘어 이득({man(X4['profit_won'] - X3['profit_won'])})보다 꼬리가 커서 3배를 둔다.
+      <b>XRP 는 자동 전용</b>: 김프가 빠르게 움직여 수동 하루 4회로는 연 {man(XM3['profit_won'])}(자동 {man(X3['profit_won'])})뿐이다.</p></div>
     </article>
 
     <article class="finding med" data-sev="med">
@@ -589,15 +633,42 @@ body = f"""
 </section>
 
 <section id="actions">
-  <h2>지금 할 일</h2>
-  <ol class="actions" data-required="actions">
-    <li><b>비용부터 낮춘다.</b> Bithumb 수수료 쿠폰, 양쪽 지정가 주문으로 왕복 0.12%p 근처를 목표로 한다. 전략 선택보다 효과가 크다. <span class="impact">근거: F1</span></li>
-    <li><b>기본 전략: 분 단위 박스 30~60일 P30→P80, 3~6배, 95% 정리.</b> BTC 를 기본으로 XRP 를 같이 감시하고, 둘 중 신호가 난 쪽(또는 둘 다 반반)으로 들어간다. <span class="impact">근거: F3·F5·F9 · 기대: 현 국면 연 10% 안팎, 변동 큰 국면 20~40%</span></li>
-    <li><b>레버리지는 3~6배 안에서 고른다.</b> 6배는 3배보다 수익금이 약 {(CB(6)['profit_won'] / CB(3)['profit_won'] - 1) * 100:.0f}% 많지만 95% 정리와 최악 거래가 늘고, 8배 이상은 수익금이 거의 늘지 않는다. 꼬리 위험을 줄이려면 3~4배, 수익금 우선이면 6배. <span class="impact">근거: F6</span></li>
-    <li><b>자동화는 1초 감시 + 지정가 체결로.</b> 신호 판단은 분 단위로 충분하고, 체결만 그 분 안의 좋은 가격을 노린다. <span class="impact">근거: F4 · 연 +1.5~2.5%p</span></li>
-    <li><b>선물 관리가 부담이면 USDT 직접 매매를 대안으로.</b> 같은 박스 규칙을 원화↔USDT 에 적용한다. <span class="impact">근거: F2 · 펀딩만큼 덜 벌지만 강제청산 없음. 환율까지 지우려면 달러선물 헤지(F11, 연 7%대)</span></li>
-    <li><b>잦은 매매(z-score)는 1분 환율 검증이 끝날 때까지 보류.</b> 저비용 + 정밀 환율이 전제다. <span class="impact">근거: F1·F7 · 결과는 수집 후 이 리포트에 보강</span></li>
+  <h2>지금 할 일: 기본 전략을 채택하고, 운용 방식에 맞춰 레버리지를 고른다</h2>
+  <div data-required="actions">
+  <p class="note"><b>채택한 기본 전략</b> — 매일 KST 00:00 에 직전 N일(BTC 30일, XRP 60일) 분 단위 김프의 P30·P80 을 다시 계산한다. 김프 &lt; P30 이면 빗썸 현물 매수 + Binance 선물 Short 같은 수량으로 진입, 김프 ≥ P80 이거나 60일이 지나면 양쪽 정리, 선물가가 강제청산선의 95% 에 닿으면 양쪽 정리. 금액은 자본 1억 원 기준.</p>
+  <div class="plans">
+    <div class="plan">
+      <h4>수동 운용 · 지금 바로</h4>
+      <p class="pick">BTC 30일 박스 · 3배</p>
+      <dl>
+        <div><dt>자본 배분</dt><dd>빗썸 {man(M3['notional_won'])} + Binance 증거금 {man(1e8 - M3['notional_won'])}</dd></div>
+        <div><dt>확인</dt><dd>하루 4회(09·13·18·23시). 확인할 때 김프가 P30 아래면 진입, P80 이상이면 정리</dd></div>
+        <div><dt>안전장치</dt><dd>진입 직후 Binance 예약 손절을 진입가 +{M3['stop_dist']:.1f}% 에 건다(강제청산 +{M3['liq_dist']:.1f}%). 2023 년 이후 발동 0회</dd></div>
+        <div><dt>기대 (비용 {CM}%p)</dt><dd>연 {man(M3['profit_won'])}(2023~) · {man(M3b['profit_won'])}(2025~), 최악 거래 {man(M3['worst_won'])}</dd></div>
+        <div><dt>하지 않을 것</dt><dd>4배(최악 거래 {man(M4['worst_won'])}, 수익금도 감소), XRP(수동으로는 연 {man(XM3['profit_won'])})</dd></div>
+      </dl>
+    </div>
+    <div class="plan">
+      <h4>자동 운용 · 봇 완성 뒤</h4>
+      <p class="pick">BTC 4배 + XRP 3배 · 자본 반반</p>
+      <dl>
+        <div><dt>자본 배분</dt><dd>BTC 5,000만(빗썸 {man(5e7 * 4 / 5)}) · XRP 5,000만(빗썸 {man(5e7 * 3 / 4)}), 서로 독립 운용</dd></div>
+        <div><dt>실행</dt><dd>1분 신호, 1초 감시로 그 분 안 지정가 체결, 95% 정리는 양쪽 동시</dd></div>
+        <div><dt>안전장치</dt><dd>BTC 정리 +{A4['stop_dist']:.1f}%, XRP 정리 +{X3['stop_dist']:.1f}% — 봇이 양쪽을 같은 분에 닫는다. 예약 손절은 봇 장애 대비로만 강제청산선 직전에 둔다</dd></div>
+        <div><dt>기대 (비용 {CA}%p)</dt><dd>연 {man(combo('2023~', 'profit_won'))}(2023~) · {man(combo('2025~', 'profit_won'))}(2025~)</dd></div>
+        <div><dt>보수안</dt><dd>BTC 도 3배: 연 수익금 {man(A4['profit_won'] - A3['profit_won'])} 감소(2023~), 최악 거래 {man(A4['worst_won'])} → {man(A3['worst_won'])}, 95% 정리 {A4['stops']} → {A3['stops']}회</dd></div>
+      </dl>
+    </div>
+  </div>
+  <h3>순서</h3>
+  <ol class="actions">
+    <li><b>수동안으로 시작한다.</b> BTC 3배, 하루 4회 확인, 진입 즉시 예약 손절. 4배는 쓰지 않는다. <span class="impact">근거: F12 · 2025 년 이후 기대 연 {man(M3b['profit_won'])}</span></li>
+    <li><b>비용을 낮춘다.</b> Bithumb 수수료 쿠폰, 양쪽 지정가 주문. 수동은 거래가 적어 영향이 작지만 자동에선 가장 큰 레버다. <span class="impact">근거: F1</span></li>
+    <li><b>자동화를 만든다.</b> 1분 신호 + 1초 감시 지정가 체결 + 95% 양쪽 동시 정리. 완성되면 BTC 4배 + XRP 3배 반반으로 바꾼다. <span class="impact">근거: F4·F5·F12 · 연 +1.5~2.5%p(체결), XRP 추가</span></li>
+    <li><b>선물 관리가 부담이면 USDT 직접 매매.</b> 같은 박스 규칙을 원화↔USDT 에 적용한다. <span class="impact">근거: F2 · 환율까지 지우려면 달러선물 헤지(F11, 연 7%대)</span></li>
+    <li><b>잦은 매매(z-score)는 보류.</b> 1분 환율 검증 뒤 다시 본다. <span class="impact">근거: F1·F7</span></li>
   </ol>
+  </div>
 </section>
 
 <section id="verify">
@@ -608,6 +679,7 @@ body = f"""
     <li>엔진 검증: 로테이션 시뮬레이터의 BTC 고정 기준선이 run_rule 결과(20.0/14.7)와 일치하는지 대조해 비용 절반 누락 버그 2건을 찾아 수정. 포트폴리오 시뮬레이터의 다중 슬롯 조기 종료 버그 수정</li>
     <li>착시 점검: 정각 환율 계단(보간·진입 금지 비교), 사후 최고 vs 롤링 선택, 학습/검증 분리, 비용 2단계</li>
     <li>자본·레버리지 비교(lab_capital.py): 6배 BTC 자본 대비 값이 기존 결과와 일치하는지 대조(2024~ {CP[('BTC 30일', 6, 0.12, '2024-01-11~')]['ret_capital']:.1f}% vs {next(r for r in usdt_b['btc_box_same_period'] if r['N'] == 30 and r['lo'] == 0.3 and r['cost'] == 0.12)['real']:.1f}%), USDT+달러선물 값이 lab_usdfut.py 와 일치. lab_usdfut.py 는 분 단위 옵션 추가 전후 결과 파일이 바이트 단위로 같음</li>
+    <li>수동 운용 시뮬레이션(lab_manual.py): 자동 행은 lab_capital.py 와 같은 값(BTC 6배 2023~ {MN[('BTC', 'auto', 6, 0.12, '2023~')]['ret_cap']:.1f}%). 수동은 확인 시각에만 체결, 예약 손절 뒤 현물은 다음 확인 시각에 매도. 확인 시각을 놓치는 날·주말 습관은 반영하지 않았다</li>
   </ul>
   <h3>확인하지 못한 것 · 가정</h3>
   <ul class="plain" data-required="verify-open">
