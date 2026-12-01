@@ -46,7 +46,7 @@
 | D2 | 현재 위치용 `GET /api/v1/premiums/box/{symbol}/today` (항상 200). **오늘** = 주입 `Clock` 의 `clock.instant().atZone(Asia/Seoul).toLocalDate()` — 서버 기본 시간대·`LocalDate.now()` 금지(박스 Job 과 같은 기준, S9). 응답 `{boxDate, box?, current?, position?, distanceToEntry?, distanceToExit?}`: `box` 는 그날 행(없으면 null). `current = {rate, observedAt, fresh}` 는 최신 김프 스냅샷(없으면 null), `fresh = now − observedAt ≤ 10초`(#161 B9 와 같은 현재값 신선도). `position`(`PremiumBoxPosition`, kind WITHIN\|ABOVE_HIGH\|BELOW_LOW + percentile)과 두 거리(`%p`, P30·P80 − rate)는 **box 있음 ∧ current 있음 ∧ fresh** 일 때만 값, 아니면 null. 스냅샷 부재를 404 로 바꾸지 않는다(기존 `/current` 와 다른 점) | S11. 위치 계산을 웹에서 다시 짜면 알림·요약(#162)과 값이 갈린다. codex ISSUE-1·2 |
 | D3 | Domain `PremiumBoxStore` 에 `findRange(pair, from: LocalDate, to: LocalDate): List<PremiumBox>` 를 더하고 `JdbcPremiumBoxStore` 가 유일키 범위 조회로 구현한다. 손상 행이 하나라도 있으면 부분 결과 대신 예외(아키텍처 규칙 "손상 row 가 하나라도 있으면 부분 결과를 반환하지 않는다") | S10, `.ai/rules/architecture.md` Persistence |
 | D4 | 쌍은 `MarketPair.default(symbol)` — 집계 API 와 같다. Facade 는 api `PremiumFacade` 에 메서드를 더하고(Controller→Facade 단일 주입 유지) infrastructure 타입을 참조하지 않는다 | S7, 아키텍처 규칙 |
-| D5 | 입력 오류(날짜 형식, from>to, 60일 초과, 지원하지 않는 symbol)는 기존 `INVALID_PREMIUM_INPUT` 400 | S7 의 `translateInvalidInput` 패턴 |
+| D5 | 의미 오류(from>to, 60일 초과, 지원하지 않는 symbol)는 기존 `INVALID_PREMIUM_INPUT` **422**, 날짜 형식 오류·파라미터 누락은 Spring 바인딩의 **400 `INVALID_ARGUMENT`** — 집계 API 와 같다(#172 구현 중 정정: 처음 적은 "400" 은 현행 매핑 `GlobalExceptionHandler` 와 다른 오기였다) | S7 의 `translateInvalidInput` 패턴 |
 | D6 | `http/api/premiums.http` 에 두 요청 샘플, `PublicEndpointPolicyTest` 에 두 경로 공개 단정을 더한다 | S8·S12 |
 
 ### 4.2 웹 — 디자인 기반
