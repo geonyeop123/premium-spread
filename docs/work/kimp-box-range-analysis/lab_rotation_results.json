@@ -1,0 +1,405 @@
+{
+ "coins": [
+  "BTC",
+  "ETH",
+  "XRP"
+ ],
+ "period": [
+  "2020-01-27 01:00:00+00:00",
+  "2026-12-01 02:40:00+00:00"
+ ],
+ "rel_diff_N7": [
+  {
+   "pair": "BTC-ETH",
+   "std": 0.09887854264882628,
+   "p5": -0.11443383740395756,
+   "p95": 0.11653272480031544
+  },
+  {
+   "pair": "BTC-XRP",
+   "std": 0.14805445434993328,
+   "p5": -0.1501601264556296,
+   "p95": 0.14655362882688316
+  },
+  {
+   "pair": "ETH-XRP",
+   "std": 0.15620146029611665,
+   "p5": -0.16267980298628526,
+   "p95": 0.156364923876926
+  }
+ ],
+ "rel_diff_N30": [
+  {
+   "pair": "BTC-ETH",
+   "std": 0.09729551274936861,
+   "p5": -0.11249212815915843,
+   "p95": 0.11384043359154994
+  },
+  {
+   "pair": "BTC-XRP",
+   "std": 0.1481664753018638,
+   "p5": -0.14823514048447617,
+   "p95": 0.1473496780267758
+  },
+  {
+   "pair": "ETH-XRP",
+   "std": 0.15537764934974665,
+   "p5": -0.15899584717988802,
+   "p95": 0.1564480795791523
+  }
+ ],
+ "sim": [
+  {
+   "N": 7,
+   "mode": "box_btc_only",
+   "delta": null,
+   "cost": 0.12,
+   "part": "train",
+   "switches_per_year": 0,
+   "stops": 13,
+   "real": 34.543234929412904,
+   "hedged": 39.07478730287722
+  },
+  {
+   "N": 7,
+   "mode": "box_btc_only",
+   "delta": null,
+   "cost": 0.12,
+   "part": "test",
+   "switches_per_year": 0,
+   "stops": 6,
+   "real": 20.138413636189913,
+   "hedged": 21.114341943003737
+  },
+  {
+   "N": 7,
+   "mode": "box_btc_only",
+   "delta": null,
+   "cost": 0.3,
+   "part": "train",
+   "switches_per_year": 0,
+   "stops": 13,
+   "real": 25.6898386199114,
+   "hedged": 30.221390993375717
+  },
+  {
+   "N": 7,
+   "mode": "box_btc_only",
+   "delta": null,
+   "cost": 0.3,
+   "part": "test",
+   "switches_per_year": 0,
+   "stops": 6,
+   "real": 14.822443071132247,
+   "hedged": 15.79837137794606
+  },
+  {
+   "N": 7,
+   "mode": "box",
+   "delta": null,
+   "cost": 0.12,
+   "part": "train",
+   "switches_per_year": 0.0,
+   "stops": 18,
+   "real": 30.933695898159304,
+   "hedged": 35.94757255590431
+  },
+  {
+   "N": 7,
+   "mode": "box",
+   "delta": null,
+   "cost": 0.12,
+   "part": "test",
+   "switches_per_year": 0.0,
+   "stops": 10,
+   "real": 21.45346951124003,
+   "hedged": 22.20860017596131
+  },
+  {
+   "N": 7,
+   "mode": "box",
+   "delta": null,
+   "cost": 0.3,
+   "part": "train",
+   "switches_per_year": 0.0,
+   "stops": 18,
+   "real": 22.0802995886578,
+   "hedged": 27.094176246402803
+  },
+  {
+   "N": 7,
+   "mode": "box",
+   "delta": null,
+   "cost": 0.3,
+   "part": "test",
+   "switches_per_year": 0.0,
+   "stops": 10,
+   "real": 16.137498946182372,
+   "hedged": 16.89262961090364
+  },
+  {
+   "N": 7,
+   "mode": "box",
+   "delta": 0.4,
+   "cost": 0.12,
+   "part": "train",
+   "switches_per_year": 129.29362167884307,
+   "stops": 11,
+   "real": 43.98324782982019,
+   "hedged": 48.431569147886016
+  },
+  {
+   "N": 7,
+   "mode": "box",
+   "delta": 0.4,
+   "cost": 0.12,
+   "part": "test",
+   "switches_per_year": 17.10006992463678,
+   "stops": 9,
+   "real": 20.379655276556175,
+   "hedged": 21.551035338826676
+  },
+  {
+   "N": 7,
+   "mode": "box",
+   "delta": 0.4,
+   "cost": 0.3,
+   "part": "train",
+   "switches_per_year": 129.29362167884307,
+   "stops": 11,
+   "real": 15.181692747011464,
+   "hedged": 19.630014065077294
+  },
+  {
+   "N": 7,
+   "mode": "box",
+   "delta": 0.4,
+   "cost": 0.3,
+   "part": "test",
+   "switches_per_year": 17.10006992463678,
+   "stops": 9,
+   "real": 12.425388208840273,
+   "hedged": 13.596768271110765
+  },
+  {
+   "N": 7,
+   "mode": "box",
+   "delta": 0.8,
+   "cost": 0.12,
+   "part": "train",
+   "switches_per_year": 16.343294875134657,
+   "stops": 18,
+   "real": 36.51919351751379,
+   "hedged": 42.114065872221516
+  },
+  {
+   "N": 7,
+   "mode": "box",
+   "delta": 0.8,
+   "cost": 0.12,
+   "part": "test",
+   "switches_per_year": 7.6567477274493045,
+   "stops": 9,
+   "real": 28.074710311929294,
+   "hedged": 28.861420982681086
+  },
+  {
+   "N": 7,
+   "mode": "box",
+   "delta": 0.8,
+   "cost": 0.3,
+   "part": "train",
+   "switches_per_year": 16.343294875134657,
+   "stops": 18,
+   "real": 25.144260284420078,
+   "hedged": 30.739132639127796
+  },
+  {
+   "N": 7,
+   "mode": "box",
+   "delta": 0.8,
+   "cost": 0.3,
+   "part": "test",
+   "switches_per_year": 7.6567477274493045,
+   "stops": 9,
+   "real": 21.577412954636603,
+   "hedged": 22.364123625388395
+  },
+  {
+   "N": 30,
+   "mode": "box_btc_only",
+   "delta": null,
+   "cost": 0.12,
+   "part": "train",
+   "switches_per_year": 0,
+   "stops": 13,
+   "real": 34.543234929412904,
+   "hedged": 39.07478730287722
+  },
+  {
+   "N": 30,
+   "mode": "box_btc_only",
+   "delta": null,
+   "cost": 0.12,
+   "part": "test",
+   "switches_per_year": 0,
+   "stops": 6,
+   "real": 20.138413636189913,
+   "hedged": 21.114341943003737
+  },
+  {
+   "N": 30,
+   "mode": "box_btc_only",
+   "delta": null,
+   "cost": 0.3,
+   "part": "train",
+   "switches_per_year": 0,
+   "stops": 13,
+   "real": 25.6898386199114,
+   "hedged": 30.221390993375717
+  },
+  {
+   "N": 30,
+   "mode": "box_btc_only",
+   "delta": null,
+   "cost": 0.3,
+   "part": "test",
+   "switches_per_year": 0,
+   "stops": 6,
+   "real": 14.822443071132247,
+   "hedged": 15.79837137794606
+  },
+  {
+   "N": 30,
+   "mode": "box",
+   "delta": null,
+   "cost": 0.12,
+   "part": "train",
+   "switches_per_year": 0.0,
+   "stops": 19,
+   "real": 32.39999784871547,
+   "hedged": 37.14170645064436
+  },
+  {
+   "N": 30,
+   "mode": "box",
+   "delta": null,
+   "cost": 0.12,
+   "part": "test",
+   "switches_per_year": 0.0,
+   "stops": 10,
+   "real": 21.305802546410316,
+   "hedged": 22.67453345441872
+  },
+  {
+   "N": 30,
+   "mode": "box",
+   "delta": null,
+   "cost": 0.3,
+   "part": "train",
+   "switches_per_year": 0.0,
+   "stops": 19,
+   "real": 23.546601539213963,
+   "hedged": 28.288310141142848
+  },
+  {
+   "N": 30,
+   "mode": "box",
+   "delta": null,
+   "cost": 0.3,
+   "part": "test",
+   "switches_per_year": 0.0,
+   "stops": 10,
+   "real": 15.989831981352657,
+   "hedged": 17.358562889361068
+  },
+  {
+   "N": 30,
+   "mode": "box",
+   "delta": 0.4,
+   "cost": 0.12,
+   "part": "train",
+   "switches_per_year": 136.55730829001402,
+   "stops": 10,
+   "real": 48.17412891875846,
+   "hedged": 52.09826715948459
+  },
+  {
+   "N": 30,
+   "mode": "box",
+   "delta": 0.4,
+   "cost": 0.12,
+   "part": "test",
+   "switches_per_year": 17.6105197731334,
+   "stops": 8,
+   "real": 20.567793113299633,
+   "hedged": 21.726577809553177
+  },
+  {
+   "N": 30,
+   "mode": "box",
+   "delta": 0.4,
+   "cost": 0.3,
+   "part": "train",
+   "switches_per_year": 136.55730829001402,
+   "stops": 10,
+   "real": 18.251890758797597,
+   "hedged": 22.176028999523815
+  },
+  {
+   "N": 30,
+   "mode": "box",
+   "delta": 0.4,
+   "cost": 0.3,
+   "part": "test",
+   "switches_per_year": 17.6105197731334,
+   "stops": 8,
+   "real": 12.534770926101395,
+   "hedged": 13.693555622354925
+  },
+  {
+   "N": 30,
+   "mode": "box",
+   "delta": 0.8,
+   "cost": 0.12,
+   "part": "train",
+   "switches_per_year": 16.706479205693206,
+   "stops": 18,
+   "real": 39.225375075385266,
+   "hedged": 44.31851772798747
+  },
+  {
+   "N": 30,
+   "mode": "box",
+   "delta": 0.8,
+   "cost": 0.12,
+   "part": "test",
+   "switches_per_year": 7.1462978789526845,
+   "stops": 9,
+   "real": 27.102940313337612,
+   "hedged": 28.50531137609317
+  },
+  {
+   "N": 30,
+   "mode": "box",
+   "delta": 0.8,
+   "cost": 0.3,
+   "part": "train",
+   "switches_per_year": 16.706479205693206,
+   "stops": 18,
+   "real": 27.794407688433935,
+   "hedged": 32.887550341036146
+  },
+  {
+   "N": 30,
+   "mode": "box",
+   "delta": 0.8,
+   "cost": 0.3,
+   "part": "test",
+   "switches_per_year": 7.1462978789526845,
+   "stops": 9,
+   "real": 20.68439807552726,
+   "hedged": 22.086769138282815
+  }
+ ]
+}

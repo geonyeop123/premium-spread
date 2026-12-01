@@ -1,0 +1,572 @@
+[
+ {
+  "window": "BTC 박스",
+  "delta": null,
+  "cost": 0.12,
+  "train": {
+   "real": 32.39999784871547,
+   "hedged": 37.14170645064436,
+   "switches_per_year": 0.0,
+   "stops": 19,
+   "legs": 158
+  },
+  "test": {
+   "real": 21.305802546410316,
+   "hedged": 22.67453345441872,
+   "switches_per_year": 0.0,
+   "stops": 10,
+   "legs": 135
+  }
+ },
+ {
+  "window": "BTC 박스",
+  "delta": null,
+  "cost": 0.3,
+  "train": {
+   "real": 23.546601539213963,
+   "hedged": 28.288310141142848,
+   "switches_per_year": 0.0,
+   "stops": 19,
+   "legs": 158
+  },
+  "test": {
+   "real": 15.989831981352657,
+   "hedged": 17.358562889361068,
+   "switches_per_year": 0.0,
+   "stops": 10,
+   "legs": 135
+  }
+ },
+ {
+  "window": "BTC 박스",
+  "delta": 0.6,
+  "cost": 0.12,
+  "train": {
+   "real": 42.296797156764676,
+   "hedged": 46.61383110789673,
+   "switches_per_year": 34.865695733620605,
+   "stops": 18,
+   "legs": 254
+  },
+  "test": {
+   "real": 22.835174290750363,
+   "hedged": 24.45767737972565,
+   "switches_per_year": 6.380623106207754,
+   "stops": 10,
+   "legs": 160
+  }
+ },
+ {
+  "window": "BTC 박스",
+  "delta": 0.6,
+  "cost": 0.3,
+  "train": {
+   "real": 28.064122076933145,
+   "hedged": 32.38115602806514,
+   "switches_per_year": 34.865695733620605,
+   "stops": 18,
+   "legs": 254
+  },
+  "test": {
+   "real": 16.534764732163527,
+   "hedged": 18.157267821138785,
+   "switches_per_year": 6.380623106207754,
+   "stops": 10,
+   "legs": 160
+  }
+ },
+ {
+  "window": "BTC 박스",
+  "delta": 0.8,
+  "cost": 0.12,
+  "train": {
+   "real": 39.225375075385266,
+   "hedged": 44.31851772798747,
+   "switches_per_year": 16.706479205693206,
+   "stops": 18,
+   "legs": 204
+  },
+  "test": {
+   "real": 27.102940313337612,
+   "hedged": 28.50531137609317,
+   "switches_per_year": 7.1462978789526845,
+   "stops": 9,
+   "legs": 163
+  }
+ },
+ {
+  "window": "BTC 박스",
+  "delta": 0.8,
+  "cost": 0.3,
+  "train": {
+   "real": 27.794407688433935,
+   "hedged": 32.887550341036146,
+   "switches_per_year": 16.706479205693206,
+   "stops": 18,
+   "legs": 204
+  },
+  "test": {
+   "real": 20.68439807552726,
+   "hedged": 22.086769138282815,
+   "switches_per_year": 7.1462978789526845,
+   "stops": 9,
+   "legs": 163
+  }
+ },
+ {
+  "window": "BTC 박스",
+  "delta": 1.0,
+  "cost": 0.12,
+  "train": {
+   "real": 37.02063871936988,
+   "hedged": 41.990569730152004,
+   "switches_per_year": 10.169161255639343,
+   "stops": 19,
+   "legs": 186
+  },
+  "test": {
+   "real": 22.859016103395252,
+   "hedged": 24.467197428752463,
+   "switches_per_year": 3.062699090979722,
+   "stops": 10,
+   "legs": 147
+  }
+ },
+ {
+  "window": "BTC 박스",
+  "delta": 1.0,
+  "cost": 0.3,
+  "train": {
+   "real": 26.59828610185544,
+   "hedged": 31.56821711263757,
+   "switches_per_year": 10.169161255639343,
+   "stops": 19,
+   "legs": 186
+  },
+  "test": {
+   "real": 17.070514821443588,
+   "hedged": 18.678696146800796,
+   "switches_per_year": 3.062699090979722,
+   "stops": 10,
+   "legs": 147
+  }
+ },
+ {
+  "window": "BTC 박스",
+  "delta": 1.2,
+  "cost": 0.12,
+  "train": {
+   "real": 37.06515625435659,
+   "hedged": 42.57527356748593,
+   "switches_per_year": 7.990055272288055,
+   "stops": 20,
+   "legs": 180
+  },
+  "test": {
+   "real": 26.208354842295215,
+   "hedged": 27.608185664839958,
+   "switches_per_year": 4.338823712221273,
+   "stops": 9,
+   "legs": 152
+  }
+ },
+ {
+  "window": "BTC 박스",
+  "delta": 1.2,
+  "cost": 0.3,
+  "train": {
+   "real": 26.979008559987776,
+   "hedged": 32.48912587311712,
+   "switches_per_year": 7.990055272288055,
+   "stops": 20,
+   "legs": 180
+  },
+  "test": {
+   "real": 20.22296576163772,
+   "hedged": 21.62279658418245,
+   "switches_per_year": 4.338823712221273,
+   "stops": 9,
+   "legs": 152
+  }
+ },
+ {
+  "window": "XRP 박스",
+  "delta": null,
+  "cost": 0.12,
+  "train": {
+   "real": 34.71437613148349,
+   "hedged": 39.171306167454794,
+   "switches_per_year": 0.0,
+   "stops": 23,
+   "legs": 235
+  },
+  "test": {
+   "real": 21.961487929508948,
+   "hedged": 23.254229215478656,
+   "switches_per_year": 0.0,
+   "stops": 15,
+   "legs": 178
+  }
+ },
+ {
+  "window": "XRP 박스",
+  "delta": null,
+  "cost": 0.3,
+  "train": {
+   "real": 21.546349974946434,
+   "hedged": 26.003280010917745,
+   "switches_per_year": 0.0,
+   "stops": 23,
+   "legs": 235
+  },
+  "test": {
+   "real": 14.952282295581048,
+   "hedged": 16.245023581550793,
+   "switches_per_year": 0.0,
+   "stops": 15,
+   "legs": 178
+  }
+ },
+ {
+  "window": "XRP 박스",
+  "delta": 0.6,
+  "cost": 0.12,
+  "train": {
+   "real": 48.058222540966135,
+   "hedged": 52.0676370328521,
+   "switches_per_year": 59.92541454216041,
+   "stops": 19,
+   "legs": 400
+  },
+  "test": {
+   "real": 24.92249772849997,
+   "hedged": 26.538815860560085,
+   "switches_per_year": 11.740346515422267,
+   "stops": 14,
+   "legs": 224
+  }
+ },
+ {
+  "window": "XRP 박스",
+  "delta": 0.6,
+  "cost": 0.3,
+  "train": {
+   "real": 25.644560997924284,
+   "hedged": 29.65397548981026,
+   "switches_per_year": 59.92541454216041,
+   "stops": 19,
+   "legs": 400
+  },
+  "test": {
+   "real": 16.101924346478352,
+   "hedged": 17.7182424785385,
+   "switches_per_year": 11.740346515422267,
+   "stops": 14,
+   "legs": 224
+  }
+ },
+ {
+  "window": "XRP 박스",
+  "delta": 0.8,
+  "cost": 0.12,
+  "train": {
+   "real": 50.515304146096874,
+   "hedged": 54.808054147743576,
+   "switches_per_year": 33.41295841138641,
+   "stops": 20,
+   "legs": 327
+  },
+  "test": {
+   "real": 24.365465078994692,
+   "hedged": 26.288623943859722,
+   "switches_per_year": 8.167197575945925,
+   "stops": 15,
+   "legs": 210
+  }
+ },
+ {
+  "window": "XRP 박스",
+  "delta": 0.8,
+  "cost": 0.3,
+  "train": {
+   "real": 32.19213583466017,
+   "hedged": 36.4848858363069,
+   "switches_per_year": 33.41295841138641,
+   "stops": 20,
+   "legs": 327
+  },
+  "test": {
+   "real": 16.096177533349426,
+   "hedged": 18.019336398214474,
+   "switches_per_year": 8.167197575945925,
+   "stops": 15,
+   "legs": 210
+  }
+ },
+ {
+  "window": "XRP 박스",
+  "delta": 1.0,
+  "cost": 0.12,
+  "train": {
+   "real": 49.32527662615563,
+   "hedged": 54.02468291550587,
+   "switches_per_year": 22.154244164071425,
+   "stops": 22,
+   "legs": 296
+  },
+  "test": {
+   "real": 25.75179291952405,
+   "hedged": 27.01515632112328,
+   "switches_per_year": 6.635848030456064,
+   "stops": 15,
+   "legs": 204
+  }
+ },
+ {
+  "window": "XRP 박스",
+  "delta": 1.0,
+  "cost": 0.3,
+  "train": {
+   "real": 32.73916708430466,
+   "hedged": 37.43857337365493,
+   "switches_per_year": 22.154244164071425,
+   "stops": 22,
+   "legs": 296
+  },
+  "test": {
+   "real": 17.718770732325787,
+   "hedged": 18.982134133925033,
+   "switches_per_year": 6.635848030456064,
+   "stops": 15,
+   "legs": 204
+  }
+ },
+ {
+  "window": "XRP 박스",
+  "delta": 1.2,
+  "cost": 0.12,
+  "train": {
+   "real": 48.89889506349431,
+   "hedged": 53.610932216758805,
+   "switches_per_year": 17.79603219736885,
+   "stops": 21,
+   "legs": 284
+  },
+  "test": {
+   "real": 24.067801723794457,
+   "hedged": 25.348731318636094,
+   "switches_per_year": 3.8283738637246523,
+   "stops": 15,
+   "legs": 193
+  }
+ },
+ {
+  "window": "XRP 박스",
+  "delta": 1.2,
+  "cost": 0.3,
+  "train": {
+   "real": 32.98519536793457,
+   "hedged": 37.69723252119912,
+   "switches_per_year": 17.79603219736885,
+   "stops": 21,
+   "legs": 284
+  },
+  "test": {
+   "real": 16.467932693749038,
+   "hedged": 17.748862288590697,
+   "switches_per_year": 3.8283738637246523,
+   "stops": 15,
+   "legs": 193
+  }
+ },
+ {
+  "window": "둘 중 하나",
+  "delta": null,
+  "cost": 0.12,
+  "train": {
+   "real": 26.114470894243794,
+   "hedged": 30.62177625634393,
+   "switches_per_year": 0.0,
+   "stops": 22,
+   "legs": 163
+  },
+  "test": {
+   "real": 19.993026181957177,
+   "hedged": 21.33894401881647,
+   "switches_per_year": 0.0,
+   "stops": 14,
+   "legs": 137
+  }
+ },
+ {
+  "window": "둘 중 하나",
+  "delta": null,
+  "cost": 0.3,
+  "train": {
+   "real": 16.98090381545426,
+   "hedged": 21.48820917755441,
+   "switches_per_year": 0.0,
+   "stops": 22,
+   "legs": 163
+  },
+  "test": {
+   "real": 14.598300497417167,
+   "hedged": 15.944218334276478,
+   "switches_per_year": 0.0,
+   "stops": 14,
+   "legs": 137
+  }
+ },
+ {
+  "window": "둘 중 하나",
+  "delta": 0.6,
+  "cost": 0.12,
+  "train": {
+   "real": 32.79150382739336,
+   "hedged": 37.394012691955815,
+   "switches_per_year": 29.781115105800932,
+   "stops": 21,
+   "legs": 245
+  },
+  "test": {
+   "real": 19.977757730704695,
+   "hedged": 21.969601840884533,
+   "switches_per_year": 6.635848030456064,
+   "stops": 14,
+   "legs": 163
+  }
+ },
+ {
+  "window": "둘 중 하나",
+  "delta": 0.6,
+  "cost": 0.3,
+  "train": {
+   "real": 19.063136132280267,
+   "hedged": 23.665644996842765,
+   "switches_per_year": 29.781115105800932,
+   "stops": 21,
+   "legs": 245
+  },
+  "test": {
+   "real": 13.559215492894335,
+   "hedged": 15.551059603074167,
+   "switches_per_year": 6.635848030456064,
+   "stops": 14,
+   "legs": 163
+  }
+ },
+ {
+  "window": "둘 중 하나",
+  "delta": 0.8,
+  "cost": 0.12,
+  "train": {
+   "real": 34.991295765820205,
+   "hedged": 39.926765773262495,
+   "switches_per_year": 18.1592165279274,
+   "stops": 21,
+   "legs": 213
+  },
+  "test": {
+   "real": 19.244399428427176,
+   "hedged": 21.197905124474257,
+   "switches_per_year": 3.5731489394763423,
+   "stops": 15,
+   "legs": 151
+  }
+ },
+ {
+  "window": "둘 중 하나",
+  "delta": 0.8,
+  "cost": 0.3,
+  "train": {
+   "real": 23.05602099415045,
+   "hedged": 27.991491001592735,
+   "switches_per_year": 18.1592165279274,
+   "stops": 21,
+   "legs": 213
+  },
+  "test": {
+   "real": 13.29838790751083,
+   "hedged": 15.251893603557912,
+   "switches_per_year": 3.5731489394763423,
+   "stops": 15,
+   "legs": 151
+  }
+ },
+ {
+  "window": "둘 중 하나",
+  "delta": 1.0,
+  "cost": 0.12,
+  "train": {
+   "real": 31.8028269437273,
+   "hedged": 36.2622744416941,
+   "switches_per_year": 11.621898577873534,
+   "stops": 22,
+   "legs": 195
+  },
+  "test": {
+   "real": 20.74153613667354,
+   "hedged": 22.079817163309308,
+   "switches_per_year": 3.5731489394763423,
+   "stops": 14,
+   "legs": 151
+  }
+ },
+ {
+  "window": "둘 중 하나",
+  "delta": 1.0,
+  "cost": 0.3,
+  "train": {
+   "real": 20.876166941494418,
+   "hedged": 25.335614439461246,
+   "switches_per_year": 11.621898577873534,
+   "stops": 22,
+   "legs": 195
+  },
+  "test": {
+   "real": 14.795524615757193,
+   "hedged": 16.133805642392968,
+   "switches_per_year": 3.5731489394763423,
+   "stops": 14,
+   "legs": 151
+  }
+ },
+ {
+  "window": "둘 중 하나",
+  "delta": 1.2,
+  "cost": 0.12,
+  "train": {
+   "real": 31.885112813384996,
+   "hedged": 36.86572451065349,
+   "switches_per_year": 8.716423933405151,
+   "stops": 22,
+   "legs": 187
+  },
+  "test": {
+   "real": 21.113150947707666,
+   "hedged": 22.45759239050311,
+   "switches_per_year": 2.807474166731412,
+   "stops": 14,
+   "legs": 148
+  }
+ },
+ {
+  "window": "둘 중 하나",
+  "delta": 1.2,
+  "cost": 0.3,
+  "train": {
+   "real": 21.40672604201295,
+   "hedged": 26.387337739281456,
+   "switches_per_year": 8.716423933405151,
+   "stops": 22,
+   "legs": 187
+  },
+  "test": {
+   "real": 15.285272106014824,
+   "hedged": 16.629713548810265,
+   "switches_per_year": 2.807474166731412,
+   "stops": 14,
+   "legs": 148
+  }
+ }
+]
