@@ -23,6 +23,12 @@
 | B13 | 배선: `OwnerMarketSignalJob` 에 nullable `boxSignal: BoxSignalSource?`(PremiumBoxStore + BoxSignalSettings) 를 더한다. `owner-alert.market.box.enabled=false` 면 null → 박스 판정 없음. 박스 판정 실패는 다른 시장 신호 판정에 영향이 없다 | 박스 기능 on/off 를 #159 와 같은 키로 |
 | B14 | 정리 알림 본문에 최신 순수익률·순손익(보유 중 관측값)을 함께 보인다. 근접 알림 본문은 박스 값과 현재 close 만 | 정리 판단 재료. 잔고·이동 금액은 진입 알림에만(D18) |
 
+## 구현 중 보정 (AC 변경 없음)
+
+- B5 재무장은 "P50 조건 + 그 신호의 발사 구역 밖"일 때만 한다. P50 이 근접 구역과 겹치는 좁은 박스(또는 P50 = P80)에서 재무장·발사가 매 회차 번갈아 일어나는 것을 막는다. 일반 박스에서는 B5 와 같다.
+- B7 eventKey 접두는 기존 시장 알림과 같은 `owner-market.{pairKey}.box-*.{epochSecond}` 로 한다(상태 key 는 `market.` 그대로).
+- B8 보낼 금액이 보유 잔고보다 크면(수수료가 아주 큰 경우) `NotNeeded` 로 둔다.
+
 ## 리뷰 이력
 
 | 차수 | 지적 | 판정 | 반영 |
