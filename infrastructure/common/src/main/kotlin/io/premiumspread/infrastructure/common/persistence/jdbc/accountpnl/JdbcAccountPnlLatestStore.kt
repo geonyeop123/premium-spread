@@ -49,22 +49,25 @@ class JdbcAccountPnlLatestStore(private val jdbcTemplate: JdbcTemplate, private 
 
     private companion object {
         /**
-         * 대입 순서가 의미를 가진다 — calculated_at 을 마지막에 대입해야 앞 열의 IF 가 갱신 전 calculated_at 과 비교한다.
-         * has_position·net_* 가 같은 조건으로 함께 움직이므로 ck_account_pnl_latest_values 는 깨지지 않는다.
+         * 대입 순서가 의미를 가진다 — calculated_at 을 마지막에 대입해야 앞 열의 IF 가 갱신 전 calculated_at 과 비교한다
+         * (대입 전 bare 열 이름은 현재 행 값이다). has_position·net_* 가 같은 조건으로 함께 움직이므로
+         * ck_account_pnl_latest_values 는 깨지지 않는다.
+         * 행 별칭(`VALUES (...) AS new`)은 MySQL 8.0.19+ 만 지원하므로 쓰지 않고, 8.0 전 패치 버전에서 동작하며
+         * 저장소 관례(PremiumAggregationRepository 등)인 `VALUES(col)` 을 쓴다.
          */
         const val RECORD_SQL = """
             INSERT INTO account_pnl_latest (id, has_position, net_percent, net_krw, bithumb_krw_balance,
                                             binance_available_usdt, bithumb_usdt_price_krw, calculated_at, updated_at)
-            VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?) AS new
+            VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE
-                has_position           = IF(new.calculated_at >= account_pnl_latest.calculated_at, new.has_position, account_pnl_latest.has_position),
-                net_percent            = IF(new.calculated_at >= account_pnl_latest.calculated_at, new.net_percent, account_pnl_latest.net_percent),
-                net_krw                = IF(new.calculated_at >= account_pnl_latest.calculated_at, new.net_krw, account_pnl_latest.net_krw),
-                bithumb_krw_balance    = IF(new.calculated_at >= account_pnl_latest.calculated_at, new.bithumb_krw_balance, account_pnl_latest.bithumb_krw_balance),
-                binance_available_usdt = IF(new.calculated_at >= account_pnl_latest.calculated_at, new.binance_available_usdt, account_pnl_latest.binance_available_usdt),
-                bithumb_usdt_price_krw = IF(new.calculated_at >= account_pnl_latest.calculated_at, new.bithumb_usdt_price_krw, account_pnl_latest.bithumb_usdt_price_krw),
-                updated_at             = IF(new.calculated_at >= account_pnl_latest.calculated_at, new.updated_at, account_pnl_latest.updated_at),
-                calculated_at          = IF(new.calculated_at >= account_pnl_latest.calculated_at, new.calculated_at, account_pnl_latest.calculated_at)
+                has_position           = IF(VALUES(calculated_at) >= calculated_at, VALUES(has_position), has_position),
+                net_percent            = IF(VALUES(calculated_at) >= calculated_at, VALUES(net_percent), net_percent),
+                net_krw                = IF(VALUES(calculated_at) >= calculated_at, VALUES(net_krw), net_krw),
+                bithumb_krw_balance    = IF(VALUES(calculated_at) >= calculated_at, VALUES(bithumb_krw_balance), bithumb_krw_balance),
+                binance_available_usdt = IF(VALUES(calculated_at) >= calculated_at, VALUES(binance_available_usdt), binance_available_usdt),
+                bithumb_usdt_price_krw = IF(VALUES(calculated_at) >= calculated_at, VALUES(bithumb_usdt_price_krw), bithumb_usdt_price_krw),
+                updated_at             = IF(VALUES(calculated_at) >= calculated_at, VALUES(updated_at), updated_at),
+                calculated_at          = IF(VALUES(calculated_at) >= calculated_at, VALUES(calculated_at), calculated_at)
         """
     }
 }

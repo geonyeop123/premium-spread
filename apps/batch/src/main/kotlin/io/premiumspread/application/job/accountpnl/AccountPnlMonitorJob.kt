@@ -6,12 +6,12 @@ import io.premiumspread.application.common.JobExecutor
 import io.premiumspread.application.common.JobResult
 import io.premiumspread.application.notification.owneralert.OwnerAlertDispatcher
 import io.premiumspread.domain.accountpnl.AccountAlert
-import io.premiumspread.domain.accountpnl.AccountCash
 import io.premiumspread.domain.accountpnl.AccountAlertContent
 import io.premiumspread.domain.accountpnl.AccountAlertDecision
 import io.premiumspread.domain.accountpnl.AccountAlertPolicy
 import io.premiumspread.domain.accountpnl.AccountAlertSettings
 import io.premiumspread.domain.accountpnl.AccountAlertState
+import io.premiumspread.domain.accountpnl.AccountCash
 import io.premiumspread.domain.accountpnl.AccountHedgePosition
 import io.premiumspread.domain.accountpnl.AccountNetPnl
 import io.premiumspread.domain.accountpnl.AccountPnlAlertStore
@@ -212,7 +212,9 @@ class AccountPnlMonitorJob(
         if (Thread.currentThread().isInterrupted) return // 취소 중이면 DB 를 건드리지 않는다. 플래그는 그대로 둔다
         val latest = when (val observation = observed.observation) {
             is PnlObservation.Computed -> AccountPnlLatest.computed(observation.pnl)
-            PnlObservation.NoPosition -> observed.round?.observedAt?.let { AccountPnlLatest.noPosition(it, observed.cash ?: AccountCash.NONE) }
+            PnlObservation.NoPosition -> observed.round?.observedAt?.let {
+                AccountPnlLatest.noPosition(it, observed.cash ?: AccountCash.NONE)
+            }
             PnlObservation.Failed -> null
         } ?: return
         try {
@@ -252,7 +254,7 @@ class AccountPnlMonitorJob(
         val round: AccountRound?,
         /** 성공 회차(Computed·NoPosition)만. 실패면 null. */
         val history: PositionHistoryRound? = null,
-        /** 성공 회차(Computed·NoPosition)만. 실패면 null. */
+        /** NoPosition 회차만. Computed 의 현금은 AccountPnlLatest.computed(pnl) 이 pnl.position 에서 유도한다. */
         val cash: AccountCash? = null,
     )
 
@@ -282,7 +284,6 @@ class AccountPnlMonitorJob(
                 null,
                 round(koreaSnapshot, foreignSnapshot, pnl, completedAt),
                 history(koreaSnapshot, foreignSnapshot, fxSnapshot, pnl, completedAt),
-                AccountCash.of(koreaSnapshot, foreignSnapshot),
             )
         }
     } catch (exception: Exception) {
