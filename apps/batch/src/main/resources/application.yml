@@ -174,6 +174,8 @@ owner-alert:
       approach-margin: ${OWNER_ALERT_BOX_APPROACH_MARGIN:0.10}
       position-max-age: ${OWNER_ALERT_BOX_POSITION_MAX_AGE:5m}
       transfer-fee-usdt: ${OWNER_ALERT_BOX_TRANSFER_FEE_USDT:0}
+      # 30일 박스 밖 극단(#162) 같은 방향 재알림 간격. 0 이하면 기동 실패.
+      extreme-cooldown: ${OWNER_ALERT_BOX_EXTREME_COOLDOWN:1d}
   # 알림 종류별 경로 덮어쓰기. 빈 값이면 Domain OwnerAlertKind 기본값. 종류를 추가하면 여기 세 줄과 runbook 을 함께 추가한다.
   routes:
     profit:
@@ -272,6 +274,10 @@ owner-alert:
       email: ${OWNER_ALERT_BOX_APPROACH_EMAIL:}
       discord: ${OWNER_ALERT_BOX_APPROACH_DISCORD:}
       push: ${OWNER_ALERT_BOX_APPROACH_PUSH:}
+    premium-box-extreme:
+      email: ${OWNER_ALERT_PREMIUM_BOX_EXTREME_EMAIL:}
+      discord: ${OWNER_ALERT_PREMIUM_BOX_EXTREME_DISCORD:}
+      push: ${OWNER_ALERT_PREMIUM_BOX_EXTREME_PUSH:}
 
 # 거래 준비 조건 평가 (design.md D14) — 값의 근거는 수집 계약의 10초 중단 규칙이다.
 trade-preparation:

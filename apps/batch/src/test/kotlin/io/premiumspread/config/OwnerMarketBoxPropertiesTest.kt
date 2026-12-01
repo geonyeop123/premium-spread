@@ -190,6 +190,29 @@ class OwnerMarketBoxPropertiesTest {
     }
 
     @Test
+    fun `extreme cooldown defaults to 1 day, OWNER_ALERT_BOX_EXTREME_COOLDOWN overrides, zero fails startup`() {
+        fun bind(env: Map<String, String>): OwnerMarketBoxProperties {
+            val sources = MutablePropertySources()
+            if (env.isNotEmpty()) sources.addFirst(org.springframework.core.env.MapPropertySource("env", env))
+            YamlPropertySourceLoader().load("application", ClassPathResource("application.yml")).forEach(sources::addLast)
+            val binder = Binder(ConfigurationPropertySources.from(sources), PropertySourcesPlaceholdersResolver(sources))
+            return binder.bind("owner-alert.market.box", Bindable.of(OwnerMarketBoxProperties::class.java)).get()
+        }
+        assertThat(bind(emptyMap()).toSignalSettings().extremeCooldown).isEqualTo(Duration.ofDays(1))
+        assertThat(bind(mapOf("OWNER_ALERT_BOX_EXTREME_COOLDOWN" to "12h")).toSignalSettings().extremeCooldown)
+            .isEqualTo(Duration.ofHours(12))
+        assertThatThrownBy { bind(mapOf("OWNER_ALERT_BOX_EXTREME_COOLDOWN" to "0s")) }.isInstanceOf(Exception::class.java)
+
+        runner("owner-alert.market.box.extreme-cooldown=0s").run { ctx -> assertThat(ctx).hasFailed() }
+        runner("owner-alert.market.box.extreme-cooldown=-1h").run { ctx -> assertThat(ctx).hasFailed() }
+        runner("owner-alert.market.box.extreme-cooldown=6h").run { ctx ->
+            assertThat(ctx).hasNotFailed()
+            assertThat(ctx.getBean(OwnerMarketBoxProperties::class.java).toSignalSettings().extremeCooldown)
+                .isEqualTo(Duration.ofHours(6))
+        }
+    }
+
+    @Test
     fun `invalid premium box cron fails startup`() {
         runner("batch.scheduling.premium-box.cron=not-a-cron").run { ctx ->
             assertThat(ctx).hasFailed()

@@ -8,15 +8,17 @@ import io.premiumspread.domain.alertmessage.MailDocument
 import io.premiumspread.domain.alertmessage.MailPair
 import io.premiumspread.domain.alertmessage.OwnerAlertMessage
 import java.math.BigDecimal
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 
-/** 시장 알림 7종(급변·기준선·신고/신저·일일 요약)의 메일·Discord 문구. 문구 정본 message-spec.md "시장 알림", 값 출처 design §6.5. */
+/** 시장 알림(급변·기준선·신고/신저·일일 요약)의 메일·Discord 문구. 문구 정본 message-spec.md "시장 알림", 값 출처 design §6.5. */
 object OwnerMarketAlertContent {
     const val UP_COLOR = 0xE74C3C
     const val DOWN_COLOR = 0x3498DB
     const val SUMMARY_COLOR = 0x95A5A6
+    private const val NO_BOX = "박스 없음"
 
     /** design §8.1. 무변경. */
     fun eventKey(notice: MarketNotice): String {
@@ -41,12 +43,21 @@ object OwnerMarketAlertContent {
             is MarketNotice.BoxExit -> "$base.box-exit.${notice.barAt.epochSecond}"
 
             is MarketNotice.BoxApproach -> "$base.box-approach.${notice.barAt.epochSecond}"
+
+            is MarketNotice.BoxExtreme -> {
+                val side = if (notice.direction == MarketDirection.UP) "high" else "low"
+                "$base.box-extreme-$side.${notice.barAt.epochSecond}"
+            }
         }
     }
 
     /** author = `시장 · {symbol} {korea}/{foreign}` — notice.pair 에서만 만든다. basis = notice.at. */
     fun message(notice: MarketNotice, settings: MarketAlertSettings, zone: ZoneId): OwnerAlertMessage {
-        if (notice is MarketNotice.BoxEntry || notice is MarketNotice.BoxExit || notice is MarketNotice.BoxApproach) {
+        if (notice is MarketNotice.BoxEntry ||
+            notice is MarketNotice.BoxExit ||
+            notice is MarketNotice.BoxApproach ||
+            notice is MarketNotice.BoxExtreme
+        ) {
             return BoxSignalAlertContent.message(notice, eventKey(notice), zone)
         }
         val author = "시장 · ${notice.pair.symbol.code} ${pairText(notice)}"
@@ -59,7 +70,7 @@ object OwnerMarketAlertContent {
 
             is MarketNotice.DailySummary -> summary(notice, zone)
 
-            is MarketNotice.BoxEntry, is MarketNotice.BoxExit, is MarketNotice.BoxApproach ->
+            is MarketNotice.BoxEntry, is MarketNotice.BoxExit, is MarketNotice.BoxApproach, is MarketNotice.BoxExtreme ->
                 throw IllegalStateException("box notices are handled above.")
         }
         return OwnerAlertMessage(
@@ -222,6 +233,10 @@ object OwnerMarketAlertContent {
             is SummaryPnl.NoPosition -> "포지션 없음"
             SummaryPnl.Unavailable -> "없음"
         }
+        // 보유 기간은 보유 중(Value)일 때만 둔다 (#162 design C9)
+        val holding = if (notice.pnl is SummaryPnl.Value) holdingText(notice.openedAt, notice.at, zone) else null
+        val pnlPairs = listOfNotNull(MailPair("순수익률", pnlValue), holding?.let { MailPair("보유 기간", it) })
+        val pnlCells = listOfNotNull(EmbedCell("실계정 순수익률", pnlValue), holding?.let { EmbedCell("보유 기간", it) })
         val premiumLines = if (day == null) {
             listOf("전일 집계 없음")
         } else {
@@ -257,6 +272,7 @@ object OwnerMarketAlertContent {
                     ),
                 ),
                 MailBlock.Section("김프", listOf(MailBlock.Text(premiumLines))),
+                boxMailSection(notice.box, notice.currentRate),
                 MailBlock.Section(
                     "환율 ($base/$quote)",
                     listOf(
@@ -268,17 +284,71 @@ object OwnerMarketAlertContent {
                         ),
                     ),
                 ),
-                MailBlock.Section("실계정", listOf(MailBlock.Pairs(listOf(MailPair("순수익률", pnlValue))))),
+                MailBlock.Section("실계정", listOf(MailBlock.Pairs(pnlPairs))),
             ),
-            rows = premiumRows + listOf(
+            rows = premiumRows + boxRows(notice.box, notice.currentRate) + listOf(
                 listOf(
                     EmbedCell("환율 전일 마감", fxEmbed(previousFx, krwQuote, base, quote)),
                     EmbedCell("환율 현재", fxEmbed(currentFx, krwQuote, base, quote)),
                 ),
-                listOf(EmbedCell("실계정 순수익률", pnlValue)),
+                pnlCells,
             ),
             footer = "대상 $footerDay 00:00 ~ 24:00 $abbreviation",
         )
+    }
+
+    /** 오늘 박스 절(#162 design C7·C8). 박스가 없으면 "박스 없음" 한 줄. */
+    private fun boxMailSection(box: PremiumBox?, rate: BigDecimal?): MailBlock = MailBlock.Section(
+        "오늘 박스",
+        listOf(
+            if (box == null) {
+                MailBlock.Text(listOf(NO_BOX))
+            } else {
+                MailBlock.Pairs(
+                    listOf(
+                        MailPair("P30", AlertFormat.percent(box.entry.value)),
+                        MailPair("P80", AlertFormat.percent(box.exit.value)),
+                        MailPair("폭", boxWidth(box)),
+                        MailPair("현재 위치", positionText(box, rate)),
+                    ),
+                )
+            },
+        ),
+    )
+
+    private fun boxRows(box: PremiumBox?, rate: BigDecimal?): List<List<EmbedCell>> = if (box == null) {
+        listOf(listOf(EmbedCell("박스", NO_BOX)))
+    } else {
+        listOf(
+            listOf(
+                EmbedCell("박스 P30", AlertFormat.percent(box.entry.value)),
+                EmbedCell("박스 P80", AlertFormat.percent(box.exit.value)),
+                EmbedCell("박스 폭", boxWidth(box)),
+            ),
+            listOf(EmbedCell("박스 내 위치", positionText(box, rate))),
+        )
+    }
+
+    /** P80 − P30 (부호 없는 %p). */
+    private fun boxWidth(box: PremiumBox): String = magnitude(box.exit.value - box.entry.value)
+
+    /** `약 P40 (+1.25%)` · `30일 최고 위 (+3.01%)` · `30일 최저 아래 (-0.01%)` · 현재 김프 없음 = `위치 확인 불가`. */
+    private fun positionText(box: PremiumBox, rate: BigDecimal?): String {
+        if (rate == null) return "위치 확인 불가"
+        val position = when (val p = PremiumBoxPosition.of(box, rate)) {
+            is BoxPosition.Within -> "약 P${p.percentile}"
+            BoxPosition.AboveHigh -> "30일 최고 위"
+            BoxPosition.BelowLow -> "30일 최저 아래"
+        }
+        return "$position (${AlertFormat.percent(rate)})"
+    }
+
+    /** 경과 일수(내림)와 진입일(zone 기준) — `11일 (10/17 진입)`. opened_at 을 모르면 `확인 불가`. */
+    private fun holdingText(openedAt: Instant?, at: Instant, zone: ZoneId): String {
+        if (openedAt == null) return "확인 불가"
+        val days = Duration.between(openedAt, at).toDays().coerceAtLeast(0)
+        val date = openedAt.atZone(zone).toLocalDate()
+        return "${days}일 (%02d/%02d 진입)".format(Locale.ROOT, date.monthValue, date.dayOfMonth)
     }
 
     private fun fxMail(rate: BigDecimal?, krwQuote: Boolean, quote: String): String =

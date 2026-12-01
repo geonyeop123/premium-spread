@@ -192,7 +192,9 @@ class OwnerMarketAlertIntegrationTest : BatchIntegrationTestBase() {
         assertThat(mail.eventKey).isEqualTo(eventKey)
         assertThat(mail.body)
             .contains("■ 환율 (USD/KRW)")
-            .contains("순수익률  +")
+            // 보유 중이면 보유 기간 줄이 붙어 정렬 폭이 넓어진다(#162). 이 Job 은 에피소드 포트가 없어 확인 불가다
+            .contains("순수익률   +")
+            .contains("보유 기간  확인 불가")
             .contains("+2.20%")
             .contains("1,390.25")
             .doesNotContain("9.99")

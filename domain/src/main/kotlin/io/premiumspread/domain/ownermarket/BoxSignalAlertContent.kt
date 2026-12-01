@@ -13,7 +13,7 @@ import java.math.MathContext
 import java.time.Instant
 import java.time.ZoneId
 
-/** 박스 진입·정리·근접 신호(#161)의 메일·Discord 문구. 문구 정본 message-spec.md "시장 알림" 박스 3절. */
+/** 박스 진입·정리·근접 신호(#161)와 박스 밖 극단(#162)의 메일·Discord 문구. 문구 정본 message-spec.md "시장 알림" 박스 절. */
 internal object BoxSignalAlertContent {
     const val ENTRY_COLOR = 0x2ECC71
     const val EXIT_COLOR = 0xE67E22
@@ -22,6 +22,8 @@ internal object BoxSignalAlertContent {
     private const val GREEN_CIRCLE = "🟢"
     private const val RED_CIRCLE = "🔴"
     private const val YELLOW_CIRCLE = "🟡"
+    private const val ARROW_UP = "⬆️"
+    private const val ARROW_DOWN = "⬇️"
     private const val UNAVAILABLE = "잔고 확인 불가"
     private val HUNDRED = BigDecimal(100)
 
@@ -30,6 +32,7 @@ internal object BoxSignalAlertContent {
             is MarketNotice.BoxEntry -> entry(notice, zone)
             is MarketNotice.BoxExit -> exit(notice, zone)
             is MarketNotice.BoxApproach -> approach(notice, zone)
+            is MarketNotice.BoxExtreme -> extreme(notice, zone)
             else -> throw IllegalArgumentException("not a box notice.")
         }
         return OwnerAlertMessage(
@@ -157,6 +160,47 @@ internal object BoxSignalAlertContent {
                 listOf(EmbedCell("진입선까지", gap), EmbedCell("근접 폭", "$margin%p")),
             ),
             footer = "P50 이상으로 올라간 뒤 다시 들어오면 다시 알림",
+        )
+    }
+
+    /** #162 design C6. 기준값은 그날 저장된 박스의 30일 최고·최저다. */
+    private fun extreme(notice: MarketNotice.BoxExtreme, zone: ZoneId): Parts {
+        val up = notice.direction == MarketDirection.UP
+        val label = if (up) "30일 최고" else "30일 최저"
+        val action = if (up) "30일 최고를 넘었습니다" else "30일 최저 아래로 내려갔습니다"
+        val diff = AlertFormat.percentPoint(notice.close - notice.reference)
+        val cooldown = AlertFormat.threshold(notice.cooldown)
+        return Parts(
+            emoji = if (up) ARROW_UP else ARROW_DOWN,
+            core = "김프 ${if (up) "30일 최고 돌파" else "30일 최저 이탈"} ${AlertFormat.percent(notice.close)}",
+            color = if (up) OwnerMarketAlertContent.UP_COLOR else OwnerMarketAlertContent.DOWN_COLOR,
+            blocks = listOf(
+                MailBlock.Text(listOf("${notice.pair.symbol.code} 김프가 박스 $action. (${pairText(notice)})")),
+                closePairs(notice.close, notice.barAt, notice.current, notice.at, zone),
+                MailBlock.Section(
+                    "박스",
+                    listOf(
+                        MailBlock.Pairs(
+                            listOf(
+                                MailPair(label, AlertFormat.percent(notice.reference)),
+                                MailPair("차이", diff),
+                                MailPair("P30 (진입선)", AlertFormat.percent(notice.box.entry.value)),
+                                MailPair("P80 (정리선)", AlertFormat.percent(notice.box.exit.value)),
+                            ),
+                        ),
+                    ),
+                ),
+                MailBlock.Text(listOf("기준: 오늘 박스의 $label(저장값). 같은 방향은 $cooldown 동안 다시 알리지 않습니다.")),
+            ),
+            rows = listOf(
+                listOf(EmbedCell(label, AlertFormat.percent(notice.reference)), EmbedCell("차이", diff)),
+                listOf(
+                    EmbedCell("P30", AlertFormat.percent(notice.box.entry.value)),
+                    EmbedCell("P80", AlertFormat.percent(notice.box.exit.value)),
+                ),
+                closeCells(notice.close, notice.barAt, notice.current, notice.at, zone),
+            ),
+            footer = "오늘 박스 $label 기준 · 같은 방향은 $cooldown 동안 다시 알리지 않음",
         )
     }
 

@@ -107,6 +107,11 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
     의 `lastNotifiedAt` 으로 표현하며 새 migration 은 없다. 진입 알림은 Domain `BoxTransferPlanner` 로 이동 금액을 계산해 싣는다.
     설정은 `owner-alert.market.box.{leverage,approach-margin,position-max-age,transfer-fee-usdt}`.
     [runbook](../docs/runbooks/owner-market-alert.md#박스-진입정리근접-신호)
+  - 박스 극값 알림·일일 요약 확장(#162, 구현 완료, PR 예정): 새 owner 알림 `PREMIUM_BOX_EXTREME`(MARKET·SILENT·메일 없음)은 직전 완성 분봉
+    close 가 당일 박스 30일 최고 초과/최저 미만이면 방향별 쿨다운(`OWNER_ALERT_BOX_EXTREME_COOLDOWN`, 기본 1d)으로 알린다.
+    상태는 `owner_market_alert_state`(`market.{pairKey}.box-extreme-high|low`)이며 migration 은 없다. 일일 요약에 박스 P30·P80·폭·현재 위치와
+    보유 기간(열린 에피소드 `opened_at`, `AccountOpenEpisodeReadPort` 선택 주입)을 더했다. API·Redis 무변경.
+    [설계](../docs/work/issue-162-box-extreme-summary/design.md)와 [runbook](../docs/runbooks/owner-market-alert.md)
   후속 후보:
   - `WebSocketConnectionManagerRegressionTest` stop/reconnect 기존 flaky
   - 기준선 돌파 쿨다운 또는 히스테리시스 하한(히스테리시스 0/작은 값에서 flapping 가능)

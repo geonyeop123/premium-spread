@@ -4,6 +4,7 @@ import io.premiumspread.application.common.JobConfigProvider
 import io.premiumspread.application.common.JobExecutor
 import io.premiumspread.application.job.ownermarket.BoxSignalSource
 import io.premiumspread.application.job.ownermarket.OwnerMarketSignalJob
+import io.premiumspread.domain.accountpnl.AccountOpenEpisodeReadPort
 import io.premiumspread.domain.accountpnl.AccountPnlLatestStore
 import io.premiumspread.domain.aggregation.PremiumAggregationReadPort
 import io.premiumspread.domain.batch.BatchMarketProvider
@@ -48,7 +49,7 @@ class OwnerMarketAlertEnabledCondition : Condition {
     }
 }
 
-/** 김프 급변·기준선 돌파·신고가/신저가·일일 요약을 outbox 에 쌓는다 (design §7). */
+/** 김프 급변·기준선 돌파·신고가/신저가·일일 요약·박스 신호·박스 밖 극단을 outbox 에 쌓는다 (design §7, #161, #162). */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnBatchScheduling
 @Conditional(OwnerMarketAlertEnabledCondition::class)
@@ -71,6 +72,7 @@ class OwnerMarketAlertConfiguration {
         jobConfigs: JobConfigProvider,
         boxProperties: ObjectProvider<OwnerMarketBoxProperties>,
         boxes: ObjectProvider<PremiumBoxStore>,
+        openEpisodes: ObjectProvider<AccountOpenEpisodeReadPort>,
     ): OwnerMarketSignalJob = OwnerMarketSignalJob(
         premiums,
         aggregations,
@@ -85,6 +87,7 @@ class OwnerMarketAlertConfiguration {
         ZoneId.of(zone),
         jobConfigs,
         boxSignalSource(boxProperties.ifAvailable, boxes.ifAvailable),
+        openEpisodes.ifAvailable,
     )
 
     /** 박스 설정과 저장소가 둘 다 있을 때만 박스 신호를 켠다(`owner-alert.market.box.enabled=false` 면 설정 bean 이 없다). */

@@ -70,6 +70,8 @@ sealed interface MarketNotice {
     /**
      * date = 대상일(전일). day null = 전일 집계 없음, fx null = 현재 환율 없음.
      * fxBase·fxQuote = 환율 통화쌍 표기 재료 - fx 가 null 이어도 라벨을 낸다.
+     * box = 오늘(KST) 박스(null = 박스 없음), currentRate = 요약 회차의 1초 현재 김프(null = 모름),
+     * openedAt = 열린 포지션 에피소드 시작 시각(null = 모름, #162 design C7~C9).
      */
     data class DailySummary(
         override val pair: MarketPair,
@@ -80,6 +82,9 @@ sealed interface MarketNotice {
         val fxQuote: Currency,
         val fx: ExchangeRateSnapshot?,
         val pnl: SummaryPnl,
+        val box: PremiumBox? = null,
+        val currentRate: BigDecimal? = null,
+        val openedAt: Instant? = null,
     ) : MarketNotice {
         override val kind: OwnerAlertKind get() = OwnerAlertKind.DAILY_SUMMARY
     }
@@ -122,6 +127,26 @@ sealed interface MarketNotice {
         val current: PremiumSnapshot? = null,
     ) : MarketNotice {
         override val kind: OwnerAlertKind get() = OwnerAlertKind.BOX_APPROACH
+    }
+
+    /**
+     * 30일 박스 밖 극단(#162). [close] = 판정한 직전 완성 분봉 종가, [cooldown] = 같은 방향 재알림 간격(본문 안내용),
+     * [current] = 1초 현재값(표시용).
+     */
+    data class BoxExtreme(
+        override val pair: MarketPair,
+        override val at: Instant,
+        val box: PremiumBox,
+        val direction: MarketDirection,
+        val close: BigDecimal,
+        val barAt: Instant,
+        val cooldown: Duration,
+        val current: PremiumSnapshot? = null,
+    ) : MarketNotice {
+        override val kind: OwnerAlertKind get() = OwnerAlertKind.PREMIUM_BOX_EXTREME
+
+        /** 넘은 기준값 — UP 은 30일 최고, DOWN 은 30일 최저(그날 저장값). */
+        val reference: BigDecimal get() = if (direction == MarketDirection.UP) box.high else box.low
     }
 }
 

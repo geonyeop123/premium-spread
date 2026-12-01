@@ -4,6 +4,7 @@ import io.premiumspread.application.common.DefaultJobConfigProvider
 import io.premiumspread.application.common.JobConfigProvider
 import io.premiumspread.application.common.JobExecutor
 import io.premiumspread.application.common.JobResult
+import io.premiumspread.domain.accountpnl.AccountOpenEpisodeReadPort
 import io.premiumspread.domain.accountpnl.AccountPnlLatest
 import io.premiumspread.domain.accountpnl.AccountPnlLatestStore
 import io.premiumspread.domain.accountpnl.OwnerAlertRows
@@ -16,6 +17,9 @@ import io.premiumspread.domain.market.FxRateReadPort
 import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.owneralert.OwnerAlertKind
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
+import io.premiumspread.domain.ownermarket.BoxExtremeInput
+import io.premiumspread.domain.ownermarket.BoxExtremePolicy
+import io.premiumspread.domain.ownermarket.BoxExtremeStates
 import io.premiumspread.domain.ownermarket.BoxSignalInput
 import io.premiumspread.domain.ownermarket.BoxSignalPolicy
 import io.premiumspread.domain.ownermarket.BoxSignalSettings
@@ -54,7 +58,10 @@ import java.util.concurrent.CancellationException
 /** 박스 신호에 필요한 박스 저장소와 설정(#161 design B13). 박스 기능이 꺼지면 Job 에 null 로 넘긴다. */
 data class BoxSignalSource(val boxes: PremiumBoxStore, val settings: BoxSignalSettings)
 
-/** owner 시장 신호 1회차 판정과 enqueue. 발송은 OwnerAlertDeliveryJob 이 한다 (owner-market-alerts design §7.4). */
+/**
+ * owner 시장 신호 1회차 판정과 enqueue. 발송은 OwnerAlertDeliveryJob 이 한다 (owner-market-alerts design §7.4).
+ * [openEpisodes] 는 일일 요약의 보유 일수(#162 design C9)용이고, 없으면 보유 기간을 '확인 불가'로 표시한다.
+ */
 @Suppress("LongParameterList")
 class OwnerMarketSignalJob(
     private val premiums: PremiumReadPort,
@@ -70,6 +77,7 @@ class OwnerMarketSignalJob(
     private val zone: ZoneId = ZoneId.of("Asia/Seoul"),
     private val jobConfigs: JobConfigProvider = DefaultJobConfigProvider,
     private val boxSignal: BoxSignalSource? = null,
+    private val openEpisodes: AccountOpenEpisodeReadPort? = null,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -102,6 +110,7 @@ class OwnerMarketSignalJob(
                 add(MarketKeys.boxEntry(pairKey))
                 add(MarketKeys.boxExit(pairKey))
                 add(MarketKeys.boxApproach(pairKey))
+                MarketDirection.entries.forEach { add(MarketKeys.boxExtreme(pairKey, it)) }
             }
         }
         val loaded = try {
@@ -119,11 +128,14 @@ class OwnerMarketSignalJob(
             observe("minutes") { aggregations.read(pair, windows.minutes, AggregationUnit.MINUTE) },
             observe("hours") { aggregations.read(pair, windows.hours, AggregationUnit.HOUR) },
         )
-        // 박스 입력은 관측 단계에서 함께 읽는다 - 취소는 attempt 규칙대로 여기서 다시 던져진다
+        // 박스 입력은 관측 단계에서 함께 읽는다 - 취소는 attempt 규칙대로 여기서 다시 던져진다.
+        // 박스는 회차당 한 번 읽고 박스 신호·극단·요약이 같은 결과를 쓴다(#162 design C10). 실패면 셋 다 보류.
+        val boxRead: Result<PremiumBox?> = boxSignal?.let { source ->
+            attempt("box") { source.boxes.find(pair, LocalDate.ofInstant(now, PremiumBoxBaselineJob.BOX_ZONE)) }
+        } ?: Result.success(null)
         val boxInput = boxSignal?.let { source ->
-            val box = observe("box") { source.boxes.find(pair, LocalDate.ofInstant(now, PremiumBoxBaselineJob.BOX_ZONE)) }
             val latest = observe("pnl-latest") { pnlLatest.find() }
-            Triple(source, box, latest)
+            Triple(source, boxRead.getOrNull(), latest)
         }
 
         val decisions = mutableListOf<MarketDecision>()
@@ -157,13 +169,14 @@ class OwnerMarketSignalJob(
         )
         val summaryState = state(MarketKeys.dailySummary(pairKey), OwnerAlertKind.DAILY_SUMMARY)
         if (DailySummaryPolicy.due(summaryState, settings, now, zone)) {
-            summaryInput(batchMarket, pair, windows)?.let {
+            summaryInput(batchMarket, pair, windows, boxRead, observation)?.let {
                 decisions += DailySummaryPolicy.decide(summaryState, pair, it, settings, now, zone)
             }
         }
 
         boxInput?.let { (source, box, latest) ->
             decisions += boxDecision(source, pair, pairKey, observation, box, latest, loaded, now)
+            decisions += extremeDecision(source, pair, pairKey, observation, box, loaded, now)
         }
 
         val notices = decisions.flatMap { it.notices }
@@ -209,9 +222,8 @@ class OwnerMarketSignalJob(
         now: Instant,
     ): MarketDecision {
         val settings = source.settings
-        val bar = observation.minutes?.lastOrNull()
-        val expectedBarAt = now.truncatedTo(ChronoUnit.MINUTES).minus(Duration.ofMinutes(1))
-        if (bar == null || bar.observedAt != expectedBarAt || box == null || latest == null) return MarketDecision.NONE
+        val bar = lastCompleteBar(observation, now)
+        if (bar == null || box == null || latest == null) return MarketDecision.NONE
         if (Duration.between(latest.calculatedAt, now) > settings.positionMaxAge) return MarketDecision.NONE
 
         fun state(key: String, kind: OwnerAlertKind): MarketAlertState = loaded[key] ?: MarketAlertState.initial(key, kind)
@@ -242,16 +254,73 @@ class OwnerMarketSignalJob(
         )
     }
 
-    /** 세 입력 중 하나라도 읽지 못하면 null - 요약만 보류한다. */
-    private fun summaryInput(batchMarket: BatchMarket, pair: MarketPair, windows: MarketWindows): DailySummaryInput? {
+    /**
+     * 박스 밖 극단 판정(#162 design C2~C5). 포지션과 무관하다. 직전 완성 분봉·그날 박스 중 하나라도 없으면 보류 - 상태를 쓰지 않는다.
+     * 1초 현재값은 표시용으로 copy 로 채운다.
+     */
+    @Suppress("LongParameterList")
+    private fun extremeDecision(
+        source: BoxSignalSource,
+        pair: MarketPair,
+        pairKey: String,
+        observation: MarketObservation,
+        box: PremiumBox?,
+        loaded: Map<String, MarketAlertState>,
+        now: Instant,
+    ): MarketDecision {
+        val bar = lastCompleteBar(observation, now) ?: return MarketDecision.NONE
+        if (box == null) return MarketDecision.NONE
+        fun state(direction: MarketDirection): MarketAlertState {
+            val key = MarketKeys.boxExtreme(pairKey, direction)
+            return loaded[key] ?: MarketAlertState.initial(key, OwnerAlertKind.PREMIUM_BOX_EXTREME)
+        }
+        val decision = BoxExtremePolicy.decide(
+            BoxExtremeInput(pair, box, bar.close, bar.observedAt),
+            BoxExtremeStates(state(MarketDirection.UP), state(MarketDirection.DOWN)),
+            source.settings.extremeCooldown,
+            now,
+        )
+        val current = observation.current
+        return decision.copy(
+            notices = decision.notices.map { if (it is MarketNotice.BoxExtreme) it.copy(current = current) else it },
+        )
+    }
+
+    /** 직전 완성 분봉(observedAt = floorMinute(now) − 1분). 없거나 그보다 오래됐으면 null (#161 design B2). */
+    private fun lastCompleteBar(observation: MarketObservation, now: Instant) =
+        observation.minutes?.lastOrNull()?.takeIf {
+            it.observedAt == now.truncatedTo(ChronoUnit.MINUTES).minus(Duration.ofMinutes(1))
+        }
+
+    /**
+     * 입력 중 하나라도 읽지 못하면 null - 요약만 보류한다. 박스 읽기 실패([boxRead])·에피소드 읽기 실패도 같다(#162 design C10).
+     * 박스 기능이 꺼져 있으면 [boxRead] 는 success(null) 이라 '박스 없음'으로 나간다.
+     */
+    private fun summaryInput(
+        batchMarket: BatchMarket,
+        pair: MarketPair,
+        windows: MarketWindows,
+        boxRead: Result<PremiumBox?>,
+        observation: MarketObservation,
+    ): DailySummaryInput? {
         val day = attempt("day") {
             aggregations.read(pair, windows.previousDay, AggregationUnit.DAY)
                 .firstOrNull { it.observedAt == windows.previousDay.from }
         }
         val rate = attempt("fx") { fx.findLatest(batchMarket.fxBase, batchMarket.fxQuote) }
         val pnl = attempt("pnl") { pnlLatest.find() }
-        if (day.isFailure || rate.isFailure || pnl.isFailure) return null
-        return DailySummaryInput(day.getOrNull(), batchMarket.fxBase, batchMarket.fxQuote, rate.getOrNull(), pnl.getOrNull())
+        val episode = attempt("episode") { openEpisodes?.findOpenEpisode() }
+        if (listOf(day, rate, pnl, episode, boxRead).any { it.isFailure }) return null
+        return DailySummaryInput(
+            day.getOrNull(),
+            batchMarket.fxBase,
+            batchMarket.fxQuote,
+            rate.getOrNull(),
+            pnl.getOrNull(),
+            boxRead.getOrNull(),
+            observation.current?.premiumRate,
+            episode.getOrNull()?.openedAt,
+        )
     }
 
     private fun <T> observe(source: String, action: () -> T): T? = attempt(source, action).getOrNull()

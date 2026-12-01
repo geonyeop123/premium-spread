@@ -5,6 +5,7 @@ import io.premiumspread.domain.exchangerate.ExchangeRateSnapshot
 import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.premium.PremiumAggregationSnapshot
 import io.premiumspread.domain.ticker.Currency
+import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -12,6 +13,7 @@ import java.time.ZoneId
 /**
  * 읽기에 성공한 요약 입력. day null = 전일 bucket 없음, fx null = 환율 없음, pnl null = 최신값 행 없음.
  * fxBase·fxQuote = Job 이 batchMarket.fxBase·fxQuote 에서 채운다(notice 로 그대로 옮긴다).
+ * box null = 오늘 박스 없음(또는 박스 기능 꺼짐), currentRate null = 현재 김프 모름, openedAt null = 열린 에피소드 모름(#162).
  */
 data class DailySummaryInput(
     val day: PremiumAggregationSnapshot?,
@@ -19,6 +21,9 @@ data class DailySummaryInput(
     val fxQuote: Currency,
     val fx: ExchangeRateSnapshot?,
     val pnl: AccountPnlLatest?,
+    val box: PremiumBox? = null,
+    val currentRate: BigDecimal? = null,
+    val openedAt: Instant? = null,
 )
 
 object DailySummaryPolicy {
@@ -49,6 +54,9 @@ object DailySummaryPolicy {
             input.fxQuote,
             input.fx,
             summaryPnl(input.pnl, settings, now),
+            input.box,
+            input.currentRate,
+            input.openedAt,
         )
         return MarketDecision(listOf(state.copy(summaryDate = today, lastNotifiedAt = now)), listOf(notice))
     }
