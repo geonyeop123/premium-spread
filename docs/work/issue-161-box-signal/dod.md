@@ -3,7 +3,7 @@ feature: 박스 진입·정리·근접 신호 — 포지션 인지, 잔고·이�
 slug: issue-161-box-signal
 status: FROZEN
 frozen_at: 2026-12-01 (승인: cubing 세션 위임 회신)
-verdict_commit:
+verdict_commit: 3acbf2d
 source: https://github.com/geonyeop123/premium-spread/issues/161 · 상위 설계 docs/work/kimp-box-alarm/design.md D8~D12·D17~D19 · 이 디렉터리 design.md B1~B14
 ---
 
@@ -60,7 +60,29 @@ source: https://github.com/geonyeop123/premium-spread/issues/161 · 상위 설�
 
 ## 증거 로그
 
-(구현 중 RED·GREEN 로그를 붙인다)
+| AC | RED | GREEN |
+|---|---|---|
+| AC1·AC2 | `BoxSignalPolicy.decide` 를 `NONE` 스텁으로 두고 17건 중 15건 실패(알림 건수 기대 불일치) | `:domain:test` 통과 |
+| AC3 | 통합 테스트를 구현과 같은 단계에 작성 — 변이(`> positionMaxAge` → `>=`)로 실패 확인 후 원복 | `OwnerMarketBoxSignalIntegrationTest` 4/4 |
+| AC4 | 같은 클래스. 직전 분봉 결손 케이스는 2분 허용 구현을 잡는다(리뷰 확인) | 같음 |
+| AC5 | `plan` 을 `Unavailable` 스텁으로 두고 14건 중 11건 실패(손계산 값 불일치) | `:domain:test` 통과 |
+| AC6 | 구현이 먼저 작성됨 — 변이(Unavailable 문구 변경)로 실패 확인 후 원복 | `:domain:test` 통과 |
+| AC7 | `toSignalSettings` 미존재 컴파일 실패(assertion RED 없음) | `:apps:batch:test` 통과 |
+| AC8 | enum 행 없음 컴파일 실패(assertion RED 없음) | `:domain:test` 통과 |
+
+R1: `./gradlew test architectureTest :apps:batch:integrationTest --parallel --continue --offline --no-daemon` @ 3acbf2d → BUILD SUCCESSFUL (71 tasks, 42 executed), exit 0. R2: `bash docs/check-documentation.sh` → passed (20 files), exit 0. 이후 커밋은 문서만 바꾼다.
+
+RED 주의: AC3·AC6 은 정상 RED 대신 변이 RED, AC7·AC8 은 컴파일 RED 다. 판별력은 Claude 리뷰가 AC 별로 확인했다.
+
+```
+DoD VERDICT: issue-161-box-signal @ 3acbf2d
+  수용기준 표:     8개  (T1 8 · T2 0 · T3 0 · T4 0)
+  T1/T2 자동:      8개 중 8개 PASS
+  T3 기록 제출:    0개 중 0건
+  T4 사람 확인:    0개 중 0건 완료, 0건 대기
+  변경 요청:       0건
+  => VERIFIED
+```
 
 ## 변경 요청
 

@@ -102,6 +102,11 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   - 30일 김프 박스 기준선(#159): `PremiumBoxBaselineJob`(매분 30초 cron)이 매일 KST 00:05 이후 전일 분봉 30일치의 진입·중간·청산
     분위수와 고저를 `premium_box_baseline`(V32)에 하루 1행 저장한다. 01:00 까지 못 하면 운영 알림 `BOX_UNAVAILABLE` 을 낸다.
     [runbook](../docs/runbooks/owner-market-alert.md#30일-김프-박스-기준선)
+  - 박스 진입·정리·근접 신호(#161): `OwnerMarketSignalJob` 이 직전 완성 분봉 close 와 당일 박스·`account_pnl_latest` 포지션으로
+    `BOX_ENTRY`·`BOX_EXIT`·`BOX_APPROACH`(Domain `OwnerAlertKind`)를 판정한다. 무장 상태는 기존 `owner_market_alert_state`
+    의 `lastNotifiedAt` 으로 표현하며 새 migration 은 없다. 진입 알림은 Domain `BoxTransferPlanner` 로 이동 금액을 계산해 싣는다.
+    설정은 `owner-alert.market.box.{leverage,approach-margin,position-max-age,transfer-fee-usdt}`.
+    [runbook](../docs/runbooks/owner-market-alert.md#박스-진입정리근접-신호)
   후속 후보:
   - `WebSocketConnectionManagerRegressionTest` stop/reconnect 기존 flaky
   - 기준선 돌파 쿨다운 또는 히스테리시스 하한(히스테리시스 0/작은 값에서 flapping 가능)

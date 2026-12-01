@@ -1,0 +1,5 @@
+{"workflow": "feature-track", "version": 1, "track": "L", "track_reason": "D19 거래소 간 이동 금액 계산(금액 계산 로직)",
+ "upgraded_from": null, "user_override": false,
+ "codex": {"mode": "standard+focused", "spec_rounds": 1, "findings": 3, "fixed": 3, "held": 0, "timeout": false},
+ "claude_review": {"findings": 6, "fixed": 6},
+ "dod_verdict": "PASS", "mr_url": null}
