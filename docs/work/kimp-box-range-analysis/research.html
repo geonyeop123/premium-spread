@@ -1,330 +1,171 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>김프 수익 극대화 탐색</title><style>
-/* ══════════════════════════════════════════════════════════════════
-   analysis-report — 계기판 성격의 기술 분석 리포트
-   중립색은 강조색(딥 티일) 쪽으로 편향시켜 "선택된 회색"으로 읽히게 한다.
-   심각도(의미색)와 강조색은 겹치지 않는다 — low 파랑 ≠ 강조 티일.
-   웹폰트를 불러오지 않는다: 오프라인 개봉 보장이 우선. 선호 서체를 스택 앞에.
-   ══════════════════════════════════════════════════════════════════ */
-
-/* ── tokens (light = 기본, bare :root) ─────────────────────────── */
-:root{
-  --bg:#f4f6f6; --surface:#fff; --surface-2:#eaeeef; --surface-3:#e1e7e8;
-  --border:#d8e0e1; --border-hi:#c2cdcf;
-  --text:#14191a; --dim:#5a6567; --faint:#8b9698;
-  --accent:#0b6b74; --accent-soft:#e0f0f1; --accent-line:#0b6b74;
-  --crit:#b3202f; --crit-bg:#fbe9ea; --high:#b35a09; --high-bg:#fbf0e4;
-  --med:#7d6206;  --med-bg:#f8f2dd;  --low:#2f5fa8;  --low-bg:#e8eef8;
-  --info:#5a6567; --info-bg:#eaeeef; --ok:#1a7048;   --ok-bg:#e4f2ea;
-
-  --mono:"IBM Plex Mono","JetBrains Mono",ui-monospace,SFMono-Regular,
-         "SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
-  --sans:"IBM Plex Sans KR","Pretendard Variable",Pretendard,-apple-system,
-         BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",
-         "Noto Sans KR",Roboto,sans-serif;
-
-  /* type scale */
-  --t-xs:11px; --t-sm:12px; --t-cap:13px; --t-base:15px;
-  --t-h3:15.5px; --t-h2:19px; --t-h1:27px;
-  --measure:72ch;          /* 산문 최대 폭 — 코드·표는 이 제한을 받지 않는다 */
-  --rail:232px;
-}
-@media (prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){
-    --bg:#101415; --surface:#171d1e; --surface-2:#1f2627; --surface-3:#262f30;
-    --border:#2c3536; --border-hi:#3b4647;
-    --text:#e6eaea; --dim:#9aa6a8; --faint:#6e7a7c;
-    --accent:#4ec5cf; --accent-soft:#123033; --accent-line:#4ec5cf;
-    --crit:#ff8592; --crit-bg:#3a1a1f; --high:#ffa95f; --high-bg:#3a2614;
-    --med:#ddc05a;  --med-bg:#312a12;  --low:#7fb0ee;  --low-bg:#182739;
-    --info:#9aa6a8; --info-bg:#212829; --ok:#5cd096;   --ok-bg:#123020;
-  }
-}
-:root[data-theme="dark"]{
-  --bg:#101415; --surface:#171d1e; --surface-2:#1f2627; --surface-3:#262f30;
-  --border:#2c3536; --border-hi:#3b4647;
-  --text:#e6eaea; --dim:#9aa6a8; --faint:#6e7a7c;
-  --accent:#4ec5cf; --accent-soft:#123033; --accent-line:#4ec5cf;
-  --crit:#ff8592; --crit-bg:#3a1a1f; --high:#ffa95f; --high-bg:#3a2614;
-  --med:#ddc05a;  --med-bg:#312a12;  --low:#7fb0ee;  --low-bg:#182739;
-  --info:#9aa6a8; --info-bg:#212829; --ok:#5cd096;   --ok-bg:#123020;
-}
-
-/* ── base ─────────────────────────────────────────────────────── */
-*,*::before,*::after{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);
-     font-size:var(--t-base);line-height:1.68;
-     font-feature-settings:"kern" 1;text-rendering:optimizeLegibility}
-h1,h2,h3,h4{line-height:1.28;margin:0;text-wrap:balance}
-a{color:var(--accent);text-underline-offset:2px}
-a:hover{text-decoration-thickness:2px}
-code,kbd,samp{font-family:var(--mono);font-size:.88em;font-variant-ligatures:none}
-:where(h1,h2,h3,h4) code{font-size:.92em}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
-@media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{transition-duration:.01ms !important;
-    animation-duration:.01ms !important;scroll-behavior:auto !important}
-}
-
-.wrap{display:grid;grid-template-columns:var(--rail) minmax(0,1fr);gap:38px;
-      max-width:1250px;margin:0 auto;padding:0 26px 96px}
-@media (max-width:920px){.wrap{grid-template-columns:1fr;gap:0}}
-
-/* 산문만 폭을 묶는다. 코드·표·대조·흐름은 열 전체를 쓴다. */
-main :where(p,ul.plain,ol.plain):not(.meta p){max-width:var(--measure)}
-
-/* ── 공통 furniture: mono + 트래킹. 이 문서의 어휘가 file:line 이다 ── */
-.kicker,.stat .l,.field>.k,section>h2 .num,.meta b,.badge,
-.code .loc,.flow-node .loc,.locline,.pane>h4 .p,table.rules th{
-  font-family:var(--mono);font-variant-numeric:tabular-nums}
-
-/* ── sidebar ──────────────────────────────────────────────────── */
-.side{position:sticky;top:0;align-self:start;max-height:100vh;overflow-y:auto;
-      padding:28px 0;font-size:var(--t-cap)}
-@media (max-width:920px){.side{position:static;max-height:none;
-  border-bottom:1px solid var(--border);margin-bottom:24px;padding-bottom:18px}}
-.side nav{display:flex;flex-direction:column;gap:1px}
-.side nav a{display:block;padding:6px 11px;border-radius:0 5px 5px 0;
-  color:var(--dim);text-decoration:none;border-left:2px solid transparent}
-.side nav a:hover{background:var(--surface-2);color:var(--text)}
-.side nav a.on{color:var(--accent);background:var(--accent-soft);
-               border-left-color:var(--accent-line);font-weight:600}
-.side nav a .n{font-family:var(--mono);font-size:var(--t-sm);color:var(--faint);
-               margin-right:7px}
-.side nav a.on .n{color:var(--accent)}
-.kicker{font-size:var(--t-xs);letter-spacing:.13em;text-transform:uppercase;
-        color:var(--faint);padding:0 11px;margin:0 0 10px;font-weight:500}
-.theme-btn{margin:20px 11px 0;padding:6px 12px;font-family:var(--mono);
-  font-size:var(--t-sm);background:var(--surface);color:var(--dim);
-  border:1px solid var(--border);border-radius:5px;cursor:pointer;
-  transition:color .12s,border-color .12s}
-.theme-btn:hover{color:var(--text);border-color:var(--border-hi)}
-
-/* ── header ───────────────────────────────────────────────────── */
-header{padding:44px 0 8px}
-header h1{font-size:var(--t-h1);letter-spacing:-.015em;font-weight:650;
-          max-width:24ch}
-.meta{display:flex;flex-wrap:wrap;gap:7px 26px;margin-top:18px;
-      font-size:var(--t-sm);color:var(--dim);
-      padding-top:14px;border-top:1px solid var(--border)}
-.meta b{color:var(--faint);font-weight:500;margin-right:7px;
-        font-size:var(--t-xs);letter-spacing:.09em;text-transform:uppercase}
-.meta span{font-family:var(--mono);font-variant-numeric:tabular-nums}
-.verdict{margin-top:24px;padding:17px 20px;border-radius:3px;
-  background:var(--surface);border:1px solid var(--border);
-  border-left:3px solid var(--accent-line);max-width:none}
-.verdict .kicker{padding:0;margin-bottom:7px;display:block}
-
-/* ── sections ─────────────────────────────────────────────────── */
-section{padding-top:44px;scroll-margin-top:14px}
-section>h2{font-size:var(--t-h2);font-weight:650;letter-spacing:-.01em;
-  padding-bottom:10px;border-bottom:1px solid var(--border-hi);margin-bottom:22px;
-  display:flex;align-items:baseline;gap:12px}
-section>h2 .num{color:var(--faint);font-weight:400;font-size:var(--t-cap)}
-h3{font-size:var(--t-h3);font-weight:650;margin:30px 0 12px;letter-spacing:-.005em}
-
-/* ── stat cards (필터) ─────────────────────────────────────────── */
-.stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));
-          gap:9px;margin-bottom:24px}
-.stat{background:var(--surface);border:1px solid var(--border);border-radius:4px;
-      padding:14px 15px;text-align:left;font:inherit;cursor:pointer;
-      color:var(--text);transition:border-color .12s,background .12s}
-.stat:hover{border-color:var(--border-hi);background:var(--surface-2)}
-.stat[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
-.stat .n{display:block;font-size:26px;font-weight:600;line-height:1.1;
-         font-family:var(--mono);font-variant-numeric:tabular-nums}
-.stat .l{display:block;font-size:var(--t-xs);color:var(--dim);margin-top:5px;
-         letter-spacing:.1em;text-transform:uppercase}
-.stat[data-sev="crit"] .n{color:var(--crit)} .stat[data-sev="high"] .n{color:var(--high)}
-.stat[data-sev="med"] .n{color:var(--med)}   .stat[data-sev="low"] .n{color:var(--low)}
-.stat[data-sev="info"] .n{color:var(--info)}
-
-/* ── badges ───────────────────────────────────────────────────── */
-.badge{display:inline-block;padding:1px 8px;border-radius:3px;
-       font-size:var(--t-xs);font-weight:600;letter-spacing:.05em;
-       white-space:nowrap;vertical-align:2px}
-.badge.crit{color:var(--crit);background:var(--crit-bg)}
-.badge.high{color:var(--high);background:var(--high-bg)}
-.badge.med{color:var(--med);background:var(--med-bg)}
-.badge.low{color:var(--low);background:var(--low-bg)}
-.badge.info{color:var(--info);background:var(--info-bg)}
-.badge.ok{color:var(--ok);background:var(--ok-bg)}
-.badge.guess{color:var(--med);background:transparent;
-  border:1px dashed currentColor;padding:0 7px}
-
-/* ── code ─────────────────────────────────────────────────────── */
-.code{margin:14px 0;border:1px solid var(--border);border-radius:4px;
-      overflow:hidden;background:var(--surface)}
-.code .loc{display:flex;justify-content:space-between;gap:14px;
-  align-items:baseline;flex-wrap:wrap;padding:7px 13px;background:var(--surface-2);
-  border-bottom:1px solid var(--border);font-size:var(--t-sm);color:var(--dim)}
-.code .loc em{font-style:normal;color:var(--faint);font-family:var(--sans);
-              font-size:var(--t-sm)}
-.code pre{margin:0;padding:13px 15px;overflow-x:auto;font-family:var(--mono);
-          font-size:12.5px;line-height:1.62;tab-size:4}
-.code pre .hl{display:inline-block;width:100%;background:var(--crit-bg);
-  box-shadow:inset 2px 0 var(--crit)}
-.code pre .cm{color:var(--faint)}
-
-/* ── flow ─────────────────────────────────────────────────────── */
-.flow{display:flex;flex-direction:column;margin:18px 0}
-.flow-node{background:var(--surface);border:1px solid var(--border);
-  border-radius:4px;padding:12px 15px;border-left:2px solid var(--border-hi)}
-.flow-node.bad{border-color:var(--crit);border-left-color:var(--crit);
-               background:var(--crit-bg)}
-.flow-node .t{font-weight:600;font-size:14.5px;letter-spacing:-.005em}
-.flow-node .loc{font-size:var(--t-sm);color:var(--dim);margin-top:3px;
-                word-break:break-all}
-.flow-node .d{font-size:var(--t-cap);color:var(--dim);margin-top:7px;
-              max-width:var(--measure)}
-.flow-arrow{align-self:flex-start;margin-left:19px;color:var(--faint);
-  font-size:13px;line-height:1;padding:6px 0;font-family:var(--mono)}
-
-/* ── rules table ──────────────────────────────────────────────── */
-.tbl-wrap{overflow-x:auto;margin:16px 0;border:1px solid var(--border);
-          border-radius:4px}
-table.rules{width:100%;border-collapse:collapse;font-size:var(--t-cap);
-            background:var(--surface);min-width:460px}
-table.rules th,table.rules td{padding:10px 13px;text-align:left;
-  border-bottom:1px solid var(--border);vertical-align:top}
-table.rules th{background:var(--surface-2);font-size:var(--t-xs);
-  color:var(--dim);font-weight:500;letter-spacing:.1em;text-transform:uppercase;
-  white-space:nowrap}
-table.rules tr:last-child td{border-bottom:0}
-table.rules code{background:var(--surface-2);padding:1px 5px;border-radius:3px}
-table.rules td.res{font-weight:650;white-space:nowrap}
-
-/* ── branch tree ──────────────────────────────────────────────── */
-.branch{margin:16px 0;font-family:var(--mono);font-size:12.5px;line-height:1.9;
-  background:var(--surface);border:1px solid var(--border);border-radius:4px;
-  padding:15px 17px;overflow-x:auto}
-.branch ul{list-style:none;margin:0;padding-left:20px;
-  border-left:1px dashed var(--border-hi)}
-.branch>ul{padding-left:0;border-left:0}
-.branch li{padding:1px 0}
-.branch .cond{color:var(--accent)}
-.branch .out{font-weight:650}
-.branch .out.crit{color:var(--crit)}
-.branch .dead{color:var(--faint);text-decoration:line-through}
-.branch .dead em{text-decoration:none;font-style:normal}
-
-/* ── compare ──────────────────────────────────────────────────── */
-.compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));
-         gap:14px;margin:18px 0}
-.pane{border:1px solid var(--border);border-radius:4px;overflow:hidden;
-      background:var(--surface);min-width:0;display:flex;flex-direction:column}
-.pane>h4{margin:0;padding:10px 14px;font-size:var(--t-cap);font-weight:650;
-  background:var(--surface-2);border-bottom:1px solid var(--border);
-  display:flex;gap:10px;align-items:baseline;justify-content:space-between;
-  flex-wrap:wrap}
-.pane>h4 .p{font-size:var(--t-xs);color:var(--faint);font-weight:400;
-            word-break:break-all}
-.pane.good>h4{background:var(--ok-bg);color:var(--ok);
-              border-bottom-color:var(--ok)}
-.pane.bad>h4{background:var(--crit-bg);color:var(--crit);
-             border-bottom-color:var(--crit)}
-.pane.good>h4 .p,.pane.bad>h4 .p{color:currentColor;opacity:.72}
-.pane pre{margin:0;padding:13px 14px;overflow-x:auto;font-family:var(--mono);
-  font-size:12px;line-height:1.62;flex:1}
-.pane pre .cm{color:var(--faint)}
-.pane .why{padding:11px 14px;font-size:var(--t-cap);color:var(--dim);
-  border-top:1px solid var(--border);background:var(--surface)}
-
-/* ── findings ─────────────────────────────────────────────────── */
-.finding{background:var(--surface);border:1px solid var(--border);
-  border-radius:4px;padding:19px 21px;margin-bottom:13px;
-  border-left:3px solid var(--border-hi)}
-.finding[hidden]{display:none}
-.finding>h3{margin:0;font-size:16.5px;display:flex;flex-wrap:wrap;gap:10px;
-            align-items:baseline;font-weight:650}
-.finding>h3 .id{font-family:var(--mono);font-size:var(--t-cap);color:var(--faint);
-                font-weight:400}
-.finding.crit{border-left-color:var(--crit)}
-.finding.high{border-left-color:var(--high)}
-.finding.med{border-left-color:var(--med)}
-.finding.low{border-left-color:var(--low)}
-.finding.info{border-left-color:var(--info)}
-.finding .locline{font-size:var(--t-sm);color:var(--dim);margin:8px 0 0;
-  word-break:break-all;max-width:none}
-.field{margin-top:16px}
-.field>.k{font-size:var(--t-xs);letter-spacing:.12em;text-transform:uppercase;
-  color:var(--faint);font-weight:500;display:block;margin-bottom:6px}
-.scenario{background:var(--surface-2);border-radius:4px;padding:12px 14px;
-  font-size:var(--t-cap);border-left:2px solid var(--border-hi)}
-.scenario ol{margin:0;padding-left:20px;max-width:var(--measure)}
-.scenario li{padding:2px 0}
-.scenario li::marker{font-family:var(--mono);color:var(--faint);font-size:.9em}
-.scenario .then{color:var(--crit);font-weight:600}
-
-/* ── misc ─────────────────────────────────────────────────────── */
-ul.plain,ol.plain{padding-left:22px;margin:12px 0}
-ul.plain li,ol.plain li{padding:3px 0}
-ul.plain li::marker{color:var(--faint)}
-.note{border-left:2px solid var(--border-hi);padding:2px 0 2px 14px;
-      margin:16px 0;color:var(--dim);font-size:var(--t-cap)}
-.empty{color:var(--faint);font-style:italic;font-size:var(--t-cap)}
-ol.actions{counter-reset:a;list-style:none;padding:0;margin:16px 0;
-           display:flex;flex-direction:column;gap:9px}
-ol.actions li{counter-increment:a;position:relative;
-  padding:14px 17px 14px 48px;background:var(--surface);
-  border:1px solid var(--border);border-radius:4px;max-width:none}
-ol.actions li::before{content:counter(a);position:absolute;left:15px;top:14px;
-  width:22px;height:22px;border-radius:3px;background:var(--accent-soft);
-  color:var(--accent);font-size:var(--t-sm);font-weight:600;display:grid;
-  place-items:center;font-family:var(--mono)}
-ol.actions .impact{display:block;font-size:var(--t-cap);color:var(--dim);
-                   margin-top:6px;max-width:var(--measure)}
-footer{margin-top:50px;padding-top:19px;border-top:1px solid var(--border);
-  font-family:var(--mono);font-size:var(--t-sm);color:var(--faint)}
-
-:root{--s1:#1f5fa8;--s2:#c2560e;--s3:#0b6b74}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--s1:#7fb0ee;--s2:#f0954a;--s3:#4ec5cf}}
-:root[data-theme="dark"]{--s1:#7fb0ee;--s2:#f0954a;--s3:#4ec5cf}
-.chart{margin:18px 0;background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:12px 14px}
-.chart figcaption{font-size:var(--t-cap);color:var(--dim)} .chart figcaption b{color:var(--text)}
-.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:6px 0 8px;font-size:var(--t-sm);color:var(--dim)}
-.lg{display:inline-flex;align-items:center;gap:6px}
-.sw{display:inline-block;width:18px;height:0;border-top:2px solid currentColor;vertical-align:middle;margin-right:4px}.sw.dash{border-top-style:dashed}
-.sq{display:inline-block;width:12px;height:10px;border-radius:2px;background:currentColor}
-.c1{color:var(--s1);stroke:var(--s1)} .c2{color:var(--s2);stroke:var(--s2)} .c3{color:var(--s3);stroke:var(--s3)}
-.bar.c1{fill:var(--s1)} .bar.c2{fill:var(--s2)} .dt.c1{fill:var(--s1);stroke:var(--surface)} .dt.c2{fill:var(--s2);stroke:var(--surface)} .dt.c3{fill:var(--s3);stroke:var(--surface)}
-.chart-box{position:relative;overflow-x:auto} .chart svg{width:100%;min-width:600px;height:auto;display:block}
-.chart .g{stroke:var(--border);stroke-width:1} .chart .g.z{stroke:var(--border-hi)}
-.chart .ax{fill:var(--faint);font-family:var(--mono);font-size:11px} .chart .lb{fill:var(--text);font-size:12px} .chart .vl{fill:var(--dim);font-family:var(--mono);font-size:11px}
-.chart .ln{fill:none;stroke-width:1.8;stroke-linejoin:round} .chart .ln.dash{stroke-dasharray:6 4}
-.chart .xh{stroke:var(--faint);stroke-width:1;stroke-dasharray:3 3}
-.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--border-hi);border-radius:4px;padding:6px 9px;font-family:var(--mono);font-size:12px;line-height:1.55;color:var(--text);min-width:200px;z-index:2}
-.tip .th{color:var(--dim)} .tip .sw{width:12px}
-.cap-note{font-size:var(--t-cap);color:var(--dim);margin:8px 0 0} .sevmap{font-size:var(--t-cap);color:var(--dim)}
-td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
-.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:9px;margin:18px 0}
-.kpi div{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:12px 14px}
-.kpi b{display:block;font-family:var(--mono);font-size:22px;font-variant-numeric:tabular-nums} .kpi span{font-size:var(--t-sm);color:var(--dim)}
-@media (max-width:920px){.wrap{grid-template-columns:minmax(0,1fr);padding:0 16px 72px}} main{min-width:0}
+/* VOICE work: a research report one trader acts on
+   IDEA a financial paper's markets page: red tab, the finding as headline, ruled panels on one baseline
+   PICTURE strategy-family bar chart at full width under the headline; key figures in a pale panel beside it
+   COLOUR white ground, ink #121212, red #e3120b leads the marks, slate #2e6f8e supports, pale #e3ecf0 panels; night #10191e
+   TYPE Source Serif 4 / Noto Serif KR 600 display + Inter text
+   LAYOUT laptop: headline and verdict left, 2x2 figures right, chart full width below; phone: title, verdict, figures, chart */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10191e);--ink:light-dark(#121212,#e9eef1);--dim:light-dark(#46515b,#aab6be);--faint:light-dark(#68737d,#8695a0);--rule:light-dark(#d8dee3,#26353e);--strong:light-dark(#121212,#d9e1e6);--panel:light-dark(#e3ecf0,#182832);--soft:light-dark(#f3f6f8,#14222a);--red:light-dark(#e3120b,#ff6257);--slate:light-dark(#2e6f8e,#78b9d6);--grey:light-dark(#8c979f,#6f7f89);--serif:"Source Serif 4","Noto Serif KR",Georgia,serif;--sans:Inter,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--gl:max(5vw,16px,env(safe-area-inset-left,0px));--gr:max(5vw,16px,env(safe-area-inset-right,0px))}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:60px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:6}
+b,strong{font-weight:600}
+.topnav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--strong)}
+.navin{max-width:1240px;margin:0 auto;padding-left:var(--gl);padding-right:var(--gr);display:flex;align-items:stretch;gap:22px}
+.tab{flex:none;background:var(--red);color:#fff;font:600 15px/1 var(--sans);padding:14px 14px 13px;white-space:nowrap}
+#toc{flex:1;display:flex;gap:0 20px;overflow-x:auto;scrollbar-width:none;align-items:stretch}
+#toc a{flex:none;display:flex;align-items:center;color:var(--dim);text-decoration:none;font-size:14px;white-space:nowrap;border-bottom:3px solid transparent;padding-top:3px}
+#toc a:hover{color:var(--ink)}
+#toc a.on{color:var(--ink);border-bottom-color:var(--red)}
+main{max-width:1240px;margin:0 auto;padding-left:var(--gl);padding-right:var(--gr);padding-bottom:64px}
+.head{padding-top:clamp(24px,4vw,44px)}
+.headgrid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:clamp(20px,3.5vw,48px);align-items:stretch}
+[data-required=summary-body]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 32px}
+h1{font:600 clamp(30px,4vw,46px)/1.12 var(--serif);letter-spacing:-.02em;margin:0 0 20px;text-wrap:balance;word-break:keep-all}
+.verdict ul{margin:0;padding:0;list-style:none;border-top:1px solid var(--strong)}
+.verdict li{padding:10px 0;border-bottom:1px solid var(--rule);line-height:1.55;word-break:keep-all}
+.kpi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;align-self:stretch;background:var(--panel);border-top:3px solid var(--strong);margin-top:6px}
+.kpi div{display:flex;flex-direction:column;justify-content:center;padding:16px 16px 18px;border-bottom:1px solid color-mix(in srgb,var(--ink) 13%,transparent)}
+.kpi div:nth-child(odd){border-right:1px solid color-mix(in srgb,var(--ink) 13%,transparent)}
+.kpi div:nth-last-child(-n+2){border-bottom:0}
+.kpi b{display:block;font:600 clamp(28px,3vw,38px)/1.05 var(--serif);letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi b.hot{color:var(--red)}
+.kpi span{display:block;margin-top:7px;font-size:13px;color:var(--dim);line-height:1.4;word-break:keep-all}
+.meta{display:flex;flex-wrap:wrap;gap:4px 24px;margin:16px 0 0;font-size:13px;color:var(--faint)}
+.meta b{font-weight:500;color:var(--dim);margin-right:6px}
+section{padding-top:clamp(40px,5vw,64px)}
+h2{font:600 clamp(24px,2.6vw,32px)/1.2 var(--serif);letter-spacing:-.015em;margin:0 0 18px;padding-top:12px;border-top:3px solid var(--strong);word-break:keep-all}
+h3{font:600 18px/1.35 var(--sans);margin:28px 0 10px}
+p{margin:0 0 12px;max-width:72ch}
+.note,.sevmap,.cap-note{font-size:14px;color:var(--dim);max-width:none}
+.stat-row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.stat{font:inherit;display:inline-flex;align-items:baseline;gap:8px;min-height:44px;padding:8px 14px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer;border-radius:2px}
+.stat .n{font:600 22px/1 var(--serif)}
+.stat .l{font-size:14px;color:var(--dim)}
+.stat[data-sev=high] .n{color:var(--red)}
+.stat[data-sev=med] .n{color:var(--slate)}
+.stat:hover{border-color:var(--strong)}
+.stat[aria-pressed=true]{border-color:var(--strong);box-shadow:inset 0 -3px 0 var(--red)}
+.stat:focus-visible,#toc a:focus-visible{outline:2px solid var(--slate);outline-offset:2px}
+.chart{margin:26px 0 0;padding-top:14px;border-top:1px solid var(--rule)}
+.chart figcaption{font:600 17px/1.4 var(--sans);word-break:keep-all}
+.chart figcaption b{font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 6px;font-size:13px;color:var(--dim)}
+.lg{display:inline-flex;align-items:center;gap:7px}
+.sw{display:inline-block;width:18px;border-top:2.5px solid currentColor}
+.sw.dash{border-top-style:dashed}
+.sq{display:inline-block;width:12px;height:12px;background:currentColor}
+.c1{color:var(--red);stroke:var(--red)}
+.c2{color:var(--slate);stroke:var(--slate)}
+.c3{color:var(--grey);stroke:var(--grey)}
+.bar.c1{fill:var(--red)}
+.bar.c2{fill:var(--slate)}
+.dt{stroke:var(--bg);stroke-width:2}
+.dt.c1{fill:var(--red)}
+.dt.c2{fill:var(--slate)}
+.dt.c3{fill:var(--grey)}
+.chart-box{position:relative;overflow-x:auto}
+.chart svg{display:block;width:100%;min-width:640px;height:auto}
+.chart .g{stroke:var(--rule);stroke-width:1}
+.chart .g.z{stroke:var(--strong)}
+.chart text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.chart .ax{fill:var(--faint);font:14px var(--sans);font-variant-numeric:tabular-nums}
+.chart .lb{fill:var(--ink);font:15px var(--sans)}
+.chart .vl{fill:var(--dim);font:13px var(--sans);font-variant-numeric:tabular-nums}
+.chart .ln{fill:none;stroke-width:2.5;stroke-linejoin:round}
+.chart .ln.dash{stroke-dasharray:7 5;stroke-width:2}
+.chart .xh{stroke:var(--faint);stroke-dasharray:3 3}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--strong);padding:7px 10px;font-size:13px;line-height:1.5;min-width:210px;z-index:2}
+.tip .th{color:var(--dim)}
+.tip .sw{width:12px;margin-right:6px}
+.tbl-wrap{overflow-x:auto;margin:10px 0 18px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:600;font-size:13px;color:var(--dim);padding:8px 12px 8px 0;border-bottom:1px solid var(--strong);vertical-align:bottom;word-break:keep-all}
+td{padding:8px 12px 8px 0;border-bottom:1px solid var(--rule);vertical-align:top;word-break:keep-all}
+th:last-child,td:last-child{padding-right:0}
+th.num,td.num{text-align:right;font-variant-numeric:tabular-nums}
+td.num{white-space:nowrap}
+.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--strong)}
+.flow-arrow{display:none}
+.flow-node{padding:14px 20px 16px 0;margin-right:20px;border-right:1px solid var(--rule)}
+.flow-node:last-child{border-right:0;margin-right:0}
+.flow-node .t{font-weight:600;font-size:17px}
+.flow-node .loc,.locline,.code .loc{font:12.5px/1.5 var(--mono);color:var(--faint);overflow-wrap:anywhere}
+.flow-node .d{font-size:15px;color:var(--dim);margin-top:8px}
+#findingList{border-top:1px solid var(--strong)}
+.finding{padding:24px 0 28px;border-bottom:1px solid var(--rule)}
+.finding h3{margin:0 0 6px;font:600 clamp(19px,2vw,23px)/1.35 var(--serif);letter-spacing:-.01em;word-break:keep-all}
+.finding .id{font:600 14px var(--sans);color:var(--faint);margin-right:10px}
+.badge{display:inline-block;font:600 12.5px/1 var(--sans);padding:4px 7px 3px;margin-right:10px;vertical-align:3px;border-radius:2px;color:#fff;background:var(--grey)}
+.badge.high{background:var(--red)}
+.badge.med{background:var(--slate)}
+.badge.guess{background:transparent;color:var(--dim);border:1px dashed currentColor;vertical-align:1px;margin:0 0 0 4px}
+.field{margin-top:14px}
+.field>.k{display:block;font-size:13px;font-weight:600;color:var(--dim);margin-bottom:6px}
+.field p{font-size:15px}
+.scenario{background:var(--soft);padding:12px 16px;border-left:3px solid var(--strong);font-size:15px}
+.scenario ol{margin:0;padding-left:20px}
+.scenario li{margin:3px 0}
+.then{color:var(--red);font-weight:600}
+.code{margin:12px 0;border:1px solid var(--rule)}
+.code .loc{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:6px 12px;background:var(--soft);border-bottom:1px solid var(--rule)}
+.code .loc em{font-style:normal;font-family:var(--sans);color:var(--dim)}
+.code pre{margin:0;padding:12px;overflow-x:auto;font:13px/1.55 var(--mono)}
+.cm{color:var(--faint)}
+.compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;border-top:1px solid var(--strong);padding-top:16px}
+.pane h4{margin:0 0 10px;font:600 18px/1.3 var(--sans);display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px}
+.pane h4 .p{font:12.5px var(--mono);color:var(--faint);font-weight:400}
+.pane pre{margin:0;padding:12px 14px;background:var(--panel);font:14px/1.75 var(--mono);overflow-x:auto}
+.pane .why{margin-top:10px;font-size:15px;color:var(--dim)}
+.actions{list-style:none;counter-reset:a;padding:0;margin:0;border-top:1px solid var(--strong)}
+.actions li{counter-increment:a;position:relative;padding:14px 0 14px 2.4em;border-bottom:1px solid var(--rule);word-break:keep-all}
+.actions li::before{content:counter(a);position:absolute;left:0;top:11px;font:600 22px/1.2 var(--serif);color:var(--red)}
+.impact{display:block;font-size:14px;color:var(--dim);margin-top:4px}
+ul.plain{padding-left:20px;margin:0 0 12px}
+ul.plain li{margin:6px 0;font-size:15px}
+footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--strong);font-size:13px;color:var(--faint)}
+@media(max-width:900px){.headgrid{grid-template-columns:minmax(0,1fr)}.compare{grid-template-columns:minmax(0,1fr)}[data-required=summary-body]{grid-template-columns:minmax(0,1fr)}.kpi{grid-auto-rows:auto}}
+@media(max-width:600px){.chart svg{min-width:820px}}
+@media(max-width:700px){.flow{grid-template-columns:minmax(0,1fr)}.flow-node{border-right:0;margin-right:0;border-bottom:1px solid var(--rule)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 8px 6px 0}.tab{font-size:14px;padding:13px 10px 12px}}
 </style></head>
 <body>
-<div class="wrap">
-<aside class="side"><p class="kicker">목차</p><nav id="toc">
-<a href="#summary"><span class="n">1</span>요약</a><a href="#flow"><span class="n">2</span>동작 흐름</a><a href="#rules"><span class="n">3</span>핵심 규칙</a>
-<a href="#findings"><span class="n">4</span>발견 사항</a><a href="#compare"><span class="n">5</span>대조</a><a href="#actions"><span class="n">6</span>권장 조치</a><a href="#verify"><span class="n">7</span>검증 기록</a></nav>
-<button class="theme-btn" id="themeBtn" type="button">테마 전환</button></aside>
+<nav class="topnav" aria-label="목차"><div class="navin"><span class="tab">김프 리서치</span><div id="toc">
+<a href="#summary">요약</a><a href="#flow">계산 방법</a><a href="#rules">추천 규칙</a><a href="#findings">발견 11건</a><a href="#compare">구조 비교</a><a href="#actions">할 일</a><a href="#verify">검증</a></div></div></nav>
 <main>
-<header>
-  <h1>김프 수익 극대화 탐색</h1>
-  <div class="meta" data-required="meta">
-    <div><b>저장소</b><span>premium-spread</span></div><div><b>브랜치</b><span>docs/kimp-box-range-analysis @ 2dd414b</span></div>
-    <div><b>분석 일시</b><span>2026-12-01</span></div><div><b>관점</b><span>레버리지 · 1분 · 1초 · 다중 코인 · 테더</span></div>
-    <div><b>데이터</b><span>1분봉 약 3,330만 · 1초봉 약 1,040만</span></div>
+<header class="head">
+  <div class="headgrid">
+    <div>
+      <h1>김프 매매는 30~60일 박스가 가장 견고하고, 지금 국면의 기대는 연 5~10%다</h1>
+      <div class="verdict" data-required="verdict"><ul>
+        <li><b>기본 전략</b>은 분 단위 박스 평균회귀(직전 30~60일 P30→P80, 95% 정리)다. 2023~26 검증 연 20~25%(비용 0.12%p)지만 2025~26 은 BTC 기준 연 5~10%로 내려왔다.</li>
+        <li><b>가장 큰 레버는 비용</b>이다. 왕복 0.3→0.12%p 면 연 +5%p. 그다음이 XRP 병행(+5%p, 2023~24 에 집중)과 1초 감시 체결(+1.5~2.5%p).</li>
+        <li><b>레버리지</b>는 수익률이 아니라 같은 자본으로 사는 빗썸 매수금액만 바꾼다. 1억 원이면 연 1,720만(3배) · 1,940만(6배) · 2,001만(10배)로 3배 이후 평탄하다.</li>
+        <li><b>김프는 테더(달러) 프리미엄</b>이다(상관 0.999). 선물 없이 원화로 USDT 를 사고파는 것도 같은 기회를 잡는다.</li>
+      </ul></div>
+    </div>
+    <div class="kpi">
+      <div><b>20.0%</b><span>BTC 30일 박스, 검증 2023~ 연 수익(비용 0.12%p)</span></div>
+      <div><b>25.1%</b><span>XRP 60일 박스, 같은 조건</span></div>
+      <div><b class="hot">5~10%</b><span>2025~26 국면 BTC (비용 0.3~0.12%p)</span></div>
+      <div><b>1,940만</b><span>자본 1억 원, BTC 6배의 연 수익금</span></div>
+    </div>
   </div>
-  <p class="verdict" data-required="verdict"><span class="kicker">결론</span>
-  가장 높고 견고한 방법은 여전히 <b>분 단위 박스 평균회귀(직전 30~60일 백분위, 6배, 95% 정리)</b>다. 바꿀 것은 세 가지다 — <b>비용을 0.12%p 수준으로 낮추기</b>(가장 큰 레버, 연 +5%p), <b>BTC 외에 XRP 를 함께 보기</b>(검증 평균 연 +5%p — 2023~24 에 집중, 2025~26 엔 오히려 낮음), <b>1초 감시로 체결 개선</b>(연 +1.5~2.5%p). 2023~26 검증 평균은 연 20~25%(비용 0.12%p)지만 <b>2025~26 국면은 BTC 기준 연 5~10% 수준</b>(비용 0.3~0.12%p)이라 기대치를 낮춰야 한다. 새로 확인한 사실: <b>김프 = 한국 코인 시장의 테더(달러) 프리미엄</b>(상관 0.999)이라, 선물 없이 <b>원화로 USDT 를 사고파는 것</b>도 같은 기회를 잡는 단순한 대안이다. 레버리지는 수익률이 아니라 <b>같은 자본으로 사는 빗썸 매수금액</b>만 바꾼다 — 1억 원 기준 연 수익금은 3배 1,720만, 6배 1,940만, 10배 2,001만(BTC, 비용 0.12%p)로 3배 이후 거의 평탄하고 리스크 효율도 같다.
-  </p>
+  <figure class="chart" id="chFam"><figcaption><b>전략군별 검증 성과 — 2023-01 ~ 2026-12, 6배·95% 정리·실계좌, 자본 대비 연 %</b></figcaption><div class="legend"><span class="lg"><i class="sq c1"></i>비용 0.12%p</span><span class="lg"><i class="sq c2"></i>비용 0.3%p</span></div><div class="chart-box"><svg viewBox="0 0 1000 328" role="img" aria-label="전략군별 검증 성과 — 2023-01 ~ 2026-12, 6배·95% 정리·실계좌, 자본 대비 연 %"><line x1="309.5" x2="309.5" y1="20" y2="304" class="g z"/><text x="309.5" y="320" class="ax" text-anchor="middle">0%</text><line x1="417.2" x2="417.2" y1="20" y2="304" class="g"/><text x="417.2" y="320" class="ax" text-anchor="middle">5%</text><line x1="524.9" x2="524.9" y1="20" y2="304" class="g"/><text x="524.9" y="320" class="ax" text-anchor="middle">10%</text><line x1="632.6" x2="632.6" y1="20" y2="304" class="g"/><text x="632.6" y="320" class="ax" text-anchor="middle">15%</text><line x1="740.3" x2="740.3" y1="20" y2="304" class="g"/><text x="740.3" y="320" class="ax" text-anchor="middle">20%</text><line x1="848.0" x2="848.0" y1="20" y2="304" class="g"/><text x="848.0" y="320" class="ax" text-anchor="middle">25%</text><text x="240" y="43" class="lb" text-anchor="end">박스 BTC 30일 P30→P80</text><rect x="309.5" y="29" width="430.7" height="11" rx="2" class="bar c1"><title>박스 BTC 30일 P30→P80 · 비용 0.12%p: 20.0%</title></rect><text x="744.2" y="39" class="vl" text-anchor="start">20.0</text><rect x="309.5" y="42" width="316.2" height="11" rx="2" class="bar c2"><title>박스 BTC 30일 P30→P80 · 비용 0.3%p: 14.7%</title></rect><text x="629.7" y="52" class="vl" text-anchor="start">14.7</text><text x="240" y="77" class="lb" text-anchor="end">박스 XRP 60일 P30→P80</text><rect x="309.5" y="63" width="540.0" height="11" rx="2" class="bar c1"><title>박스 XRP 60일 P30→P80 · 비용 0.12%p: 25.1%</title></rect><text x="853.5" y="73" class="vl" text-anchor="start">25.1</text><rect x="309.5" y="76" width="434.8" height="11" rx="2" class="bar c2"><title>박스 XRP 60일 P30→P80 · 비용 0.3%p: 20.2%</title></rect><text x="748.3" y="86" class="vl" text-anchor="start">20.2</text><text x="240" y="111" class="lb" text-anchor="end">로테이션 BTC·ETH·XRP δ0.8</text><rect x="309.5" y="97" width="583.8" height="11" rx="2" class="bar c1"><title>로테이션 BTC·ETH·XRP δ0.8 · 비용 0.12%p: 27.1%</title></rect><text x="897.3" y="107" class="vl" text-anchor="start">27.1</text><rect x="309.5" y="110" width="445.6" height="11" rx="2" class="bar c2"><title>로테이션 BTC·ETH·XRP δ0.8 · 비용 0.3%p: 20.7%</title></rect><text x="759.0" y="120" class="vl" text-anchor="start">20.7</text><text x="240" y="145" class="lb" text-anchor="end">포트폴리오 4코인 60일 P30→P80</text><rect x="309.5" y="131" width="472.3" height="11" rx="2" class="bar c1"><title>포트폴리오 4코인 60일 P30→P80 · 비용 0.12%p: 21.9%</title></rect><text x="785.8" y="141" class="vl" text-anchor="start">21.9</text><rect x="309.5" y="144" width="372.2" height="11" rx="2" class="bar c2"><title>포트폴리오 4코인 60일 P30→P80 · 비용 0.3%p: 17.3%</title></rect><text x="685.7" y="154" class="vl" text-anchor="start">17.3</text><text x="240" y="179" class="lb" text-anchor="end">분할 진입 60일 3단</text><rect x="309.5" y="165" width="361.2" height="11" rx="2" class="bar c1"><title>분할 진입 60일 3단 · 비용 0.12%p: 16.8%</title></rect><text x="674.7" y="175" class="vl" text-anchor="start">16.8</text><rect x="309.5" y="178" width="295.3" height="11" rx="2" class="bar c2"><title>분할 진입 60일 3단 · 비용 0.3%p: 13.7%</title></rect><text x="608.8" y="188" class="vl" text-anchor="start">13.7</text><text x="240" y="213" class="lb" text-anchor="end">박스+펀딩 필터 60일</text><rect x="309.5" y="199" width="370.1" height="11" rx="2" class="bar c1"><title>박스+펀딩 필터 60일 · 비용 0.12%p: 17.2%</title></rect><text x="683.6" y="209" class="vl" text-anchor="start">17.2</text><rect x="309.5" y="212" width="315.8" height="11" rx="2" class="bar c2"><title>박스+펀딩 필터 60일 · 비용 0.3%p: 14.7%</title></rect><text x="629.3" y="222" class="vl" text-anchor="start">14.7</text><text x="240" y="247" class="lb" text-anchor="end">z-score 24h (1시간 환율)</text><rect x="309.5" y="233" width="369.7" height="11" rx="2" class="bar c1"><title>z-score 24h (1시간 환율) · 비용 0.12%p: 17.2%</title></rect><text x="683.2" y="243" class="vl" text-anchor="start">17.2</text><rect x="250.0" y="246" width="59.5" height="11" rx="2" class="bar c2"><title>z-score 24h (1시간 환율) · 비용 0.3%p: -2.8%</title></rect><text x="313.5" y="256" class="vl" text-anchor="start">-2.8</text><text x="240" y="281" class="lb" text-anchor="end">계속 보유(펀딩 수취)</text><rect x="309.5" y="267" width="160.2" height="11" rx="2" class="bar c1"><title>계속 보유(펀딩 수취) · 비용 0.12%p: 7.4%</title></rect><text x="473.6" y="277" class="vl" text-anchor="start">7.4</text><rect x="309.5" y="280" width="147.4" height="11" rx="2" class="bar c2"><title>계속 보유(펀딩 수취) · 비용 0.3%p: 6.8%</title></rect><text x="460.9" y="290" class="vl" text-anchor="start">6.8</text></svg></div><p class=cap-note>같은 엔진(다음 분 체결, 펀딩·환율 포함)으로 계산했다. 막대에 마우스를 올리면 값이 보인다.</p></figure>
+  <div class="meta" data-required="meta">
+    <div><b>저장소</b><span>premium-spread</span></div><div><b>브랜치</b><span>docs/kimp-box-range-analysis @ d050c05</span></div>
+    <div><b>분석일</b><span>2026-12-01</span></div><div><b>데이터</b><span>1분봉 약 3,330만 개, 1초봉 약 1,040만 개</span></div>
+    <div><b>수익률 기준</b><span>자본 대비 연 %, 실계좌</span></div>
+  </div>
 </header>
 
 <section id="summary">
-  <h2><span class="num">1</span>요약</h2>
+  <h2>무엇을 시험했고 무엇이 통했나</h2>
   <div class="stat-row" data-required="stats">
     <button class="stat" data-sev="crit" aria-pressed="false"><span class="n">0</span><span class="l">치명</span></button>
     <button class="stat" data-sev="high" aria-pressed="false"><span class="n">4</span><span class="l">높음</span></button>
@@ -333,21 +174,14 @@ td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:now
     <button class="stat" data-sev="info" aria-pressed="false"><span class="n">3</span><span class="l">정보</span></button>
   </div>
   <p class="sevmap">심각도는 매매 판단에 미치는 무게다 — 높음: 전략 선택을 바꾸는 사실, 보통: 성과를 늘리거나 깎는 조건, 정보: 근거 기록·효과 없던 시도. 수익률은 모두 <b>자본 대비 연 %</b>(자본 = 한국 진입금 × (1 + 1/레버리지)), 실계좌(USDT 증거금 환율까지 포함)다. 빗썸 매수금액 대비 수익률과 1억 원 기준 수익금·리스크 효율은 F6 에 따로 정리했다. 진입·정리는 기존 표현대로 "정리"를 쓴다.</p>
-  <div class="kpi">
-    <div><b>25.1%</b><span>XRP 60일 P30→P80 · 검증 2023~ (비용 0.12)</span></div>
-    <div><b>20.0%</b><span>BTC 30일 P30→P80 · 검증 2023~ (비용 0.12)</span></div>
-    <div><b>5~10%</b><span>2025~26 국면 BTC 실계좌 (비용 0.3~0.12)</span></div>
-    <div><b>0.999</b><span>김프 ↔ 테더 프리미엄 상관</span></div>
-  </div>
   <div data-required="summary-body">
     <p><b>무엇을 시험했나:</b> 박스 백분위, 이동평균 z-score, 분할 진입, 펀딩 필터, 계속 보유, 레버리지 3~10배, 이익 끌고 가기 정리, 환율 해상도(1시간·1분), 4개 코인 단독·포트폴리오·로테이션, 업비트↔Bithumb 차익, 테더 김프, USDT 직접 매매, 1초 미시구조. 모두 같은 엔진(다음 분 체결, 6배 95% 정리, 펀딩·환율 포함)으로 2020-04~2022 학습 / 2023~2026 검증했다.</p>
     <p><b>무엇이 통했나:</b> 30~60일 분 단위 박스(BTC·XRP), 낮은 비용, 1초 체결 개선. <b>무엇이 안 통했나:</b> 초 단위 순간 이탈 매매, 거래소 간 차익, 테더 김프 신호, 펀딩·폭 필터, 분할 진입, 7~14일 짧은 박스, 8배 이상 레버리지.</p>
   </div>
-  <figure class="chart" id="chFam"><figcaption><b>전략군별 검증 성과 — 2023-01 ~ 2026-12, 6배·95% 정리·실계좌, 자본 대비 연 %</b></figcaption><div class="legend"><span class="lg"><i class="sq c1"></i>비용 0.12%p</span><span class="lg"><i class="sq c2"></i>비용 0.3%p</span></div><div class="chart-box"><svg viewBox="0 0 1000 328" role="img" aria-label="전략군별 검증 성과 — 2023-01 ~ 2026-12, 6배·95% 정리·실계좌, 자본 대비 연 %"><line x1="309.5" x2="309.5" y1="20" y2="304" class="g z"/><text x="309.5" y="320" class="ax" text-anchor="middle">0%</text><line x1="417.2" x2="417.2" y1="20" y2="304" class="g"/><text x="417.2" y="320" class="ax" text-anchor="middle">5%</text><line x1="524.9" x2="524.9" y1="20" y2="304" class="g"/><text x="524.9" y="320" class="ax" text-anchor="middle">10%</text><line x1="632.6" x2="632.6" y1="20" y2="304" class="g"/><text x="632.6" y="320" class="ax" text-anchor="middle">15%</text><line x1="740.3" x2="740.3" y1="20" y2="304" class="g"/><text x="740.3" y="320" class="ax" text-anchor="middle">20%</text><line x1="848.0" x2="848.0" y1="20" y2="304" class="g"/><text x="848.0" y="320" class="ax" text-anchor="middle">25%</text><text x="240" y="43" class="lb" text-anchor="end">박스 BTC 30일 P30→P80</text><rect x="309.5" y="29" width="430.7" height="11" rx="2" class="bar c1"><title>박스 BTC 30일 P30→P80 · 비용 0.12%p: 20.0%</title></rect><text x="744.2" y="39" class="vl" text-anchor="start">20.0</text><rect x="309.5" y="42" width="316.2" height="11" rx="2" class="bar c2"><title>박스 BTC 30일 P30→P80 · 비용 0.3%p: 14.7%</title></rect><text x="629.7" y="52" class="vl" text-anchor="start">14.7</text><text x="240" y="77" class="lb" text-anchor="end">박스 XRP 60일 P30→P80</text><rect x="309.5" y="63" width="540.0" height="11" rx="2" class="bar c1"><title>박스 XRP 60일 P30→P80 · 비용 0.12%p: 25.1%</title></rect><text x="853.5" y="73" class="vl" text-anchor="start">25.1</text><rect x="309.5" y="76" width="434.8" height="11" rx="2" class="bar c2"><title>박스 XRP 60일 P30→P80 · 비용 0.3%p: 20.2%</title></rect><text x="748.3" y="86" class="vl" text-anchor="start">20.2</text><text x="240" y="111" class="lb" text-anchor="end">로테이션 BTC·ETH·XRP δ0.8</text><rect x="309.5" y="97" width="583.8" height="11" rx="2" class="bar c1"><title>로테이션 BTC·ETH·XRP δ0.8 · 비용 0.12%p: 27.1%</title></rect><text x="897.3" y="107" class="vl" text-anchor="start">27.1</text><rect x="309.5" y="110" width="445.6" height="11" rx="2" class="bar c2"><title>로테이션 BTC·ETH·XRP δ0.8 · 비용 0.3%p: 20.7%</title></rect><text x="759.0" y="120" class="vl" text-anchor="start">20.7</text><text x="240" y="145" class="lb" text-anchor="end">포트폴리오 4코인 60일 P30→P80</text><rect x="309.5" y="131" width="472.3" height="11" rx="2" class="bar c1"><title>포트폴리오 4코인 60일 P30→P80 · 비용 0.12%p: 21.9%</title></rect><text x="785.8" y="141" class="vl" text-anchor="start">21.9</text><rect x="309.5" y="144" width="372.2" height="11" rx="2" class="bar c2"><title>포트폴리오 4코인 60일 P30→P80 · 비용 0.3%p: 17.3%</title></rect><text x="685.7" y="154" class="vl" text-anchor="start">17.3</text><text x="240" y="179" class="lb" text-anchor="end">분할 진입 60일 3단</text><rect x="309.5" y="165" width="361.2" height="11" rx="2" class="bar c1"><title>분할 진입 60일 3단 · 비용 0.12%p: 16.8%</title></rect><text x="674.7" y="175" class="vl" text-anchor="start">16.8</text><rect x="309.5" y="178" width="295.3" height="11" rx="2" class="bar c2"><title>분할 진입 60일 3단 · 비용 0.3%p: 13.7%</title></rect><text x="608.8" y="188" class="vl" text-anchor="start">13.7</text><text x="240" y="213" class="lb" text-anchor="end">박스+펀딩 필터 60일</text><rect x="309.5" y="199" width="370.1" height="11" rx="2" class="bar c1"><title>박스+펀딩 필터 60일 · 비용 0.12%p: 17.2%</title></rect><text x="683.6" y="209" class="vl" text-anchor="start">17.2</text><rect x="309.5" y="212" width="315.8" height="11" rx="2" class="bar c2"><title>박스+펀딩 필터 60일 · 비용 0.3%p: 14.7%</title></rect><text x="629.3" y="222" class="vl" text-anchor="start">14.7</text><text x="240" y="247" class="lb" text-anchor="end">z-score 24h (1시간 환율)</text><rect x="309.5" y="233" width="369.7" height="11" rx="2" class="bar c1"><title>z-score 24h (1시간 환율) · 비용 0.12%p: 17.2%</title></rect><text x="683.2" y="243" class="vl" text-anchor="start">17.2</text><rect x="250.0" y="246" width="59.5" height="11" rx="2" class="bar c2"><title>z-score 24h (1시간 환율) · 비용 0.3%p: -2.8%</title></rect><text x="246.0" y="256" class="vl" text-anchor="end">-2.8</text><text x="240" y="281" class="lb" text-anchor="end">계속 보유(펀딩 수취)</text><rect x="309.5" y="267" width="160.2" height="11" rx="2" class="bar c1"><title>계속 보유(펀딩 수취) · 비용 0.12%p: 7.4%</title></rect><text x="473.6" y="277" class="vl" text-anchor="start">7.4</text><rect x="309.5" y="280" width="147.4" height="11" rx="2" class="bar c2"><title>계속 보유(펀딩 수취) · 비용 0.3%p: 6.8%</title></rect><text x="460.9" y="290" class="vl" text-anchor="start">6.8</text></svg></div><p class=cap-note>같은 엔진(다음 분 체결, 펀딩·환율 포함)으로 계산했다. 막대에 마우스를 올리면 값이 보인다.</p></figure>
 </section>
 
 <section id="flow">
-  <h2><span class="num">2</span>동작 흐름</h2>
+  <h2>모든 전략을 같은 엔진으로 계산했다</h2>
   <div data-required="flow"><div class="flow">
     <div class="flow-node"><div class="t">데이터 수집 (이어받기 가능)</div><div class="loc">docs/work/kimp-box-range-analysis/fetch_multi.py:40-63</div>
       <div class="d">Bithumb BTC·ETH·XRP·SOL·USDT, 업비트 BTC·USDT 1분봉, Binance 선물 BTC·ETH·XRP·SOL 1분봉(2020-01~), 업비트 BTC·Binance 현물 BTC 1초봉(2026-09~), 1분 환율(2020-04~2023-11, 나머지 수집 예약), 코인별 펀딩.</div></div>
@@ -361,19 +195,19 @@ td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:now
 </section>
 
 <section id="rules">
-  <h2><span class="num">3</span>핵심 규칙</h2>
+  <h2>추천 규칙은 30~60일 박스 평균회귀</h2>
   <div data-required="rules">
     <h3>전략군 검증 성과 (2023-01~2026-12)</h3>
-    <div class="tbl-wrap"><table class="rules"><thead><tr><th>전략</th><th>비용 0.12%p</th><th>비용 0.3%p</th><th>판정</th></tr></thead><tbody><tr><td class="">박스 BTC 30일 P30→P80</td><td class="num">20.0%</td><td class="num">14.7%</td><td class="">기준선</td></tr><tr><td class="">박스 XRP 60일 P30→P80</td><td class="num">25.1%</td><td class="num">20.2%</td><td class="">최고 후보(2023~24 에 강함)</td></tr><tr><td class="">로테이션 BTC·ETH·XRP δ0.8</td><td class="num">27.1%</td><td class="num">20.7%</td><td class="">+0~2%p, 들쭉날쭉</td></tr><tr><td class="">포트폴리오 4코인 60일 P30→P80</td><td class="num">21.9%</td><td class="num">17.3%</td><td class="">XRP 단독과 비슷</td></tr><tr><td class="">분할 진입 60일 3단</td><td class="num">16.8%</td><td class="num">13.7%</td><td class="">박스보다 낮음</td></tr><tr><td class="">박스+펀딩 필터 60일</td><td class="num">17.2%</td><td class="num">14.7%</td><td class="">효과 없음</td></tr><tr><td class="">z-score 24h (1시간 환율)</td><td class="num">17.2%</td><td class="num">-2.8%</td><td class="">비용·환율에 매우 민감</td></tr><tr><td class="">계속 보유(펀딩 수취)</td><td class="num">7.4%</td><td class="num">6.8%</td><td class="">수익 낮고 MDD −13.9%</td></tr></tbody></table></div>
+    <div class="tbl-wrap"><table class="rules"><thead><tr><th class="">전략</th><th class="num">비용 0.12%p</th><th class="num">비용 0.3%p</th><th class="">판정</th></tr></thead><tbody><tr><td class="">박스 BTC 30일 P30→P80</td><td class="num">20.0%</td><td class="num">14.7%</td><td class="">기준선</td></tr><tr><td class="">박스 XRP 60일 P30→P80</td><td class="num">25.1%</td><td class="num">20.2%</td><td class="">최고 후보(2023~24 에 강함)</td></tr><tr><td class="">로테이션 BTC·ETH·XRP δ0.8</td><td class="num">27.1%</td><td class="num">20.7%</td><td class="">+0~2%p, 들쭉날쭉</td></tr><tr><td class="">포트폴리오 4코인 60일 P30→P80</td><td class="num">21.9%</td><td class="num">17.3%</td><td class="">XRP 단독과 비슷</td></tr><tr><td class="">분할 진입 60일 3단</td><td class="num">16.8%</td><td class="num">13.7%</td><td class="">박스보다 낮음</td></tr><tr><td class="">박스+펀딩 필터 60일</td><td class="num">17.2%</td><td class="num">14.7%</td><td class="">효과 없음</td></tr><tr><td class="">z-score 24h (1시간 환율)</td><td class="num">17.2%</td><td class="num">-2.8%</td><td class="">비용·환율에 매우 민감</td></tr><tr><td class="">계속 보유(펀딩 수취)</td><td class="num">7.4%</td><td class="num">6.8%</td><td class="">수익 낮고 MDD −13.9%</td></tr></tbody></table></div>
     <h3>추천 규칙 — 박스 평균회귀</h3>
-    <div class="tbl-wrap"><table class="rules"><thead><tr><th>단계</th><th>규칙</th></tr></thead><tbody><tr><td class="">기준선</td><td class="">매일 KST 00:00, 직전 N일(30 또는 60일) 분 단위 김프의 P30 · P80</td></tr><tr><td class="">진입</td><td class="">김프 &lt; P30 → 한국 현물 매수 + Binance 선물 Short 같은 수량(6배)</td></tr><tr><td class="">정리</td><td class="">김프 ≥ P80, 또는 60일 경과, 또는 선물가가 진입가 대비 +15.4%(6배 강제청산선의 95%)</td></tr><tr><td class="">체결</td><td class="">신호 다음 분(1초 감시면 그 분 안의 좋은 가격)</td></tr><tr><td class="">코인</td><td class="">BTC 기본, XRP 병행 검토(국면 의존)</td></tr></tbody></table></div>
+    <div class="tbl-wrap"><table class="rules"><thead><tr><th class="">단계</th><th class="">규칙</th></tr></thead><tbody><tr><td class="">기준선</td><td class="">매일 KST 00:00, 직전 N일(30 또는 60일) 분 단위 김프의 P30 · P80</td></tr><tr><td class="">진입</td><td class="">김프 &lt; P30 → 한국 현물 매수 + Binance 선물 Short 같은 수량(6배)</td></tr><tr><td class="">정리</td><td class="">김프 ≥ P80, 또는 60일 경과, 또는 선물가가 진입가 대비 +15.4%(6배 강제청산선의 95%)</td></tr><tr><td class="">체결</td><td class="">신호 다음 분(1초 감시면 그 분 안의 좋은 가격)</td></tr><tr><td class="">코인</td><td class="">BTC 기본, XRP 병행 검토(국면 의존)</td></tr></tbody></table></div>
     <h3>박스 기간별 견고성 (BTC, 검증 중앙값)</h3>
-    <div class="tbl-wrap"><table class="rules"><thead><tr><th>박스 기간</th><th>검증 중앙값 (0.12)</th><th>검증 중앙값 (0.3)</th><th>판정</th></tr></thead><tbody><tr><td class="">7일</td><td class="num">13.1%</td><td class="num">-7.7%</td><td class="">과적합 — 학습 45%대 → 검증 붕괴</td></tr><tr><td class="">14일</td><td class="num">17.3%</td><td class="num">5.9%</td><td class="">비용에 흔들림</td></tr><tr><td class="">21일</td><td class="num">18.5%</td><td class="num">10.1%</td><td class="">양호</td></tr><tr><td class="">30일</td><td class="num">18.4%</td><td class="num">12.6%</td><td class="">가장 견고</td></tr><tr><td class="">45일</td><td class="num">18.4%</td><td class="num">12.9%</td><td class="">견고</td></tr></tbody></table></div>
+    <div class="tbl-wrap"><table class="rules"><thead><tr><th class="">박스 기간</th><th class="num">검증 중앙값 (0.12)</th><th class="num">검증 중앙값 (0.3)</th><th class="">판정</th></tr></thead><tbody><tr><td class="">7일</td><td class="num">13.1%</td><td class="num">-7.7%</td><td class="">과적합 — 학습 45%대 → 검증 붕괴</td></tr><tr><td class="">14일</td><td class="num">17.3%</td><td class="num">5.9%</td><td class="">비용에 흔들림</td></tr><tr><td class="">21일</td><td class="num">18.5%</td><td class="num">10.1%</td><td class="">양호</td></tr><tr><td class="">30일</td><td class="num">18.4%</td><td class="num">12.6%</td><td class="">가장 견고</td></tr><tr><td class="">45일</td><td class="num">18.4%</td><td class="num">12.9%</td><td class="">견고</td></tr></tbody></table></div>
   </div>
 </section>
 
 <section id="findings">
-  <h2><span class="num">4</span>발견 사항</h2>
+  <h2>발견 사항 11건</h2>
   <div id="findingList" data-required="findings">
 
     <article class="finding high" data-sev="high">
@@ -395,7 +229,7 @@ td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:now
     <article class="finding high" data-sev="high">
       <h3><span class="id">F2</span><span class="badge high">높음</span>김프는 테더(달러) 프리미엄이다 — 선물 없는 USDT 직접 매매가 같은 기회를 잡는다</h3>
       <p class="locline">docs/work/kimp-box-range-analysis/lab_tether.py:23-23</p>
-      <div class="tbl-wrap"><table class="rules"><thead><tr><th>전략 (Bithumb, 2024-01 ~ 2026-12)</th><th>비용</th><th>실계좌 연</th><th>연 거래</th><th>최악 / MDD</th></tr></thead><tbody><tr><td class="">USDT 30일 P30→P70</td><td class="">0.1%p</td><td class="num">12.5%</td><td class="num">33회</td><td class="num">-4.31%</td></tr><tr><td class="">USDT 30일 P30→P80</td><td class="">0.1%p</td><td class="num">12.1%</td><td class="num">24회</td><td class="num">-4.10%</td></tr><tr><td class="">USDT 21일 P20→P70</td><td class="">0.1%p</td><td class="num">12.0%</td><td class="num">28회</td><td class="num">-4.83%</td></tr><tr><td class="">BTC 헤지 30일 P30→P80 (6배)</td><td class="">0.12%p</td><td class="num">18.6%</td><td class="num">32회</td><td class="num">MDD -5.6%</td></tr><tr><td class="">BTC 헤지 30일 P30→P80 (6배)</td><td class="">0.3%p</td><td class="num">13.6%</td><td class="num">32회</td><td class="num">MDD -5.8%</td></tr></tbody></table></div>
+      <div class="tbl-wrap"><table class="rules"><thead><tr><th class="">전략 (Bithumb, 2024-01 ~ 2026-12)</th><th class="">비용</th><th class="num">실계좌 연</th><th class="num">연 거래</th><th class="num">최악 / MDD</th></tr></thead><tbody><tr><td class="">USDT 30일 P30→P70</td><td class="">0.1%p</td><td class="num">12.5%</td><td class="num">33회</td><td class="num">-4.31%</td></tr><tr><td class="">USDT 30일 P30→P80</td><td class="">0.1%p</td><td class="num">12.1%</td><td class="num">24회</td><td class="num">-4.10%</td></tr><tr><td class="">USDT 21일 P20→P70</td><td class="">0.1%p</td><td class="num">12.0%</td><td class="num">28회</td><td class="num">-4.83%</td></tr><tr><td class="">BTC 헤지 30일 P30→P80 (6배)</td><td class="">0.12%p</td><td class="num">18.6%</td><td class="num">32회</td><td class="num">MDD -5.6%</td></tr><tr><td class="">BTC 헤지 30일 P30→P80 (6배)</td><td class="">0.3%p</td><td class="num">13.6%</td><td class="num">32회</td><td class="num">MDD -5.8%</td></tr></tbody></table></div>
       <div class="field"><span class="k">실패 시나리오</span><div class="scenario"><ol>
         <li>"테더 김프"(BTC 원화가 ÷ (Binance가 × USDT 원화가))로 박스를 그려 매매</li>
         <li>이 값은 P5~P95 가 -0.08~0.17% 뿐이라 잡음이 신호가 된다</li>
@@ -407,8 +241,8 @@ td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:now
       <h3><span class="id">F3</span><span class="badge high">높음</span>2025~26 국면은 모든 후보가 약하다 — 기대치는 연 10% 안팎으로</h3>
       <p class="locline">docs/work/kimp-box-range-analysis/lab_final.py:22-26</p>
       <figure class="chart" id="chYear"><figcaption><b>연도별 수익 — 비용 0.12%p, 실계좌 (2021~2022 는 학습 구간)</b></figcaption><div class="legend"><span class="lg"><i class="sw c1"></i>BTC 30일 P30→P80</span><span class="lg"><i class="sw c2"></i>XRP 60일 P30→P80</span><span class="lg"><i class="sw c3"></i>ETH 30일 P30→P70</span></div><div class="chart-box"><svg viewBox="0 0 1000 280" role="img" aria-label="연도별 수익 — 비용 0.12%p, 실계좌 (2021~2022 는 학습 구간)"><line x1="52" x2="984" y1="252.0" y2="252.0" class="g z"/><text x="46" y="256.0" class="ax" text-anchor="end">0%</text><line x1="52" x2="984" y1="190.7" y2="190.7" class="g"/><text x="46" y="194.7" class="ax" text-anchor="end">20%</text><line x1="52" x2="984" y1="129.5" y2="129.5" class="g"/><text x="46" y="133.5" class="ax" text-anchor="end">40%</text><line x1="52" x2="984" y1="68.2" y2="68.2" class="g"/><text x="46" y="72.2" class="ax" text-anchor="end">60%</text><line x1="145.9" x2="145.9" y1="14" y2="252" class="g"/><text x="148.9" y="271" class="ax">2022</text><line x1="332.2" x2="332.2" y1="14" y2="252" class="g"/><text x="335.2" y="271" class="ax">2023</text><line x1="518.5" x2="518.5" y1="14" y2="252" class="g"/><text x="521.5" y="271" class="ax">2024</text><line x1="705.3" x2="705.3" y1="14" y2="252" class="g"/><text x="708.3" y="271" class="ax">2025</text><line x1="891.6" x2="891.6" y1="14" y2="252" class="g"/><text x="894.6" y="271" class="ax">2026</text><path class="ln c1" d="M52.0,88.3 L238.3,182.0 L424.6,176.3 L611.4,147.5 L797.7,223.5 L984.0,214.5"/><circle cx="52.0" cy="88.3" r="4" class="dt c1"/><circle cx="238.3" cy="182.0" r="4" class="dt c1"/><circle cx="424.6" cy="176.3" r="4" class="dt c1"/><circle cx="611.4" cy="147.5" r="4" class="dt c1"/><circle cx="797.7" cy="223.5" r="4" class="dt c1"/><circle cx="984.0" cy="214.5" r="4" class="dt c1"/><path class="ln c2" d="M52.0,71.8 L238.3,149.3 L424.6,132.0 L611.4,113.4 L797.7,239.0 L984.0,217.4"/><circle cx="52.0" cy="71.8" r="4" class="dt c2"/><circle cx="238.3" cy="149.3" r="4" class="dt c2"/><circle cx="424.6" cy="132.0" r="4" class="dt c2"/><circle cx="611.4" cy="113.4" r="4" class="dt c2"/><circle cx="797.7" cy="239.0" r="4" class="dt c2"/><circle cx="984.0" cy="217.4" r="4" class="dt c2"/><path class="ln c3" d="M52.0,31.6 L238.3,190.3 L424.6,164.5 L611.4,135.9 L797.7,228.7 L984.0,211.7"/><circle cx="52.0" cy="31.6" r="4" class="dt c3"/><circle cx="238.3" cy="190.3" r="4" class="dt c3"/><circle cx="424.6" cy="164.5" r="4" class="dt c3"/><circle cx="611.4" cy="135.9" r="4" class="dt c3"/><circle cx="797.7" cy="228.7" r="4" class="dt c3"/><circle cx="984.0" cy="211.7" r="4" class="dt c3"/><line class="xh" x1="-9" x2="-9" y1="14" y2="252"/></svg><div class="tip" hidden></div></div><p class=cap-note>점 하나가 그 해의 연 수익이다. 2025 년에 세 코인 모두 크게 떨어졌다.</p></figure>
-      <div class="tbl-wrap"><table class="rules"><thead><tr><th>후보 (비용 0.12%p, 실계좌 / 환율 제외)</th><th>2023</th><th>2024</th><th>2025</th><th>2026</th></tr></thead><tbody><tr><td class="">BTC 30일 P30→P80</td><td class="num">24.7 / 23.7</td><td class="num">34.1 / 29.3</td><td class="num">9.3 / 12.6</td><td class="num">12.3 / 17.3</td></tr><tr><td class="">XRP 60일 P30→P80</td><td class="num">39.2 / 40.2</td><td class="num">45.3 / 36.5</td><td class="num">4.3 / 6.3</td><td class="num">11.3 / 7.0</td></tr><tr><td class="">ETH 30일 P30→P70</td><td class="num">28.6 / 30.0</td><td class="num">37.9 / 31.5</td><td class="num">7.6 / 10.9</td><td class="num">13.1 / 17.5</td></tr></tbody></table></div>
-      <div class="tbl-wrap"><table class="rules"><thead><tr><th>조합</th><th>2025~26 (0.12)</th><th>2025~26 (0.3)</th><th>2023~26 (0.12)</th></tr></thead><tbody><tr><td class="">BTC 30일 P30→P80</td><td class="num">10.2%</td><td class="num">5.4%</td><td class="num">20.0%</td></tr><tr><td class="">BTC 60일 P30→P80</td><td class="num">9.7%</td><td class="num">7.7%</td><td class="num">19.8%</td></tr><tr><td class="">XRP 30일 P30→P80</td><td class="num">7.8%</td><td class="num">1.8%</td><td class="num">23.8%</td></tr><tr><td class="">XRP 60일 P30→P80</td><td class="num">7.1%</td><td class="num">4.3%</td><td class="num">25.1%</td></tr></tbody></table></div>
+      <div class="tbl-wrap"><table class="rules"><thead><tr><th class="">후보 (비용 0.12%p, 실계좌 / 환율 제외)</th><th class="num">2023</th><th class="num">2024</th><th class="num">2025</th><th class="num">2026</th></tr></thead><tbody><tr><td class="">BTC 30일 P30→P80</td><td class="num">24.7 / 23.7</td><td class="num">34.1 / 29.3</td><td class="num">9.3 / 12.6</td><td class="num">12.3 / 17.3</td></tr><tr><td class="">XRP 60일 P30→P80</td><td class="num">39.2 / 40.2</td><td class="num">45.3 / 36.5</td><td class="num">4.3 / 6.3</td><td class="num">11.3 / 7.0</td></tr><tr><td class="">ETH 30일 P30→P70</td><td class="num">28.6 / 30.0</td><td class="num">37.9 / 31.5</td><td class="num">7.6 / 10.9</td><td class="num">13.1 / 17.5</td></tr></tbody></table></div>
+      <div class="tbl-wrap"><table class="rules"><thead><tr><th class="">조합</th><th class="num">2025~26 (0.12)</th><th class="num">2025~26 (0.3)</th><th class="num">2023~26 (0.12)</th></tr></thead><tbody><tr><td class="">BTC 30일 P30→P80</td><td class="num">10.2%</td><td class="num">5.4%</td><td class="num">20.0%</td></tr><tr><td class="">BTC 60일 P30→P80</td><td class="num">9.7%</td><td class="num">7.7%</td><td class="num">19.8%</td></tr><tr><td class="">XRP 30일 P30→P80</td><td class="num">7.8%</td><td class="num">1.8%</td><td class="num">23.8%</td></tr><tr><td class="">XRP 60일 P30→P80</td><td class="num">7.1%</td><td class="num">4.3%</td><td class="num">25.1%</td></tr></tbody></table></div>
       <div class="field"><span class="k">실패 시나리오</span><div class="scenario"><ol>
         <li>2023~26 검증 평균(XRP 60일 25.1%)을 그대로 자동화 기대수익으로 잡는다</li>
         <li>2025 년 같은 국면이 오면 XRP 60일은 연 4.3% (환율 제외 6.3%)</li>
@@ -420,7 +254,7 @@ td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:now
       <h3><span class="id">F4</span><span class="badge high">높음</span>1초 단위 순간 이탈 매매는 개인이 할 수 없다 — 1초 데이터는 체결 개선에 쓴다</h3>
       <p class="locline">docs/work/kimp-box-range-analysis/lab_sec.py:51-72</p>
       <figure class="chart" id="chLL"><figcaption><b>업비트가 Binance 1초 급변을 따라가는 비율 (1초 데이터, 2026-09~12)</b></figcaption><div class="legend"><span class="lg"><i class="sw c1"></i>따라간 비율</span></div><div class="chart-box"><svg viewBox="0 0 1000 240" role="img" aria-label="업비트가 Binance 1초 급변을 따라가는 비율 (1초 데이터, 2026-09~12)"><line x1="52" x2="984" y1="212.0" y2="212.0" class="g z"/><text x="46" y="216.0" class="ax" text-anchor="end">0%</text><line x1="52" x2="984" y1="173.8" y2="173.8" class="g"/><text x="46" y="177.8" class="ax" text-anchor="end">20%</text><line x1="52" x2="984" y1="135.6" y2="135.6" class="g"/><text x="46" y="139.6" class="ax" text-anchor="end">40%</text><line x1="52" x2="984" y1="97.5" y2="97.5" class="g"/><text x="46" y="101.5" class="ax" text-anchor="end">60%</text><line x1="52" x2="984" y1="59.3" y2="59.3" class="g"/><text x="46" y="63.3" class="ax" text-anchor="end">80%</text><line x1="52" x2="984" y1="21.1" y2="21.1" class="g"/><text x="46" y="25.1" class="ax" text-anchor="end">100%</text><text x="52.0" y="231" class="ax" text-anchor="middle">0초</text><text x="129.7" y="231" class="ax" text-anchor="middle">10초</text><text x="207.3" y="231" class="ax" text-anchor="middle">20초</text><text x="285.0" y="231" class="ax" text-anchor="middle">30초</text><text x="518.0" y="231" class="ax" text-anchor="middle">60초</text><text x="984.0" y="231" class="ax" text-anchor="middle">120초</text><path class="ln c1" d="M52.0,145.6 L59.8,111.1 L67.5,95.9 L75.3,84.4 L90.8,69.1 L129.7,53.7 L207.3,39.3 L285.0,34.7 L518.0,30.6 L984.0,28.7"/><circle cx="52.0" cy="145.6" r="4" class="dt c1"/><circle cx="59.8" cy="111.1" r="4" class="dt c1"/><circle cx="67.5" cy="95.9" r="4" class="dt c1"/><circle cx="75.3" cy="84.4" r="4" class="dt c1"/><circle cx="90.8" cy="69.1" r="4" class="dt c1"/><circle cx="129.7" cy="53.7" r="4" class="dt c1"/><circle cx="207.3" cy="39.3" r="4" class="dt c1"/><circle cx="285.0" cy="34.7" r="4" class="dt c1"/><circle cx="518.0" cy="30.6" r="4" class="dt c1"/><circle cx="984.0" cy="28.7" r="4" class="dt c1"/><line class="xh" x1="-9" x2="-9" y1="14" y2="212"/></svg><div class="tip" hidden></div></div></figure>
-      <div class="tbl-wrap"><table class="rules"><thead><tr><th>10분 평균 대비 이탈</th><th>최대 보유</th><th>하루 기회</th><th>거래당 이익(비용 전)</th><th>0.12%p 초과 비율</th></tr></thead><tbody><tr><td class="">−0.10%p</td><td class="">600초</td><td class="num">74회</td><td class="num">0.083%p</td><td class="num">26%</td></tr><tr><td class="">−0.15%p</td><td class="">600초</td><td class="num">12회</td><td class="num">0.082%p</td><td class="num">38%</td></tr><tr><td class="">−0.20%p</td><td class="">600초</td><td class="num">3회</td><td class="num">0.072%p</td><td class="num">30%</td></tr><tr><td class="">−0.30%p</td><td class="">600초</td><td class="num">1회</td><td class="num">0.043%p</td><td class="num">13%</td></tr><tr><td class="">−0.50%p</td><td class="">600초</td><td class="num">0회</td><td class="num">0.023%p</td><td class="num">11%</td></tr></tbody></table></div>
+      <div class="tbl-wrap"><table class="rules"><thead><tr><th class="">10분 평균 대비 이탈</th><th class="">최대 보유</th><th class="num">하루 기회</th><th class="num">거래당 이익(비용 전)</th><th class="num">0.12%p 초과 비율</th></tr></thead><tbody><tr><td class="">−0.10%p</td><td class="">600초</td><td class="num">74회</td><td class="num">0.083%p</td><td class="num">26%</td></tr><tr><td class="">−0.15%p</td><td class="">600초</td><td class="num">12회</td><td class="num">0.082%p</td><td class="num">38%</td></tr><tr><td class="">−0.20%p</td><td class="">600초</td><td class="num">3회</td><td class="num">0.072%p</td><td class="num">30%</td></tr><tr><td class="">−0.30%p</td><td class="">600초</td><td class="num">1회</td><td class="num">0.043%p</td><td class="num">13%</td></tr><tr><td class="">−0.50%p</td><td class="">600초</td><td class="num">0회</td><td class="num">0.023%p</td><td class="num">11%</td></tr></tbody></table></div>
       <div class="field"><span class="k">실패 시나리오</span><div class="scenario"><ol>
         <li>Binance 급등으로 업비트 김프가 순간 꺼질 때(10분 평균 대비 −0.1~0.5%p) 진입, 회복 시 정리</li>
         <li>업비트는 1초 안에 53%, 10초 안에 83%, 60초 안에 95% 를 따라잡는다</li>
@@ -443,7 +277,7 @@ td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:now
       <h3><span class="id">F6</span><span class="badge med">보통</span>레버리지는 '같은 자본으로 사는 빗썸 매수금액'만 바꾼다 — 수익금은 3배 이후 거의 평탄, 리스크 효율은 3~10배가 같다</h3>
       <p class="locline">docs/work/kimp-box-range-analysis/lab.py:113-113</p>
       <p class="note"><b>두 수익률 기준.</b> 매수금액 대비 = 손익 ÷ 빗썸 매수금액(흔히 말하는 "김프 5% 수익"). 자본 대비 = 손익 ÷ (빗썸 매수금액 + Binance 증거금). 같은 자본 1억 원으로 살 수 있는 매수금액은 1억 × L/(L+1) — 1배 5,000만, 3배 7,500만, 6배 8,571만, 10배 9,091만. 리스크는 일별 평가 손익(열린 포지션 포함) 기준. 검증 2023-01~2026-12, 비용 0.12%p. 이 표는 1분 환율(2023-11 까지)을 써서 요약 카드(1시간 환율, BTC 6배 20.0%)와 0.5%p 안팎 다르다.</p>
-      <div class="tbl-wrap"><table class="rules"><thead><tr><th>전략 · 레버리지</th><th>빗썸 매수금액</th><th>매수금액 대비 연</th><th>자본 대비 연</th><th>연 수익금</th><th>최대 낙폭(일별 평가)</th><th>최악 거래</th><th>95% 정리</th><th>샤프</th><th>칼마</th></tr></thead><tbody><tr><td class="">BTC 30일 1배</td><td class="num">5,000만</td><td class="num">21.3%</td><td class="num">10.6%</td><td class="num">1,064만</td><td class="num">-654만</td><td class="num">-189만</td><td class="num">0회</td><td class="num">1.6</td><td class="num">1.6</td></tr><tr><td class="">BTC 30일 2배</td><td class="num">6,667만</td><td class="num">22.5%</td><td class="num">15.0%</td><td class="num">1,502만</td><td class="num">-510만</td><td class="num">-218만</td><td class="num">0회</td><td class="num">2.1</td><td class="num">2.9</td></tr><tr><td class="">BTC 30일 3배</td><td class="num">7,500만</td><td class="num">22.9%</td><td class="num">17.2%</td><td class="num">1,720만</td><td class="num">-518만</td><td class="num">-235만</td><td class="num">0회</td><td class="num">2.3</td><td class="num">3.3</td></tr><tr><td class="">BTC 30일 4배</td><td class="num">8,000만</td><td class="num">22.2%</td><td class="num">17.8%</td><td class="num">1,778만</td><td class="num">-540만</td><td class="num">-498만</td><td class="num">2회</td><td class="num">2.2</td><td class="num">3.3</td></tr><tr><td class="">BTC 30일 6배</td><td class="num">8,571만</td><td class="num">22.6%</td><td class="num">19.4%</td><td class="num">1,940만</td><td class="num">-564만</td><td class="num">-656만</td><td class="num">9회</td><td class="num">2.4</td><td class="num">3.4</td></tr><tr><td class="">BTC 30일 10배</td><td class="num">9,091만</td><td class="num">22.0%</td><td class="num">20.0%</td><td class="num">2,001만</td><td class="num">-581만</td><td class="num">-506만</td><td class="num">22회</td><td class="num">2.4</td><td class="num">3.4</td></tr><tr><td class="">XRP 60일 1배</td><td class="num">5,000만</td><td class="num">32.7%</td><td class="num">16.4%</td><td class="num">1,637만</td><td class="num">-599만</td><td class="num">-185만</td><td class="num">1회</td><td class="num">2.1</td><td class="num">2.7</td></tr><tr><td class="">XRP 60일 3배</td><td class="num">7,500만</td><td class="num">31.0%</td><td class="num">23.2%</td><td class="num">2,325만</td><td class="num">-646만</td><td class="num">-295만</td><td class="num">7회</td><td class="num">2.5</td><td class="num">3.6</td></tr><tr><td class="">XRP 60일 6배</td><td class="num">8,571만</td><td class="num">29.5%</td><td class="num">25.3%</td><td class="num">2,527만</td><td class="num">-649만</td><td class="num">-357만</td><td class="num">25회</td><td class="num">2.6</td><td class="num">3.9</td></tr><tr><td class="">XRP 60일 10배</td><td class="num">9,091만</td><td class="num">29.1%</td><td class="num">26.4%</td><td class="num">2,643만</td><td class="num">-695만</td><td class="num">-356만</td><td class="num">52회</td><td class="num">2.5</td><td class="num">3.8</td></tr></tbody></table></div>
+      <div class="tbl-wrap"><table class="rules"><thead><tr><th class="">전략 · 레버리지</th><th class="num">빗썸 매수금액</th><th class="num">매수금액 대비 연</th><th class="num">자본 대비 연</th><th class="num">연 수익금</th><th class="num">최대 낙폭(일별 평가)</th><th class="num">최악 거래</th><th class="num">95% 정리</th><th class="num">샤프</th><th class="num">칼마</th></tr></thead><tbody><tr><td class="">BTC 30일 1배</td><td class="num">5,000만</td><td class="num">21.3%</td><td class="num">10.6%</td><td class="num">1,064만</td><td class="num">-654만</td><td class="num">-189만</td><td class="num">0회</td><td class="num">1.6</td><td class="num">1.6</td></tr><tr><td class="">BTC 30일 2배</td><td class="num">6,667만</td><td class="num">22.5%</td><td class="num">15.0%</td><td class="num">1,502만</td><td class="num">-510만</td><td class="num">-218만</td><td class="num">0회</td><td class="num">2.1</td><td class="num">2.9</td></tr><tr><td class="">BTC 30일 3배</td><td class="num">7,500만</td><td class="num">22.9%</td><td class="num">17.2%</td><td class="num">1,720만</td><td class="num">-518만</td><td class="num">-235만</td><td class="num">0회</td><td class="num">2.3</td><td class="num">3.3</td></tr><tr><td class="">BTC 30일 4배</td><td class="num">8,000만</td><td class="num">22.2%</td><td class="num">17.8%</td><td class="num">1,778만</td><td class="num">-540만</td><td class="num">-498만</td><td class="num">2회</td><td class="num">2.2</td><td class="num">3.3</td></tr><tr><td class="">BTC 30일 6배</td><td class="num">8,571만</td><td class="num">22.6%</td><td class="num">19.4%</td><td class="num">1,940만</td><td class="num">-564만</td><td class="num">-656만</td><td class="num">9회</td><td class="num">2.4</td><td class="num">3.4</td></tr><tr><td class="">BTC 30일 10배</td><td class="num">9,091만</td><td class="num">22.0%</td><td class="num">20.0%</td><td class="num">2,001만</td><td class="num">-581만</td><td class="num">-506만</td><td class="num">22회</td><td class="num">2.4</td><td class="num">3.4</td></tr><tr><td class="">XRP 60일 1배</td><td class="num">5,000만</td><td class="num">32.7%</td><td class="num">16.4%</td><td class="num">1,637만</td><td class="num">-599만</td><td class="num">-185만</td><td class="num">1회</td><td class="num">2.1</td><td class="num">2.7</td></tr><tr><td class="">XRP 60일 3배</td><td class="num">7,500만</td><td class="num">31.0%</td><td class="num">23.2%</td><td class="num">2,325만</td><td class="num">-646만</td><td class="num">-295만</td><td class="num">7회</td><td class="num">2.5</td><td class="num">3.6</td></tr><tr><td class="">XRP 60일 6배</td><td class="num">8,571만</td><td class="num">29.5%</td><td class="num">25.3%</td><td class="num">2,527만</td><td class="num">-649만</td><td class="num">-357만</td><td class="num">25회</td><td class="num">2.6</td><td class="num">3.9</td></tr><tr><td class="">XRP 60일 10배</td><td class="num">9,091만</td><td class="num">29.1%</td><td class="num">26.4%</td><td class="num">2,643만</td><td class="num">-695만</td><td class="num">-356만</td><td class="num">52회</td><td class="num">2.5</td><td class="num">3.8</td></tr></tbody></table></div>
       <figure class="chart" id="chCap"><figcaption><b>같은 자본 1억 원의 연 수익금 — BTC 30일 P30→P80, 2023-01 ~ 2026-12, 만 원</b></figcaption><div class="legend"><span class="lg"><i class="sq c1"></i>비용 0.12%p</span><span class="lg"><i class="sq c2"></i>비용 0.3%p</span></div><div class="chart-box"><svg viewBox="0 0 1000 328" role="img" aria-label="같은 자본 1억 원의 연 수익금 — BTC 30일 P30→P80, 2023-01 ~ 2026-12, 만 원"><line x1="250.0" x2="250.0" y1="20" y2="304" class="g z"/><text x="250.0" y="320" class="ax" text-anchor="middle">0만</text><line x1="409.6" x2="409.6" y1="20" y2="304" class="g"/><text x="409.6" y="320" class="ax" text-anchor="middle">500만</text><line x1="569.2" x2="569.2" y1="20" y2="304" class="g"/><text x="569.2" y="320" class="ax" text-anchor="middle">1000만</text><line x1="728.8" x2="728.8" y1="20" y2="304" class="g"/><text x="728.8" y="320" class="ax" text-anchor="middle">1500만</text><line x1="888.5" x2="888.5" y1="20" y2="304" class="g"/><text x="888.5" y="320" class="ax" text-anchor="middle">2000만</text><text x="240" y="43" class="lb" text-anchor="end">1배 (매수 5,000만)</text><rect x="250.0" y="29" width="339.8" height="11" rx="2" class="bar c1"><title>1배 (매수 5,000만) · 비용 0.12%p: 1064.4만</title></rect><text x="593.8" y="39" class="vl" text-anchor="start">1064.4</text><rect x="250.0" y="42" width="242.3" height="11" rx="2" class="bar c2"><title>1배 (매수 5,000만) · 비용 0.3%p: 758.9만</title></rect><text x="496.3" y="52" class="vl" text-anchor="start">758.9</text><text x="240" y="77" class="lb" text-anchor="end">2배 (매수 6,667만)</text><rect x="250.0" y="63" width="479.4" height="11" rx="2" class="bar c1"><title>2배 (매수 6,667만) · 비용 0.12%p: 1501.6만</title></rect><text x="733.4" y="73" class="vl" text-anchor="start">1501.6</text><rect x="250.0" y="76" width="349.3" height="11" rx="2" class="bar c2"><title>2배 (매수 6,667만) · 비용 0.3%p: 1094.3만</title></rect><text x="603.3" y="86" class="vl" text-anchor="start">1094.3</text><text x="240" y="111" class="lb" text-anchor="end">3배 (매수 7,500만)</text><rect x="250.0" y="97" width="549.2" height="11" rx="2" class="bar c1"><title>3배 (매수 7,500만) · 비용 0.12%p: 1720.2만</title></rect><text x="803.2" y="107" class="vl" text-anchor="start">1720.2</text><rect x="250.0" y="110" width="402.9" height="11" rx="2" class="bar c2"><title>3배 (매수 7,500만) · 비용 0.3%p: 1262.0만</title></rect><text x="656.9" y="120" class="vl" text-anchor="start">1262.0</text><text x="240" y="145" class="lb" text-anchor="end">4배 (매수 8,000만)</text><rect x="250.0" y="131" width="567.6" height="11" rx="2" class="bar c1"><title>4배 (매수 8,000만) · 비용 0.12%p: 1778.2만</title></rect><text x="821.6" y="141" class="vl" text-anchor="start">1778.2</text><rect x="250.0" y="144" width="409.3" height="11" rx="2" class="bar c2"><title>4배 (매수 8,000만) · 비용 0.3%p: 1282.0만</title></rect><text x="663.3" y="154" class="vl" text-anchor="start">1282.0</text><text x="240" y="179" class="lb" text-anchor="end">5배 (매수 8,333만)</text><rect x="250.0" y="165" width="595.2" height="11" rx="2" class="bar c1"><title>5배 (매수 8,333만) · 비용 0.12%p: 1864.6만</title></rect><text x="849.2" y="175" class="vl" text-anchor="start">1864.6</text><rect x="250.0" y="178" width="425.4" height="11" rx="2" class="bar c2"><title>5배 (매수 8,333만) · 비용 0.3%p: 1332.5만</title></rect><text x="679.4" y="188" class="vl" text-anchor="start">1332.5</text><text x="240" y="213" class="lb" text-anchor="end">6배 (매수 8,571만)</text><rect x="250.0" y="199" width="619.3" height="11" rx="2" class="bar c1"><title>6배 (매수 8,571만) · 비용 0.12%p: 1939.8만</title></rect><text x="873.3" y="209" class="vl" text-anchor="start">1939.8</text><rect x="250.0" y="212" width="440.8" height="11" rx="2" class="bar c2"><title>6배 (매수 8,571만) · 비용 0.3%p: 1380.7만</title></rect><text x="694.8" y="222" class="vl" text-anchor="start">1380.7</text><text x="240" y="247" class="lb" text-anchor="end">8배 (매수 8,889만)</text><rect x="250.0" y="233" width="616.5" height="11" rx="2" class="bar c1"><title>8배 (매수 8,889만) · 비용 0.12%p: 1931.2만</title></rect><text x="870.5" y="243" class="vl" text-anchor="start">1931.2</text><rect x="250.0" y="246" width="424.9" height="11" rx="2" class="bar c2"><title>8배 (매수 8,889만) · 비용 0.3%p: 1330.9만</title></rect><text x="678.9" y="256" class="vl" text-anchor="start">1330.9</text><text x="240" y="281" class="lb" text-anchor="end">10배 (매수 9,091만)</text><rect x="250.0" y="267" width="638.9" height="11" rx="2" class="bar c1"><title>10배 (매수 9,091만) · 비용 0.12%p: 2001.3만</title></rect><text x="892.9" y="277" class="vl" text-anchor="start">2001.3</text><rect x="250.0" y="280" width="432.2" height="11" rx="2" class="bar c2"><title>10배 (매수 9,091만) · 비용 0.3%p: 1354.0만</title></rect><text x="686.2" y="290" class="vl" text-anchor="start">1354.0</text></svg></div><p class=cap-note>빗썸 쪽은 현금 100%가 필요해 레버리지는 Binance 증거금만 줄인다 — 같은 자본으로 사는 매수금액이 L/(L+1) 로 늘다 멈춘다.</p></figure>
       <div class="field"><span class="k">실패 시나리오 (실제 데이터)</span><div class="scenario"><ol>
         <li>"매수금액의 몇 %" 로 생각하고 수익금을 늘리려 6배 → 10배로 올린다</li>
@@ -451,13 +285,13 @@ td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:now
         <li class="then">연 수익금은 1,940만 → 2,001만로 거의 그대로인데 95% 정리는 9 → 22회, 강제청산까지 거리는 +15.4% → +9.0% 로 짧아진다 — 1분 안 급등이면 95% 정리 전에 강제청산될 여지도 커진다</li></ol></div></div>
       <div class="field"><span class="k">근거</span><p>매수금액 대비 수익률은 레버리지와 거의 무관하다(BTC 21.3~22.9%). 금액이 늘어나는 건 증거금이 줄어 같은 자본으로 더 많이 사기 때문이고, 그 효과는 3배에서 이미 6배의 89% 다. 리스크 효율(샤프 2.3 vs 2.4, 칼마 3.3 vs 3.4)은 3배부터 평탄하다. 차이는 꼬리에 있다: 3배는 95% 정리 0회·최악 거래 -235만, 6배는 9회·-656만(급등 순간 정리). 반대로 레버리지가 높을수록 Binance 에 두는 돈이 줄어 거래소 위험은 작아진다. 수익금 최대는 XRP 60일 10배(2,643만), 리스크 대비 최고는 XRP 5~6배(칼마 3.9) — 단 2024 이후만 보면 BTC 가 앞선다(아래 비교).</p></div>
       <p class="note"><b>같은 기간(2024-01-11~) 모든 구조 비교</b> — 1억 원, 비용 0.12%p.</p>
-      <div class="tbl-wrap"><table class="rules"><thead><tr><th>전략 · 레버리지</th><th>빗썸 매수금액</th><th>매수금액 대비 연</th><th>자본 대비 연</th><th>연 수익금</th><th>최대 낙폭(일별 평가)</th><th>최악 거래</th><th>95% 정리</th><th>샤프</th><th>칼마</th></tr></thead><tbody><tr><td class="">BTC 30일 3배</td><td class="num">7,500만</td><td class="num">21.7%</td><td class="num">16.3%</td><td class="num">1,626만</td><td class="num">-518만</td><td class="num">-235만</td><td class="num">0회</td><td class="num">2.1</td><td class="num">3.1</td></tr><tr><td class="">BTC 30일 6배</td><td class="num">8,571만</td><td class="num">21.5%</td><td class="num">18.4%</td><td class="num">1,840만</td><td class="num">-564만</td><td class="num">-656만</td><td class="num">6회</td><td class="num">2.2</td><td class="num">3.3</td></tr><tr><td class="">XRP 60일 3배</td><td class="num">7,500만</td><td class="num">21.7%</td><td class="num">16.2%</td><td class="num">1,625만</td><td class="num">-646만</td><td class="num">-295만</td><td class="num">5회</td><td class="num">1.9</td><td class="num">2.5</td></tr><tr><td class="">XRP 60일 6배</td><td class="num">8,571만</td><td class="num">20.0%</td><td class="num">17.1%</td><td class="num">1,714만</td><td class="num">-649만</td><td class="num">-357만</td><td class="num">19회</td><td class="num">1.9</td><td class="num">2.6</td></tr><tr><td class="">USDT 직접 (1배)</td><td class="num">10,000만</td><td class="num">11.2%</td><td class="num">11.2%</td><td class="num">1,117만</td><td class="num">-672만</td><td class="num">-412만</td><td class="num">없음</td><td class="num">1.5</td><td class="num">1.7</td></tr><tr><td class="">USDT + 달러선물</td><td class="num">9,091만</td><td class="num">8.4%</td><td class="num">7.7%</td><td class="num">766만</td><td class="num">-555만</td><td class="num">-322만</td><td class="num">없음</td><td class="num">1.1</td><td class="num">1.4</td></tr></tbody></table></div>
+      <div class="tbl-wrap"><table class="rules"><thead><tr><th class="">전략 · 레버리지</th><th class="num">빗썸 매수금액</th><th class="num">매수금액 대비 연</th><th class="num">자본 대비 연</th><th class="num">연 수익금</th><th class="num">최대 낙폭(일별 평가)</th><th class="num">최악 거래</th><th class="num">95% 정리</th><th class="num">샤프</th><th class="num">칼마</th></tr></thead><tbody><tr><td class="">BTC 30일 3배</td><td class="num">7,500만</td><td class="num">21.7%</td><td class="num">16.3%</td><td class="num">1,626만</td><td class="num">-518만</td><td class="num">-235만</td><td class="num">0회</td><td class="num">2.1</td><td class="num">3.1</td></tr><tr><td class="">BTC 30일 6배</td><td class="num">8,571만</td><td class="num">21.5%</td><td class="num">18.4%</td><td class="num">1,840만</td><td class="num">-564만</td><td class="num">-656만</td><td class="num">6회</td><td class="num">2.2</td><td class="num">3.3</td></tr><tr><td class="">XRP 60일 3배</td><td class="num">7,500만</td><td class="num">21.7%</td><td class="num">16.2%</td><td class="num">1,625만</td><td class="num">-646만</td><td class="num">-295만</td><td class="num">5회</td><td class="num">1.9</td><td class="num">2.5</td></tr><tr><td class="">XRP 60일 6배</td><td class="num">8,571만</td><td class="num">20.0%</td><td class="num">17.1%</td><td class="num">1,714만</td><td class="num">-649만</td><td class="num">-357만</td><td class="num">19회</td><td class="num">1.9</td><td class="num">2.6</td></tr><tr><td class="">USDT 직접 (1배)</td><td class="num">10,000만</td><td class="num">11.2%</td><td class="num">11.2%</td><td class="num">1,117만</td><td class="num">-672만</td><td class="num">-412만</td><td class="num">없음</td><td class="num">1.5</td><td class="num">1.7</td></tr><tr><td class="">USDT + 달러선물</td><td class="num">9,091만</td><td class="num">8.4%</td><td class="num">7.7%</td><td class="num">766만</td><td class="num">-555만</td><td class="num">-322만</td><td class="num">없음</td><td class="num">1.1</td><td class="num">1.4</td></tr></tbody></table></div>
     </article>
 
     <article class="finding med" data-sev="med">
       <h3><span class="id">F7</span><span class="badge med">보통</span>환율 해상도는 박스엔 거의 무관, 잦은 매매(z-score)엔 연 +4~6%p</h3>
       <p class="locline">docs/work/kimp-box-range-analysis/lab.py:37-46</p>
-      <div class="tbl-wrap"><table class="rules"><thead><tr><th>전략</th><th>구간</th><th>1시간 환율</th><th>1분 환율</th><th>차이(%p)</th></tr></thead><tbody><tr><td class="">A 30일 P30→P70</td><td class="">2020-04~2022</td><td class="num">36.6%</td><td class="num">38.1%</td><td class="num">+1.5</td></tr><tr><td class="">A 30일 P30→P70</td><td class="">2023-01~2023-11-13</td><td class="num">25.2%</td><td class="num">23.2%</td><td class="num">-2.0</td></tr><tr><td class="">A 60일 P20→P80</td><td class="">2020-04~2022</td><td class="num">29.8%</td><td class="num">28.9%</td><td class="num">-0.8</td></tr><tr><td class="">A 60일 P20→P80</td><td class="">2023-01~2023-11-13</td><td class="num">24.2%</td><td class="num">24.4%</td><td class="num">+0.3</td></tr><tr><td class="">B z 24h k1.0 x1.0</td><td class="">2020-04~2022</td><td class="num">51.9%</td><td class="num">56.2%</td><td class="num">+4.3</td></tr><tr><td class="">B z 24h k1.0 x1.0</td><td class="">2023-01~2023-11-13</td><td class="num">39.8%</td><td class="num">46.0%</td><td class="num">+6.2</td></tr><tr><td class="">B z 72h k1.0 x1.0</td><td class="">2020-04~2022</td><td class="num">43.6%</td><td class="num">43.0%</td><td class="num">-0.6</td></tr><tr><td class="">B z 72h k1.0 x1.0</td><td class="">2023-01~2023-11-13</td><td class="num">26.2%</td><td class="num">27.6%</td><td class="num">+1.4</td></tr></tbody></table></div>
+      <div class="tbl-wrap"><table class="rules"><thead><tr><th class="">전략</th><th class="">구간</th><th class="num">1시간 환율</th><th class="num">1분 환율</th><th class="num">차이(%p)</th></tr></thead><tbody><tr><td class="">A 30일 P30→P70</td><td class="">2020-04~2022</td><td class="num">36.6%</td><td class="num">38.1%</td><td class="num">+1.5</td></tr><tr><td class="">A 30일 P30→P70</td><td class="">2023-01~2023-11-13</td><td class="num">25.2%</td><td class="num">23.2%</td><td class="num">-2.0</td></tr><tr><td class="">A 60일 P20→P80</td><td class="">2020-04~2022</td><td class="num">29.8%</td><td class="num">28.9%</td><td class="num">-0.8</td></tr><tr><td class="">A 60일 P20→P80</td><td class="">2023-01~2023-11-13</td><td class="num">24.2%</td><td class="num">24.4%</td><td class="num">+0.3</td></tr><tr><td class="">B z 24h k1.0 x1.0</td><td class="">2020-04~2022</td><td class="num">51.9%</td><td class="num">56.2%</td><td class="num">+4.3</td></tr><tr><td class="">B z 24h k1.0 x1.0</td><td class="">2023-01~2023-11-13</td><td class="num">39.8%</td><td class="num">46.0%</td><td class="num">+6.2</td></tr><tr><td class="">B z 72h k1.0 x1.0</td><td class="">2020-04~2022</td><td class="num">43.6%</td><td class="num">43.0%</td><td class="num">-0.6</td></tr><tr><td class="">B z 72h k1.0 x1.0</td><td class="">2023-01~2023-11-13</td><td class="num">26.2%</td><td class="num">27.6%</td><td class="num">+1.4</td></tr></tbody></table></div>
       <div class="field"><span class="k">실패 시나리오</span><div class="scenario"><ol>
         <li>정각 사이 환율을 보간해 백테스트하면 박스도 연 +3~7%p 로 보였다</li>
         <li>실제 1분 환율로 다시 보면 박스는 ±2%p</li>
@@ -469,7 +303,7 @@ td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:now
       <h3><span class="id">F11</span><span class="badge med">보통</span>USDT 매수 + 국내 달러선물 매도는 연 7%대로 고르지만 낮다 — 헤지가 원화 약세 이익까지 지운다</h3>
       <p class="locline">docs/work/kimp-box-range-analysis/lab_usdfut.py:82-91</p>
       <p class="note">테더 프리미엄 30일 P30→P80, 정각 판단(2024~ 환율이 1시간 종가뿐), 선물가 ≈ 현물 환율, 캐리(한미 금리차) 연 1.5%, 자본 = 매수금액 × 1.1(증거금·일일 정산 여유), 비용 0.12%p.</p>
-      <div class="tbl-wrap"><table class="rules"><thead><tr><th>거래소 · 기간</th><th>선물 거래시간</th><th>헤지 (자본 대비 연)</th><th>미헤지 (같은 시각)</th><th>연 거래</th><th>최악 거래</th><th>연도별 헤지</th></tr></thead><tbody><tr><td class="">Bithumb 2024-01~</td><td class="">정규장만</td><td class="num">7.7%</td><td class="num">10.7%</td><td class="num">12회</td><td class="num">-3.54%</td><td class="">2024 9.3 · 2025 6.2 · 2026 7.6</td></tr><tr><td class="">Bithumb 2024-01~</td><td class="">정규+야간</td><td class="num">6.9%</td><td class="num">11.6%</td><td class="num">13회</td><td class="num">-3.49%</td><td class="">2024 9.0 · 2025 6.1 · 2026 5.5</td></tr><tr><td class="">Bithumb 2024-01~</td><td class="">제한 없음(상한)</td><td class="num">8.3%</td><td class="num">11.4%</td><td class="num">16회</td><td class="num">-3.49%</td><td class="">2024 9.5 · 2025 6.3 · 2026 9.1</td></tr><tr><td class="">업비트 2025-01~</td><td class="">정규장만</td><td class="num">7.4%</td><td class="num">7.7%</td><td class="num">12회</td><td class="num">-2.16%</td><td class="">2025 7.4 · 2026 7.4</td></tr><tr><td class="">업비트 2025-01~</td><td class="">정규+야간</td><td class="num">6.5%</td><td class="num">9.1%</td><td class="num">14회</td><td class="num">-1.85%</td><td class="">2025 6.7 · 2026 6.3</td></tr><tr><td class="">업비트 2025-01~</td><td class="">제한 없음(상한)</td><td class="num">9.9%</td><td class="num">11.5%</td><td class="num">19회</td><td class="num">-1.64%</td><td class="">2025 9.3 · 2026 10.7</td></tr></tbody></table></div>
+      <div class="tbl-wrap"><table class="rules"><thead><tr><th class="">거래소 · 기간</th><th class="">선물 거래시간</th><th class="num">헤지 (자본 대비 연)</th><th class="num">미헤지 (같은 시각)</th><th class="num">연 거래</th><th class="num">최악 거래</th><th class="">연도별 헤지</th></tr></thead><tbody><tr><td class="">Bithumb 2024-01~</td><td class="">정규장만</td><td class="num">7.7%</td><td class="num">10.7%</td><td class="num">12회</td><td class="num">-3.54%</td><td class="">2024 9.3 · 2025 6.2 · 2026 7.6</td></tr><tr><td class="">Bithumb 2024-01~</td><td class="">정규+야간</td><td class="num">6.9%</td><td class="num">11.6%</td><td class="num">13회</td><td class="num">-3.49%</td><td class="">2024 9.0 · 2025 6.1 · 2026 5.5</td></tr><tr><td class="">Bithumb 2024-01~</td><td class="">제한 없음(상한)</td><td class="num">8.3%</td><td class="num">11.4%</td><td class="num">16회</td><td class="num">-3.49%</td><td class="">2024 9.5 · 2025 6.3 · 2026 9.1</td></tr><tr><td class="">업비트 2025-01~</td><td class="">정규장만</td><td class="num">7.4%</td><td class="num">7.7%</td><td class="num">12회</td><td class="num">-2.16%</td><td class="">2025 7.4 · 2026 7.4</td></tr><tr><td class="">업비트 2025-01~</td><td class="">정규+야간</td><td class="num">6.5%</td><td class="num">9.1%</td><td class="num">14회</td><td class="num">-1.85%</td><td class="">2025 6.7 · 2026 6.3</td></tr><tr><td class="">업비트 2025-01~</td><td class="">제한 없음(상한)</td><td class="num">9.9%</td><td class="num">11.5%</td><td class="num">19회</td><td class="num">-1.64%</td><td class="">2025 9.3 · 2026 10.7</td></tr></tbody></table></div>
       <div class="field"><span class="k">실패 시나리오 (실제 데이터)</span><div class="scenario"><ol>
         <li>환율 위험을 없애면 더 안전하고 더 벌 것이라 보고 USDT 매수와 함께 달러선물을 판다</li>
         <li>2024 년 원화 약세(환율 상승)로 USDT 가 얻던 이익을 선물 손실이 그대로 지우고, 금리차 캐리와 정규장 제약이 더해진다</li>
@@ -480,28 +314,28 @@ td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:now
     <article class="finding info" data-sev="info">
       <h3><span class="id">F8</span><span class="badge info">정보</span>효과가 없던 시도들</h3>
       <p class="locline">docs/work/kimp-box-range-analysis/lab_xvenue.py:31-50</p>
-      <div class="tbl-wrap"><table class="rules"><thead><tr><th>시도</th><th>결과</th></tr></thead><tbody><tr><td class="">업비트↔Bithumb BTC 가격차 재고 회전</td><td class="">가격차 중앙 0.046%, P5~P95 -0.08~0.27% — 모든 조합 거래당 −0.12~−0.15%p</td></tr><tr><td class="">테더 김프로 박스 신호</td><td class="">잡음 매매 — 연 수만 회, 대손실</td></tr><tr><td class="">펀딩비 양수일 때만 진입</td><td class="">박스와 같거나 낮음</td></tr><tr><td class="">박스 폭 ≥ 0.8~1.5%p 일 때만 진입</td><td class="">거래만 줄고 수익도 줄음</td></tr><tr><td class="">분할 진입(3단)</td><td class="">16.8% — 박스보다 낮음</td></tr><tr><td class="">계속 보유(펀딩 수취)</td><td class="">7.4%, MDD -13.9%</td></tr><tr><td class="">7~14일 짧은 박스</td><td class="">학습 연 45%대 → 검증 붕괴(비용 0.3 에서 7일 중앙 −7.7%)</td></tr><tr><td class="">이익 끌고 가기 정리(고점 −0.1~0.4%p)</td><td class="">±0.5%p</td></tr><tr><td class="">환율 급락 시 조기 정리 보조</td><td class="">60일 +1~1.5%p, 30일 무효</td></tr></tbody></table></div>
+      <div class="tbl-wrap"><table class="rules"><thead><tr><th class="">시도</th><th class="">결과</th></tr></thead><tbody><tr><td class="">업비트↔Bithumb BTC 가격차 재고 회전</td><td class="">가격차 중앙 0.046%, P5~P95 -0.08~0.27% — 모든 조합 거래당 −0.12~−0.15%p</td></tr><tr><td class="">테더 김프로 박스 신호</td><td class="">잡음 매매 — 연 수만 회, 대손실</td></tr><tr><td class="">펀딩비 양수일 때만 진입</td><td class="">박스와 같거나 낮음</td></tr><tr><td class="">박스 폭 ≥ 0.8~1.5%p 일 때만 진입</td><td class="">거래만 줄고 수익도 줄음</td></tr><tr><td class="">분할 진입(3단)</td><td class="">16.8% — 박스보다 낮음</td></tr><tr><td class="">계속 보유(펀딩 수취)</td><td class="">7.4%, MDD -13.9%</td></tr><tr><td class="">7~14일 짧은 박스</td><td class="">학습 연 45%대 → 검증 붕괴(비용 0.3 에서 7일 중앙 −7.7%)</td></tr><tr><td class="">이익 끌고 가기 정리(고점 −0.1~0.4%p)</td><td class="">±0.5%p</td></tr><tr><td class="">환율 급락 시 조기 정리 보조</td><td class="">60일 +1~1.5%p, 30일 무효</td></tr></tbody></table></div>
       <div class="field"><span class="k">근거</span><p>모두 같은 엔진·같은 기간으로 비교했다. 결과 JSON 은 lab_*_results.json 에 있다.</p></div>
     </article>
 
     <article class="finding info" data-sev="info">
       <h3><span class="id">F9</span><span class="badge info">정보</span>고른 조합은 우연이 아니다 — 롤링 선택·주변 조합에서도 유지</h3>
       <p class="locline">docs/work/kimp-box-range-analysis/lab_wf.py:17-24</p>
-      <div class="tbl-wrap"><table class="rules"><thead><tr><th>연도</th><th>직전 3년 선택 (0.12)</th><th>고정 30일 P30→P80 (0.12)</th><th>고정 (0.3)</th></tr></thead><tbody><tr><td class="num">2023</td><td class="num">25.3%</td><td class="num">24.7%</td><td class="num">18.6%</td></tr><tr><td class="num">2024</td><td class="num">31.2%</td><td class="num">34.1%</td><td class="num">28.4%</td></tr><tr><td class="num">2025</td><td class="num">11.3%</td><td class="num">9.3%</td><td class="num">5.9%</td></tr><tr><td class="num">2026</td><td class="num">7.6%</td><td class="num">12.3%</td><td class="num">5.9%</td></tr></tbody></table></div>
+      <div class="tbl-wrap"><table class="rules"><thead><tr><th class="num">연도</th><th class="num">직전 3년 선택 (0.12)</th><th class="num">고정 30일 P30→P80 (0.12)</th><th class="num">고정 (0.3)</th></tr></thead><tbody><tr><td class="num">2023</td><td class="num">25.3%</td><td class="num">24.7%</td><td class="num">18.6%</td></tr><tr><td class="num">2024</td><td class="num">31.2%</td><td class="num">34.1%</td><td class="num">28.4%</td></tr><tr><td class="num">2025</td><td class="num">11.3%</td><td class="num">9.3%</td><td class="num">5.9%</td></tr><tr><td class="num">2026</td><td class="num">7.6%</td><td class="num">12.3%</td><td class="num">5.9%</td></tr></tbody></table></div>
       <div class="field"><span class="k">근거</span><p>매년 직전 3년으로 다시 골라도 고정 조합과 ±1~2%p. 박스 21~45일은 검증 중앙값이 비슷하게 높다. 다만 2023~26 을 보고 고른 "사후 최고"는 평균보다 4~5%p 높게 나오는 착시가 있다.</p></div>
     </article>
 
     <article class="finding info" data-sev="info">
       <h3><span class="id">F10</span><span class="badge info">정보</span>데이터 보존과 범위</h3>
       <p class="locline">docs/work/kimp-box-range-analysis/README.md:14-28</p>
-      <div class="tbl-wrap"><table class="rules"><thead><tr><th>데이터</th><th>범위</th><th>비고</th></tr></thead><tbody><tr><td class="">1분봉 (Bithumb BTC·ETH·XRP·SOL·USDT, 업비트 BTC·USDT, Binance 선물 4종)</td><td class="">2020-01 ~ 2026-12 (SOL 2021-08~, USDT 2023-12~/2024-12~)</td><td class="">약 509MB</td></tr><tr><td class="">1초봉 (업비트 BTC, Binance 현물 BTC)</td><td class="">2026-09-01 ~ 2026-12-01</td><td class="">약 159MB, 업비트는 3개월만 제공</td></tr><tr><td class="">1분 환율 (Twelve Data)</td><td class="">2020-04-06 ~ 2023-11-13</td><td class="">나머지 자동 수집 예약</td></tr><tr><td class="">펀딩비 (BTC·ETH·XRP·SOL)</td><td class="">2019-09 ~ 2026-12</td><td class=""></td></tr></tbody></table></div>
+      <div class="tbl-wrap"><table class="rules"><thead><tr><th class="">데이터</th><th class="">범위</th><th class="">비고</th></tr></thead><tbody><tr><td class="">1분봉 (Bithumb BTC·ETH·XRP·SOL·USDT, 업비트 BTC·USDT, Binance 선물 4종)</td><td class="">2020-01 ~ 2026-12 (SOL 2021-08~, USDT 2023-12~/2024-12~)</td><td class="">약 509MB</td></tr><tr><td class="">1초봉 (업비트 BTC, Binance 현물 BTC)</td><td class="">2026-09-01 ~ 2026-12-01</td><td class="">약 159MB, 업비트는 3개월만 제공</td></tr><tr><td class="">1분 환율 (Twelve Data)</td><td class="">2020-04-06 ~ 2023-11-13</td><td class="">나머지 자동 수집 예약</td></tr><tr><td class="">펀딩비 (BTC·ETH·XRP·SOL)</td><td class="">2019-09 ~ 2026-12</td><td class=""></td></tr></tbody></table></div>
       <div class="field"><span class="k">근거</span><p>원시 데이터는 ~/.local/share/premium-spread/kimp-box-range-analysis/data/ 에 보존(약 690MB). 저장소에는 스크립트·결과 JSON·노트(research_notes.md)만 둔다.</p></div>
     </article>
   </div>
 </section>
 
 <section id="compare">
-  <h2><span class="num">5</span>대조</h2>
+  <h2>BTC 헤지와 USDT 직접 매매는 같은 기회를 잡는다</h2>
   <p class="note">같은 기회(테더 프리미엄의 출렁임)를 잡는 두 구조. 2024-01~2026-12 Bithumb.</p>
   <div data-required="compare"><div class="compare">
     <div class="pane good"><h4><span>BTC 헤지 (현물 + 선물 6배)</span><span class="p">lab.py:110</span></h4>
@@ -522,7 +356,7 @@ td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:now
 </section>
 
 <section id="actions">
-  <h2><span class="num">6</span>권장 조치</h2>
+  <h2>지금 할 일</h2>
   <ol class="actions" data-required="actions">
     <li><b>비용부터 낮춘다.</b> Bithumb 수수료 쿠폰, 양쪽 지정가 주문으로 왕복 0.12%p 근처를 목표로 한다. 전략 선택보다 효과가 크다. <span class="impact">근거: F1</span></li>
     <li><b>기본 전략: 분 단위 박스 30~60일 P30→P80, 3~6배, 95% 정리.</b> BTC 를 기본으로 XRP 를 같이 감시하고, 둘 중 신호가 난 쪽(또는 둘 다 반반)으로 들어간다. <span class="impact">근거: F3·F5·F9 · 기대: 현 국면 연 10% 안팎, 변동 큰 국면 20~40%</span></li>
@@ -534,7 +368,7 @@ td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:now
 </section>
 
 <section id="verify">
-  <h2><span class="num">7</span>검증 기록</h2>
+  <h2>검증한 것과 하지 못한 것</h2>
   <h3>실행한 것</h3>
   <ul class="plain" data-required="verify-done">
     <li>수집: fetch_multi.py(재시도 0회), fetch_fx_minute.py(일일 상한 450회로 보호, 앱 배치 몫 보존), fetch_funding_multi.py</li>
@@ -552,8 +386,8 @@ td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:now
     <li><b>투자 조언이 아니다</b> — 과거 데이터 통계다.</li>
   </ul>
 </section>
-<footer data-required="footer">premium-spread · docs/kimp-box-range-analysis@2dd414b · 2026-12-01 · 읽기 전용 분석 (앱 코드 변경 없음)</footer>
-</main></div>
+<footer data-required="footer">premium-spread · docs/kimp-box-range-analysis@d050c05 · 2026-12-01 · 읽기 전용 분석 (앱 코드 변경 없음)</footer>
+</main>
 <script>
 (function(){
   // 테마 토글 (localStorage 는 차단될 수 있으므로 전부 방어)

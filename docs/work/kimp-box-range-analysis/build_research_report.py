@@ -23,7 +23,7 @@ def code(fn, marker, n, note):
     a = ln(fn, marker); body = e("\n".join(src_lines(fn)[a - 1:a + n - 1]))
     return f'<div class="code"><div class="loc"><span>{fn}:{a}-{a + n - 1}</span><em>{note}</em></div><pre>{body}</pre></div>'
 def table(head, rows, num=()):
-    th = "".join(f"<th>{h}</th>" for h in head)
+    th = "".join(f'<th class="{"num" if j in num else ""}">{h}</th>' for j, h in enumerate(head))
     tr = "".join("<tr>" + "".join(f'<td class="{"num" if j in num else ""}">{c}</td>' for j, c in enumerate(r)) + "</tr>" for r in rows)
     return f'<div class="tbl-wrap"><table class="rules"><thead><tr>{th}</tr></thead><tbody>{tr}</tbody></table></div>'
 
@@ -105,7 +105,7 @@ def bar_chart(cid, title, rows, unit="%", note="", step=None):
         for k, (val, cls, off) in enumerate(((a, "c1", 3), (c, "c2", 16))):
             x0, x1 = sorted((X(0), X(val)))
             b += f'<rect x="{x0:.1f}" y="{y + off}" width="{max(x1 - x0, 1):.1f}" height="11" rx="2" class="bar {cls}"><title>{e(lab)} · 비용 {"0.12" if k == 0 else "0.3"}%p: {val:.1f}{unit}</title></rect>'
-            b += f'<text x="{(x1 + 4) if val >= 0 else (x0 - 4):.1f}" y="{y + off + 10}" class="vl" text-anchor="{"start" if val >= 0 else "end"}">{val:.1f}</text>'
+            b += f'<text x="{(x1 + 4) if val >= 0 else (X(0) + 4):.1f}" y="{y + off + 10}" class="vl" text-anchor="start">{val:.1f}</text>'
     legend = '<span class="lg"><i class="sq c1"></i>비용 0.12%p</span><span class="lg"><i class="sq c2"></i>비용 0.3%p</span>'
     return f'<figure class="chart" id="{cid}"><figcaption><b>{title}</b></figcaption><div class="legend">{legend}</div><div class="chart-box"><svg viewBox="0 0 {W} {H}" role="img" aria-label="{e(title)}">{g}{b}</svg></div>{f"<p class=cap-note>{note}</p>" if note else ""}</figure>'
 
@@ -171,31 +171,142 @@ ch_ll = line_chart("chLL", "업비트가 Binance 1초 급변을 따라가는 비
     [{"name": "따라간 비율", "cls": "c1", "dots": True, "pts": [[float(k), v * 100] for k, v in ll.items() if float(k) <= 120]}],
     xkind="num", xs_label=[0, 10, 20, 30, 60, 120], height=240)
 
+FONTS_HEAD = ('<meta name="claude:viewport-fit-sides" content="cover">\n'
+              '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
+              '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Serif+KR:wght@600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">')
 EXTRA_CSS = """
-:root{--s1:#1f5fa8;--s2:#c2560e;--s3:#0b6b74}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--s1:#7fb0ee;--s2:#f0954a;--s3:#4ec5cf}}
-:root[data-theme="dark"]{--s1:#7fb0ee;--s2:#f0954a;--s3:#4ec5cf}
-.chart{margin:18px 0;background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:12px 14px}
-.chart figcaption{font-size:var(--t-cap);color:var(--dim)} .chart figcaption b{color:var(--text)}
-.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:6px 0 8px;font-size:var(--t-sm);color:var(--dim)}
-.lg{display:inline-flex;align-items:center;gap:6px}
-.sw{display:inline-block;width:18px;height:0;border-top:2px solid currentColor;vertical-align:middle;margin-right:4px}.sw.dash{border-top-style:dashed}
-.sq{display:inline-block;width:12px;height:10px;border-radius:2px;background:currentColor}
-.c1{color:var(--s1);stroke:var(--s1)} .c2{color:var(--s2);stroke:var(--s2)} .c3{color:var(--s3);stroke:var(--s3)}
-.bar.c1{fill:var(--s1)} .bar.c2{fill:var(--s2)} .dt.c1{fill:var(--s1);stroke:var(--surface)} .dt.c2{fill:var(--s2);stroke:var(--surface)} .dt.c3{fill:var(--s3);stroke:var(--surface)}
-.chart-box{position:relative;overflow-x:auto} .chart svg{width:100%;min-width:600px;height:auto;display:block}
-.chart .g{stroke:var(--border);stroke-width:1} .chart .g.z{stroke:var(--border-hi)}
-.chart .ax{fill:var(--faint);font-family:var(--mono);font-size:11px} .chart .lb{fill:var(--text);font-size:12px} .chart .vl{fill:var(--dim);font-family:var(--mono);font-size:11px}
-.chart .ln{fill:none;stroke-width:1.8;stroke-linejoin:round} .chart .ln.dash{stroke-dasharray:6 4}
-.chart .xh{stroke:var(--faint);stroke-width:1;stroke-dasharray:3 3}
-.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--border-hi);border-radius:4px;padding:6px 9px;font-family:var(--mono);font-size:12px;line-height:1.55;color:var(--text);min-width:200px;z-index:2}
-.tip .th{color:var(--dim)} .tip .sw{width:12px}
-.cap-note{font-size:var(--t-cap);color:var(--dim);margin:8px 0 0} .sevmap{font-size:var(--t-cap);color:var(--dim)}
-td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
-.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:9px;margin:18px 0}
-.kpi div{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:12px 14px}
-.kpi b{display:block;font-family:var(--mono);font-size:22px;font-variant-numeric:tabular-nums} .kpi span{font-size:var(--t-sm);color:var(--dim)}
-@media (max-width:920px){.wrap{grid-template-columns:minmax(0,1fr);padding:0 16px 72px}} main{min-width:0}
+/* VOICE work: a research report one trader acts on
+   IDEA a financial paper's markets page: red tab, the finding as headline, ruled panels on one baseline
+   PICTURE strategy-family bar chart at full width under the headline; key figures in a pale panel beside it
+   COLOUR white ground, ink #121212, red #e3120b leads the marks, slate #2e6f8e supports, pale #e3ecf0 panels; night #10191e
+   TYPE Source Serif 4 / Noto Serif KR 600 display + Inter text
+   LAYOUT laptop: headline and verdict left, 2x2 figures right, chart full width below; phone: title, verdict, figures, chart */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10191e);--ink:light-dark(#121212,#e9eef1);--dim:light-dark(#46515b,#aab6be);--faint:light-dark(#68737d,#8695a0);--rule:light-dark(#d8dee3,#26353e);--strong:light-dark(#121212,#d9e1e6);--panel:light-dark(#e3ecf0,#182832);--soft:light-dark(#f3f6f8,#14222a);--red:light-dark(#e3120b,#ff6257);--slate:light-dark(#2e6f8e,#78b9d6);--grey:light-dark(#8c979f,#6f7f89);--serif:"Source Serif 4","Noto Serif KR",Georgia,serif;--sans:Inter,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--gl:max(5vw,16px,env(safe-area-inset-left,0px));--gr:max(5vw,16px,env(safe-area-inset-right,0px))}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:60px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:6}
+b,strong{font-weight:600}
+.topnav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--strong)}
+.navin{max-width:1240px;margin:0 auto;padding-left:var(--gl);padding-right:var(--gr);display:flex;align-items:stretch;gap:22px}
+.tab{flex:none;background:var(--red);color:#fff;font:600 15px/1 var(--sans);padding:14px 14px 13px;white-space:nowrap}
+#toc{flex:1;display:flex;gap:0 20px;overflow-x:auto;scrollbar-width:none;align-items:stretch}
+#toc a{flex:none;display:flex;align-items:center;color:var(--dim);text-decoration:none;font-size:14px;white-space:nowrap;border-bottom:3px solid transparent;padding-top:3px}
+#toc a:hover{color:var(--ink)}
+#toc a.on{color:var(--ink);border-bottom-color:var(--red)}
+main{max-width:1240px;margin:0 auto;padding-left:var(--gl);padding-right:var(--gr);padding-bottom:64px}
+.head{padding-top:clamp(24px,4vw,44px)}
+.headgrid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:clamp(20px,3.5vw,48px);align-items:stretch}
+[data-required=summary-body]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 32px}
+h1{font:600 clamp(30px,4vw,46px)/1.12 var(--serif);letter-spacing:-.02em;margin:0 0 20px;text-wrap:balance;word-break:keep-all}
+.verdict ul{margin:0;padding:0;list-style:none;border-top:1px solid var(--strong)}
+.verdict li{padding:10px 0;border-bottom:1px solid var(--rule);line-height:1.55;word-break:keep-all}
+.kpi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;align-self:stretch;background:var(--panel);border-top:3px solid var(--strong);margin-top:6px}
+.kpi div{display:flex;flex-direction:column;justify-content:center;padding:16px 16px 18px;border-bottom:1px solid color-mix(in srgb,var(--ink) 13%,transparent)}
+.kpi div:nth-child(odd){border-right:1px solid color-mix(in srgb,var(--ink) 13%,transparent)}
+.kpi div:nth-last-child(-n+2){border-bottom:0}
+.kpi b{display:block;font:600 clamp(28px,3vw,38px)/1.05 var(--serif);letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi b.hot{color:var(--red)}
+.kpi span{display:block;margin-top:7px;font-size:13px;color:var(--dim);line-height:1.4;word-break:keep-all}
+.meta{display:flex;flex-wrap:wrap;gap:4px 24px;margin:16px 0 0;font-size:13px;color:var(--faint)}
+.meta b{font-weight:500;color:var(--dim);margin-right:6px}
+section{padding-top:clamp(40px,5vw,64px)}
+h2{font:600 clamp(24px,2.6vw,32px)/1.2 var(--serif);letter-spacing:-.015em;margin:0 0 18px;padding-top:12px;border-top:3px solid var(--strong);word-break:keep-all}
+h3{font:600 18px/1.35 var(--sans);margin:28px 0 10px}
+p{margin:0 0 12px;max-width:72ch}
+.note,.sevmap,.cap-note{font-size:14px;color:var(--dim);max-width:none}
+.stat-row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.stat{font:inherit;display:inline-flex;align-items:baseline;gap:8px;min-height:44px;padding:8px 14px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer;border-radius:2px}
+.stat .n{font:600 22px/1 var(--serif)}
+.stat .l{font-size:14px;color:var(--dim)}
+.stat[data-sev=high] .n{color:var(--red)}
+.stat[data-sev=med] .n{color:var(--slate)}
+.stat:hover{border-color:var(--strong)}
+.stat[aria-pressed=true]{border-color:var(--strong);box-shadow:inset 0 -3px 0 var(--red)}
+.stat:focus-visible,#toc a:focus-visible{outline:2px solid var(--slate);outline-offset:2px}
+.chart{margin:26px 0 0;padding-top:14px;border-top:1px solid var(--rule)}
+.chart figcaption{font:600 17px/1.4 var(--sans);word-break:keep-all}
+.chart figcaption b{font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 6px;font-size:13px;color:var(--dim)}
+.lg{display:inline-flex;align-items:center;gap:7px}
+.sw{display:inline-block;width:18px;border-top:2.5px solid currentColor}
+.sw.dash{border-top-style:dashed}
+.sq{display:inline-block;width:12px;height:12px;background:currentColor}
+.c1{color:var(--red);stroke:var(--red)}
+.c2{color:var(--slate);stroke:var(--slate)}
+.c3{color:var(--grey);stroke:var(--grey)}
+.bar.c1{fill:var(--red)}
+.bar.c2{fill:var(--slate)}
+.dt{stroke:var(--bg);stroke-width:2}
+.dt.c1{fill:var(--red)}
+.dt.c2{fill:var(--slate)}
+.dt.c3{fill:var(--grey)}
+.chart-box{position:relative;overflow-x:auto}
+.chart svg{display:block;width:100%;min-width:640px;height:auto}
+.chart .g{stroke:var(--rule);stroke-width:1}
+.chart .g.z{stroke:var(--strong)}
+.chart text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.chart .ax{fill:var(--faint);font:14px var(--sans);font-variant-numeric:tabular-nums}
+.chart .lb{fill:var(--ink);font:15px var(--sans)}
+.chart .vl{fill:var(--dim);font:13px var(--sans);font-variant-numeric:tabular-nums}
+.chart .ln{fill:none;stroke-width:2.5;stroke-linejoin:round}
+.chart .ln.dash{stroke-dasharray:7 5;stroke-width:2}
+.chart .xh{stroke:var(--faint);stroke-dasharray:3 3}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--strong);padding:7px 10px;font-size:13px;line-height:1.5;min-width:210px;z-index:2}
+.tip .th{color:var(--dim)}
+.tip .sw{width:12px;margin-right:6px}
+.tbl-wrap{overflow-x:auto;margin:10px 0 18px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:600;font-size:13px;color:var(--dim);padding:8px 12px 8px 0;border-bottom:1px solid var(--strong);vertical-align:bottom;word-break:keep-all}
+td{padding:8px 12px 8px 0;border-bottom:1px solid var(--rule);vertical-align:top;word-break:keep-all}
+th:last-child,td:last-child{padding-right:0}
+th.num,td.num{text-align:right;font-variant-numeric:tabular-nums}
+td.num{white-space:nowrap}
+.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--strong)}
+.flow-arrow{display:none}
+.flow-node{padding:14px 20px 16px 0;margin-right:20px;border-right:1px solid var(--rule)}
+.flow-node:last-child{border-right:0;margin-right:0}
+.flow-node .t{font-weight:600;font-size:17px}
+.flow-node .loc,.locline,.code .loc{font:12.5px/1.5 var(--mono);color:var(--faint);overflow-wrap:anywhere}
+.flow-node .d{font-size:15px;color:var(--dim);margin-top:8px}
+#findingList{border-top:1px solid var(--strong)}
+.finding{padding:24px 0 28px;border-bottom:1px solid var(--rule)}
+.finding h3{margin:0 0 6px;font:600 clamp(19px,2vw,23px)/1.35 var(--serif);letter-spacing:-.01em;word-break:keep-all}
+.finding .id{font:600 14px var(--sans);color:var(--faint);margin-right:10px}
+.badge{display:inline-block;font:600 12.5px/1 var(--sans);padding:4px 7px 3px;margin-right:10px;vertical-align:3px;border-radius:2px;color:#fff;background:var(--grey)}
+.badge.high{background:var(--red)}
+.badge.med{background:var(--slate)}
+.badge.guess{background:transparent;color:var(--dim);border:1px dashed currentColor;vertical-align:1px;margin:0 0 0 4px}
+.field{margin-top:14px}
+.field>.k{display:block;font-size:13px;font-weight:600;color:var(--dim);margin-bottom:6px}
+.field p{font-size:15px}
+.scenario{background:var(--soft);padding:12px 16px;border-left:3px solid var(--strong);font-size:15px}
+.scenario ol{margin:0;padding-left:20px}
+.scenario li{margin:3px 0}
+.then{color:var(--red);font-weight:600}
+.code{margin:12px 0;border:1px solid var(--rule)}
+.code .loc{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:6px 12px;background:var(--soft);border-bottom:1px solid var(--rule)}
+.code .loc em{font-style:normal;font-family:var(--sans);color:var(--dim)}
+.code pre{margin:0;padding:12px;overflow-x:auto;font:13px/1.55 var(--mono)}
+.cm{color:var(--faint)}
+.compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;border-top:1px solid var(--strong);padding-top:16px}
+.pane h4{margin:0 0 10px;font:600 18px/1.3 var(--sans);display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px}
+.pane h4 .p{font:12.5px var(--mono);color:var(--faint);font-weight:400}
+.pane pre{margin:0;padding:12px 14px;background:var(--panel);font:14px/1.75 var(--mono);overflow-x:auto}
+.pane .why{margin-top:10px;font-size:15px;color:var(--dim)}
+.actions{list-style:none;counter-reset:a;padding:0;margin:0;border-top:1px solid var(--strong)}
+.actions li{counter-increment:a;position:relative;padding:14px 0 14px 2.4em;border-bottom:1px solid var(--rule);word-break:keep-all}
+.actions li::before{content:counter(a);position:absolute;left:0;top:11px;font:600 22px/1.2 var(--serif);color:var(--red)}
+.impact{display:block;font-size:14px;color:var(--dim);margin-top:4px}
+ul.plain{padding-left:20px;margin:0 0 12px}
+ul.plain li{margin:6px 0;font-size:15px}
+footer{margin-top:48px;padding-top:12px;border-top:1px solid var(--strong);font-size:13px;color:var(--faint)}
+@media(max-width:900px){.headgrid{grid-template-columns:minmax(0,1fr)}.compare{grid-template-columns:minmax(0,1fr)}[data-required=summary-body]{grid-template-columns:minmax(0,1fr)}.kpi{grid-auto-rows:auto}}
+@media(max-width:600px){.chart svg{min-width:820px}}
+@media(max-width:700px){.flow{grid-template-columns:minmax(0,1fr)}.flow-node{border-right:0;margin-right:0;border-bottom:1px solid var(--rule)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 8px 6px 0}.tab{font-size:14px;padding:13px 10px 12px}}
 """
 
 # ── 표 ───────────────────────────────────────────────────────────────
@@ -241,26 +352,37 @@ xv_med = xv["dist"]
 cur_lo = min(w2526[("BTC", 30, 0, 0.3)]["y2025_26"]["real"], w2526[("BTC", 60, 0, 0.3)]["y2025_26"]["real"])
 cur_hi = max(w2526[("BTC", 30, 0, 0.12)]["y2025_26"]["real"], w2526[("BTC", 60, 0, 0.12)]["y2025_26"]["real"])
 body = f"""
-<div class="wrap">
-<aside class="side"><p class="kicker">목차</p><nav id="toc">
-<a href="#summary"><span class="n">1</span>요약</a><a href="#flow"><span class="n">2</span>동작 흐름</a><a href="#rules"><span class="n">3</span>핵심 규칙</a>
-<a href="#findings"><span class="n">4</span>발견 사항</a><a href="#compare"><span class="n">5</span>대조</a><a href="#actions"><span class="n">6</span>권장 조치</a><a href="#verify"><span class="n">7</span>검증 기록</a></nav>
-<button class="theme-btn" id="themeBtn" type="button">테마 전환</button></aside>
+<nav class="topnav" aria-label="목차"><div class="navin"><span class="tab">김프 리서치</span><div id="toc">
+<a href="#summary">요약</a><a href="#flow">계산 방법</a><a href="#rules">추천 규칙</a><a href="#findings">발견 11건</a><a href="#compare">구조 비교</a><a href="#actions">할 일</a><a href="#verify">검증</a></div></div></nav>
 <main>
-<header>
-  <h1>김프 수익 극대화 탐색</h1>
+<header class="head">
+  <div class="headgrid">
+    <div>
+      <h1>김프 매매는 30~60일 박스가 가장 견고하고, 지금 국면의 기대는 연 {cur_lo:.0f}~{cur_hi:.0f}%다</h1>
+      <div class="verdict" data-required="verdict"><ul>
+        <li><b>기본 전략</b>은 분 단위 박스 평균회귀(직전 30~60일 P30→P80, 95% 정리)다. 2023~26 검증 연 20~25%(비용 0.12%p)지만 2025~26 은 BTC 기준 연 {cur_lo:.0f}~{cur_hi:.0f}%로 내려왔다.</li>
+        <li><b>가장 큰 레버는 비용</b>이다. 왕복 0.3→0.12%p 면 연 +5%p. 그다음이 XRP 병행(+5%p, 2023~24 에 집중)과 1초 감시 체결(+1.5~2.5%p).</li>
+        <li><b>레버리지</b>는 수익률이 아니라 같은 자본으로 사는 빗썸 매수금액만 바꾼다. 1억 원이면 연 {man(CB(3)['profit_won'])}(3배) · {man(CB(6)['profit_won'])}(6배) · {man(CB(10)['profit_won'])}(10배)로 3배 이후 평탄하다.</li>
+        <li><b>김프는 테더(달러) 프리미엄</b>이다(상관 {teth['corr_kimp_tether']:.3f}). 선물 없이 원화로 USDT 를 사고파는 것도 같은 기회를 잡는다.</li>
+      </ul></div>
+    </div>
+    <div class="kpi">
+      <div><b>{A_btc['test_0.12']['real']:.1f}%</b><span>BTC 30일 박스, 검증 2023~ 연 수익(비용 0.12%p)</span></div>
+      <div><b>{A_xrp['test_0.12']['real']:.1f}%</b><span>XRP 60일 박스, 같은 조건</span></div>
+      <div><b class="hot">{cur_lo:.0f}~{cur_hi:.0f}%</b><span>2025~26 국면 BTC (비용 0.3~0.12%p)</span></div>
+      <div><b>{CB(6)['profit_won'] / 1e4:,.0f}만</b><span>자본 1억 원, BTC 6배의 연 수익금</span></div>
+    </div>
+  </div>
+  {ch_fam}
   <div class="meta" data-required="meta">
     <div><b>저장소</b><span>premium-spread</span></div><div><b>브랜치</b><span>{branch} @ {sha}</span></div>
-    <div><b>분석 일시</b><span>{today}</span></div><div><b>관점</b><span>레버리지 · 1분 · 1초 · 다중 코인 · 테더</span></div>
-    <div><b>데이터</b><span>1분봉 약 3,330만 · 1초봉 약 1,040만</span></div>
+    <div><b>분석일</b><span>{today}</span></div><div><b>데이터</b><span>1분봉 약 3,330만 개, 1초봉 약 1,040만 개</span></div>
+    <div><b>수익률 기준</b><span>자본 대비 연 %, 실계좌</span></div>
   </div>
-  <p class="verdict" data-required="verdict"><span class="kicker">결론</span>
-  가장 높고 견고한 방법은 여전히 <b>분 단위 박스 평균회귀(직전 30~60일 백분위, 6배, 95% 정리)</b>다. 바꿀 것은 세 가지다 — <b>비용을 0.12%p 수준으로 낮추기</b>(가장 큰 레버, 연 +5%p), <b>BTC 외에 XRP 를 함께 보기</b>(검증 평균 연 +5%p — 2023~24 에 집중, 2025~26 엔 오히려 낮음), <b>1초 감시로 체결 개선</b>(연 +1.5~2.5%p). 2023~26 검증 평균은 연 20~25%(비용 0.12%p)지만 <b>2025~26 국면은 BTC 기준 연 {cur_lo:.0f}~{cur_hi:.0f}% 수준</b>(비용 0.3~0.12%p)이라 기대치를 낮춰야 한다. 새로 확인한 사실: <b>김프 = 한국 코인 시장의 테더(달러) 프리미엄</b>(상관 {teth['corr_kimp_tether']:.3f})이라, 선물 없이 <b>원화로 USDT 를 사고파는 것</b>도 같은 기회를 잡는 단순한 대안이다. 레버리지는 수익률이 아니라 <b>같은 자본으로 사는 빗썸 매수금액</b>만 바꾼다 — 1억 원 기준 연 수익금은 3배 {man(CB(3)['profit_won'])}, 6배 {man(CB(6)['profit_won'])}, 10배 {man(CB(10)['profit_won'])}(BTC, 비용 0.12%p)로 3배 이후 거의 평탄하고 리스크 효율도 같다.
-  </p>
 </header>
 
 <section id="summary">
-  <h2><span class="num">1</span>요약</h2>
+  <h2>무엇을 시험했고 무엇이 통했나</h2>
   <div class="stat-row" data-required="stats">
     <button class="stat" data-sev="crit" aria-pressed="false"><span class="n">0</span><span class="l">치명</span></button>
     <button class="stat" data-sev="high" aria-pressed="false"><span class="n">4</span><span class="l">높음</span></button>
@@ -269,21 +391,14 @@ body = f"""
     <button class="stat" data-sev="info" aria-pressed="false"><span class="n">3</span><span class="l">정보</span></button>
   </div>
   <p class="sevmap">심각도는 매매 판단에 미치는 무게다 — 높음: 전략 선택을 바꾸는 사실, 보통: 성과를 늘리거나 깎는 조건, 정보: 근거 기록·효과 없던 시도. 수익률은 모두 <b>자본 대비 연 %</b>(자본 = 한국 진입금 × (1 + 1/레버리지)), 실계좌(USDT 증거금 환율까지 포함)다. 빗썸 매수금액 대비 수익률과 1억 원 기준 수익금·리스크 효율은 F6 에 따로 정리했다. 진입·정리는 기존 표현대로 "정리"를 쓴다.</p>
-  <div class="kpi">
-    <div><b>{A_xrp['test_0.12']['real']:.1f}%</b><span>XRP 60일 P30→P80 · 검증 2023~ (비용 0.12)</span></div>
-    <div><b>{A_btc['test_0.12']['real']:.1f}%</b><span>BTC 30일 P30→P80 · 검증 2023~ (비용 0.12)</span></div>
-    <div><b>{cur_lo:.0f}~{cur_hi:.0f}%</b><span>2025~26 국면 BTC 실계좌 (비용 0.3~0.12)</span></div>
-    <div><b>{teth['corr_kimp_tether']:.3f}</b><span>김프 ↔ 테더 프리미엄 상관</span></div>
-  </div>
   <div data-required="summary-body">
     <p><b>무엇을 시험했나:</b> 박스 백분위, 이동평균 z-score, 분할 진입, 펀딩 필터, 계속 보유, 레버리지 3~10배, 이익 끌고 가기 정리, 환율 해상도(1시간·1분), 4개 코인 단독·포트폴리오·로테이션, 업비트↔Bithumb 차익, 테더 김프, USDT 직접 매매, 1초 미시구조. 모두 같은 엔진(다음 분 체결, 6배 95% 정리, 펀딩·환율 포함)으로 2020-04~2022 학습 / 2023~2026 검증했다.</p>
     <p><b>무엇이 통했나:</b> 30~60일 분 단위 박스(BTC·XRP), 낮은 비용, 1초 체결 개선. <b>무엇이 안 통했나:</b> 초 단위 순간 이탈 매매, 거래소 간 차익, 테더 김프 신호, 펀딩·폭 필터, 분할 진입, 7~14일 짧은 박스, 8배 이상 레버리지.</p>
   </div>
-  {ch_fam}
 </section>
 
 <section id="flow">
-  <h2><span class="num">2</span>동작 흐름</h2>
+  <h2>모든 전략을 같은 엔진으로 계산했다</h2>
   <div data-required="flow"><div class="flow">
     <div class="flow-node"><div class="t">데이터 수집 (이어받기 가능)</div><div class="loc">{loc("fetch_multi.py", "def korea(", 24)}</div>
       <div class="d">Bithumb BTC·ETH·XRP·SOL·USDT, 업비트 BTC·USDT 1분봉, Binance 선물 BTC·ETH·XRP·SOL 1분봉(2020-01~), 업비트 BTC·Binance 현물 BTC 1초봉(2026-09~), 1분 환율(2020-04~2023-11, 나머지 수집 예약), 코인별 펀딩.</div></div>
@@ -297,7 +412,7 @@ body = f"""
 </section>
 
 <section id="rules">
-  <h2><span class="num">3</span>핵심 규칙</h2>
+  <h2>추천 규칙은 30~60일 박스 평균회귀</h2>
   <div data-required="rules">
     <h3>전략군 검증 성과 (2023-01~2026-12)</h3>
     {fam_tbl}
@@ -315,7 +430,7 @@ body = f"""
 </section>
 
 <section id="findings">
-  <h2><span class="num">4</span>발견 사항</h2>
+  <h2>발견 사항 11건</h2>
   <div id="findingList" data-required="findings">
 
     <article class="finding high" data-sev="high">
@@ -453,7 +568,7 @@ body = f"""
 </section>
 
 <section id="compare">
-  <h2><span class="num">5</span>대조</h2>
+  <h2>BTC 헤지와 USDT 직접 매매는 같은 기회를 잡는다</h2>
   <p class="note">같은 기회(테더 프리미엄의 출렁임)를 잡는 두 구조. 2024-01~2026-12 Bithumb.</p>
   <div data-required="compare"><div class="compare">
     <div class="pane good"><h4><span>BTC 헤지 (현물 + 선물 6배)</span><span class="p">lab.py:{ln("lab.py", "def run_rule(")}</span></h4>
@@ -474,7 +589,7 @@ body = f"""
 </section>
 
 <section id="actions">
-  <h2><span class="num">6</span>권장 조치</h2>
+  <h2>지금 할 일</h2>
   <ol class="actions" data-required="actions">
     <li><b>비용부터 낮춘다.</b> Bithumb 수수료 쿠폰, 양쪽 지정가 주문으로 왕복 0.12%p 근처를 목표로 한다. 전략 선택보다 효과가 크다. <span class="impact">근거: F1</span></li>
     <li><b>기본 전략: 분 단위 박스 30~60일 P30→P80, 3~6배, 95% 정리.</b> BTC 를 기본으로 XRP 를 같이 감시하고, 둘 중 신호가 난 쪽(또는 둘 다 반반)으로 들어간다. <span class="impact">근거: F3·F5·F9 · 기대: 현 국면 연 10% 안팎, 변동 큰 국면 20~40%</span></li>
@@ -486,7 +601,7 @@ body = f"""
 </section>
 
 <section id="verify">
-  <h2><span class="num">7</span>검증 기록</h2>
+  <h2>검증한 것과 하지 못한 것</h2>
   <h3>실행한 것</h3>
   <ul class="plain" data-required="verify-done">
     <li>수집: fetch_multi.py(재시도 0회), fetch_fx_minute.py(일일 상한 450회로 보호, 앱 배치 몫 보존), fetch_funding_multi.py</li>
@@ -505,13 +620,19 @@ body = f"""
   </ul>
 </section>
 <footer data-required="footer">premium-spread · {branch}@{sha} · {today} · 읽기 전용 분석 (앱 코드 변경 없음)</footer>
-</main></div>
+</main>
 """
 hover = HOVER_JS.replace("__C__", json.dumps([[c, d] for c, d in CHARTS], separators=(",", ":")))
 out = f"""<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>김프 수익 극대화 탐색</title><style>{CSS}{EXTRA_CSS}</style></head>
+<title>김프 수익 극대화 탐색</title><style>{EXTRA_CSS}</style></head>
 <body>{body}<script>{JS}</script><script>{hover}</script></body></html>
 """
 open(f"{HERE}/research.html", "w", encoding="utf-8").write(out)
 print("written", len(out))
+# Artifact 발행본: 스켈레톤을 벗기고(to_artifact.convert) 글꼴 링크를 더한다. research.html 은 외부 리소스 없이 둔다(검사기 조건).
+sys.path.insert(0, os.path.expanduser("~/.claude/skills/analysis-report/scripts"))
+from to_artifact import convert
+art = convert(out).replace("</title>", "</title>\n" + FONTS_HEAD, 1)
+open(f"{HERE}/research.artifact.html", "w", encoding="utf-8").write(art)
+print("artifact", len(art))
