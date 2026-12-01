@@ -35,7 +35,10 @@ function premiumTimes(fromIso: string, toIso: string, stepSec: number): UTCTimes
   return premiumTimesFromIso(iso);
 }
 
-const pts = (line: BoxLine) => line.map((p) => [p.time, 'value' in p ? p.value : null]);
+const T = 'transparent';
+/** `[time, value | null, color | null]` — 결손 날 투명 점만 color 를 가진다. */
+const cpts = (line: BoxLine) =>
+  line.map((p) => [p.time, 'value' in p ? p.value : null, 'color' in p && p.color != null ? p.color : null]);
 
 const full: BoxRange = {
   boxes: [box('2026-11-29', 1), box('2026-11-30', 2), box('2026-12-01', 3)],
@@ -50,30 +53,30 @@ const d29 = boxDayStart('2026-11-29');
 const d30 = boxDayStart('2026-11-30');
 const d01 = boxDayStart('2026-12-01');
 
-describe('toBoxOverlay — 결손 날 (AC2)', () => {
+describe('toBoxOverlay — 결손 날 (AC2, CR2)', () => {
   // 1시간봉: 11-29 00:00 KST ~ 12-01 12:00 KST
   const hourly = premiumTimes('2026-11-28T15:00:00Z', '2026-12-01T03:00:00Z', 3600);
   // 1분봉: 11-29 00:00 KST ~ 12-01 01:00 KST
   const minutely = premiumTimes('2026-11-28T15:00:00Z', '2026-11-30T16:00:00Z', 60);
 
-  it('다섯 줄 모두 결손 날 00:00 KST 점이 값 없는 whitespace 점이다', () => {
+  it('다섯 줄 모두 결손 날 00:00 KST 점이 transparent 값 점이고 값은 다음 박스 날(12-01) 값이다', () => {
     const { lines } = toBoxOverlay(withMissing, hourly);
-    for (const line of Object.values(lines)) {
-      const at = line.find((p) => p.time === d30);
-      expect(at).toEqual({ time: d30 });
+    const next: Record<string, number> = { entry: 3, mid: 3.5, exit: 4, high: 5, low: 2 };
+    for (const [key, line] of Object.entries(lines)) {
+      expect(line.find((p) => p.time === d30)).toEqual({ time: d30, value: next[key], color: T });
     }
   });
 
   it('결손 없는 입력의 P30 줄과 결과가 다르다', () => {
     const missing = toBoxOverlay(withMissing, hourly).lines.entry;
     const complete = toBoxOverlay(full, hourly).lines.entry;
-    expect(pts(complete)).toEqual([
-      [d29, 1],
-      [d30, 2],
-      [d01, 3],
-      [hourly.at(-1)!, 3],
+    expect(cpts(complete)).toEqual([
+      [d29, 1, null],
+      [d30, 2, null],
+      [d01, 3, null],
+      [hourly.at(-1)!, 3, null],
     ]);
-    expect(pts(missing)).not.toEqual(pts(complete));
+    expect(cpts(missing)).not.toEqual(cpts(complete));
   });
 
   it('음영 구간(segments)에 결손 날이 없다', () => {
@@ -83,73 +86,100 @@ describe('toBoxOverlay — 결손 날 (AC2)', () => {
     expect(segments.some((s) => s.box.boxDate === '2026-11-30')).toBe(false);
   });
 
-  it('(I2a) 1시간봉: 결손 앞 박스 날은 그 날 마지막 김프 시각 11-29 23:00 KST 에 같은 값 점으로 닫힌다', () => {
-    const close = toKstChartTime('2026-11-29T23:00:00+09:00');
-    expect(hourly).toContain(close);
-    expect(pts(toBoxOverlay(withMissing, hourly).lines.entry)).toEqual([
-      [d29, 1],
-      [close, 1],
-      [d30, null],
-      [d01, 3],
-      [hourly.at(-1)!, 3],
+  it.each([
+    ['1시간봉', hourly],
+    ['1분봉', minutely],
+  ])('%s: 앞 박스 날(11-29) 시작 점과 결손 날 점 사이에 다른 점이 없다', (_, times) => {
+    const { lines, lastIsMissing } = toBoxOverlay(withMissing, times);
+    expect(cpts(lines.entry)).toEqual([
+      [d29, 1, null],
+      [d30, 3, T],
+      [d01, 3, null],
+      [times.at(-1)!, 3, null],
     ]);
+    for (const line of Object.values(lines)) {
+      const i = line.findIndex((p) => p.time === d29);
+      expect(line[i + 1].time).toBe(d30);
+    }
+    expect(lastIsMissing).toBe(false);
   });
 
-  it('(I2a) 1분봉: 닫기 점은 11-29 23:59 KST, 11-30 00:00 KST 는 whitespace', () => {
-    const close = toKstChartTime('2026-11-29T23:59:00+09:00');
-    expect(minutely).toContain(close);
-    const { lines } = toBoxOverlay(withMissing, minutely);
-    expect(pts(lines.entry)).toEqual([
-      [d29, 1],
-      [close, 1],
-      [d30, null],
-      [d01, 3],
-      [minutely.at(-1)!, 3],
+  it('결손 날이 창의 마지막 날이면 투명 점 값은 앞 박스 날 값이고 lastIsMissing 이다', () => {
+    // 창: 11-29 00:00 KST ~ 11-30 12:00 KST, 12-01 결손은 창 뒤라 버려진다
+    const times = premiumTimes('2026-11-28T15:00:00Z', '2026-11-30T03:00:00Z', 3600);
+    const range: BoxRange = { boxes: [box('2026-11-29', 1)], missingDates: ['2026-11-30', '2026-12-01'] };
+    const overlay = toBoxOverlay(range, times);
+    expect(cpts(overlay.lines.entry)).toEqual([
+      [d29, 1, null],
+      [d30, 1, T],
     ]);
-    expect(lines.entry.find((p) => p.time === d30)).toEqual({ time: d30 });
-    // 다섯 줄 모두 같은 닫기 점
-    for (const line of Object.values(lines)) expect(line.some((p) => p.time === close && 'value' in p)).toBe(true);
+    expect(overlay.lines.low.at(-1)).toEqual({ time: d30, value: 0, color: T });
+    expect(overlay.lastIsMissing).toBe(true);
   });
 });
 
-describe('toBoxOverlay — 결손 날 시각 충돌 방지', () => {
-  it('박스 날과 결손 날 사이에 김프 시각이 없으면 닫기 점을 두지 않는다', () => {
+describe('toBoxOverlay — 결손 날 값 고르기·경계', () => {
+  it('결손 날이 이어지면 둘 다 다음 박스 날 값이다', () => {
+    const times = premiumTimes('2026-11-28T15:00:00Z', '2026-12-01T03:00:00Z', 3600);
+    const range: BoxRange = {
+      boxes: [box('2026-11-28', 9), box('2026-12-01', 3)],
+      missingDates: ['2026-11-29', '2026-11-30'],
+    };
+    // 11-28 은 창 시작(11-29 00:00) 이전이라 버려지고 11-29(결손)가 창 시작으로 남는다
+    expect(cpts(toBoxOverlay(range, times).lines.entry)).toEqual([
+      [d29, 3, T],
+      [d30, 3, T],
+      [d01, 3, null],
+      [times.at(-1)!, 3, null],
+    ]);
+  });
+
+  it('창 시작으로 당긴 결손 날도 다음 박스 날 값의 투명 점이다', () => {
+    // 창 시작 11-30 06:00 KST
+    const times = premiumTimes('2026-11-29T21:00:00Z', '2026-12-01T03:00:00Z', 3600);
+    const overlay = toBoxOverlay(withMissing, times);
+    expect(cpts(overlay.lines.entry)).toEqual([
+      [times[0], 3, T],
+      [d01, 3, null],
+      [times.at(-1)!, 3, null],
+    ]);
+    expect(overlay.segments.map((s) => s.box.boxDate)).toEqual(['2026-12-01']);
+  });
+
+  it('창 안에 박스 날이 하나도 없으면 결손 날은 whitespace 점이다', () => {
+    const times = premiumTimes('2026-11-28T15:00:00Z', '2026-11-30T03:00:00Z', 3600);
+    const overlay = toBoxOverlay({ boxes: [], missingDates: ['2026-11-29', '2026-11-30'] }, times);
+    for (const line of Object.values(overlay.lines)) expect(line).toEqual([{ time: d29 }, { time: d30 }]);
+    expect(overlay.segments).toEqual([]);
+    expect(overlay.lastIsMissing).toBe(true);
+  });
+
+  it('창 뒤의 박스 날 값은 결손 날 값으로 쓰지 않는다', () => {
+    // 창 끝 11-30 12:00 KST → 12-01 박스는 버려지고 11-30 결손은 앞 박스(11-29) 값
+    const times = premiumTimes('2026-11-28T15:00:00Z', '2026-11-30T03:00:00Z', 3600);
+    const overlay = toBoxOverlay(withMissing, times);
+    expect(cpts(overlay.lines.entry)).toEqual([
+      [d29, 1, null],
+      [d30, 1, T],
+    ]);
+    expect(overlay.lastIsMissing).toBe(true);
+  });
+
+  it('결손이 없거나 김프 시각이 없으면 lastIsMissing 은 false 다', () => {
+    const times = premiumTimes('2026-11-28T15:00:00Z', '2026-12-01T03:00:00Z', 3600);
+    expect(toBoxOverlay(full, times).lastIsMissing).toBe(false);
+    expect(toBoxOverlay(withMissing, []).lastIsMissing).toBe(false);
+  });
+
+  it('박스 날과 결손 날 사이에 김프 시각이 있어도 닫기 점을 두지 않는다', () => {
     const times = premiumTimesFromIso([
       '2026-11-29T00:00:00+09:00',
+      '2026-11-29T23:00:00+09:00',
       '2026-11-30T00:00:00+09:00',
       '2026-11-30T06:00:00+09:00',
     ]);
+    expect(times[1]).toBe(toKstChartTime('2026-11-29T23:00:00+09:00'));
     const overlay = toBoxOverlay({ boxes: [box('2026-11-29', 1)], missingDates: ['2026-11-30'] }, times);
-    expect(pts(overlay.lines.entry)).toEqual([
-      [d29, 1],
-      [d30, null],
-    ]);
-  });
-
-  it('창 시작으로 당긴 박스 날 뒤 결손 날 사이에 김프 시각이 창 시작뿐이면 닫기 점을 두지 않는다', () => {
-    // 창 시작 11-29 23:00 KST → 11-29 박스는 23:00 으로 당겨지고 (23:00, 00:00) 사이 김프 시각이 없다
-    const times = premiumTimes('2026-11-29T14:00:00Z', '2026-11-30T03:00:00Z', 3600);
-    const overlay = toBoxOverlay({ boxes: [box('2026-11-29', 1)], missingDates: ['2026-11-30'] }, times);
-    expect(pts(overlay.lines.entry)).toEqual([
-      [times[0], 1],
-      [d30, null],
-    ]);
-  });
-
-  it('창 시작으로 당긴 박스 날 뒤에 김프 시각이 있으면 닫기 점은 창 시작보다 뒤다', () => {
-    // 창 시작 11-29 22:00 KST → 닫기 점 23:00
-    const times = premiumTimes('2026-11-29T13:00:00Z', '2026-11-30T03:00:00Z', 3600);
-    const overlay = toBoxOverlay({ boxes: [box('2026-11-29', 1)], missingDates: ['2026-11-30'] }, times);
-    expect(pts(overlay.lines.entry)).toEqual([
-      [times[0], 1],
-      [toKstChartTime('2026-11-29T23:00:00+09:00'), 1],
-      [d30, null],
-    ]);
-  });
-
-  it('마지막 날이 결손이면 창 끝 점을 덧붙이지 않는다', () => {
-    const times = premiumTimes('2026-11-28T15:00:00Z', '2026-11-30T03:00:00Z', 3600);
-    const overlay = toBoxOverlay({ boxes: [box('2026-11-29', 1)], missingDates: ['2026-11-30'] }, times);
-    expect(overlay.lines.entry.at(-1)).toEqual({ time: d30 });
+    for (const line of Object.values(overlay.lines)) expect(line.map((p) => p.time)).toEqual([d29, d30]);
   });
 });

@@ -56,6 +56,18 @@ describe('boxAt — 툴팁 박스 조회 (AC4)', () => {
     expect(boxAt(segments, times.at(-1)!)?.boxDate).toBe('2026-12-01');
   });
 
+  it('(CR2) 결손 날 선에 투명 값 점이 있어도 결손 날 00:00 과 그 날 안의 시각은 null', () => {
+    const { lines } = toBoxOverlay(range, times);
+    for (const line of Object.values(lines)) {
+      const at = line.find((p) => p.time === boxDayStart('2026-11-30'));
+      expect(at).toMatchObject({ color: 'transparent' });
+      expect(at).toHaveProperty('value');
+    }
+    expect(boxAt(segments, boxDayStart('2026-11-30'))).toBeNull();
+    expect(boxAt(segments, kst('2026-11-30T00:30:00'))).toBeNull();
+    expect(boxAt(segments, kst('2026-11-30T18:00:00'))).toBeNull();
+  });
+
   it('결손 날 시각이면 null', () => {
     expect(boxAt(segments, boxDayStart('2026-11-30'))).toBeNull();
     expect(boxAt(segments, kst('2026-11-30T12:00:00'))).toBeNull();

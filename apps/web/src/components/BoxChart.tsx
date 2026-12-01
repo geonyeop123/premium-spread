@@ -211,7 +211,11 @@ export function BoxChart() {
 
     charts.premium.setData(premium);
     charts.fx.setData(fx);
-    for (const key of LINE_KEYS) charts.lines[key].setData(overlay.lines[key]);
+    for (const key of LINE_KEYS) {
+      charts.lines[key].setData(overlay.lines[key]);
+      // 마지막 날이 결손이면 마지막 점은 투명 점 — 그 값이 가격 축 라벨로 나오지 않게 한다(CR2)
+      charts.lines[key].applyOptions({ lastValueVisible: !overlay.lastIsMissing });
+    }
     // 김프 패널 시간축 = 김프 점 ∪ 박스선 점. 환율 패널에 같은 시각 집합을 둬 logical 인덱스를 맞춘다(I3)
     charts.anchor.setData(timeAnchor(times, overlay));
     charts.zones.setSegments(overlay.segments);
