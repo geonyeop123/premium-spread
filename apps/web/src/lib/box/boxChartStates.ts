@@ -22,8 +22,11 @@ export function boxLegend(boxCount: number, boxError: boolean): LegendItem[] {
   ];
 }
 
-/** 김프 패널 툴팁의 박스 줄(design I4). 그 시각이 속한 날 박스의 P30·P50·P80, 없으면 "박스 없음" 한 줄. */
-export function boxTooltipRows(box: Box | null): string[] {
-  if (box == null) return ['박스 없음'];
+/**
+ * 김프 패널 툴팁의 박스 줄(design I4). 그 시각이 속한 날 박스의 P30·P50·P80, 없으면 "박스 없음" 한 줄.
+ * `unavailable` 은 박스 조회가 실패해 박스 정보가 아예 없을 때다 — 범례와 같은 "박스 불러올 수 없음" 을 낸다.
+ */
+export function boxTooltipRows(box: Box | null, unavailable = false): string[] {
+  if (box == null) return [unavailable ? '박스 불러올 수 없음' : '박스 없음'];
   return [box.entry, box.mid, box.exit].map((level) => `${levelLabel(level)} ${formatPercent(level.value)}`);
 }

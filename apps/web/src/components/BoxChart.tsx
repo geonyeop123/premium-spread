@@ -96,6 +96,8 @@ export function BoxChart() {
   const fxTipRef = useRef<HTMLDivElement>(null);
   const chartsRef = useRef<Charts | null>(null);
   const segmentsRef = useRef<BoxSegment[]>([]);
+  /** 박스 조회가 실패해 박스 정보가 아예 없다(툴팁이 범례와 같은 문구를 쓴다) */
+  const boxUnavailableRef = useRef(false);
   const needsFitRef = useRef(true);
   /** 현재 봉 간격의 마지막 결과(다음 폴링이 최근 구간만 받아 합칠 기준) */
   const snapshotRef = useRef<BoxChartData | null>(null);
@@ -157,7 +159,7 @@ export function BoxChart() {
       logicalRangeScaleOf(fxChart.timeScale()),
     );
     const unbindPremiumTip = bindTooltip(premiumChart, premium, premiumTipRef.current, formatPercent, (time) =>
-      boxTooltipRows(boxAt(segmentsRef.current, time)),
+      boxTooltipRows(boxAt(segmentsRef.current, time), boxUnavailableRef.current),
     );
     const unbindFxTip = bindTooltip(fxChart, fx, fxTipRef.current, (v) => `${formatUsd(v)} KRW`);
     const unbindCrosshair = bindCrosshairSync({ chart: premiumChart, series: premium }, { chart: fxChart, series: fx });
@@ -180,6 +182,7 @@ export function BoxChart() {
     snapshotRef.current = null;
     needsFitRef.current = true;
     segmentsRef.current = [];
+    boxUnavailableRef.current = false;
     const charts = chartsRef.current;
     if (!charts) return;
     for (const series of [charts.premium, charts.fx, charts.anchor, ...Object.values(charts.lines)]) series.setData([]);
@@ -213,6 +216,7 @@ export function BoxChart() {
     charts.anchor.setData(timeAnchor(times, overlay));
     charts.zones.setSegments(overlay.segments);
     segmentsRef.current = overlay.segments;
+    boxUnavailableRef.current = data.range == null && data.boxError;
 
     // 첫 데이터: 두 패널을 같은 [from, to] 로 맞춘다
     if (needsFitRef.current && times.length > 0) {
@@ -263,6 +267,16 @@ export function BoxChart() {
           <Legend items={legend} />
           <div className="relative" style={{ height: PREMIUM_HEIGHT }}>
             <div ref={premiumBoxRef} className="absolute inset-0" />
+            {data?.aggregationError && (
+              // 이전 데이터를 계속 그리되 갱신이 멈췄음을 알린다(D20). 다음 조회가 성공하면 사라진다
+              <div
+                role="status"
+                className="pointer-events-none absolute top-1 left-1 z-10 flex items-center gap-1.5 rounded-sm border bg-card/90 px-1.5 py-0.5 text-xs text-muted-foreground"
+              >
+                <span aria-hidden className="inline-block size-1.5 rounded-full bg-status-warn" />
+                갱신 실패 — 다음 갱신 때 다시 시도합니다
+              </div>
+            )}
             <ChartTooltip tooltipRef={premiumTipRef} extraRows />
             {panelStatus && (
               <div className="absolute inset-0 z-20">

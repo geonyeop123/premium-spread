@@ -23,5 +23,14 @@ describe('boxTooltipRows — 툴팁 박스 줄 (design I4)', () => {
 
   it('결손 날·구간 밖이면 박스 없음 한 줄', () => {
     expect(boxTooltipRows(null)).toEqual(['박스 없음']);
+    expect(boxTooltipRows(null, false)).toEqual(['박스 없음']);
+  });
+
+  it('박스 조회가 실패해 박스 정보가 아예 없으면 범례와 같은 박스 불러올 수 없음 한 줄', () => {
+    expect(boxTooltipRows(null, true)).toEqual(['박스 불러올 수 없음']);
+  });
+
+  it('박스가 있으면 조회 실패 표시와 무관하게 P30·P50·P80', () => {
+    expect(boxTooltipRows(box, true)).toEqual(['P30 0.99%', 'P50 1.50%', 'P80 0.00%']);
   });
 });

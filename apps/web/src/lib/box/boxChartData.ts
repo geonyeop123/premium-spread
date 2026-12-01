@@ -22,6 +22,8 @@ export interface BoxChartData {
   range: BoxRange | null;
   /** 이번 박스 조회가 실패했다(이전 박스는 `range` 에 남는다) */
   boxError: boolean;
+  /** 이번 집계 조회가 실패해 `rows` 가 이전 데이터다. 다음 조회가 성공하면 꺼진다 (D20) */
+  aggregationError: boolean;
 }
 
 export interface BoxChartDeps {
@@ -35,8 +37,9 @@ const floorTo = (epochMs: number, unitMs: number) => new Date(Math.floor(epochMs
  * 한 번의 폴링(design I8). 집계와 박스 구간을 함께 받는다 — 박스는 하루 한 번 바뀌므로 매 조회마다 다시 받아 날짜
  * 경계·00:05 계산을 따라잡는다. 이전 행이 없으면 창 전체, 있으면 최근 구간만 받아 `mergeAggregationRows` 로 합치고
  * 창 밖 행은 버린다. 시간 단위 내림은 UTC 로 해도 KST(+9h, 정수 시간)와 같다.
+ * 탭이 잠들어 마지막 행이 최근 구간보다 오래면 그 사이가 비지 않게 마지막 행 시각(창 시작보다 앞서면 창 시작)부터 받는다.
  *
- * - 집계 실패: 이전 행이 없으면 거부(패널 오류, 다음 주기 재시도), 있으면 이전 행 유지
+ * - 집계 실패: 이전 행이 없으면 거부(패널 오류, 다음 주기 재시도), 있으면 이전 행 유지 + `aggregationError`
  * - 박스 실패: 이전 박스 유지 + `boxError`
  */
 export async function loadBoxChart(
@@ -48,7 +51,7 @@ export async function loadBoxChart(
   const config = BOX_INTERVALS.find((i) => i.value === interval)!;
   const windowStart = floorTo(now.getTime() - config.windowMs, config.unitMs);
   const full = prev == null || prev.rows.length === 0;
-  const from = full ? windowStart : floorTo(now.getTime() - config.tailMs, config.unitMs);
+  const from = full ? windowStart : tailFrom(prev.rows, now, windowStart, config);
   const boxDates = kstBoxDateRange(windowStart, now);
 
   const [agg, box] = await Promise.allSettled([
@@ -69,7 +72,21 @@ export async function loadBoxChart(
     rows: merged.filter((row) => Date.parse(row.observedAt) >= cutoff),
     range: box.status === 'fulfilled' ? box.value : (prev?.range ?? null),
     boxError: box.status === 'rejected',
+    aggregationError: agg.status === 'rejected',
   };
+}
+
+/** 최근 구간 시작. 마지막 행이 그보다 오래면 마지막 행 시각부터(공백 재조회), 창 시작보다 앞서지는 않는다. */
+function tailFrom(
+  rows: AggregationRow[],
+  now: Date,
+  windowStart: Date,
+  config: { tailMs: number; unitMs: number },
+): Date {
+  const tail = floorTo(now.getTime() - config.tailMs, config.unitMs);
+  const last = floorTo(Date.parse(rows[rows.length - 1].observedAt), config.unitMs);
+  if (last >= tail) return tail;
+  return last > windowStart ? last : windowStart;
 }
 
 interface AggregationResponse {

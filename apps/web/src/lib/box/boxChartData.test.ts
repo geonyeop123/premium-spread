@@ -32,7 +32,12 @@ describe('loadBoxChart — 첫 조회는 창 전체', () => {
     const result = await loadBoxChart('1h', NOW, null, d);
     expect(d.fetchAggregation).toHaveBeenCalledWith('1h', new Date('2026-11-02T05:00:00Z'), NOW);
     expect(d.fetchBoxRange).toHaveBeenCalledWith('2026-11-02', '2026-12-03');
-    expect(result).toEqual({ rows: [row('2026-11-02T06:00:00Z')], range: RANGE, boxError: false });
+    expect(result).toEqual({
+      rows: [row('2026-11-02T06:00:00Z')],
+      range: RANGE,
+      boxError: false,
+      aggregationError: false,
+    });
   });
 
   it('1분봉은 최근 24시간(분으로 내림)', async () => {
@@ -44,7 +49,7 @@ describe('loadBoxChart — 첫 조회는 창 전체', () => {
 
   it('이전 결과가 있어도 행이 비어 있으면 다시 창 전체를 받는다', async () => {
     const d = deps([]);
-    await loadBoxChart('1h', NOW, { rows: [], range: RANGE, boxError: false }, d);
+    await loadBoxChart('1h', NOW, { rows: [], range: RANGE, boxError: false, aggregationError: false }, d);
     expect(d.fetchAggregation).toHaveBeenCalledWith('1h', new Date('2026-11-02T05:00:00Z'), NOW);
   });
 
@@ -63,6 +68,7 @@ describe('loadBoxChart — 이후 조회는 최근 구간만 받아 합친다', 
     ],
     range: RANGE,
     boxError: false,
+    aggregationError: false,
   };
 
   it('1시간봉은 최근 3시간을 append 로 합치고 30일 창 밖 행은 버린다', async () => {
@@ -80,7 +86,7 @@ describe('loadBoxChart — 이후 조회는 최근 구간만 받아 합친다', 
 
   it('1분봉은 최근 10분', async () => {
     const d = deps([]);
-    await loadBoxChart('1m', NOW, { rows: [row('2026-12-02T05:00:00Z')], range: RANGE, boxError: false }, d);
+    await loadBoxChart('1m', NOW, { rows: [row('2026-12-02T05:30:00Z')], range: RANGE, boxError: false, aggregationError: false }, d);
     expect(d.fetchAggregation).toHaveBeenCalledWith('1m', new Date('2026-12-02T05:27:00Z'), NOW);
   });
 
@@ -93,9 +99,57 @@ describe('loadBoxChart — 이후 조회는 최근 구간만 받아 합친다', 
   });
 });
 
+describe('loadBoxChart — 최근 구간 갱신 실패 표시 (D20)', () => {
+  const held = { rows: [row('2026-12-02T05:00:00Z')], range: RANGE, boxError: false, aggregationError: false };
+
+  it('실패하면 이전 행을 그대로 두고 aggregationError 를 켠다', async () => {
+    const result = await loadBoxChart('1h', NOW, held, deps(new Error('x')));
+    expect(result.rows).toEqual(held.rows);
+    expect(result.aggregationError).toBe(true);
+  });
+
+  it('실패가 이어지면 계속 켜 두고, 다음 조회가 성공하면 끈다', async () => {
+    const failed = await loadBoxChart('1h', NOW, held, deps(new Error('x')));
+    const stillFailed = await loadBoxChart('1h', NOW, failed, deps(new Error('y')));
+    expect(stillFailed.aggregationError).toBe(true);
+    const recovered = await loadBoxChart('1h', NOW, stillFailed, deps([row('2026-12-02T05:00:00Z', 2)]));
+    expect(recovered.aggregationError).toBe(false);
+    expect(recovered.rows).toEqual([row('2026-12-02T05:00:00Z', 2)]);
+  });
+});
+
+describe('loadBoxChart — 오래 쉰 뒤 공백 재조회', () => {
+  const prevWith = (iso: string) => ({ rows: [row('2026-11-20T00:00:00Z'), row(iso)], range: RANGE, boxError: false, aggregationError: false });
+
+  it('1시간봉: 마지막 행이 최근 3시간보다 오래면 마지막 행 시각부터 받는다', async () => {
+    const d = deps([row('2026-12-01T20:00:00Z', 3), row('2026-12-01T21:00:00Z')]);
+    const result = await loadBoxChart('1h', NOW, prevWith('2026-12-01T20:00:00Z'), d);
+    expect(d.fetchAggregation).toHaveBeenCalledWith('1h', new Date('2026-12-01T20:00:00Z'), NOW);
+    expect(result.rows).toEqual([row('2026-11-20T00:00:00Z'), row('2026-12-01T20:00:00Z', 3), row('2026-12-01T21:00:00Z')]);
+  });
+
+  it('1분봉: 마지막 행이 최근 10분보다 오래면 그 분부터 받는다', async () => {
+    const d = deps([]);
+    await loadBoxChart('1m', NOW, { ...prevWith('2026-12-02T05:10:30Z'), rows: [row('2026-12-02T05:10:30Z')] }, d);
+    expect(d.fetchAggregation).toHaveBeenCalledWith('1m', new Date('2026-12-02T05:10:00Z'), NOW);
+  });
+
+  it('마지막 행이 최근 구간 안이면 최근 구간만 받는다', async () => {
+    const d = deps([]);
+    await loadBoxChart('1h', NOW, prevWith('2026-12-02T04:00:00Z'), d);
+    expect(d.fetchAggregation).toHaveBeenCalledWith('1h', new Date('2026-12-02T02:00:00Z'), NOW);
+  });
+
+  it('마지막 행이 창 시작보다도 오래면 창 시작부터 받는다', async () => {
+    const d = deps([]);
+    await loadBoxChart('1h', NOW, { ...prevWith('2026-10-01T00:00:00Z'), rows: [row('2026-10-01T00:00:00Z')] }, d);
+    expect(d.fetchAggregation).toHaveBeenCalledWith('1h', new Date('2026-11-02T05:00:00Z'), NOW);
+  });
+});
+
 describe('loadBoxChart — 박스 조회 실패', () => {
   it('이전 박스를 유지하고 boxError 를 켠다', async () => {
-    const prev = { rows: [row('2026-12-02T05:00:00Z')], range: RANGE, boxError: false };
+    const prev = { rows: [row('2026-12-02T05:00:00Z')], range: RANGE, boxError: false, aggregationError: false };
     const result = await loadBoxChart('1h', NOW, prev, deps([], new Error('box')));
     expect(result.range).toBe(RANGE);
     expect(result.boxError).toBe(true);
@@ -109,7 +163,7 @@ describe('loadBoxChart — 박스 조회 실패', () => {
   });
 
   it('다음 조회가 성공하면 boxError 를 끈다', async () => {
-    const prev = { rows: [row('2026-12-02T05:00:00Z')], range: RANGE, boxError: true };
+    const prev = { rows: [row('2026-12-02T05:00:00Z')], range: RANGE, boxError: true, aggregationError: false };
     const result = await loadBoxChart('1h', NOW, prev, deps([]));
     expect(result.boxError).toBe(false);
   });
