@@ -16,8 +16,8 @@ import { Button } from '@/components/ui/button';
 import { formatPercent, formatUsd } from '@/lib/format';
 import { useTheme } from '@/lib/useTheme';
 import { baseChartOptions, readChartTheme } from '@/lib/chart/chartTheme';
-import { toPremiumSeries, type AggregationRow } from '@/lib/chart/premiumSeries';
-import { setSharedTimeRange, syncTimeRange, type TimeScaleLike } from '@/lib/chart/syncTimeRange';
+import { mergeAggregationRows, toPremiumSeries, type AggregationRow } from '@/lib/chart/premiumSeries';
+import { logicalRangeScaleOf, setSharedTimeRange, syncVisibleRange } from '@/lib/chart/syncVisibleRange';
 import { formatChartTime } from '@/lib/chart/time';
 
 interface AggregationResponse {
@@ -41,9 +41,6 @@ function truncateDate(date: Date, interval: string): Date {
   if (interval === '1d') d.setHours(0);
   return d;
 }
-
-/** lightweight-charts timeScale 을 동기화 함수의 최소 인터페이스로 본다(시각은 UTCTimestamp 숫자만 쓴다). */
-const timeScaleOf = (chart: IChartApi) => chart.timeScale() as unknown as TimeScaleLike;
 
 /** 크로스헤어 위치에 시각(KST)·값 툴팁을 띄운다. 매 이동마다 리렌더하지 않도록 DOM 을 직접 고친다. */
 function bindTooltip(
@@ -95,7 +92,8 @@ function PanelLabel({ swatchClass, name, unit }: { swatchClass: string; name: st
 }
 
 /**
- * 대시보드 김프 추이. 김프(위)와 환율(아래)을 두 패널로 나누고 시간축을 동기화한다 (design D11 — 이중 y축 금지).
+ * 대시보드 김프 추이. 김프(위)와 환율(아래)을 두 패널로 나누고 logical range 로 시간축을 동기화한다
+ * (design D11 — 이중 y축 금지, CR1).
  */
 export function PremiumChart() {
   const premiumBoxRef = useRef<HTMLDivElement>(null);
@@ -120,15 +118,29 @@ export function PremiumChart() {
     activeIntervalRef.current = activeInterval;
   }, [activeInterval]);
 
-  const render = useCallback(() => {
+  const render = useCallback((prepended = false) => {
     const { premium, fx } = toPremiumSeries(rawDataRef.current);
+    const premiumChart = premiumChartRef.current;
+    const previousLength = premiumSeriesRef.current?.data().length ?? 0;
+    const previousLogical = premiumChart?.timeScale().getVisibleLogicalRange() ?? null;
+
     premiumSeriesRef.current?.setData(premium);
     fxSeriesRef.current?.setData(fx);
+
+    // 과거 구간을 앞에 붙이면 라이브러리는 논리 인덱스를 그대로 둬 화면이 옛 구간으로 밀린다.
+    // 붙인 점 수만큼 두 패널을 함께 밀어 보던 시각을 유지한다. 환율 패널도 밀리므로 한쪽만 고치면
+    // 밀린 범위가 syncVisibleRange 로 되돌아와 덮어쓴다. 두 계열은 whitespace 점으로 점 수·순서가 같아 같은 만큼 민다.
+    const shift = premium.length - previousLength;
+    if (prepended && previousLogical && shift > 0) {
+      const shifted = { from: previousLogical.from + shift, to: previousLogical.to + shift };
+      premiumChart?.timeScale().setVisibleLogicalRange(shifted);
+      fxChartRef.current?.timeScale().setVisibleLogicalRange(shifted);
+    }
 
     // 초기·인터벌 전환 뒤 첫 데이터: 두 패널을 같은 [from, to] 로 맞춘다
     if (needsFitRef.current && premium.length > 0 && premiumChartRef.current && fxChartRef.current) {
       needsFitRef.current = false;
-      setSharedTimeRange([timeScaleOf(premiumChartRef.current), timeScaleOf(fxChartRef.current)], {
+      setSharedTimeRange([premiumChartRef.current.timeScale(), fxChartRef.current.timeScale()], {
         from: premium[0].time,
         to: premium[premium.length - 1].time,
       });
@@ -137,16 +149,9 @@ export function PremiumChart() {
 
   const mergeData = useCallback(
     (newRaw: AggregationRow[], prepend: boolean) => {
-      if (prepend) {
-        rawDataRef.current = [...newRaw, ...rawDataRef.current];
-      } else {
-        const cutoffTime = newRaw.length > 0 ? newRaw[0].observedAt : null;
-        const pastRaw = cutoffTime
-          ? rawDataRef.current.filter((d) => d.observedAt < cutoffTime)
-          : rawDataRef.current;
-        rawDataRef.current = [...pastRaw, ...newRaw];
-      }
-      render();
+      // 초기·폴링·과거 구간 모두 같은 합치기 → 두 계열 동시 재생성(시각 집합이 같아야 logical 동기화가 맞는다)
+      rawDataRef.current = mergeAggregationRows(rawDataRef.current, newRaw, prepend ? 'prepend' : 'append');
+      render(prepend);
     },
     [render],
   );
@@ -224,7 +229,10 @@ export function PremiumChart() {
     premiumSeriesRef.current = premiumSeries;
     fxSeriesRef.current = fxSeries;
 
-    const unsync = syncTimeRange(timeScaleOf(premiumChart), timeScaleOf(fxChart));
+    const unsync = syncVisibleRange(
+      logicalRangeScaleOf(premiumChart.timeScale()),
+      logicalRangeScaleOf(fxChart.timeScale()),
+    );
     const unbindPremiumTip = bindTooltip(premiumChart, premiumSeries, premiumTipRef.current, formatPercent);
     const unbindFxTip = bindTooltip(fxChart, fxSeries, fxTipRef.current, (v) => `${formatUsd(v)} KRW`);
 

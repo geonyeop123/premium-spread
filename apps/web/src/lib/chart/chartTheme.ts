@@ -43,6 +43,8 @@ export function readChartTheme(root: HTMLElement = document.documentElement): Ch
   return { ...colors, fontFamily: mono ? `${mono}, ui-monospace, monospace` : 'ui-monospace, monospace' };
 }
 
+export const PRICE_SCALE_MIN_WIDTH = 72;
+
 /** 공통 차트 옵션: 옅은 그리드, muted 축 글자, 크로스헤어, KST 시각 표기 (design D11·D12). */
 export function baseChartOptions(theme: ChartTheme): DeepPartial<ChartOptions> {
   return {
@@ -63,7 +65,8 @@ export function baseChartOptions(theme: ChartTheme): DeepPartial<ChartOptions> {
       vertLine: { color: theme.crosshair, style: LineStyle.Dashed, labelBackgroundColor: theme.crosshair },
       horzLine: { color: theme.crosshair, style: LineStyle.Dashed, labelBackgroundColor: theme.crosshair },
     },
-    rightPriceScale: { borderColor: theme.border },
+    // 위아래 패널의 가격 축 폭을 같게 두어야 같은 시각이 같은 x 에 놓인다(축 글자 길이가 패널마다 다르다)
+    rightPriceScale: { borderColor: theme.border, minimumWidth: PRICE_SCALE_MIN_WIDTH },
     timeScale: { borderColor: theme.border, timeVisible: true, secondsVisible: false },
     localization: { locale: 'ko-KR', timeFormatter: (time: Time) => (typeof time === 'number' ? formatChartTime(time) : String(time)) },
   };

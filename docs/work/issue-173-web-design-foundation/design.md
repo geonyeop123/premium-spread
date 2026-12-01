@@ -12,7 +12,8 @@
 | `ThemeToggle` | `apps/web/src/components/ThemeToggle.tsx` | 헤더 테마 토글 |
 | `StatTile` | `apps/web/src/components/StatTile.tsx` | D10 지표 타일(라벨·값·보조값·상태 점+문구·`up/down` 어조·링크) |
 | `formatPercent`, `formatSignedPercentPoint`, `formatSignedPercent`, `formatKrw`, `formatUsd`, `toneOf` | `apps/web/src/lib/format.ts` | D9 숫자 표기 |
-| `syncTimeRange`, `setSharedTimeRange`, `TimeScaleLike` | `apps/web/src/lib/chart/syncTimeRange.ts` | D11 두 패널 visible time range 동기화 |
+| `syncVisibleRange`, `logicalRangeScaleOf`, `setSharedTimeRange`, `RangeScaleLike`, `VisibleRange` | `apps/web/src/lib/chart/syncVisibleRange.ts` | D11 두 패널 visible logical range 동기화 (CR1 — 이슈의 `syncTimeRange` 에서 개명) |
+| `toPremiumSeries`, `mergeAggregationRows`, `AggregationRow` | `apps/web/src/lib/chart/premiumSeries.ts` | 집계 행 합치기(append·prepend) → 김프·환율 두 계열(환율 결손은 whitespace) |
 | `toKstChartTime` | `apps/web/src/lib/chart/time.ts` | S5 `+9h` 보정 한곳 (D19 가 이 함수를 재사용) |
 | `readChartTheme`, `useChartTheme`, `ChartTheme` | `apps/web/src/lib/chart/chartTheme.ts` | CSS 토큰 → lightweight-charts 색, 테마 전환 시 재적용 |
 | `baseChartOptions` | `apps/web/src/lib/chart/chartTheme.ts` | 공통 차트 옵션(그리드·축 글자·크로스헤어·KST 축) |
@@ -30,8 +31,8 @@
 | I7 | `Card` 를 얇은 테두리 패널로 바꾼다(그림자 제거, `rounded-md`, 간격 축소). 새 패널 컴포넌트를 따로 만들지 않는다 — 기존 화면이 그대로 따라오고 #175 가 덧칠만 한다 | D10, 과도한 추상화 금지 |
 | I8 | 헤더: `sticky top-0`, 로고·내비(대시보드·포지션)·`ThemeToggle`·로그인. 내비 항목은 `NAV_ITEMS` 배열. **"박스" 항목은 열린 결정 O1** | D10 |
 | I9 | 대시보드 지표: `PremiumDisplay` 를 `StatTile` 4개 줄(현재 김프·한국 가격·해외 가격(KRW 환산, 보조값 USD)·환율)로 바꾼다. 김프 값 색은 `toneOf(rate)` → `text-up`/`text-down` | D9·D10 |
-| I10 | 차트: 김프 패널(높이 280)과 환율 패널(높이 160)을 위아래로 둔다. 두 계열은 같은 집계 응답에서 만들고 환율 결손 시각에는 whitespace 점(`{time}`)을 넣어 두 패널의 시간 눈금 집합을 같게 둔다. 그 위에 `syncTimeRange` 로 visible time range 를 동기화하고, 초기·인터벌 전환 첫 응답 뒤 `setSharedTimeRange` 로 두 패널을 같은 `[from,to]` 로 맞춘다. 김프·환율 켜기/끄기 버튼은 없앤다(패널이 나뉘어 의미가 없다) | D11 |
-| I11 | `syncTimeRange(a, b)`: 두 timeScale 의 `subscribeVisibleTimeRangeChange` 를 걸고, 한쪽 콜백에서 반대쪽 `setVisibleRange` 를 부르는 동안 플래그로 반대쪽 콜백을 무시한다. `null` 범위는 넘기지 않는다. 해제 함수를 반환한다. 인자는 `TimeScaleLike`(구독·해제·`setVisibleRange` 세 메서드)라 가짜 객체로 단위 테스트한다 | D11 |
+| I10 | 차트: 김프 패널(높이 280)과 환율 패널(높이 160)을 위아래로 둔다. 두 계열은 같은 집계 행에서 만들고 환율 결손 시각에는 whitespace 점(`{time}`)을 넣어 두 패널의 점 집합·순서를 같게 둔다. 초기·폴링(append)·과거 구간(prepend)은 모두 `mergeAggregationRows` → `toPremiumSeries` 한 경로로 두 계열을 함께 다시 만든다(CR2). 초기·인터벌 전환 첫 응답 뒤 `setSharedTimeRange` 로 두 패널을 같은 `[from,to]` 로 맞춘다. 과거 구간을 앞에 붙이면 라이브러리가 논리 인덱스를 유지해 화면이 옛 구간으로 밀리므로 붙인 점 수만큼 두 패널 논리 범위를 함께 민다. 두 패널 가격 축 최소 폭 72px. 김프·환율 켜기/끄기 버튼은 없앤다 | D11 |
+| I11 | (CR1 개정) `syncVisibleRange(a, b)`: 두 패널의 visible **logical** range 를 동기화한다. 한쪽 콜백에서 반대쪽 `setRange` 를 부르는 동안 플래그로 반대쪽 콜백을 무시하고, 늦게 오는 echo 는 방금 넣은 범위와 같으면 한 번 삼킨다. `null` 은 넘기지 않는다. 해제 함수를 반환한다. 인자는 `RangeScaleLike`(구독·해제·설정)라 가짜 객체로 단위 테스트하고, 차트는 `logicalRangeScaleOf(timeScale)` 로 넘긴다. time range 를 쓰지 않는 이유: 마지막 봉 오른쪽 빈 공간·소수 위치를 표현 못 해 실측 93px 어긋남 | D11 |
 | I12 | 크로스헤어·툴팁: 각 패널 `subscribeCrosshairMove` 로 패널 안 HTML 툴팁(시각 KST `MM-DD HH:mm`, 값). 패널 하나에 계열 하나라 범례 상자 대신 패널 제목 앞 색 점 + 이름으로 계열을 밝힌다(dataviz "단일 계열은 제목이 이름"). 박스 값 툴팁·직접 라벨은 #174 | D12 |
 | I13 | 차트 색은 `readChartTheme(document.documentElement)` 로 CSS 변수를 읽고, `useChartTheme` 이 `<html class>` 변화를 `MutationObserver` 로 보고 다시 읽는다. 차트는 그 값으로 `applyOptions` 만 다시 한다(재생성하지 않음) | D7·D11 |
 | I14 | hex 직기입 금지는 vitest `src/lib/noHexColors.test.ts` 가 `src/**/*.{ts,tsx}`(테스트 파일 제외)를 훑어 `#rgb`·`#rrggbb`·`#rrggbbaa` 색 리터럴 0건을 단정한다. `globals.css` 는 토큰 정의 위치라 대상이 아니다 | 이슈 수용 기준 "hex 0건(grep)" 을 CI 에서 도는 테스트로 |

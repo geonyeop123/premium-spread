@@ -24,12 +24,13 @@
 - 결정: 같은 시각 중복은 뒤 행이 이긴다, 시각 오름차순. `close` 가 null 인 행은 두 계열 모두에서 빠진다(김프 없는 시각은 축에 두지 않음)
 - 테스트: AC3 3행 케이스, 중복·역순 입력 정렬
 
-## T4 시간축 동기화 (AC2)
+## T4 시간축 동기화 (AC2, CR1 개정)
 
-- 파일: `lib/chart/syncTimeRange.ts`, `lib/chart/syncTimeRange.test.ts`
-- 시그니처: `interface TimeScaleLike { subscribeVisibleTimeRangeChange(h); unsubscribeVisibleTimeRangeChange(h); setVisibleRange(r) }`, `syncTimeRange(a, b): () => void`, `setSharedTimeRange(scales: TimeScaleLike[], range): void`
-- 결정: 재진입 가드 두 겹 — (1) 반대쪽 `setVisibleRange` 호출 중 플래그, (2) 라이브러리가 알림을 비동기로 늦춰 보낼 때를 대비해 "내가 방금 그쪽에 넣은 범위"와 같은 알림은 한 번 무시
-- 테스트: 동기 echo 하는 가짜, 비동기(수동 flush) echo 하는 가짜 각각에서 a→b 1회·b→a 0회; null; 해제; 결손 데이터 범위 그대로 전달
+- 파일: `lib/chart/syncVisibleRange.ts`, `lib/chart/syncVisibleRange.test.ts` (처음 계획 `syncTimeRange.ts` 에서 개명)
+- 시그니처: `interface RangeScaleLike { subscribeRangeChange(h); unsubscribeRangeChange(h); setRange(r) }`, `syncVisibleRange(a, b): () => void`, `logicalRangeScaleOf(timeScale): RangeScaleLike`, `setSharedTimeRange(timeScales, range): void`
+- 결정: logical range 동기화. 재진입 가드 두 겹 — (1) 반대쪽 `setRange` 호출 중 플래그, (2) 늦은 echo 는 방금 넣은 범위와 같으면 한 번 무시
+- 테스트: 동기·비동기 echo 가짜에서 a→b 1회·b→a 0회, 소수·빈 공간 논리 범위 그대로 전달, null, 해제, 어댑터 위임, 공유 fit
+- 연계(CR2): `premiumSeries.ts` 에 `mergeAggregationRows(existing, incoming, 'append'|'prepend')` — 폴링·과거 구간 합치기 단일 경로, 테스트는 `premiumSeries.test.ts`
 
 ## T5 hex 금지 검사 (AC4)
 

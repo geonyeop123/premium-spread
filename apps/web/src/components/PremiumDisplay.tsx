@@ -24,7 +24,7 @@ interface Snapshot {
 }
 
 function formatKstClock(iso: string): string {
-  return new Date(iso).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour12: false });
+  return new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Asia/Seoul', hourCycle: 'h23' });
 }
 
 /** 대시보드 상단 지표 줄 (design D10). */

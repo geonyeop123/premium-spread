@@ -31,3 +31,20 @@ export function toPremiumSeries(rows: AggregationRow[]): PremiumSeries {
     }),
   };
 }
+
+/**
+ * 차트가 들고 있는 행에 새 응답을 합친다. 초기 로드·폴링(append)·과거 구간(prepend) 모두 이 함수를 거친 뒤
+ * toPremiumSeries 로 두 계열을 함께 다시 만든다 — 두 패널의 시각 집합이 항상 같아야 logical range 동기화가 맞는다.
+ * - append: 응답 첫 시각부터는 응답으로 갈아 끼운다(폴링은 최근 구간을 다시 받아 마지막 봉을 갱신한다)
+ * - prepend: 응답을 앞에 붙인다(같은 시각이 겹치면 toPremiumSeries 에서 뒤 행이 이긴다)
+ */
+export function mergeAggregationRows(
+  existing: AggregationRow[],
+  incoming: AggregationRow[],
+  mode: 'append' | 'prepend',
+): AggregationRow[] {
+  if (incoming.length === 0) return existing;
+  if (mode === 'prepend') return [...incoming, ...existing];
+  const cutoff = Date.parse(incoming[0].observedAt);
+  return [...existing.filter((row) => Date.parse(row.observedAt) < cutoff), ...incoming];
+}
