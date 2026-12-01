@@ -23,10 +23,10 @@ object LiquidationProximityContent {
     private const val MAX_CELLS_PER_ROW = 3
     private const val UNKNOWN = "확인 불가"
     private val PROXIMITY_FOOTER =
-        "진입가→청산가 진행률 · 경계 ${LiquidationProximityPolicy.BOUNDARIES.joinToString("·")}% · 같은 경계는 한 단계 내려간 뒤 다시 알림"
+        "진입가→청산가 진행률 · 경계 ${LiquidationProximityPolicy.BOUNDARIES.joinToString("·")}% · 같은 경계는 10%p 내려간 뒤 다시 알림"
     private const val RESERVED_STOP_HEADLINE = "예약 손절 곧 발동 — 빗썸 매도 준비"
     private const val RESERVED_STOP_GUIDE = "예약 손절이 곧 발동합니다. 빗썸 매도를 준비하세요."
-    private const val REARM_GUIDE = "같은 경계는 한 단계 내려간 뒤 다시 알립니다."
+    private const val REARM_GUIDE = "같은 경계는 10%p 내려간 뒤 다시 알립니다."
     private const val EASED_FOOTER = "알린 경계보다 한 단계 아래로 내려가 다시 알릴 수 있습니다"
 
     /** `account-pnl-liquidation-{level}-{observedAt ms}`. */

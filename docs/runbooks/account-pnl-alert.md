@@ -630,6 +630,8 @@ PC 가 잠자기 상태였다면 깨어난 뒤 지난 시간을 감지해 메일
 - [ ] (b) 수동 모드(`MANUAL_ENV`)에서는 청산 근접 알림이 오지 않는다.
 - [ ] (c) 경계를 넘는 관찰 기회가 있으면 메일과 pnl 채널(소리)에서 각 1건을 받았고 진행률·마크가·청산가·진입가가 바이낸스 화면과 합리적으로 맞는다. 없으면 "미관찰"로 기록한다.
 - [ ] (d) (#158) 배포 뒤 `flyway_schema_history` 에 V30(`allow liquidation level 95`)이 성공으로 있다. 95 경계를 넘는 관찰 기회가 있으면 제목 `청산 근접 95% · 예약 손절 곧 발동 — 빗썸 매도 준비` 1건을 받았다. 없으면 "미관찰"로 기록한다.
+- [ ] (e) (#158) 배포 순서: API(Flyway V30)를 batch 보다 먼저 올린다. batch 가 먼저 뜨면 level 95 저장이 CHECK 에 막혀 진행률 95 이상인 동안 그 회차 상태·outbox 저장이 실패한다.
+  롤백: 이전 코드는 level 95 를 읽지 못하므로(`require`) 롤백 전에 `UPDATE account_pnl_monitor_state SET liquidation_level = 90 WHERE liquidation_level = 95` 로 내린다.
 
 ## 청산 근접 단계 알림 (#141)
 

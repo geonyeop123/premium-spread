@@ -9,14 +9,14 @@
 - 테스트(`LiquidationProximityPolicyTest`, RED 먼저):
   - `85 92 96 은 90 과 95 에서 각 1건이다` — 시작 상태 level 80, upLevels == [90, 95], 마지막 상태 level 95.
   - `95 는 85 밑으로 내려가야 재무장한다` — 95 상태에서 86·96·86·96 → 알림 0건, 84.9 → 완화 1건(previous 95, armed 90), 96 → 근접 95 1건.
-  - 기존 `45 55 65 95 는 50 60 90 세 건이다` 는 경계 목록 변경으로 `50 60 95` 가 된다 — 이름·기대값을 갱신한다.
+  - 기존 테스트 중 입력 95 로 90 경계를 단정하던 2곳(`45 55 65 95 …`, 완화 다중 재무장)은 입력을 93 으로 바꿔 원래 의도(90 경계)를 지킨다.
 - 검증: `./gradlew :domain:test --tests "io.premiumspread.domain.accountpnl.*" --offline`
 
 ## T2 — 95 문구 (AC3, E6·E7)
 
 - 파일: `domain/.../accountpnl/LiquidationProximityContent.kt`
 - 95 일 때만 headline 에 ` · 예약 손절 곧 발동 — 빗썸 매도 준비` 를 붙이고, 메일 안내 줄 앞에 `예약 손절이 곧 발동합니다. 빗썸 매도를 준비하세요.` 를 둔다. 경계 값 95 는 `LiquidationProximityPolicy` 의 상수(`RESERVED_STOP_LEVEL`)로 이름 붙여 BOUNDARIES 에서 참조한다.
-- footer: `진입가→청산가 진행률 · 경계 50·60·70·80·90·95% · 같은 경계는 한 단계 내려간 뒤 다시 알림` — 경계 나열은 BOUNDARIES 에서 만든다.
+- footer: `진입가→청산가 진행률 · 경계 50·60·70·80·90·95% · 같은 경계는 10%p 내려간 뒤 다시 알림` — 경계 나열은 BOUNDARIES 에서 만든다.
 - 테스트(`LiquidationProximityContentTest`): `95 는 예약 손절 문구를 담는다` — Discord title·메일 subject·메일 본문 단정, 90 제목 불변. 기존 footer 단정을 새 문구로 갱신.
 
 ## T3 — migration V30 (AC4, E4·E5)

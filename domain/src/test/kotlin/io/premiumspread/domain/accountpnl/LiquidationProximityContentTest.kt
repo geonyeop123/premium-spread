@@ -69,7 +69,7 @@ class LiquidationProximityContentTest {
             assertThat(body).contains(label).contains(value)
         }
         assertThat(m.discord.footer)
-            .isEqualTo("진입가→청산가 진행률 · 경계 50·60·70·80·90·95% · 같은 경계는 한 단계 내려간 뒤 다시 알림")
+            .isEqualTo("진입가→청산가 진행률 · 경계 50·60·70·80·90·95% · 같은 경계는 10%p 내려간 뒤 다시 알림")
         assertThat(body).contains("기준 시각 2026-10-20 12:00 KST")
         assertThat(body).doesNotContain("BTC")
     }
