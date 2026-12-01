@@ -69,8 +69,8 @@ class LiquidationProximityPolicyTest {
     private fun List<AccountAlert>.eased() = filterIsInstance<AccountAlert.LiquidationEased>()
 
     @Test
-    fun `45 55 65 95 는 50 60 90 세 건이다`() {
-        val (last, alerts) = run(listOf(short("45"), short("55"), short("65"), short("95")))
+    fun `45 55 65 93 은 50 60 90 세 건이다`() {
+        val (last, alerts) = run(listOf(short("45"), short("55"), short("65"), short("93")))
 
         assertThat(alerts).hasSize(3)
         assertThat(alerts.upLevels()).containsExactly(50, 60, 90)
@@ -83,6 +83,32 @@ class LiquidationProximityPolicyTest {
         assertThat(first.liquidationPrice).isEqualByComparingTo("200")
         assertThat(first.config).isEqualTo(config)
         assertThat(first.observedAt).isEqualTo(at)
+    }
+
+    @Test
+    fun `85 92 96 은 90 과 95 에서 각 1건이다`() {
+        val (last, alerts) = run(listOf(short("85"), short("92"), short("96")), start = state(PerpSide.SHORT, "100", 80))
+
+        assertThat(alerts).hasSize(2)
+        assertThat(alerts.upLevels()).containsExactly(90, 95)
+        assertThat(last).isEqualTo(state(PerpSide.SHORT, "100", 95))
+    }
+
+    @Test
+    fun `95 는 85 밑으로 내려가야 재무장한다`() {
+        val start = state(PerpSide.SHORT, "100", 95)
+
+        val (held, oscillation) = run(listOf(short("86"), short("96"), short("85"), short("96")), start)
+        assertThat(oscillation).isEmpty()
+        assertThat(held.level).isEqualTo(95)
+
+        val (last, alerts) = run(listOf(short("84.9"), short("96")), held)
+        assertThat(alerts).hasSize(2)
+        val eased = alerts.eased().single()
+        assertThat(eased.previousLevel).isEqualTo(95)
+        assertThat(eased.armedLevel).isEqualTo(90)
+        assertThat(alerts.upLevels()).containsExactly(95)
+        assertThat(last.level).isEqualTo(95)
     }
 
     @Test
@@ -239,7 +265,7 @@ class LiquidationProximityPolicyTest {
         assertThat(more.upLevels()).containsExactly(60)
         assertThat(last.level).isEqualTo(60)
 
-        val (_, multiple) = run(listOf(short("95"), short("10")))
+        val (_, multiple) = run(listOf(short("93"), short("10")))
         val drop = multiple.eased().single()
         assertThat(drop.previousLevel).isEqualTo(90)
         assertThat(drop.armedLevel).isEqualTo(0)

@@ -22,7 +22,11 @@ object LiquidationProximityContent {
 
     private const val MAX_CELLS_PER_ROW = 3
     private const val UNKNOWN = "확인 불가"
-    private const val PROXIMITY_FOOTER = "진입가→청산가 진행률 · 50%부터 10% 단위 · 같은 경계는 한 단계 내려간 뒤 다시 알림"
+    private val PROXIMITY_FOOTER =
+        "진입가→청산가 진행률 · 경계 ${LiquidationProximityPolicy.BOUNDARIES.joinToString("·")}% · 같은 경계는 한 단계 내려간 뒤 다시 알림"
+    private const val RESERVED_STOP_HEADLINE = "예약 손절 곧 발동 — 빗썸 매도 준비"
+    private const val RESERVED_STOP_GUIDE = "예약 손절이 곧 발동합니다. 빗썸 매도를 준비하세요."
+    private const val REARM_GUIDE = "같은 경계는 한 단계 내려간 뒤 다시 알립니다."
     private const val EASED_FOOTER = "알린 경계보다 한 단계 아래로 내려가 다시 알릴 수 있습니다"
 
     /** `account-pnl-liquidation-{level}-{observedAt ms}`. */
@@ -42,12 +46,13 @@ object LiquidationProximityContent {
             alert.liquidationPrice,
             alert.config,
         )
-        val headline = "청산 근접 ${alert.level}%"
+        val reservedStop = alert.level == LiquidationProximityPolicy.RESERVED_STOP_LEVEL
+        val headline = "청산 근접 ${alert.level}%" + if (reservedStop) " · $RESERVED_STOP_HEADLINE" else ""
         val intro = "바이낸스 선물 ${values.sideName} 포지션이 진입가에서 청산가까지 ${alert.level}% 경계를 넘었습니다."
         return render(
             Frame(eventKey(alert), headline, "🚨 ", COLOR_PROXIMITY, alert.observedAt),
             intro = intro,
-            guide = "같은 경계는 한 단계 내려간 뒤 다시 알립니다.",
+            guide = if (reservedStop) "$RESERVED_STOP_GUIDE $REARM_GUIDE" else REARM_GUIDE,
             footer = PROXIMITY_FOOTER,
             cells = values.cells(),
             zone = zone,

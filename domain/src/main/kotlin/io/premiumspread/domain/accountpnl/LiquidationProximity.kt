@@ -38,12 +38,14 @@ data class LiquidationProximityDecision(val next: LiquidationProximityState, val
 }
 
 /**
- * 진입가→청산가 진행률의 단계 판정 (#141 design D1~D5). 순수 함수.
- * 진행률이 경계를 위로 처음 넘으면 그 경계 하나를 알리고, 알린 경계보다 한 단계 아래 경계 밑으로 내려가면
- * 재무장하며 완화 알림 1건을 낸다. 한 회차에 알림은 많아야 1건이다.
+ * 진입가→청산가 진행률의 단계 판정 (#141 design D1~D5, #158 95 단계). 순수 함수.
+ * 진행률이 경계를 위로 처음 넘으면 그 경계 하나를 알리고, 알린 경계에서 [REARM_WIDTH] 아래 밑으로 내려가면
+ * 재무장하며 완화 알림 1건을 낸다(95 는 85 밑). 한 회차에 알림은 많아야 1건이다.
  */
 object LiquidationProximityPolicy {
-    val BOUNDARIES: List<Int> = listOf(50, 60, 70, 80, 90)
+    /** 예약 손절(정리) 지점 — 3배면 진입가 +31.2% (#158). */
+    const val RESERVED_STOP_LEVEL: Int = 95
+    val BOUNDARIES: List<Int> = listOf(50, 60, 70, 80, 90, RESERVED_STOP_LEVEL)
     const val REARM_WIDTH: Int = 10
 
     private const val PROGRESS_SCALE = 4

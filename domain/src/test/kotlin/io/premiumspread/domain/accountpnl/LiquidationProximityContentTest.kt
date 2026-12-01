@@ -69,9 +69,25 @@ class LiquidationProximityContentTest {
             assertThat(body).contains(label).contains(value)
         }
         assertThat(m.discord.footer)
-            .isEqualTo("진입가→청산가 진행률 · 50%부터 10% 단위 · 같은 경계는 한 단계 내려간 뒤 다시 알림")
+            .isEqualTo("진입가→청산가 진행률 · 경계 50·60·70·80·90·95% · 같은 경계는 한 단계 내려간 뒤 다시 알림")
         assertThat(body).contains("기준 시각 2026-10-20 12:00 KST")
         assertThat(body).doesNotContain("BTC")
+    }
+
+    @Test
+    fun `95 는 예약 손절 문구를 담는다`() {
+        val alert = proximity().copy(level = 95, progressPercent = BigDecimal("95.3"))
+        val m = AccountAlertContent.message(alert, zone)
+
+        assertThat(m.eventKey).isEqualTo("account-pnl-liquidation-95-${at.toEpochMilli()}")
+        assertThat(m.discord.title).isEqualTo("🚨 청산 근접 95% · 예약 손절 곧 발동 — 빗썸 매도 준비")
+        assertThat(m.mail.subject).isEqualTo("[실계정] 청산 근접 95% · 예약 손절 곧 발동 — 빗썸 매도 준비")
+        assertThat(m.mail.body()).contains("예약 손절이 곧 발동합니다. 빗썸 매도를 준비하세요.")
+
+        val ninety = AccountAlertContent.message(alert.copy(level = 90), zone)
+        assertThat(ninety.discord.title).isEqualTo("🚨 청산 근접 90%")
+        assertThat(ninety.mail.subject).isEqualTo("[실계정] 청산 근접 90%")
+        assertThat(ninety.mail.body()).doesNotContain("빗썸 매도")
     }
 
     @Test
