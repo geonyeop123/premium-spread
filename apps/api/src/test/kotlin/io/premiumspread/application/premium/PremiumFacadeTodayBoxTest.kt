@@ -126,6 +126,7 @@ class PremiumFacadeTodayBoxTest {
 
         val r = today()
 
+        assertThat(r.box).isNotNull
         assertThat(r.current).isNotNull
         assertThat(r.current!!.fresh).isFalse()
         assertThat(r.current!!.rate).isEqualByComparingTo("2.5")

@@ -88,8 +88,19 @@ class PremiumControllerTest {
         }.andExpect {
             status { isOk() }
             jsonPath("$.boxes[0].boxDate") { value("2026-11-01") }
-            jsonPath("$.boxes[0].entry.percentile") { value(20) }
             jsonPath("$.boxes[0].windowFrom") { value("2026-10-31T15:00:00Z") }
+            jsonPath("$.boxes[0].windowTo") { value("2026-11-01T16:00:00Z") }
+            jsonPath("$.boxes[0].entry.percentile") { value(0.2) }
+            jsonPath("$.boxes[0].entry.value") { value(1.1) }
+            jsonPath("$.boxes[0].mid.percentile") { value(0.5) }
+            jsonPath("$.boxes[0].mid.value") { value(1.4) }
+            jsonPath("$.boxes[0].exit.percentile") { value(0.8) }
+            jsonPath("$.boxes[0].exit.value") { value(1.8) }
+            jsonPath("$.boxes[0].high") { value(2.2) }
+            jsonPath("$.boxes[0].low") { value(0.7) }
+            jsonPath("$.boxes[0].sampleCount") { value(97) }
+            jsonPath("$.boxes[0].expectedCount") { value(120) }
+            jsonPath("$.boxes[0].computedAt") { value("2026-11-01T17:05:00Z") }
             jsonPath("$.missingDates[0]") { value("2026-11-02") }
         }
     }
@@ -165,15 +176,15 @@ class PremiumControllerTest {
     private fun box() = PremiumResult.Box(
         boxDate = LocalDate.parse("2026-11-01"),
         windowFrom = Instant.parse("2026-10-31T15:00:00Z"),
-        windowTo = Instant.parse("2026-11-01T15:00:00Z"),
-        entry = PremiumResult.BoxLevel(BigDecimal("20"), BigDecimal("1.1")),
-        mid = PremiumResult.BoxLevel(BigDecimal("50"), BigDecimal("1.4")),
-        exit = PremiumResult.BoxLevel(BigDecimal("80"), BigDecimal("1.8")),
-        high = BigDecimal("2.0"),
-        low = BigDecimal("1.0"),
-        sampleCount = 100,
+        windowTo = Instant.parse("2026-11-01T16:00:00Z"),
+        entry = PremiumResult.BoxLevel(BigDecimal("0.2"), BigDecimal("1.1")),
+        mid = PremiumResult.BoxLevel(BigDecimal("0.5"), BigDecimal("1.4")),
+        exit = PremiumResult.BoxLevel(BigDecimal("0.8"), BigDecimal("1.8")),
+        high = BigDecimal("2.2"),
+        low = BigDecimal("0.7"),
+        sampleCount = 97,
         expectedCount = 120,
-        computedAt = from,
+        computedAt = Instant.parse("2026-11-01T17:05:00Z"),
     )
 
     private fun detail() = PremiumResult.Detail(

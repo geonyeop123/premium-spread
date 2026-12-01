@@ -86,7 +86,21 @@ class PremiumFacadeBoxRangeTest {
 
         assertThat(result.boxes.map { it.boxDate }).containsExactly(d1, d3)
         assertThat(result.missingDates).containsExactly(LocalDate.parse("2026-11-02"))
-        assertThat(result.boxes[0].entry).isEqualTo(PremiumResult.BoxLevel(BigDecimal("0.300"), BigDecimal("1.0")))
+        assertThat(result.boxes[0]).isEqualTo(
+            PremiumResult.Box(
+                boxDate = d1,
+                windowFrom = Instant.parse("2026-10-01T00:00:00Z"),
+                windowTo = Instant.parse("2026-10-31T01:00:00Z"),
+                entry = PremiumResult.BoxLevel(BigDecimal("0.300"), BigDecimal("1.1")),
+                mid = PremiumResult.BoxLevel(BigDecimal("0.500"), BigDecimal("2.2")),
+                exit = PremiumResult.BoxLevel(BigDecimal("0.800"), BigDecimal("3.3")),
+                high = BigDecimal("4.4"),
+                low = BigDecimal("-0.5"),
+                sampleCount = 97,
+                expectedCount = 101,
+                computedAt = Instant.parse("2026-10-31T02:05:00Z"),
+            ),
+        )
     }
 
     @Test
@@ -110,14 +124,14 @@ class PremiumFacadeBoxRangeTest {
         pair = pair,
         boxDate = day,
         windowFrom = Instant.parse("2026-10-01T00:00:00Z"),
-        windowTo = Instant.parse("2026-10-31T00:00:00Z"),
-        entry = BoxLevel(BigDecimal("0.300"), BigDecimal("1.0")),
-        mid = BoxLevel(BigDecimal("0.500"), BigDecimal("2.0")),
-        exit = BoxLevel(BigDecimal("0.800"), BigDecimal("3.0")),
-        high = BigDecimal("4.0"),
-        low = BigDecimal("0.0"),
-        sampleCount = 100,
-        expectedCount = 100,
-        computedAt = Instant.parse("2026-10-31T00:05:00Z"),
+        windowTo = Instant.parse("2026-10-31T01:00:00Z"),
+        entry = BoxLevel(BigDecimal("0.300"), BigDecimal("1.1")),
+        mid = BoxLevel(BigDecimal("0.500"), BigDecimal("2.2")),
+        exit = BoxLevel(BigDecimal("0.800"), BigDecimal("3.3")),
+        high = BigDecimal("4.4"),
+        low = BigDecimal("-0.5"),
+        sampleCount = 97,
+        expectedCount = 101,
+        computedAt = Instant.parse("2026-10-31T02:05:00Z"),
     )
 }
