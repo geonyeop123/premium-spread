@@ -3,4 +3,4 @@
  "codex": {"mode": "quick", "spec_rounds": 0, "findings": 0, "fixed": 0, "held": 0, "timeout": false},
  "claude_review": {"findings": null, "fixed": null},
  "human_check": {"by": "조율 세션", "rounds": 1, "requested_changes": 1, "fixed": 1},
- "dod_verdict": "n/a", "mr_url": null}
+ "dod_verdict": "n/a", "mr_url": "https://github.com/geonyeop123/premium-spread/pull/179"}
