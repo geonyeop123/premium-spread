@@ -125,7 +125,7 @@ batch 가 이미 수집·집계하는 김프 데이터만 쓰고 거래소 API �
 시장 신호 Job·Scheduler 는 **batch scheduling 켜짐 ∧ 채널 준비(ready) ∧ `OWNER_ALERT_MARKET_ENABLED` 가 꺼지지 않음**일 때 뜬다. 채널 준비 규칙은 [owner-ops-alert.md](owner-ops-alert.md#기동-판정과-로그)와 같고 PnL 모니터와는 무관하다.
 
 - **채널이 준비되지 않으면 시장 알림도 같은 조건으로 시작되지 않는다.** 이때 로그는 기존 `owner-alert channel not ready; owner alert delivery and ops alerts not started: …`(WARN) 또는
-  `owner-alert email channel has no owner recipient; owner alert delivery and ops alerts not started: …`(INFO) 한 줄이며 시장 알림을 따로 언급하지 않는다. 채널이 아무것도 켜지지 않은 로컬 기본은 로그가 없다.
+  `owner-alert email channel has no owner recipient; owner alert delivery and ops alerts not started: …`(INFO, `OWNER_ALERT_EMAIL_ENABLED=true` ∧ SMTP 켜짐 ∧ 수신 주소 없음일 때만) 한 줄이며 시장 알림을 따로 언급하지 않는다. 채널이 아무것도 켜지지 않은 로컬 기본은 로그가 없다.
 - ready 인데 `OWNER_ALERT_MARKET_ENABLED=false`: INFO `owner-alert market alerts disabled by OWNER_ALERT_MARKET_ENABLED`.
 - 종류별 최종 경로는 기동 INFO `owner-alert routes:` 한 줄에 나온다. 시장 알림 4종 기본값은 `premium-swing=off, premium-threshold-crossed=discord(MARKET,SOUND), premium-new-extreme=off, daily-summary=discord(MARKET,SILENT)` 이다(Discord 가 꺼져 있고 메일도 켜지 않으면 4종 모두 `off`. 메일을 켠 종류는 `email+discord(...)` 처럼 `+` 로 잇는다).
 - 기준선 env 가 모두 비어 있어도 기동은 정상이다(기준선만 쉼). 로그에는 env 이름과 boolean 만 찍히고 값은 찍히지 않는다.

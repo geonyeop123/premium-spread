@@ -260,7 +260,7 @@ class OwnerMarketSignalJobTest {
     }
 
     @Test
-    fun `(f) 09시 회차는 요약 Discord 1행이고 메일은 없고 fxBase fxQuote 는 BatchMarket 값, 같은 날 다음 회차는 0행`() {
+    fun `(f) 09시 회차는 요약 Discord 1행이고 메일은 없고, 같은 날 다음 회차는 0행`() {
         batchMarket = market(Currency.KRW, Currency.USD)
         clock.advance(Duration.ofHours(3))
         val job = job()

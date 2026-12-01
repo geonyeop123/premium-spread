@@ -297,7 +297,7 @@ class OwnerMarketAlertIntegrationTest : BatchIntegrationTestBase() {
             Currency.USD,
             Currency.KRW,
         )
-        
+
         /** 기본 경로가 꺼진 급등·신고가는 MARKET Discord 로 켜고(신고가는 무음 유지), 일일 요약은 메일도 켠다. */
         val ROUTING = OwnerAlertRouting(
             OwnerAlertChannels(email = true, discord = true),

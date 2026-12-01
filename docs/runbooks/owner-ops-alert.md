@@ -88,11 +88,11 @@ ready             = ¬recipientMissing ∧ ¬discordMisconfigured ∧ (emailEffe
 | 상황 | 등급 | 로그 |
 |---|---|---|
 | owner 가 Discord 를 켰는데 webhook 이 없음 | **WARN** | `owner-alert channel not ready; owner alert delivery and ops alerts not started: missing={}, discordWebhookMissing=true` (`missing` = `[ACCOUNT_PNL_ALERT_RECIPIENT]` 또는 `[]`) |
-| SMTP 는 켜졌지만 owner 수신 주소가 없음 | **INFO** | `owner-alert email channel has no owner recipient; owner alert delivery and ops alerts not started: missing=[ACCOUNT_PNL_ALERT_RECIPIENT]` |
-| 채널을 아무것도 켜지 않음(기본 구성 — Discord 미설정) | 없음 | — |
+| `OWNER_ALERT_EMAIL_ENABLED=true` ∧ SMTP 켜짐 ∧ 수신 주소 없음 | **INFO** | `owner-alert email channel has no owner recipient; owner alert delivery and ops alerts not started: missing=[ACCOUNT_PNL_ALERT_RECIPIENT]` |
+| 채널을 아무것도 켜지 않음(기본 구성 — Discord 미설정). SMTP·수신 주소가 있어도 `OWNER_ALERT_EMAIL_ENABLED` 미설정이면 이 행(로그 없음) | 없음 | — |
 | ready 인데 `OWNER_ALERT_OPS_ENABLED=false` | INFO | `owner-alert ops alerts disabled by OWNER_ALERT_OPS_ENABLED` |
 
-- **수신 주소 누락이 WARN 이 아니라 INFO 인 이유:** SMTP(`NOTIFICATION_EMAIL_ENABLED`)는 회원 김프 구독 알림과 공유된다. SMTP 를 켰다고 owner 알림을 의도한 것은 아니므로 정상 구성일 수 있다. owner 알림을 받으려면 Discord 를 구성한다(메일만 쓰려면 `OWNER_ALERT_EMAIL_ENABLED=true` 와 `ACCOUNT_PNL_ALERT_RECIPIENT` 를 채운다).
+- **수신 주소 누락이 WARN 이 아니라 INFO 인 이유:** 이 INFO 는 `OWNER_ALERT_EMAIL_ENABLED=true` 로 owner 메일을 명시적으로 요청했을 때만 나온다(SMTP 만 켠 것으로는 나오지 않는다). SMTP(`NOTIFICATION_EMAIL_ENABLED`)가 회원 김프 구독 알림과 공유되므로 로그 등급은 INFO 로 유지한다(등급 변경은 후속 과제). 수신 주소 `ACCOUNT_PNL_ALERT_RECIPIENT` 를 채우거나 Discord 를 구성한다.
 - Discord 를 켰는데 webhook 이 없는 것은 명백한 구성 실수라 WARN 이다. 이때 전달 Job 과 운영 알림은 뜨지 않는다.
 - **채널 구성이 ready 면 Discord 켜짐 여부와 무관하게 webhook 형식(`https` URL)과 `OWNER_ALERT_*_EMAIL/_DISCORD/_PUSH` override 값을 검증해, 틀리면 기동 실패한다.** Discord 를 꺼 둔 상태여도 마찬가지다. 오류에는 key 만 찍히고 값은 찍히지 않는다.
 - 종류별 최종 경로는 기동 INFO `owner-alert routes:` 한 줄에 나온다. 운영 알림 4종도 PnL 모니터가 꺼져 있어도 이 줄에 보인다.

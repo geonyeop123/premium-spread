@@ -679,7 +679,7 @@ class AccountPnlMonitorWiringTest {
     }
 
     @Test
-    fun `메일을 끄고 Discord 도 없으면 email disabled WARN 으로 뜨지 않는다`(output: CapturedOutput) {
+    fun `메일을 끄고 Discord 도 없으면 no owner alert channel ready 로그 없이 시작하지 않는다`(output: CapturedOutput) {
         val start = output.all.length
         runner.withPropertyValues(*enabledProps, "owner-alert.email.enabled=false").assertNoBeans()
         runner.withPropertyValues(*enabledProps, "owner-alert.email.enabled=false").run { ctx ->

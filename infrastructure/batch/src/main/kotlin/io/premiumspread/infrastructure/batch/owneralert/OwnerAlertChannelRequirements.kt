@@ -12,7 +12,7 @@ import org.springframework.core.type.AnnotatedTypeMetadata
 
 /**
  * owner 알림 채널 판정과 메일 채널 필수 키·수신 주소의 단일 소유자 (design §7.2, 판정 I-3).
- * app `AccountPnlMonitorEnabledCondition` 이 같은 규칙을 따로 갖는다. 판정은 값이 비었는지만 읽고, [recipient] 만 값을 돌려준다(로그 금지).
+ * app `AccountPnlMonitorEnabledCondition`·`OwnerAlertReadiness` 가 같은 규칙을 따로 갖는다. 판정은 값이 비었는지만 읽고, [recipient] 만 값을 돌려준다(로그 금지).
  */
 internal object OwnerAlertChannelRequirements {
     const val EMAIL_ENABLED_KEY = "owner-alert.email.enabled"

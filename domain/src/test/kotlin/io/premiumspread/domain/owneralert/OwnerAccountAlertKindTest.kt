@@ -2,7 +2,6 @@ package io.premiumspread.domain.owneralert
 
 import io.premiumspread.domain.owneralert.DiscordPush.HERE
 import io.premiumspread.domain.owneralert.DiscordPush.SILENT
-import io.premiumspread.domain.owneralert.DiscordPush.SOUND
 import io.premiumspread.domain.owneralert.DiscordTarget.PNL
 import io.premiumspread.domain.owneralert.OwnerAlertKind.LIQUIDATION_EASED
 import io.premiumspread.domain.owneralert.OwnerAlertKind.LIQUIDATION_PROXIMITY
