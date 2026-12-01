@@ -3,6 +3,7 @@ feature: 30일 박스 밖 극단 알림과 일일 요약 박스 정보 (2-C)
 slug: issue-162-box-extreme-summary
 status: FROZEN
 frozen_at: 2026-12-02 (승인: cubing 세션 위임 회신)
+verdict_commit: 20baadb
 source: https://github.com/geonyeop123/premium-spread/issues/162 · 상위 설계 docs/work/kimp-box-alarm/design.md D13·D16·D17 · 이 디렉터리 design.md C1~C11
 ---
 
@@ -68,7 +69,19 @@ source: https://github.com/geonyeop123/premium-spread/issues/162 · 상위 설�
 | AC6 | 종류 행 추가 뒤 key 목록 단정 1건 실패(`premium-box-extreme` 누락) — 테스트 기대값 보정 | `:domain:test --tests …OwnerAlertRoutingTest` 통과 |
 | AC7 | `OwnerMarketBoxProperties.extremeCooldown` 없이 실행 → 1건 실패(env 12h 미반영) | `:apps:batch:test --tests …OwnerMarketBoxPropertiesTest` 통과 |
 
+R1: `./gradlew test architectureTest :apps:batch:integrationTest --parallel --continue --offline --no-daemon` @ 20baadb → BUILD SUCCESSFUL (71 tasks, 34 executed), exit 0. R2: `bash docs/check-documentation.sh` → passed (20 files), exit 0. 이후 커밋은 문서만 바꾼다. 로컬 ktlint 1.8.0 위반 0건.
+
 RED 주의: AC2·AC5 는 변이 RED, AC4 의 극단 본문 단정은 RED 없이 작성됐다. AC6 의 RED 는 기존 단정이 깨진 것이라 새 메서드 자체의 RED 는 아니다.
+
+```
+DoD VERDICT: issue-162-box-extreme-summary @ 20baadb
+  수용기준 표:     7개  (T1 7 · T2 0 · T3 0 · T4 0)
+  T1/T2 자동:      7개 중 7개 PASS
+  T3 기록 제출:    0개 중 0건
+  T4 사람 확인:    0개 중 0건 완료, 0건 대기
+  변경 요청:       0건
+  => VERIFIED
+```
 
 ## 변경 요청
 

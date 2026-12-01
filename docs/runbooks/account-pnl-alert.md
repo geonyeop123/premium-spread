@@ -174,6 +174,7 @@ owner 알림(실계정 순손익 4종, 계정 알림 8종, 운영 알림 4종)�
 기준 포지션 단계 알림(`reference-step`)도 같은 형식이다: `OWNER_ALERT_REFERENCE_STEP_EMAIL`·`OWNER_ALERT_REFERENCE_STEP_DISCORD`·`OWNER_ALERT_REFERENCE_STEP_PUSH`.
 청산 근접(`liquidation-proximity`)·완화(`liquidation-eased`)도 같다: `OWNER_ALERT_LIQUIDATION_PROXIMITY_{EMAIL,DISCORD,PUSH}`·`OWNER_ALERT_LIQUIDATION_EASED_{EMAIL,DISCORD,PUSH}`.
 헤지 풀림(`hedge-broken`)·보유 기한(`box-timeout`)도 같다: `OWNER_ALERT_HEDGE_BROKEN_{EMAIL,DISCORD,PUSH}`·`OWNER_ALERT_BOX_TIMEOUT_{EMAIL,DISCORD,PUSH}`.
+박스 극값(`premium-box-extreme`, 시장 알림 #162)도 같다: `OWNER_ALERT_PREMIUM_BOX_EXTREME_{EMAIL,DISCORD,PUSH}`. 기본 market·무음·메일 없음이며 절차는 [owner-market-alert](owner-market-alert.md)를 따른다.
 
 두 채널이 모두 꺼지도록 override 한 알림은 행을 만들지 않는다. `ACCOUNT_PNL_HOURLY_REPORT_ENABLED` 는 정시 보고 **생성** on/off 이고 라우팅과 별개다.
 
