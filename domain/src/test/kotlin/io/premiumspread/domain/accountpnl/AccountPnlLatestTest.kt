@@ -76,6 +76,23 @@ class AccountPnlLatestTest {
     }
 
     @Test
+    fun `computed 는 포지션 스냅샷의 cash 를 싣는다`() {
+        val base = pnl("123456.5", "12.34")
+        val korea = base.position.korea.copy(krwBalance = BigDecimal("777000"), usdtLastPriceKrw = BigDecimal("1400"))
+        val foreign = base.position.foreign.copy(
+            balance = ForeignPerpBalance(BigDecimal("50"), BigDecimal("12.5")),
+        )
+        val latest = AccountPnlLatest.computed(base.copy(position = AccountHedgePosition(korea, foreign)))
+
+        assertThat(latest.cash).isEqualTo(AccountCash(BigDecimal("777000"), BigDecimal("12.5"), BigDecimal("1400")))
+    }
+
+    @Test
+    fun `noPosition 의 cash 기본값은 NONE 이다`() {
+        assertThat(AccountPnlLatest.noPosition(at).cash).isEqualTo(AccountCash.NONE)
+    }
+
+    @Test
     fun `toString 은 금액을 노출하지 않는다`() {
         val text = AccountPnlLatest.computed(pnl("123456.5", "12.34")).toString()
 
