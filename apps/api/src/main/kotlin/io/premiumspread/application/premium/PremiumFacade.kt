@@ -122,7 +122,12 @@ class PremiumFacade(
         val current = snapshot?.let { PremiumResult.BoxCurrent(it.premiumRate, it.observedAt, fresh) }
         if (box == null || snapshot == null || !fresh) {
             return@translateInvalidInput PremiumResult.BoxToday(
-                today, box?.let(::toBox), current, null, null, null,
+                boxDate = today,
+                box = box?.let(::toBox),
+                current = current,
+                position = null,
+                distanceToEntry = null,
+                distanceToExit = null,
             )
         }
         val rate = snapshot.premiumRate
