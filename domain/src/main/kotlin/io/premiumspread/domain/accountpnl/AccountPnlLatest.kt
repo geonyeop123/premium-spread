@@ -41,7 +41,7 @@ data class AccountPnlLatest(
 
 /** 실계정 최신 순수익률 read model. PnL 모니터가 쓰고 시장 일일 요약이 읽는다. */
 interface AccountPnlLatestStore {
-    /** 단일 행 upsert(last write wins). */
+    /** 단일 행 upsert. [AccountPnlLatest.calculatedAt] 이 저장된 행과 같거나 늦을 때만 갱신하고, 더 이른 기록은 행을 바꾸지 않는다. */
     fun record(latest: AccountPnlLatest)
 
     /** 행이 없으면 null. */
