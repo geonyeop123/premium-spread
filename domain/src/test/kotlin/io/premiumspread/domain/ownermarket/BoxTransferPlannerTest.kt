@@ -108,22 +108,59 @@ class BoxTransferPlannerTest {
     }
 
     @Test
-    fun `fee 가 있어도 정확히 균형이면 이동 불필요`() {
-        // KRW 9,000,000 · USDT 2,000.  d = 9,000,000/4500 − 2,000 = 0 → 수수료만큼 송금을 권하지 않는다.
+    fun `d 가 정확히 0 이면 fee 가 있어도 이동 불필요 - d == 0 분기`() {
+        // K = 100, F = 60, L = 3 → r = 60/300 = 0.2 로 정확히 표현된다. KRW 10,000 · USDT 2,000: d = 2,000 − 2,000 = 0.
+        val settings = BoxSignalSettings(transferFeeUsdt = BigDecimal("2"))
+        val plan = plan("10000", "2000", settings, korea = BigDecimal("100"), foreign = BigDecimal("60"))
+
+        assertThat(plan).isEqualTo(
+            BoxTransferPlan.NotNeeded(BigDecimal("10000"), BigDecimal("10000"), BigDecimal("2000")),
+        )
+    }
+
+    @Test
+    fun `원화 쪽이 많아도 수수료를 빼면 받는 USDT 가 0 이하이면 이동 불필요 - ToBinance received 분기`() {
+        // fee = 3,000. KRW 9,000,000 · USDT 1,500. d = 2,000 − 1,500 = 500.
+        // x = (500 + 3,000) × 1,125 = 3,937,500 ≤ KRW(보유 초과 아님), 컷오프: 3,937,500 ≥ 5,062,500 × 0.005 (통과).
+        // 받는 USDT = 3,937,500 / 1,500 − 3,000 = 2,625 − 3,000 = −375 ≤ 0 → 이 분기만 단독으로 탄다.
+        // 참고: ToBinance 의 x > krw 분기는 이 식에서 received ≤ 0 일 때만 참이 되어(usdt ≥ 0 이면 항상 received ≤ 0 을
+        // 함의) 단독으로 타는 입력이 없다. 중복 방어 조건이다.
+        val plan = plan("9000000", "1500", BoxSignalSettings(transferFeeUsdt = BigDecimal("3000")))
+
+        assertThat(plan).isEqualTo(
+            BoxTransferPlan.NotNeeded(BigDecimal("9000000"), BigDecimal("9000000"), BigDecimal("1500")),
+        )
+    }
+
+    @Test
+    fun `보내야 할 원화가 보유 원화를 넘으면 이동 불필요 - ToBinance x 가 krw 초과 분기`() {
+        // fee = 10,000 USDT. KRW 9,000,000 · USDT 1,000. d = 1,000. x = 11,000 × 1,125 = 12,375,000 > KRW 9,000,000.
+        // (이 입력은 received = 8,250 − 10,000 < 0 도 함께 참이다 - 위 테스트 주석의 함의 관계.)
+        val plan = plan("9000000", "1000", BoxSignalSettings(transferFeeUsdt = BigDecimal("10000")))
+
+        assertThat(plan).isInstanceOf(BoxTransferPlan.NotNeeded::class.java)
+    }
+
+    @Test
+    fun `USDT 쪽이 많아도 수수료를 빼면 받는 USDT 가 0 이하이면 이동 불필요 - ToBithumb receivedUsdt 분기`() {
+        // fee = 1,000. KRW 900,000 · USDT 1,000. d = −800. ur = 1/3.
+        // y = (800 + 1,000/3) / (4/3) = 850 ≤ USDT 1,000 (보유 초과 아님). 받는 USDT = 850 − 1,000 = −150 ≤ 0.
+        val plan = plan("900000", "1000", BoxSignalSettings(transferFeeUsdt = BigDecimal("1000")))
+
+        assertThat(plan).isEqualTo(
+            BoxTransferPlan.NotNeeded(BigDecimal("900000"), BigDecimal("900000"), BigDecimal("1000")),
+        )
+    }
+
+    @Test
+    fun `fee 가 있고 r 이 순환소수라 d 가 반올림 잔차로 음수가 되어도 이동 불필요`() {
+        // KRW 9,000,000 · USDT 2,000, r = 1/4500 은 DECIMAL64 로 정확히 표현되지 않아 d ≈ −2e-13 이 된다.
+        // 따라서 ToBithumb 의 receivedUsdt = y − fee ≤ 0 분기를 탄다(정확한 d == 0 은 위 테스트가 검증).
         val plan = plan("9000000", "2000", BoxSignalSettings(transferFeeUsdt = BigDecimal("2")))
 
         assertThat(plan).isEqualTo(
             BoxTransferPlan.NotNeeded(BigDecimal("9000000"), BigDecimal("9000000"), BigDecimal("2000")),
         )
-    }
-
-    @Test
-    fun `받는 금액이 수수료 이하이면 이동 불필요`() {
-        // fee = 10,000 USDT 로 매우 크다. KRW 9,000,000 · USDT 1,000. d = 1,000.
-        // x = (1,000 + 10,000) × 1,125 = 12,375,000 > KRW 9,000,000 → 가진 원화보다 많이 보내야 하므로 불가.
-        val plan = plan("9000000", "1000", BoxSignalSettings(transferFeeUsdt = BigDecimal("10000")))
-
-        assertThat(plan).isInstanceOf(BoxTransferPlan.NotNeeded::class.java)
     }
 
     @Test
@@ -166,8 +203,15 @@ class BoxTransferPlannerTest {
             )!!
             val q = exact.entryKrw.divide(korea, MathContext.DECIMAL128)
             val expectedUsdt = q.multiply(foreign).divide(leverage, MathContext.DECIMAL128)
+            // 원화 쪽은 입력과 이동량에서 독립적으로 계산한다(exact.krwAfter 를 재사용하지 않는다).
+            val feeAmount = BigDecimal(fee)
+            val expectedKrwAfter = if (exact.toBinance) {
+                BigDecimal(krw).subtract(exact.moved)
+            } else {
+                BigDecimal(krw).add(exact.moved.subtract(feeAmount).multiply(price))
+            }
 
-            assertThat(relativeError(exact.krwAfter, q.multiply(korea))).`as`("KRW $krw/$usdt/$fee").isLessThan(TOLERANCE)
+            assertThat(relativeError(expectedKrwAfter, q.multiply(korea))).`as`("KRW $krw/$usdt/$fee").isLessThan(TOLERANCE)
             assertThat(relativeError(exact.usdtAfter, expectedUsdt)).`as`("USDT $krw/$usdt/$fee").isLessThan(TOLERANCE)
         }
     }

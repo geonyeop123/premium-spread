@@ -620,6 +620,11 @@ class OwnerMarketSignalJobTest {
     fun `박스 - 읽기 실패면 보류하고 다른 시장 신호는 그대로다`() {
         pnl.latest = { AccountPnlLatest(false, null, null, clock.instant()) }
         val failing = FakePremiumBoxStore { _, _ -> throw fail() }
+        // 같은 회차에 스윙(기본 경로 off 라 override 로 켠다)이 발사되도록 만든다.
+        routeOffByDefaultKindsToMarket(OwnerAlertKind.PREMIUM_SWING)
+        fullMinutes = false
+        rate = BigDecimal("1.00")
+        premiums.next = { snapshot(BigDecimal("1.60"), clock.instant().minusSeconds(1), pair) }
 
         val result = OwnerMarketSignalJob(
             premiums, aggregations, fx, pnl, { batchMarket }, store, routing, executor, clock, settings,
@@ -628,6 +633,25 @@ class OwnerMarketSignalJobTest {
 
         assertThat(result).isEqualTo(JobResult.Success)
         assertThat(boxStates()).isEmpty()
+        assertThat(boxRows()).isEmpty()
+        assertThat(store.states.keys).containsExactly(key("swing-up"))
+        assertThat(store.rows.single().eventKey).isEqualTo("owner-market.$pairKey.swing-up.${start.toEpochMilli()}")
+    }
+
+    @Test
+    fun `박스 - 현재 김프가 10초보다 오래되면 진입 알림은 생기고 이동 계획은 Unavailable 이다`() {
+        pnl.latest = { AccountPnlLatest(false, null, null, clock.instant().minusSeconds(10)) }
+        premiums.next = { snapshot(BigDecimal("1.00"), clock.instant().minusSeconds(11), pair) }
+
+        assertThat(boxJob().run()).isEqualTo(JobResult.Success)
+
+        assertThat(boxStates()).contains(key("box-entry"))
+        val rows = boxRows()
+        assertThat(rows).isNotEmpty()
+        assertThat(rows).allMatch { ".box-entry." in it.eventKey }
+        // 현재 값이 없어 K·F 를 모르므로 BoxTransferPlan.Unavailable → 본문이 잔고 확인 불가를 알린다.
+        val discord = rows.single { it.channel == OwnerAlertChannel.DISCORD }
+        assertThat(discord.discordLayout!!.fields.map { it.value } + discord.body).anyMatch { it.contains("잔고 확인 불가") }
     }
 
     @Test

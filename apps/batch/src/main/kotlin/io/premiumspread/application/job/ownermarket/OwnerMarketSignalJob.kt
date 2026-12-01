@@ -4,6 +4,7 @@ import io.premiumspread.application.common.DefaultJobConfigProvider
 import io.premiumspread.application.common.JobConfigProvider
 import io.premiumspread.application.common.JobExecutor
 import io.premiumspread.application.common.JobResult
+import io.premiumspread.domain.accountpnl.AccountPnlLatest
 import io.premiumspread.domain.accountpnl.AccountPnlLatestStore
 import io.premiumspread.domain.accountpnl.OwnerAlertRows
 import io.premiumspread.domain.aggregation.AggregationUnit
@@ -15,7 +16,6 @@ import io.premiumspread.domain.market.FxRateReadPort
 import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.owneralert.OwnerAlertKind
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
-import io.premiumspread.domain.accountpnl.AccountPnlLatest
 import io.premiumspread.domain.ownermarket.BoxSignalInput
 import io.premiumspread.domain.ownermarket.BoxSignalPolicy
 import io.premiumspread.domain.ownermarket.BoxSignalSettings
