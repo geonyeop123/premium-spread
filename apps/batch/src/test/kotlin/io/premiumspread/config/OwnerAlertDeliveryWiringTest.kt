@@ -98,6 +98,7 @@ class OwnerAlertDeliveryWiringTest {
     @Test
     fun `PnL 켜짐이면 PnL 모니터와 두 Job 과 Scheduler 3개가 각각 하나씩 뜬다`() {
         runner(withEmailSender = true).withPropertyValues(
+            "owner-alert.email.enabled=true",
             "notification.email.enabled=true",
             "account-pnl-monitor.enabled=true",
             "account-pnl-monitor.recipient=$recipient",
@@ -119,6 +120,7 @@ class OwnerAlertDeliveryWiringTest {
     @Test
     fun `b PnL 꺼짐 SMTP 와 수신 주소면 메일 sender 와 두 Job 이 뜨고 Discord 는 없다`() {
         runner(withEmailSender = true).withPropertyValues(
+            "owner-alert.email.enabled=true",
             "notification.email.enabled=true",
             "account-pnl-monitor.recipient=$recipient",
         ).run { ctx ->
@@ -141,6 +143,7 @@ class OwnerAlertDeliveryWiringTest {
     fun `d Discord 켜짐 webhook 없음이면 WARN 이고 값은 로그에 없다`(output: CapturedOutput) {
         runner(withEmailSender = true).withPropertyValues(
             "owner-alert.discord.enabled=true",
+            "owner-alert.email.enabled=true",
             "notification.email.enabled=true",
             "account-pnl-monitor.recipient=$recipient",
         ).run { ctx -> ctx.assertNothingStarted() }
@@ -156,6 +159,7 @@ class OwnerAlertDeliveryWiringTest {
     @Test
     fun `d SMTP 켜짐 수신 주소 없음이면 INFO 이고 WARN 행이 없다`(output: CapturedOutput) {
         runner(withEmailSender = true).withPropertyValues(
+            "owner-alert.email.enabled=true",
             "notification.email.enabled=true",
             "owner-alert.discord.webhook.ops=$webhook",
         ).run { ctx -> ctx.assertNothingStarted() }
@@ -228,19 +232,19 @@ class OwnerAlertDeliveryWiringTest {
     }
 
     @Test
-    fun `i 48조합에서 전달 Job 존재 여부는 ready 규칙과 같다`() {
+    fun `i 64조합에서 전달 Job 존재 여부는 ready 규칙과 같다`() {
         var checked = 0
-        for (emailRequest in listOf("", "true", "false")) {
+        for (emailRequest in listOf(null, "", "true", "false")) {
             for (smtp in listOf(true, false)) {
                 for (hasRecipient in listOf(true, false)) {
                     for (discordRequest in listOf(true, false)) {
                         for (hasWebhook in listOf(true, false)) {
-                            val emailEffective = emailRequest != "false" && smtp
+                            val emailEffective = emailRequest == "true" && smtp
                             val expected = !(emailEffective && !hasRecipient) &&
                                 !(discordRequest && !hasWebhook) &&
                                 (emailEffective || (discordRequest && hasWebhook))
                             val props = buildList {
-                                add("owner-alert.email.enabled=$emailRequest")
+                                if (emailRequest != null) add("owner-alert.email.enabled=$emailRequest")
                                 add("notification.email.enabled=$smtp")
                                 add("account-pnl-monitor.recipient=${if (hasRecipient) recipient else ""}")
                                 add("owner-alert.discord.enabled=$discordRequest")
@@ -261,7 +265,7 @@ class OwnerAlertDeliveryWiringTest {
                 }
             }
         }
-        assertThat(checked).isEqualTo(48)
+        assertThat(checked).isEqualTo(64)
     }
 
     @Configuration(proxyBeanMethods = false)

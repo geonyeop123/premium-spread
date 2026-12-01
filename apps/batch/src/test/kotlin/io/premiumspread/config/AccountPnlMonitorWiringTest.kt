@@ -62,6 +62,7 @@ class AccountPnlMonitorWiringTest {
 
     private val enabledProps = arrayOf(
         "notification.email.enabled=true",
+        "owner-alert.email.enabled=true",
         "account-pnl-monitor.enabled=true",
         "account-pnl-monitor.recipient=owner@example.test",
         "account-pnl-monitor.bithumb.access-key=BITHUMB-ACCESS-SECRET-VALUE",
@@ -146,8 +147,34 @@ class AccountPnlMonitorWiringTest {
             assertThat(ctx).doesNotHaveBean(AccountPnlMonitorJob::class.java)
             assertThat(ctx).doesNotHaveBean(AccountPnlMonitorScheduler::class.java)
         }
-        assertThat(output.all).contains("account-pnl-monitor enabled but email disabled")
+        assertThat(output.all).contains("account-pnl-monitor enabled but no owner alert channel ready; monitor not started")
             .doesNotContain("BITHUMB-ACCESS-SECRET-VALUE", "BINANCE-API-SECRET-VALUE")
+    }
+
+    @Test
+    fun `메일 요청이 없으면 SMTP 와 수신 주소가 있어도 Discord 없이는 Job 0개이고 채널 없음 WARN`(output: CapturedOutput) {
+        val props = enabledProps.filterNot { it.startsWith("owner-alert.email.") }.toTypedArray()
+        listOf(null, "", "   ", "false").forEach { request ->
+            val start = output.all.length
+            val withRequest = props + listOfNotNull(request?.let { "owner-alert.email.enabled=$it" })
+            runner.withPropertyValues(*withRequest).run { ctx ->
+                assertThat(ctx).hasNotFailed()
+                assertThat(ctx).doesNotHaveBean(AccountPnlMonitorJob::class.java)
+                assertThat(ctx).doesNotHaveBean(AccountPnlMonitorScheduler::class.java)
+            }
+            assertThat(output.all.substring(start)).`as`("request=[$request]")
+                .contains("account-pnl-monitor enabled but no owner alert channel ready; monitor not started")
+        }
+    }
+
+    @Test
+    fun `owner-alert email enabled true 면 메일만으로 Job 1개`() {
+        runner.withPropertyValues(*enabledProps, "owner-alert.email.enabled= TRUE ").run { ctx ->
+            assertThat(ctx).hasNotFailed()
+            assertThat(ctx).hasSingleBean(AccountPnlMonitorJob::class.java)
+            assertThat(ctx).hasSingleBean(AccountPnlEmailSenderAdapter::class.java)
+            assertThat(routingOf(ctx).channels).isEqualTo(OwnerAlertChannels(email = true, discord = false))
+        }
     }
 
     @Test
@@ -229,6 +256,7 @@ class AccountPnlMonitorWiringTest {
 
     private val manualProps = arrayOf(
         "notification.email.enabled=true",
+        "owner-alert.email.enabled=true",
         "account-pnl-monitor.enabled=true",
         "account-pnl-monitor.recipient=owner@example.test",
         "account-pnl-monitor.bithumb.access-key=BITHUMB-ACCESS-SECRET-VALUE",
@@ -427,7 +455,7 @@ class AccountPnlMonitorWiringTest {
 
     @Test
     fun `app 조건과 infra 조건은 모드별로 같은 답을 낸다`() {
-        val base = listOf("notification.email.enabled=true", "account-pnl-monitor.enabled=true")
+        val base = listOf("notification.email.enabled=true", "owner-alert.email.enabled=true", "account-pnl-monitor.enabled=true")
         val common = listOf(
             "account-pnl-monitor.recipient=owner@example.test",
             "account-pnl-monitor.bithumb.access-key=BITHUMB-ACCESS-SECRET-VALUE",
@@ -658,7 +686,7 @@ class AccountPnlMonitorWiringTest {
             assertThat(ctx).doesNotHaveBean(DiscordWebhookSenderAdapter::class.java)
         }
         assertThat(output.all.substring(start))
-            .contains("account-pnl-monitor enabled but email disabled; monitor not started")
+            .contains("account-pnl-monitor enabled but no owner alert channel ready; monitor not started")
             .doesNotContain(*settingValues)
     }
 
@@ -670,7 +698,7 @@ class AccountPnlMonitorWiringTest {
         val webhooks: List<String>,
         val recipient: Boolean,
     ) {
-        val emailEffective: Boolean get() = (emailEnabled == null || emailEnabled == "true") && smtp == "true"
+        val emailEffective: Boolean get() = emailEnabled == "true" && smtp == "true"
         val discordEffective: Boolean get() = discordEnabled == "true" && webhooks.isNotEmpty()
         val expectedStarted: Boolean
             get() {
@@ -807,8 +835,8 @@ class AccountPnlMonitorWiringTest {
         runner.withPropertyValues(*enabledProps, *allWebhookProps).run { ctx -> assertThat(ctx).hasNotFailed() }
         assertThat(output.all.substring(bothStart))
             .contains(
-                "owner-alert routes: profit=email+discord(PNL,HERE), hourly-report=discord(PNL,SILENT), " +
-                    "monitoring-outage=email+discord(OPS,SOUND), monitoring-recovered=discord(OPS,SOUND)",
+                "owner-alert routes: profit=discord(PNL,SILENT), hourly-report=discord(PNL,SILENT), " +
+                    "monitoring-outage=discord(OPS,SOUND), monitoring-recovered=discord(OPS,SOUND)",
             ).doesNotContain(*webhookValues)
             .doesNotContain("owner@example.test")
 
@@ -816,7 +844,7 @@ class AccountPnlMonitorWiringTest {
         runner.withPropertyValues(*enabledProps).run { ctx -> assertThat(ctx).hasNotFailed() }
         assertThat(output.all.substring(emailStart))
             .contains(
-                "owner-alert routes: profit=email, hourly-report=email, monitoring-outage=email, monitoring-recovered=email",
+                "owner-alert routes: profit=off, hourly-report=off, monitoring-outage=off, monitoring-recovered=off",
             )
     }
 
@@ -890,14 +918,14 @@ class AccountPnlMonitorWiringTest {
         val bothStart = output.all.length
         runner.withPropertyValues(*enabledProps, *allWebhookProps).run { ctx -> assertThat(ctx).hasNotFailed() }
         assertThat(output.all.substring(bothStart)).contains(
-            "position-changed=email+discord(PNL,HERE), net-percent-swing=discord(PNL,SOUND), " +
+            "position-changed=discord(PNL,SILENT), net-percent-swing=off, " +
                 "unrecovered-reminder=discord(PNL,SILENT)",
         )
 
         val emailStart = output.all.length
         runner.withPropertyValues(*enabledProps).run { ctx -> assertThat(ctx).hasNotFailed() }
         assertThat(output.all.substring(emailStart)).contains(
-            "position-changed=email, net-percent-swing=email, unrecovered-reminder=email",
+            "position-changed=off, net-percent-swing=off, unrecovered-reminder=off",
         )
     }
 
@@ -910,7 +938,20 @@ class AccountPnlMonitorWiringTest {
         ).run { ctx ->
             assertThat(ctx).hasNotFailed()
             assertThat(routingOf(ctx).resolve(OwnerAlertKind.NET_PERCENT_SWING))
-                .isEqualTo(OwnerAlertRoute(true, DiscordRoute(DiscordTarget.PNL, DiscordPush.SOUND)))
+                .isEqualTo(OwnerAlertRoute(true, null))
+        }
+    }
+
+    @Test
+    fun `net-percent-swing 에 discord override 를 주면 PNL SOUND 로 켜진다`() {
+        runner.withPropertyValues(
+            *enabledProps,
+            *discordProps,
+            "owner-alert.routes.net-percent-swing.discord=PNL",
+        ).run { ctx ->
+            assertThat(ctx).hasNotFailed()
+            assertThat(routingOf(ctx).resolve(OwnerAlertKind.NET_PERCENT_SWING))
+                .isEqualTo(OwnerAlertRoute(false, DiscordRoute(DiscordTarget.PNL, DiscordPush.SOUND)))
         }
     }
 

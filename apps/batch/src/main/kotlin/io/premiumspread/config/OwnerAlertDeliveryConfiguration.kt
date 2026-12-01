@@ -77,8 +77,8 @@ internal object OwnerAlertReadiness {
     private val log = LoggerFactory.getLogger(OwnerAlertDeliveryEnabledCondition::class.java)
 
     fun ready(env: PropertyResolver, logging: Boolean): Boolean {
-        val emailRequested = env.getProperty(EMAIL_ENABLED_KEY)?.trim().orEmpty()
-            .let { it.isEmpty() || it.equals("true", ignoreCase = true) }
+        // 기본 꺼짐: 미설정·빈 값·공백·그 밖은 모두 꺼짐이고 trim 한 값이 true(대소문자 무시)일 때만 켜진다.
+        val emailRequested = env.getProperty(EMAIL_ENABLED_KEY)?.trim().equals("true", ignoreCase = true)
         // SMTP 플래그는 trim 없이 비교한다 — EmailAutoConfiguration 의 havingValue = "true" 와 같은 규칙.
         val emailEffective = emailRequested && env.getProperty(SMTP_ENABLED_KEY).equals("true", ignoreCase = true)
         val discordRequested = env.getProperty(DISCORD_ENABLED_KEY)?.trim().equals("true", ignoreCase = true)

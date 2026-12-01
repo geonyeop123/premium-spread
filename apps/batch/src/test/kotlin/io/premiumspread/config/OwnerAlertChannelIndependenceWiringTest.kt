@@ -32,6 +32,7 @@ class OwnerAlertChannelIndependenceWiringTest {
 
     private val enabledProps = arrayOf(
         "notification.email.enabled=true",
+        "owner-alert.email.enabled=true",
         "account-pnl-monitor.enabled=true",
         "account-pnl-monitor.recipient=owner@example.test",
         "account-pnl-monitor.bithumb.access-key=BITHUMB-ACCESS-SECRET-VALUE",
@@ -42,6 +43,7 @@ class OwnerAlertChannelIndependenceWiringTest {
 
     private val manualProps = arrayOf(
         "notification.email.enabled=true",
+        "owner-alert.email.enabled=true",
         "account-pnl-monitor.enabled=true",
         "account-pnl-monitor.recipient=owner@example.test",
         "account-pnl-monitor.bithumb.access-key=BITHUMB-ACCESS-SECRET-VALUE",
