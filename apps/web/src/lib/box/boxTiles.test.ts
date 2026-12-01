@@ -6,9 +6,9 @@ const box: Box = {
   boxDate: '2026-12-02',
   windowFrom: '2026-11-01T15:00:00Z',
   windowTo: '2026-12-01T15:00:00Z',
-  entry: { percentile: 30, value: 1.1 },
-  mid: { percentile: 50, value: 1.5 },
-  exit: { percentile: 80, value: 2.4 },
+  entry: { percentile: 0.3, value: 1.1 },
+  mid: { percentile: 0.5, value: 1.5 },
+  exit: { percentile: 0.8, value: 2.4 },
   high: 3,
   low: 0.5,
   sampleCount: 100,
@@ -46,6 +46,12 @@ describe('boxTodayTiles', () => {
     expect(tiles[1].value).toBe('약 P38');
     expect(tiles[2].value).toBe('+0.25%p');
     expect(tiles[3].value).toBe('-0.40%p');
+  });
+
+  it('레벨 percentile 은 0~1 소수라 100 배 해서 P30 / P80 으로 쓴다', () => {
+    const tiles = boxTodayTiles(today());
+    expect(tiles[2]).toMatchObject({ label: 'P30 까지', sub: 'P30 1.10%' });
+    expect(tiles[3]).toMatchObject({ label: 'P80 까지', sub: 'P80 2.40%' });
   });
 
   it('ABOVE_HIGH · BELOW_LOW 문구', () => {
@@ -90,6 +96,14 @@ describe('dashboardBoxTile', () => {
     expect(dashboardBoxTile(today({ position: { kind: 'ABOVE_HIGH', percentile: null } }), false).value).toBe(
       '30일 최고 위',
     );
+  });
+
+  it('fresh=false 이면 위치 —, 사유 시세 지연', () => {
+    const stale = today({
+      current: { rate: 1.2, observedAt: '2026-12-02T01:00:00Z', fresh: false },
+      position: null,
+    });
+    expect(dashboardBoxTile(stale, false)).toMatchObject({ value: '—', sub: '시세 지연', href: '/box' });
   });
 
   it('박스 없음 · 오류 · 시세 없음', () => {

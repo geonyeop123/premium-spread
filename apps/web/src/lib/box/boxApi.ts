@@ -45,8 +45,13 @@ export interface BoxToday {
   distanceToExit: number | null;
 }
 
-const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
+/** 박스 레벨 percentile 은 0~1 소수(`0.300`). 표시는 `P30`. (BoxPosition.percentile 은 0~100 정수라 해당 없음) */
+export function levelLabel(level: BoxLevel): string {
+  return `P${Math.round(level.percentile * 100)}`;
+}
+
+export const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+export const DAY_MS = 24 * 60 * 60 * 1000;
 
 function utcDateString(epochMs: number): string {
   return new Date(epochMs).toISOString().slice(0, 10);

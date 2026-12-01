@@ -1,6 +1,6 @@
 import type { StatTileProps } from '@/components/StatTile';
 import { formatPercent, formatSignedPercent, formatSignedPercentPoint, toneOf } from '@/lib/format';
-import type { BoxCurrent, BoxPosition, BoxToday } from './boxApi';
+import { levelLabel, type BoxCurrent, type BoxPosition, type BoxToday } from './boxApi';
 
 export type TileSpec = Pick<StatTileProps, 'label' | 'value' | 'sub' | 'tone' | 'status' | 'href'>;
 
@@ -60,8 +60,8 @@ export function boxTodayTiles(today: BoxToday, symbol = 'BTC'): TileSpec[] {
       value: position == null ? NONE : positionText(position),
       sub: reason,
     },
-    distance(`P${box.entry.percentile} 까지`, today.distanceToEntry, `P${box.entry.percentile} ${formatPercent(box.entry.value)}`),
-    distance(`P${box.exit.percentile} 까지`, today.distanceToExit, `P${box.exit.percentile} ${formatPercent(box.exit.value)}`),
+    distance(`${levelLabel(box.entry)} 까지`, today.distanceToEntry, `${levelLabel(box.entry)} ${formatPercent(box.entry.value)}`),
+    distance(`${levelLabel(box.exit)} 까지`, today.distanceToExit, `${levelLabel(box.exit)} ${formatPercent(box.exit.value)}`),
   ];
 }
 

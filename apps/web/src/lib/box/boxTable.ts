@@ -1,5 +1,5 @@
 import { formatKrw, formatPercent } from '@/lib/format';
-import type { Box, BoxRange } from './boxApi';
+import { DAY_MS, KST_OFFSET_MS, type Box, type BoxRange } from './boxApi';
 
 export interface BoxTableRow {
   date: string;
@@ -15,8 +15,6 @@ export interface BoxTableRow {
   computedAt?: string;
 }
 
-const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** KST 로 환산한 ISO 문자열(`YYYY-MM-DDTHH:mm:ss`). UTC 필드만 읽어 시스템 시간대와 무관하다. */
 function kstIso(instant: string): string {
