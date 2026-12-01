@@ -1,0 +1,6 @@
+{"workflow": "feature-track", "version": 1, "track": "M", "track_reason": "웹 단일 모듈, 테마·토큰·헤더·공통 부품·차트 두 패널로 10여 파일과 신규 부품 다수, API 변경 없음",
+ "upgraded_from": null, "user_override": false,
+ "codex": {"mode": "standard", "spec_rounds": 0, "findings": 0, "fixed": 0, "held": 0, "timeout": false},
+ "claude_review": {"findings": 8, "fixed": 5, "held": 3},
+ "contract_changes": ["CR1 동기화 대상 time range → logical range (실측 93px 어긋남)", "CR2 폴링·prepend 합치기 단일 경로와 whitespace 단정"],
+ "dod_verdict": "PASS", "mr_url": null}

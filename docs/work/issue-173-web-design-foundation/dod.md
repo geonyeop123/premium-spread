@@ -3,7 +3,7 @@ feature: 웹 디자인 기반 — 다크 기본 테마·토큰·헤더·지표 �
 slug: issue-173-web-design-foundation
 status: FROZEN
 frozen_at: 2026-12-02 (승인: 조율 세션 위임 회신, O1=A)
-verdict_commit:
+verdict_commit: 2c85368
 source: https://github.com/geonyeop123/premium-spread/issues/173 · 상위 설계 docs/work/kimp-box-chart-ui/design.md D7~D12 · 이 디렉터리 design.md I1~I14
 ---
 
@@ -82,11 +82,109 @@ $ npm --prefix apps/web run test -- src/lib/theme.test.ts
 No test files found → exit 1 (테스트 파일이 아직 없음. RED 는 구현 단계에서 테스트를 먼저 쓴 뒤 기록한다)
 ```
 
+### RED (구현 전, 시그니처만 맞춘 스텁 — 기대 assertion 으로 실패)
+
+```
+[RED] 2026-12-02 87f5743 + 테스트·스텁 (Node 24.23.0)
+$ npm --prefix apps/web run test
+ Test Files  7 failed | 2 passed (9)
+      Tests  24 failed | ...
+AC1 theme: expected 'light' to be 'dark' / expected false to be true / expected null to be 'light'
+AC1 ThemeToggle: expected true to be false
+AC2 syncTimeRange(당시 이름): expected [] to deeply equal [ { from, to } ] (sync·async·반대 방향·결손)
+AC3 premiumSeries: expected [] to have a length of 3 / expected +0 to be 32400
+AC4 noHexColors: expected [ …(5) ] to deeply equal [] (PremiumChart.tsx 의 hex 5건)
+AC5 format: expected '1.234' to be '1.23%' / expected 'neutral' to be 'up'
+AC6 StatTile: text-up·tabular-nums·bg-status-warn·link 미충족
+
+[RED] 2026-12-02 3d95b7a 이전 (CR1·CR2 스텁)
+$ npm --prefix apps/web run test -- src/lib/chart
+      Tests  10 failed | 6 passed (16)
+AC2 syncVisibleRange: expected [] to deeply equal [ { from: +0, to: 120 } ] / [ { from: 157.51, to: 247.42 } ] / logicalRangeScaleOf 위임 미호출
+AC3(CR2) mergeAggregationRows: expected [ 1.1, 1.2, 1.3 ] to deeply equal [ 1.1, 1.2, 1.35, 1.4 ] / expected length 5 but got 3
+
+[RED] 2026-12-02 e67cbf0 (리뷰 Minor 7, AC5 보강)
+$ npm --prefix apps/web run test -- src/lib/format.test.ts
+AssertionError: expected 'up' to be 'neutral'  (toneOf(0.004))
+```
+
+### GREEN (Gate 2)
+
+```
+[GREEN] 2026-12-02 2c85368 (Node 24.23.0)
+[AC1] $ npm --prefix apps/web run test -- src/lib/theme.test.ts src/components/ThemeToggle.test.tsx → exit=0 |  Tests 6 passed (6)
+[AC2] $ npm --prefix apps/web run test -- src/lib/chart/syncVisibleRange.test.ts → exit=0 |  Tests 10 passed (10)
+[AC3] $ npm --prefix apps/web run test -- src/lib/chart/premiumSeries.test.ts → exit=0 |  Tests 6 passed (6)
+[AC4] $ npm --prefix apps/web run test -- src/lib/noHexColors.test.ts → exit=0 |  Tests 2 passed (2)
+[AC5] $ npm --prefix apps/web run test -- src/lib/format.test.ts → exit=0 |  Tests 6 passed (6)
+[AC6] $ npm --prefix apps/web run test -- src/components/StatTile.test.tsx → exit=0 |  Tests 3 passed (3)
+[R1] $ npm --prefix apps/web run test → exit=0 |  Tests 58 passed (58)
+[R2] $ npm --prefix apps/web run lint → exit=0 | 
+[R3] $ npm --prefix apps/web run build → exit=0 |
+```
+
+### AC7 팔레트 (T3)
+
+```
+[T3 관찰] 2026-12-02 — 최종 토큰 값(globals.css)
+$ node validate_palette.js "#6a4ce2,#c93d78" --mode light --surface "#ffffff" 
+Palette (light, surface #ffffff, categorical): 2 slots
+  [PASS] Lightness band         all 2 inside L 0.43–0.78
+  [PASS] Chroma floor           all 2 >= 0.1
+  [PASS] CVD separation         worst adjacent #c93d78↔#6a4ce2 ΔE 17.5 (protan) · tritan 27.6
+  [PASS] Normal-vision floor    worst adjacent #c93d78↔#6a4ce2 ΔE 24.2 (normal)
+  [PASS] Contrast vs surface    all 2 >= 3:1
+  → ALL CHECKS PASS  (CVD in the 6–8 floor band is legal ONLY with secondary encoding: direct labels, gaps, or texture)
+exit=0
+
+$ node validate_palette.js "#9887ef,#e24d8b" --mode dark --surface "#111723" 
+Palette (dark, surface #111723, categorical): 2 slots
+  [PASS] Lightness band         all 2 inside L 0.48–0.7
+  [PASS] Chroma floor           all 2 >= 0.1
+  [PASS] CVD separation         worst adjacent #e24d8b↔#9887ef ΔE 15.5 (deutan) · tritan 24.8
+  [PASS] Normal-vision floor    worst adjacent #e24d8b↔#9887ef ΔE 20.1 (normal)
+  [PASS] Contrast vs surface    all 2 >= 3:1
+  → ALL CHECKS PASS  (CVD in the 6–8 floor band is legal ONLY with secondary encoding: direct labels, gaps, or texture)
+exit=0
+
+$ node validate_palette.js "#6a4ce2,#008f75,#d9591a" --mode light --surface "#ffffff" --pairs all
+Palette (light, surface #ffffff, categorical): 3 slots
+  [PASS] Lightness band         all 3 inside L 0.43–0.78
+  [PASS] Chroma floor           all 3 >= 0.1
+  [PASS] CVD separation         worst all-pairs #d9591a↔#008f75 ΔE 11.3 (protan) · tritan 9.9
+  [PASS] Normal-vision floor    worst all-pairs #d9591a↔#008f75 ΔE 26.5 (normal)
+  [PASS] Contrast vs surface    all 3 >= 3:1
+  → ALL CHECKS PASS  (CVD in the 6–8 floor band is legal ONLY with secondary encoding: direct labels, gaps, or texture)
+exit=0
+
+$ node validate_palette.js "#9887ef,#00a888,#e76624" --mode dark --surface "#111723" --pairs all
+Palette (dark, surface #111723, categorical): 3 slots
+  [PASS] Lightness band         all 3 inside L 0.48–0.7
+  [PASS] Chroma floor           all 3 >= 0.1
+  [PASS] CVD separation         worst all-pairs #e76624↔#00a888 ΔE 12.8 (deutan) · tritan 10.0
+  [PASS] Normal-vision floor    worst all-pairs #00a888↔#9887ef ΔE 23.7 (normal)
+  [PASS] Contrast vs surface    all 3 >= 3:1
+  → ALL CHECKS PASS  (CVD in the 6–8 floor band is legal ONLY with secondary encoding: direct labels, gaps, or texture)
+exit=0
+```
+
+### AC8 화면 (T4) 관찰 기록
+
+```
+[T4 근거] 2026-12-02 headless Chromium 151 + next dev, API 는 Playwright 목 응답(1분봉 2시간, 17분마다 환율 2점 결손)
+캡처: dashboard-dark.png · dashboard-light.png · dashboard-dark-sync.png · dashboard-dark-toggled-to-light.png
+      (+ 리뷰 반영 뒤 dashboard-dark-after-poll.png · dashboard-dark-leave.png) — 저장소에 커밋하지 않음
+동기화 실측(임시 디버그 훅, 커밋 안 함): 김프 패널 휠 확대·끌기 뒤 두 패널 logical 157.513~247.423 동일, 같은 시각 x 913.48px/913.48px.
+  환율 패널 조작 뒤 186.449~253.751 동일, x 786.59px/786.59px. (CR1 전 time range 동기화: 913px/1007px)
+prepend: 첫 화면 최신 구간 유지(logical 119~239), 과거 로딩 1회로 멈춤.
+토글: 클릭 → <html class="">, localStorage ps-theme=light.
+```
+
 ## 사람 확인 (T4)
 
 | # | 확인 사항 | 확인자 | 날짜 | 앵커 |
 |---|---|---|---|---|
-| AC8 | 대시보드 다크·라이트 캡처 | | | |
+| AC8 | 대시보드 다크·라이트 캡처 | 조율 세션(사용자 위임) | 2026-12-02 | cross-session 회신 "[#173 AC8 확인] 네 장 모두 확인 — 통과" · PR 본문 "캡처: 조율 세션 확인 완료" |
 
 ## 변경 요청
 
@@ -98,11 +196,11 @@ No test files found → exit 1 (테스트 파일이 아직 없음. RED 는 구�
 ## 최종 판정
 
 ```
-DoD VERDICT: issue-173-web-design-foundation @ <commit SHA>
+DoD VERDICT: issue-173-web-design-foundation @ 2c85368
   수용기준 표:     8개  (T1 6 · T2 0 · T3 1 · T4 1)
-  T1/T2 자동:      6개 중 <p>개 PASS
-  T3 기록 제출:    1개 중 <q>건
-  T4 사람 확인:    1개 중 <r>건 완료, <1-r>건 대기
-  변경 요청:       <k>건
-  =>
+  T1/T2 자동:      6개 중 6개 PASS
+  T3 기록 제출:    1개 중 1건
+  T4 사람 확인:    1개 중 1건 완료, 0건 대기
+  변경 요청:       2건 (CR1·CR2 승인)
+  => VERIFIED
 ```

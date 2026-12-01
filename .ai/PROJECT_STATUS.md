@@ -156,6 +156,11 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   `apps/web/src/hooks/useTrackings.ts`(`useTrackingList`·`useTracking`·`useGrossPnl`)로 옮기고, #82 D7의
   `react-hooks/set-state-in-effect` override를 `apps/web/eslint.config.mjs`에서 제거했다(#82의 후속 해소). 백엔드·API 계약 변경은 없다.
   [설계](../docs/work/issue-96-trackings-fetch/design.md)를 따른다.
+- apps/web 디자인 기반(#173, 구현 완료, PR 대기): 다크 기본 테마와 헤더 토글(localStorage `ps-theme`, `<head>` 인라인
+  스크립트로 첫 그림 깜빡임 방지), `globals.css` 두 모드 토큰(의미 색·`--chart-*`), 공통 `StatTile`·숫자 표기 `src/lib/format.ts`,
+  sticky Header를 추가했다. 대시보드 차트는 이중 y축을 없애고 김프·환율 두 패널로 나눠 visible logical range 와 크로스헤어를
+  동기화한다. 컴포넌트의 hex 직기입은 vitest `src/lib/noHexColors.test.ts` 가 막는다. 웹 vitest 는 9파일 58개다.
+  백엔드·API·DB·배치 변경은 없다. [설계](../docs/work/issue-173-web-design-foundation/design.md)를 따른다.
 - 실계정 포지션 기록과 매분 관측 이력(#129, 구현·검증 완료, PR 예정, owner 로컬 실계정 확인 AC8 대기): 모니터 회차가 상태를
   저장한 뒤 포지션 건(0→0)·사건(OPENED/INCREASED/REDUCED/ADJUSTED/CLOSED)·매분 관측(HOLDING/FLAT)을 `account_position_episode`·
   `account_position_event`·`account_pnl_observation`(V24)에 남긴다. 기록 실패·취소는 회차 결과에 영향이 없고
