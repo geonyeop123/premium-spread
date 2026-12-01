@@ -1,8 +1,8 @@
 ---
 feature: 30일 김프 박스 기준선 매일 계산·저장과 계산 불가 알림 (2-A)
 slug: issue-159-box-baseline
-status: DRAFT
-frozen_at:
+status: FROZEN
+frozen_at: 2026-12-01
 verdict_commit:
 source: https://github.com/geonyeop123/premium-spread/issues/159 · 상위 설계 docs/work/kimp-box-alarm/design.md D7·D12·D17
 ---
@@ -37,7 +37,7 @@ source: https://github.com/geonyeop123/premium-spread/issues/159 · 상위 설�
 |---|---|---|---|---|---|---|---|
 | AC1 | 고정 표본(n=1, 홀수, 짝수, 비정렬 입력)과 p∈{0, 0.3, 0.5, 0.8, 1} 에서 `PremiumBoxCalculator.percentile` 이 numpy `percentile(..., method="linear")` 손계산·사전 계산 값과 scale 6 에서 같은 값을 낸다 | 분석 결과와 대조 가능해야 함 | `요구` | T1 | `신규테스트` `io.premiumspread.domain.ownermarket.PremiumBoxCalculatorTest` | `./gradlew :domain:test --tests io.premiumspread.domain.ownermarket.PremiumBoxCalculatorTest --offline` | exit 0 |
 | AC2 | 기대 표본 43,200(30일×1440) 에 대해 34,559(79.99%) 이면 `InsufficientEvidence`, 34,560(80%) 이면 `Computed` 를 낸다. 마지막 분(D 00:00−1분) 행이 없으면 표본 수와 무관하게 `LastMinuteMissing` 을 낸다 | D7 근거·선행조건 | `요구` | T1 | `신규테스트` `io.premiumspread.domain.ownermarket.PremiumBoxCalculatorTest` (AC1 과 같은 클래스, 다른 메서드) | AC1 과 같은 명령 | exit 0 |
-| AC3 | 23:59 분봉 없이 KST 00:05 회차를 돌리면 `premium_box_baseline` 행이 0개이고, 그 분봉을 넣은 뒤 00:06 회차를 돌리면 행이 1개가 된다 | 자정 경합 재현 | `요구` | T1 | `신규테스트` `io.premiumspread.application.job.PremiumBoxBaselineIntegrationTest` | `./gradlew :apps:batch:integrationTest --tests io.premiumspread.application.job.PremiumBoxBaselineIntegrationTest --offline` | exit 0 |
+| AC3 | 23:59 분봉 없이 KST 00:05 회차를 돌리면 `premium_box_baseline` 행이 0개이고, 그 분봉을 넣은 뒤 00:06 회차를 돌리면 행이 1개가 된다. 01:00 이후(01:10) 회차에 23:59 분봉이 생겨도 그 회차에 행이 1개가 된다(마감 뒤 재시도, 설계 Q1) | 자정 경합 재현 | `요구` | T1 | `신규테스트` `io.premiumspread.application.job.PremiumBoxBaselineIntegrationTest` | `./gradlew :apps:batch:integrationTest --tests io.premiumspread.application.job.PremiumBoxBaselineIntegrationTest --offline` | exit 0 |
 | AC4 | 저장된 행의 window_from = (D−30일) 00:00 KST, window_to = D 00:00 KST 이고, 같은 날 다시 돌리면 행 수 1·computed_at·값이 그대로다 | D7 입력 구간·멱등 | `요구` | T1 | `신규테스트` `io.premiumspread.application.job.PremiumBoxBaselineIntegrationTest` | AC3 과 같은 명령 | exit 0 |
 | AC5 | 그날 행 없이 01:00 이후 회차를 2번 돌리면 outbox 에 `box-unavailable.{pair}.{D}` 알림이 켜진 채널당 정확히 1행이고, 00:59 회차에서는 0행이다. 표본 79% 인 경우도 같은 결과다 | D7 마감 알림 | `요구` | T1 | `신규테스트` `io.premiumspread.application.job.PremiumBoxBaselineIntegrationTest` | AC3 과 같은 명령 | exit 0 |
 | AC6 | `OwnerAlertKind.BOX_UNAVAILABLE.defaultRoute` 가 email=false · Discord OPS · SOUND 이고 `fromKey("box-unavailable")` 가 그 종류를 돌려준다 | D12 기본 경로. Discord 불가 시 메일 대체 규칙은 #157 소유(codex 스펙 #1) | `상위` | T1 | `신규테스트` `io.premiumspread.domain.owneralert.OwnerAlertRoutingTest` (기존 클래스에 메서드 추가) | `./gradlew :domain:test --tests io.premiumspread.domain.owneralert.OwnerAlertRoutingTest --offline` | exit 0 |
