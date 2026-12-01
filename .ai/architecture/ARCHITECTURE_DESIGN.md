@@ -116,7 +116,7 @@ AccountPnlMonitorScheduler (1분) → AccountPnlMonitorJob (JobExecutor)
   → claim 후 SMTP (at-least-once)
 ```
 
-outbox 행은 채널(EMAIL·DISCORD)별로 만들고, Discord 는 `infrastructure:batch` 의 webhook adapter 가 보낸다. 채널 라우팅은 Domain `OwnerAlertRouting` 이 정한다.
+outbox 행은 채널(EMAIL·DISCORD)별로 만들고, Discord 는 `infrastructure:batch` 의 webhook adapter 가 보낸다. 채널 라우팅은 Domain `OwnerAlertRouting` 이 정한다. 기본 경로는 메일 없음이며, 메일은 `owner-alert.email.enabled=true` 이고 종류별 email=true override 가 있을 때만 간다.
 
 같은 adapter 조회가 수익·정시 알림의 "자산" 묶음용 빗썸 KRW 잔고·KRW-USDT 시세와 바이낸스 USDT 잔고도 snapshot 의 nullable 필드로 싣는다. 이 값의 조회 실패는 adapter 안에서 null + WARN 으로 흡수되어 순손익·중단 판정에 영향이 없다.
 
@@ -126,9 +126,9 @@ outbox 행은 채널(EMAIL·DISCORD)별로 만들고, Discord 는 `infrastructur
 
 별도 Job `AccountObservationRetentionJob`(JobId `account_observation_retention`, 1h 주기, lock `lock:account-pnl:observation-retention`)이 Domain port `AccountObservationRetentionStore`(`JdbcAccountObservationRetentionStore`)로 `observed_at` 이 보존 기간(기본 365d)보다 오래된 `account_pnl_observation` 행과 그 leg 관측 행을 레그 먼저·관측 나중으로 한 트랜잭션에서 오래된 순 1000행씩 지운다. 건·사건 테이블은 지우지 않는다. `account-pnl-monitor.enabled`·`position-history.enabled` 와 무관하게 돌며 `position-history.retention.enabled`(기본 true)로 끈다. 보존 기간이 `realized-pnl.max-age` + 1일 이하이면 batch 가 시작하지 않는다.
 
-같은 회차가 기준 포지션 단계 알림(`REFERENCE_STEP`, Discord PNL·SOUND, 메일 없음)도 판정한다. Domain `ReferenceStep` 이 기준 포지션 매수김프 대비 현재 김프 차이(실시간 환율)가 단계 폭(`ACCOUNT_PNL_REFERENCE_STEP_PERCENT`, 기본 0.5, 최소 0.01) 경계를 넘을 때 히스테리시스로 1회 알림을 정하고, 포지션이 없어도 직전 포지션을 기준으로 판정한다. 기준 leg·국면·단계는 `account_pnl_monitor_state`(V25 nullable 6열)에 outbox 와 같은 트랜잭션으로 저장하며, 상태에 기준이 없을 때만 Domain port `AccountReferencePositionReadPort`(`JdbcAccountPositionHistoryStore` 구현)로 #129 이력에서 부트스트랩한다.
+같은 회차가 기준 포지션 단계 알림(`REFERENCE_STEP`, Discord PNL·SILENT, 메일 없음)도 판정한다. Domain `ReferenceStep` 이 기준 포지션 매수김프 대비 현재 김프 차이(실시간 환율)가 단계 폭(`ACCOUNT_PNL_REFERENCE_STEP_PERCENT`, 기본 0.5, 최소 0.01) 경계를 넘을 때 히스테리시스로 1회 알림을 정하고, 포지션이 없어도 직전 포지션을 기준으로 판정한다. 기준 leg·국면·단계는 `account_pnl_monitor_state`(V25 nullable 6열)에 outbox 와 같은 트랜잭션으로 저장하며, 상태에 기준이 없을 때만 Domain port `AccountReferencePositionReadPort`(`JdbcAccountPositionHistoryStore` 구현)로 #129 이력에서 부트스트랩한다.
 
-같은 회차가 청산 근접 단계 알림(`LIQUIDATION_PROXIMITY` 메일 + Discord PNL·SOUND, 완화 `LIQUIDATION_EASED` Discord PNL·SILENT)도 판정한다. Domain `LiquidationProximityPolicy` 가 바이낸스 진입가→청산가 진행률의 50~90% 경계(10% 단위, 가장 높은 하나, 한 단계 아래로 재무장)를 정하고, 입력은 `ForeignPerpAccountSnapshot.positionRisk`·`symbolConfig` 이며 수동 모드·청산가 없음 회차는 판정하지 않는다. 단계는 `account_pnl_monitor_state`(V27 nullable 3열)에 outbox 와 같은 트랜잭션으로 저장한다.
+같은 회차가 청산 근접 단계 알림(`LIQUIDATION_PROXIMITY` Discord PNL·HERE, 완화 `LIQUIDATION_EASED` Discord PNL·SILENT)도 판정한다. Domain `LiquidationProximityPolicy` 가 바이낸스 진입가→청산가 진행률의 50·60·70·80·90·95% 경계(95 = 예약 손절 지점, 가장 높은 하나, 알린 경계 10%p 아래로 재무장)를 정하고, 입력은 `ForeignPerpAccountSnapshot.positionRisk`·`symbolConfig` 이며 수동 모드·청산가 없음 회차는 판정하지 않는다. 단계는 `account_pnl_monitor_state`(V27 nullable 3열, level 95 허용 V30)에 outbox 와 같은 트랜잭션으로 저장한다.
 
 별도 Job `AccountRealizedPnlJob`(JobId `account_realized_pnl`, 5분 주기, lock `lock:account-pnl:settlement`)이 종료·축소된 포지션 건의 확정 손익을 거래소 체결 내역으로 확정한다. Domain port `KoreaSpotFillReadPort`·`ForeignPerpFillReadPort`(GET 전용 `BithumbFillHistoryPrivateAccountAdapter`·`BinanceFillHistoryPrivateAccountAdapter`, 공용 서명 클라이언트 `BithumbPrivateReadClient`·`BinanceFuturesSignedReadClient`)로 체결을 읽고 Domain `RealizedPnlPolicy` 가 계산하며, `AccountRealizedPnlStore`(`JdbcAccountRealizedPnlStore`)가 `account_position_episode` 의 nullable 확정 컬럼(V26)에 저장한다. `ACCOUNT_PNL_REALIZED_PNL_ENABLED` 로 켠다(옵션).
 

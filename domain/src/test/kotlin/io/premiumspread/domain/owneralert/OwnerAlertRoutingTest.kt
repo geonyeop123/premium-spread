@@ -6,8 +6,6 @@ import io.premiumspread.domain.owneralert.DiscordPush.SOUND
 import io.premiumspread.domain.owneralert.DiscordTarget.OPS
 import io.premiumspread.domain.owneralert.DiscordTarget.PNL
 import io.premiumspread.domain.owneralert.OwnerAlertKind.HOURLY_REPORT
-import io.premiumspread.domain.owneralert.OwnerAlertKind.MONITORING_OUTAGE
-import io.premiumspread.domain.owneralert.OwnerAlertKind.MONITORING_RECOVERED
 import io.premiumspread.domain.owneralert.OwnerAlertKind.PROFIT
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -23,10 +21,33 @@ class OwnerAlertRoutingTest {
     fun `종류 목록과 기본 경로는 설계 표와 같다`() {
         assertThat(OwnerAlertKind.entries.map { it.name })
             .containsExactly("PROFIT", "HOURLY_REPORT", "MONITORING_OUTAGE", "MONITORING_RECOVERED", "POSITION_CHANGED", "NET_PERCENT_SWING", "UNRECOVERED_REMINDER", "REFERENCE_STEP", "LIQUIDATION_PROXIMITY", "LIQUIDATION_EASED", "FX_INGESTION_DELAYED", "MARKET_STREAM_DOWN", "JOB_CONSECUTIVE_FAILURES", "OPS_RECOVERED", "PREMIUM_SWING", "PREMIUM_THRESHOLD_CROSSED", "PREMIUM_NEW_EXTREME", "DAILY_SUMMARY")
-        assertThat(PROFIT.defaultRoute).isEqualTo(OwnerAlertRoute(true, DiscordRoute(PNL, HERE)))
-        assertThat(HOURLY_REPORT.defaultRoute).isEqualTo(OwnerAlertRoute(false, DiscordRoute(PNL, SILENT)))
-        assertThat(MONITORING_OUTAGE.defaultRoute).isEqualTo(OwnerAlertRoute(true, DiscordRoute(OPS, SOUND)))
-        assertThat(MONITORING_RECOVERED.defaultRoute).isEqualTo(OwnerAlertRoute(false, DiscordRoute(OPS, SOUND)))
+        val expected = mapOf(
+            "PROFIT" to DiscordRoute(PNL, SILENT),
+            "HOURLY_REPORT" to DiscordRoute(PNL, SILENT),
+            "MONITORING_OUTAGE" to DiscordRoute(OPS, SOUND),
+            "MONITORING_RECOVERED" to DiscordRoute(OPS, SOUND),
+            "POSITION_CHANGED" to DiscordRoute(PNL, SILENT),
+            "NET_PERCENT_SWING" to null,
+            "UNRECOVERED_REMINDER" to DiscordRoute(PNL, SILENT),
+            "REFERENCE_STEP" to DiscordRoute(PNL, SILENT),
+            "LIQUIDATION_PROXIMITY" to DiscordRoute(PNL, HERE),
+            "LIQUIDATION_EASED" to DiscordRoute(PNL, SILENT),
+            "FX_INGESTION_DELAYED" to DiscordRoute(OPS, SOUND),
+            "MARKET_STREAM_DOWN" to DiscordRoute(OPS, SOUND),
+            "JOB_CONSECUTIVE_FAILURES" to DiscordRoute(OPS, SOUND),
+            "OPS_RECOVERED" to DiscordRoute(OPS, SILENT),
+            "PREMIUM_SWING" to null,
+            "PREMIUM_THRESHOLD_CROSSED" to DiscordRoute(DiscordTarget.MARKET, SOUND),
+            "PREMIUM_NEW_EXTREME" to null,
+            "DAILY_SUMMARY" to DiscordRoute(DiscordTarget.MARKET, SILENT),
+        )
+        assertThat(OwnerAlertKind.entries.associate { it.name to it.defaultRoute })
+            .isEqualTo(expected.mapValues { OwnerAlertRoute(false, it.value) })
+    }
+
+    @Test
+    fun `모든 종류의 기본 경로는 메일을 쓰지 않는다`() {
+        OwnerAlertKind.entries.forEach { assertThat(it.defaultRoute.email).isFalse() }
     }
 
     @Test
@@ -60,17 +81,25 @@ class OwnerAlertRoutingTest {
     }
 
     @Test
-    fun `Discord 가 없으면 메일이 유일한 채널이라 기본 메일 false 인 종류도 메일로 간다`() {
+    fun `Discord 가 없고 override 가 없으면 메일 행이 없다`() {
         val routing = OwnerAlertRouting(emailOnly)
-        assertThat(routing.resolve(HOURLY_REPORT)).isEqualTo(OwnerAlertRoute(true, null))
-        assertThat(routing.resolve(MONITORING_RECOVERED)).isEqualTo(OwnerAlertRoute(true, null))
+        OwnerAlertKind.entries.forEach { assertThat(routing.resolve(it)).isEqualTo(OwnerAlertRoute(false, null)) }
     }
 
     @Test
-    fun `Discord 가 없어도 email=false 를 명시하면 그 종류는 행이 없다`() {
-        val routing = OwnerAlertRouting(emailOnly, mapOf(HOURLY_REPORT to OwnerAlertRouteOverride(email = false)))
-        assertThat(routing.resolve(HOURLY_REPORT)).isEqualTo(OwnerAlertRoute(false, null))
-        assertThat(routing.resolve(PROFIT)).isEqualTo(OwnerAlertRoute(true, null))
+    fun `Discord 가 없을 때 같은 종류에 email=true override 만 주면 메일로 간다`() {
+        val without = OwnerAlertRouting(emailOnly)
+        val with = OwnerAlertRouting(emailOnly, mapOf(HOURLY_REPORT to OwnerAlertRouteOverride(email = true)))
+        assertThat(without.resolve(HOURLY_REPORT)).isEqualTo(OwnerAlertRoute(false, null))
+        assertThat(with.resolve(HOURLY_REPORT)).isEqualTo(OwnerAlertRoute(true, null))
+        assertThat(with.resolve(PROFIT)).isEqualTo(OwnerAlertRoute(false, null))
+    }
+
+    @Test
+    fun `메일과 Discord 를 모두 쓸 때 email=true override 면 메일도 간다`() {
+        val routing = OwnerAlertRouting(both, mapOf(PROFIT to OwnerAlertRouteOverride(email = true)))
+        assertThat(routing.resolve(PROFIT)).isEqualTo(OwnerAlertRoute(true, DiscordRoute(PNL, SILENT)))
+        assertThat(routing.resolve(HOURLY_REPORT).email).isFalse()
     }
 
     @Test
@@ -82,16 +111,16 @@ class OwnerAlertRoutingTest {
         assertThat(routing.resolve(HOURLY_REPORT)).isEqualTo(OwnerAlertRoute(true, DiscordRoute(PNL, SILENT)))
 
         val target = OwnerAlertRouting(both, mapOf(PROFIT to OwnerAlertRouteOverride(discordTarget = OPS)))
-        assertThat(target.resolve(PROFIT)).isEqualTo(OwnerAlertRoute(true, DiscordRoute(OPS, HERE)))
+        assertThat(target.resolve(PROFIT)).isEqualTo(OwnerAlertRoute(false, DiscordRoute(OPS, SILENT)))
 
         val push = OwnerAlertRouting(both, mapOf(PROFIT to OwnerAlertRouteOverride(push = SOUND)))
-        assertThat(push.resolve(PROFIT)).isEqualTo(OwnerAlertRoute(true, DiscordRoute(PNL, SOUND)))
+        assertThat(push.resolve(PROFIT)).isEqualTo(OwnerAlertRoute(false, DiscordRoute(PNL, SOUND)))
     }
 
     @Test
     fun `discordDisabled 면 Discord 가 없다`() {
         val routing = OwnerAlertRouting(both, mapOf(PROFIT to OwnerAlertRouteOverride(discordDisabled = true)))
-        assertThat(routing.resolve(PROFIT)).isEqualTo(OwnerAlertRoute(true, null))
+        assertThat(routing.resolve(PROFIT)).isEqualTo(OwnerAlertRoute(false, null))
     }
 
     @Test

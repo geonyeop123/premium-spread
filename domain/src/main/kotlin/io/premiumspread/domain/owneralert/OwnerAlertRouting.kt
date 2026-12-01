@@ -18,24 +18,24 @@ data class OwnerAlertRoute(val email: Boolean, val discord: DiscordRoute?)
  * 이 enum 전체에 대한 `when` 을 코드 어디에도 두지 않는다 (#89~#91 이 값을 더한다).
  */
 enum class OwnerAlertKind(val defaultRoute: OwnerAlertRoute) {
-    PROFIT(OwnerAlertRoute(email = true, discord = DiscordRoute(DiscordTarget.PNL, DiscordPush.HERE))),
+    PROFIT(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.PNL, DiscordPush.SILENT))),
     HOURLY_REPORT(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.PNL, DiscordPush.SILENT))),
-    MONITORING_OUTAGE(OwnerAlertRoute(email = true, discord = DiscordRoute(DiscordTarget.OPS, DiscordPush.SOUND))),
+    MONITORING_OUTAGE(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.OPS, DiscordPush.SOUND))),
     MONITORING_RECOVERED(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.OPS, DiscordPush.SOUND))),
-    POSITION_CHANGED(OwnerAlertRoute(email = true, discord = DiscordRoute(DiscordTarget.PNL, DiscordPush.HERE))),
-    NET_PERCENT_SWING(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.PNL, DiscordPush.SOUND))),
+    POSITION_CHANGED(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.PNL, DiscordPush.SILENT))),
+    NET_PERCENT_SWING(OwnerAlertRoute(email = false, discord = null)),
     UNRECOVERED_REMINDER(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.PNL, DiscordPush.SILENT))),
-    REFERENCE_STEP(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.PNL, DiscordPush.SOUND))),
-    LIQUIDATION_PROXIMITY(OwnerAlertRoute(email = true, discord = DiscordRoute(DiscordTarget.PNL, DiscordPush.SOUND))),
+    REFERENCE_STEP(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.PNL, DiscordPush.SILENT))),
+    LIQUIDATION_PROXIMITY(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.PNL, DiscordPush.HERE))),
     LIQUIDATION_EASED(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.PNL, DiscordPush.SILENT))),
     FX_INGESTION_DELAYED(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.OPS, DiscordPush.SOUND))),
     MARKET_STREAM_DOWN(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.OPS, DiscordPush.SOUND))),
-    JOB_CONSECUTIVE_FAILURES(OwnerAlertRoute(email = true, discord = DiscordRoute(DiscordTarget.OPS, DiscordPush.SOUND))),
+    JOB_CONSECUTIVE_FAILURES(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.OPS, DiscordPush.SOUND))),
     OPS_RECOVERED(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.OPS, DiscordPush.SILENT))),
-    PREMIUM_SWING(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.MARKET, DiscordPush.SOUND))),
+    PREMIUM_SWING(OwnerAlertRoute(email = false, discord = null)),
     PREMIUM_THRESHOLD_CROSSED(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.MARKET, DiscordPush.SOUND))),
-    PREMIUM_NEW_EXTREME(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.MARKET, DiscordPush.SILENT))),
-    DAILY_SUMMARY(OwnerAlertRoute(email = true, discord = DiscordRoute(DiscordTarget.MARKET, DiscordPush.SILENT))),
+    PREMIUM_NEW_EXTREME(OwnerAlertRoute(email = false, discord = null)),
+    DAILY_SUMMARY(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.MARKET, DiscordPush.SILENT))),
     ;
 
     /** 설정 key — `HOURLY_REPORT` → `hourly-report`. */
@@ -77,18 +77,19 @@ class OwnerAlertRouting(
             else -> default.discord?.let { DiscordRoute(override.discordTarget ?: it.target, override.push ?: it.push) }
                 ?: override.discordTarget?.let { DiscordRoute(it, override.push ?: DiscordPush.SOUND) }
         }
-        val configuredEmail = override.email ?: default.email
-
         val discord = if (channels.discord) configuredDiscord else null
-        // Discord 가 없으면 메일이 유일한 채널이므로 명시적 email=false 가 아닌 한 메일로 간다 (사용자 확정 D1).
-        val email = channels.email && (if (channels.discord) configuredEmail else (override.email ?: true))
+        // 메일은 override 가 email=true 로 명시한 종류만 간다. Discord 가 없어도 메일로 대체하지 않는다 (#157 D1).
+        val email = channels.email && (override.email ?: default.email)
         return OwnerAlertRoute(email, discord)
     }
 
     override fun toString(): String = "OwnerAlertRouting(channels=$channels, overrides=$overrides)"
 
     companion object {
-        /** 메일만 — 기존 동작. Job 생성자 기본값. */
-        val EMAIL_ONLY: OwnerAlertRouting = OwnerAlertRouting(OwnerAlertChannels(email = true, discord = false))
+        /** 메일만, 모든 종류 email=true 명시 — 테스트·Job 생성자 기본값용. 운영 wiring 은 쓰지 않는다. */
+        val EMAIL_ONLY: OwnerAlertRouting = OwnerAlertRouting(
+            OwnerAlertChannels(email = true, discord = false),
+            OwnerAlertKind.entries.associateWith { OwnerAlertRouteOverride(email = true) },
+        )
     }
 }

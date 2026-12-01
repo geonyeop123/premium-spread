@@ -122,9 +122,10 @@ account-pnl-monitor:
 
 # owner 알림 채널 (메일·Discord). webhook URL 은 비밀값 — 환경변수로만 주입하며 기본값을 두지 않는다.
 # 메일 수신 주소는 account-pnl-monitor.recipient (ACCOUNT_PNL_ALERT_RECIPIENT) — 메일 채널을 쓸 때만 필수.
+# 기본 꺼짐 — 받으려면 Discord 또는 메일(OWNER_ALERT_EMAIL_ENABLED=true)+종류별 email=true
 owner-alert:
   email:
-    enabled: ${OWNER_ALERT_EMAIL_ENABLED:true}
+    enabled: ${OWNER_ALERT_EMAIL_ENABLED:false}
   discord:
     enabled: ${OWNER_ALERT_DISCORD_ENABLED:false}
     webhook:

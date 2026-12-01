@@ -82,7 +82,7 @@ sealed interface AccountAlert {
     }
 
     /**
-     * 바이낸스 선물 진입가→청산가 진행률이 경계 [level](50·60·70·80·90)을 위로 넘었다 (#141 design D3).
+     * 바이낸스 선물 진입가→청산가 진행률이 경계 [level](50·60·70·80·90·95)을 위로 넘었다 (#141 design D3, #158).
      * [config] == null 은 심볼 설정을 못 읽은 회차. 실계정 가격이므로 toString 은 level·side·observedAt 만.
      */
     data class LiquidationProximity(

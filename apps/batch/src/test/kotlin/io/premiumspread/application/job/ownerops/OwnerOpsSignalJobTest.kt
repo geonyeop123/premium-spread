@@ -127,7 +127,7 @@ class OwnerOpsSignalJobTest {
     }
 
     @Test
-    fun `(d) PREMIUM_REALTIME 3회·5분 연속 실패면 메일+Discord 2행, 자기 자신과 전달 Job 은 감시하지 않는다`() {
+    fun `(d) PREMIUM_REALTIME 3회·5분 연속 실패면 Discord OPS SOUND 1행, 자기 자신과 전달 Job 은 감시하지 않는다`() {
         streaks.streaks[JobId.PREMIUM_REALTIME] = streak(JobId.PREMIUM_REALTIME, 3, start.minus(Duration.ofMinutes(5)))
         streaks.streaks[JobId.OWNER_OPS_SIGNAL] = streak(JobId.OWNER_OPS_SIGNAL, 9, start.minus(Duration.ofHours(1)))
         streaks.streaks[JobId.OWNER_ALERT_DELIVERY] =
@@ -135,7 +135,8 @@ class OwnerOpsSignalJobTest {
 
         assertThat(job().run()).isEqualTo(JobResult.Success)
 
-        assertThat(outbox.rows.map { it.channel }).containsExactly(OwnerAlertChannel.EMAIL, OwnerAlertChannel.DISCORD)
+        assertThat(outbox.rows.map { it.channel }).containsExactly(OwnerAlertChannel.DISCORD)
+        assertThat(outbox.rows.single().discordRoute).isEqualTo(DiscordRoute(DiscordTarget.OPS, DiscordPush.SOUND))
         assertThat(outbox.rows.map { it.eventKey }.toSet())
             .containsExactly("owner-ops.job-failures.premium_realtime.${start.toEpochMilli()}.alert-1")
         assertThat(outbox.states.keys).containsExactly("job-failures.premium_realtime")
@@ -250,7 +251,7 @@ class OwnerOpsSignalJobTest {
 
     @Test
     fun `(h) EMAIL_ONLY 면 운영 알림 4종 모두 EMAIL 1행이다`() {
-        routing = OwnerAlertRouting(OwnerAlertChannels(email = true, discord = false))
+        routing = OwnerAlertRouting.EMAIL_ONLY
         fxDown()
         ticks.overrides[Exchange.BITHUMB to koreaQuote] = start.minus(Duration.ofMinutes(6))
         streaks.streaks[JobId.PREMIUM_REALTIME] = streak(JobId.PREMIUM_REALTIME, 3, start.minus(Duration.ofMinutes(5)))

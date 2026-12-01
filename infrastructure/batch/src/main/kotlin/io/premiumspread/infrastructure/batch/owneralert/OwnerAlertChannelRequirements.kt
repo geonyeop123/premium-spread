@@ -12,7 +12,7 @@ import org.springframework.core.type.AnnotatedTypeMetadata
 
 /**
  * owner 알림 채널 판정과 메일 채널 필수 키·수신 주소의 단일 소유자 (design §7.2, 판정 I-3).
- * app `AccountPnlMonitorEnabledCondition` 이 같은 규칙을 따로 갖는다. 판정은 값이 비었는지만 읽고, [recipient] 만 값을 돌려준다(로그 금지).
+ * app `AccountPnlMonitorEnabledCondition`·`OwnerAlertReadiness` 가 같은 규칙을 따로 갖는다. 판정은 값이 비었는지만 읽고, [recipient] 만 값을 돌려준다(로그 금지).
  */
 internal object OwnerAlertChannelRequirements {
     const val EMAIL_ENABLED_KEY = "owner-alert.email.enabled"
@@ -27,11 +27,9 @@ internal object OwnerAlertChannelRequirements {
         "owner-alert.discord.webhook.ops",
     )
 
-    /** 비었거나 없으면 true(기본 켜짐), 아니면 equalsIgnoreCase("true"). */
-    fun emailRequested(env: PropertyResolver): Boolean {
-        val raw = env.getProperty(EMAIL_ENABLED_KEY)?.trim().orEmpty()
-        return raw.isEmpty() || raw.equals("true", ignoreCase = true)
-    }
+    /** trim 후 equalsIgnoreCase("true") 일 때만 true. 미설정·빈 값·공백·그 밖은 꺼짐(기본 꺼짐). */
+    fun emailRequested(env: PropertyResolver): Boolean =
+        env.getProperty(EMAIL_ENABLED_KEY)?.trim().equals("true", ignoreCase = true)
 
     /**
      * 메일 요청 ∧ SMTP 켜짐. SMTP 는 trim 없이 equalsIgnoreCase("true") — EmailAutoConfiguration 의

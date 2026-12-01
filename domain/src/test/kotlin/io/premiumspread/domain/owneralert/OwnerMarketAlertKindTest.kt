@@ -16,10 +16,10 @@ class OwnerMarketAlertKindTest {
 
     @Test
     fun `시장 알림 네 종류의 기본 경로는 설계 표와 같다`() {
-        assertThat(PREMIUM_SWING.defaultRoute).isEqualTo(OwnerAlertRoute(false, DiscordRoute(MARKET, SOUND)))
+        assertThat(PREMIUM_SWING.defaultRoute).isEqualTo(OwnerAlertRoute(false, null))
         assertThat(PREMIUM_THRESHOLD_CROSSED.defaultRoute).isEqualTo(OwnerAlertRoute(false, DiscordRoute(MARKET, SOUND)))
-        assertThat(PREMIUM_NEW_EXTREME.defaultRoute).isEqualTo(OwnerAlertRoute(false, DiscordRoute(MARKET, SILENT)))
-        assertThat(DAILY_SUMMARY.defaultRoute).isEqualTo(OwnerAlertRoute(true, DiscordRoute(MARKET, SILENT)))
+        assertThat(PREMIUM_NEW_EXTREME.defaultRoute).isEqualTo(OwnerAlertRoute(false, null))
+        assertThat(DAILY_SUMMARY.defaultRoute).isEqualTo(OwnerAlertRoute(false, DiscordRoute(MARKET, SILENT)))
     }
 
     @Test
@@ -37,18 +37,15 @@ class OwnerMarketAlertKindTest {
     }
 
     @Test
-    fun `Discord 가 꺼져 있으면 네 종류 모두 메일만`() {
+    fun `EMAIL_ONLY 는 네 종류 모두 메일만`() {
         marketKinds.forEach {
             assertThat(OwnerAlertRouting.EMAIL_ONLY.resolve(it)).isEqualTo(OwnerAlertRoute(true, null))
         }
     }
 
     @Test
-    fun `일일 요약만 메일을 쓴다`() {
+    fun `기본 경로에서는 어떤 시장 알림도 메일을 쓰지 않는다`() {
         val routing = OwnerAlertRouting(OwnerAlertChannels(email = true, discord = true))
-        assertThat(routing.resolve(DAILY_SUMMARY).email).isTrue()
-        listOf(PREMIUM_SWING, PREMIUM_THRESHOLD_CROSSED, PREMIUM_NEW_EXTREME).forEach {
-            assertThat(routing.resolve(it).email).isFalse()
-        }
+        marketKinds.forEach { assertThat(routing.resolve(it).email).isFalse() }
     }
 }

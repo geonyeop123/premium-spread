@@ -236,11 +236,11 @@ CREATE TABLE IF NOT EXISTS account_pnl_monitor_state (
             AND reference_foreign_quantity IS NOT NULL AND reference_foreign_price IS NOT NULL
             AND reference_step_phase IN ('HOLDING', 'FLAT') AND reference_step_level IS NOT NULL)
     ),
-    -- V27 과 같은 스키마
+    -- V27 과 같은 스키마, 허용 level 은 V30(95 추가)
     CONSTRAINT ck_account_pnl_monitor_state_liquidation CHECK (
         (liquidation_side IS NULL AND liquidation_entry_price IS NULL AND liquidation_level IS NULL)
         OR (liquidation_side IS NOT NULL AND liquidation_entry_price IS NOT NULL AND liquidation_level IS NOT NULL
-            AND liquidation_side IN ('SHORT', 'LONG') AND liquidation_level IN (0, 50, 60, 70, 80, 90))
+            AND liquidation_side IN ('SHORT', 'LONG') AND liquidation_level IN (0, 50, 60, 70, 80, 90, 95))
     )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

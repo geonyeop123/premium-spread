@@ -38,6 +38,7 @@ class AccountPnlMonitorReferenceStepWiringTest {
 
     private val enabledProps = arrayOf(
         "notification.email.enabled=true",
+        "owner-alert.email.enabled=true",
         "account-pnl-monitor.enabled=true",
         "account-pnl-monitor.recipient=owner@example.test",
         "account-pnl-monitor.bithumb.access-key=test-access",

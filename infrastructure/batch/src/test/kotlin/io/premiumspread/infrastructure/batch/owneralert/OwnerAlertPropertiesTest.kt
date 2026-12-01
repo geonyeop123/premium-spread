@@ -21,6 +21,14 @@ class OwnerAlertPropertiesTest {
 
     private val validUrl = "https://discord.example.test/api/webhooks/101/TOKENpnlQ7"
 
+    @Test
+    fun `Email resolvedEnabled 는 trim 후 true 일 때만 켜진다`() {
+        listOf(null to false, "" to false, " " to false, "false" to false, "true" to true, " TRUE " to true)
+            .forEach { (raw, expected) ->
+                assertThat(OwnerAlertProperties.Email(raw).resolvedEnabled()).`as`("raw=[$raw]").isEqualTo(expected)
+            }
+    }
+
     private fun chain(failure: Throwable?): List<Throwable> = generateSequence(failure) { it.cause }.toList()
 
     private fun assertFailsWithoutValue(properties: Array<String>, key: String, secret: String) {

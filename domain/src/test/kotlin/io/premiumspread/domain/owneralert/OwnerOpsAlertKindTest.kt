@@ -18,7 +18,7 @@ class OwnerOpsAlertKindTest {
         assertThat(MARKET_STREAM_DOWN.defaultRoute)
             .isEqualTo(OwnerAlertRoute(false, DiscordRoute(DiscordTarget.OPS, DiscordPush.SOUND)))
         assertThat(JOB_CONSECUTIVE_FAILURES.defaultRoute)
-            .isEqualTo(OwnerAlertRoute(true, DiscordRoute(DiscordTarget.OPS, DiscordPush.SOUND)))
+            .isEqualTo(OwnerAlertRoute(false, DiscordRoute(DiscordTarget.OPS, DiscordPush.SOUND)))
         assertThat(OPS_RECOVERED.defaultRoute)
             .isEqualTo(OwnerAlertRoute(false, DiscordRoute(DiscordTarget.OPS, DiscordPush.SILENT)))
     }
@@ -42,7 +42,7 @@ class OwnerOpsAlertKindTest {
     }
 
     @Test
-    fun `Discord 가 꺼져 있으면 네 종류 모두 메일만`() {
+    fun `EMAIL_ONLY 는 네 종류 모두 메일만`() {
         opsKinds.forEach {
             assertThat(OwnerAlertRouting.EMAIL_ONLY.resolve(it)).isEqualTo(OwnerAlertRoute(true, null))
         }

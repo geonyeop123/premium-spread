@@ -33,11 +33,11 @@ owner 가 batch 의 지속 장애를 메일·Discord 로 받는 기능이다(#91
 |---|---|---|---|
 | 환율 수집 지연(`FX_INGESTION_DELAYED`) | ops | 소리 | **아니오** |
 | 시세 수집 끊김(`MARKET_STREAM_DOWN`) | ops | 소리 | **아니오** |
-| Job 연속 실패(`JOB_CONSECUTIVE_FAILURES`) | ops | 소리 | 예 |
+| Job 연속 실패(`JOB_CONSECUTIVE_FAILURES`) | ops | 소리 | **아니오** |
 | 운영 복구(`OPS_RECOVERED`) | ops | 무음 | **아니오** |
 
-- **Discord 가 꺼져 있으면 4종 모두 메일로 온다.** 복구와 6시간 재알림도 메일이다. owner 가 `OWNER_ALERT_{KIND}_EMAIL=false` 를 명시했을 때만 빠진다.
-- Discord 가 켜져 있으면 환율·시세·복구는 Discord 로만 오고, Job 연속 실패만 메일도 함께 온다.
+- **기본 구성에서는 Discord 설정이 필수**다(#157). 4종 모두 기본 메일이 없고 `OWNER_ALERT_EMAIL_ENABLED` 도 기본 꺼짐이라, Discord 가 없으면 운영 알림이 시작되지 않는다. 예전의 "Discord 가 꺼져 있으면 모두 메일" 폴백은 없다.
+- 메일로도 받으려면 `OWNER_ALERT_EMAIL_ENABLED=true` + `NOTIFICATION_EMAIL_ENABLED=true` + `ACCOUNT_PNL_ALERT_RECIPIENT` + 종류별 `OWNER_ALERT_{KIND}_EMAIL=true` 가 모두 필요하다(재알림·복구 포함 종류별로 따로 준다).
 - 재알림은 장애 알림과 같은 종류(소리)다. 복구만 `OPS_RECOVERED`(무음)다.
 - override env 는 `OWNER_ALERT_{KIND}_EMAIL`·`_DISCORD`·`_PUSH` 12개(`{KIND}` = `FX_INGESTION_DELAYED`, `MARKET_STREAM_DOWN`, `JOB_CONSECUTIVE_FAILURES`, `OPS_RECOVERED`)다.
   값과 의미는 [account-pnl-alert.md](account-pnl-alert.md#종류별-override-env)와 같다. 두 채널이 모두 꺼지도록 override 한 알림은 행을 만들지 않는다.
@@ -65,7 +65,7 @@ owner 가 batch 의 지속 장애를 메일·Discord 로 받는 기능이다(#91
 채널 준비(`ready`) 규칙:
 
 ```text
-emailRequested    = owner-alert.email.enabled 가 비었거나 없으면 true, 아니면 trim 후 equalsIgnoreCase("true")
+emailRequested    = owner-alert.email.enabled 를 trim 후 equalsIgnoreCase("true") 일 때만 true (미설정·빈 값·공백·그 밖은 false, 기본 false)
 emailEffective    = emailRequested ∧ notification.email.enabled equalsIgnoreCase "true"
 discordRequested  = owner-alert.discord.enabled trim 후 equalsIgnoreCase "true"
 webhookConfigured = webhook.pnl / .market / .ops 중 하나라도 공백 아님
@@ -88,11 +88,11 @@ ready             = ¬recipientMissing ∧ ¬discordMisconfigured ∧ (emailEffe
 | 상황 | 등급 | 로그 |
 |---|---|---|
 | owner 가 Discord 를 켰는데 webhook 이 없음 | **WARN** | `owner-alert channel not ready; owner alert delivery and ops alerts not started: missing={}, discordWebhookMissing=true` (`missing` = `[ACCOUNT_PNL_ALERT_RECIPIENT]` 또는 `[]`) |
-| SMTP 는 켜졌지만 owner 수신 주소가 없음 | **INFO** | `owner-alert email channel has no owner recipient; owner alert delivery and ops alerts not started: missing=[ACCOUNT_PNL_ALERT_RECIPIENT]` |
-| 채널을 아무것도 켜지 않음(로컬 기본) | 없음 | — |
+| `OWNER_ALERT_EMAIL_ENABLED=true` ∧ SMTP 켜짐 ∧ 수신 주소 없음 | **INFO** | `owner-alert email channel has no owner recipient; owner alert delivery and ops alerts not started: missing=[ACCOUNT_PNL_ALERT_RECIPIENT]` |
+| 채널을 아무것도 켜지 않음(기본 구성 — Discord 미설정). SMTP·수신 주소가 있어도 `OWNER_ALERT_EMAIL_ENABLED` 미설정이면 이 행(로그 없음) | 없음 | — |
 | ready 인데 `OWNER_ALERT_OPS_ENABLED=false` | INFO | `owner-alert ops alerts disabled by OWNER_ALERT_OPS_ENABLED` |
 
-- **수신 주소 누락이 WARN 이 아니라 INFO 인 이유:** SMTP(`NOTIFICATION_EMAIL_ENABLED`)는 회원 김프 구독 알림과 공유된다. SMTP 를 켰다고 owner 알림을 의도한 것은 아니므로 정상 구성일 수 있다. owner 알림을 받으려면 `ACCOUNT_PNL_ALERT_RECIPIENT` 를 채우거나 Discord 를 구성한다.
+- **수신 주소 누락이 WARN 이 아니라 INFO 인 이유:** 이 INFO 는 `OWNER_ALERT_EMAIL_ENABLED=true` 로 owner 메일을 명시적으로 요청했을 때만 나온다(SMTP 만 켠 것으로는 나오지 않는다). SMTP(`NOTIFICATION_EMAIL_ENABLED`)가 회원 김프 구독 알림과 공유되므로 로그 등급은 INFO 로 유지한다(등급 변경은 후속 과제). 수신 주소 `ACCOUNT_PNL_ALERT_RECIPIENT` 를 채우거나 Discord 를 구성한다.
 - Discord 를 켰는데 webhook 이 없는 것은 명백한 구성 실수라 WARN 이다. 이때 전달 Job 과 운영 알림은 뜨지 않는다.
 - **채널 구성이 ready 면 Discord 켜짐 여부와 무관하게 webhook 형식(`https` URL)과 `OWNER_ALERT_*_EMAIL/_DISCORD/_PUSH` override 값을 검증해, 틀리면 기동 실패한다.** Discord 를 꺼 둔 상태여도 마찬가지다. 오류에는 key 만 찍히고 값은 찍히지 않는다.
 - 종류별 최종 경로는 기동 INFO `owner-alert routes:` 한 줄에 나온다. 운영 알림 4종도 PnL 모니터가 꺼져 있어도 이 줄에 보인다.
@@ -190,5 +190,5 @@ UPDATE owner_alert_signal_state SET active = FALSE, incident_started_at = NULL, 
 자기 Discord 서버에 ops 채널 webhook 을 만들어 로컬 batch 를 띄운 뒤 확인하고, 결과를 **PR 코멘트**로 기록한다.
 
 - [ ] (a) PnL 모니터를 끈 상태에서도 기동 INFO `owner-alert routes:` 에 운영 알림 4종이 기본 경로로 보인다.
-- [ ] (b) FX API key 를 일부러 비워 30분 넘게 두면 ops 채널에 **소리**로 환율 수집 지연 알림이 오고(Job 연속 실패 알림도 소리 + 메일), key 를 되돌리면 **무음** 복구 알림이 1회씩 온다.
+- [ ] (b) FX API key 를 일부러 비워 30분 넘게 두면 ops 채널에 **소리**로 환율 수집 지연 알림이 오고(Job 연속 실패 알림도 소리, 메일은 `OWNER_ALERT_JOB_CONSECUTIVE_FAILURES_EMAIL=true` 등 메일 조건을 갖춘 경우만), key 를 되돌리면 **무음** 복구 알림이 1회씩 온다.
 - [ ] (c) 네트워크를 끊어 시세가 5분 넘게 끊기면 거래소별 알림이 오고 복구 시 무음 알림이 온다. 관찰 기회가 없으면 "미관찰"로 기록한다.

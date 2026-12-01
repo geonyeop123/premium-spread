@@ -21,6 +21,7 @@ import io.premiumspread.domain.job.OperatorAlert
 import io.premiumspread.domain.job.OperatorAlertMessage
 import io.premiumspread.domain.market.FxRateReadPort
 import io.premiumspread.domain.market.MarketPair
+import io.premiumspread.domain.owneralert.DiscordTarget
 import io.premiumspread.domain.owneralert.OwnerAlertChannels
 import io.premiumspread.domain.owneralert.OwnerAlertKind
 import io.premiumspread.domain.owneralert.OwnerAlertRouteOverride
@@ -136,7 +137,12 @@ class OwnerAlertDiscordLayoutIntegrationTest : BatchIntegrationTestBase() {
     fun `(a) 시장 급등은 author·칸 3개·footer·timestamp 를 가진 embed 로 가고 행이 SENT 이며 레이아웃이 저장된다`() {
         server.enqueue(MockResponse().setResponseCode(204))
 
-        swingCycle(OwnerAlertRouting(OwnerAlertChannels(email = false, discord = true)))
+        swingCycle(
+            OwnerAlertRouting(
+                OwnerAlertChannels(email = false, discord = true),
+                mapOf(OwnerAlertKind.PREMIUM_SWING to OwnerAlertRouteOverride(discordTarget = DiscordTarget.MARKET)),
+            ),
+        )
 
         assertThat(server.requestCount).isEqualTo(1)
         val embed = mapper.readTree(server.takeRequest().body.readUtf8())["embeds"][0]
@@ -174,7 +180,7 @@ class OwnerAlertDiscordLayoutIntegrationTest : BatchIntegrationTestBase() {
         server.enqueue(MockResponse().setResponseCode(204))
         val routing = OwnerAlertRouting(
             OwnerAlertChannels(email = true, discord = true),
-            mapOf(OwnerAlertKind.PREMIUM_SWING to OwnerAlertRouteOverride(email = true)),
+            mapOf(OwnerAlertKind.PREMIUM_SWING to OwnerAlertRouteOverride(email = true, discordTarget = DiscordTarget.MARKET)),
         )
 
         swingCycle(routing)

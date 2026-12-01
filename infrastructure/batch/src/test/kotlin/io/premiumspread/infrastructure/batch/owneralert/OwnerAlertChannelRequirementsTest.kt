@@ -16,8 +16,11 @@ class OwnerAlertChannelRequirementsTest {
     fun `메일 채널이 실제로 쓰일 때만 수신 주소가 필수다`() {
         // (owner-alert.email.enabled, notification.email.enabled) → emailEffective = recipientRequired
         val table = listOf(
-            Triple(null, "true", true),
+            Triple(null, "true", false),
             Triple(null, "false", false),
+            Triple("", "true", false),
+            Triple("  ", "true", false),
+            Triple(" TRUE ", "true", true),
             Triple("true", "true", true),
             Triple("true", "false", false),
             Triple("false", "true", false),
@@ -33,16 +36,26 @@ class OwnerAlertChannelRequirementsTest {
     }
 
     @Test
+    fun `emailRequested 는 trim 후 true 일 때만 켜진다`() {
+        listOf(null to false, "" to false, "  " to false, " TRUE " to true, "true" to true, "false" to false, "yes" to false)
+            .forEach { (raw, expected) ->
+                val environment = env()
+                raw?.let { environment.setProperty("owner-alert.email.enabled", it) }
+                assertThat(OwnerAlertChannelRequirements.emailRequested(environment)).`as`("raw=[$raw]").isEqualTo(expected)
+            }
+    }
+
+    @Test
     fun `채널 필수 키는 수신 주소 하나뿐이고 메일 채널이 꺼지면 비어 있다`() {
         listOf("", "  ").forEach { blank ->
-            val on = env("notification.email.enabled" to "true", "account-pnl-monitor.recipient" to blank)
+            val on = env("notification.email.enabled" to "true", "owner-alert.email.enabled" to "true", "account-pnl-monitor.recipient" to blank)
             assertThat(OwnerAlertChannelRequirements.missingKeys(on)).`as`("blank=[$blank]")
                 .containsExactly("account-pnl-monitor.recipient")
         }
-        val withoutRecipient = env("notification.email.enabled" to "true")
+        val withoutRecipient = env("notification.email.enabled" to "true", "owner-alert.email.enabled" to "true")
         assertThat(OwnerAlertChannelRequirements.missingKeys(withoutRecipient)).containsExactly("account-pnl-monitor.recipient")
 
-        val present = env("notification.email.enabled" to "true", "account-pnl-monitor.recipient" to "owner@example.test")
+        val present = env("notification.email.enabled" to "true", "owner-alert.email.enabled" to "true", "account-pnl-monitor.recipient" to "owner@example.test")
         assertThat(OwnerAlertChannelRequirements.missingKeys(present)).isEmpty()
 
         listOf(
@@ -62,7 +75,7 @@ class OwnerAlertChannelRequirementsTest {
         val cases = listOf(
             Triple(
                 "메일만",
-                env("notification.email.enabled" to "true", "account-pnl-monitor.recipient" to "owner@example.test"),
+                env("notification.email.enabled" to "true", "owner-alert.email.enabled" to "true", "account-pnl-monitor.recipient" to "owner@example.test"),
                 true,
             ),
             Triple(
@@ -78,16 +91,22 @@ class OwnerAlertChannelRequirementsTest {
                 "Discord 켜짐 webhook 없음",
                 env(
                     "notification.email.enabled" to "true",
+                    "owner-alert.email.enabled" to "true",
                     "account-pnl-monitor.recipient" to "owner@example.test",
                     "owner-alert.discord.enabled" to "true",
                     "owner-alert.discord.webhook.pnl" to " ",
                 ),
                 false,
             ),
+            Triple(
+                "SMTP 만 켜짐, owner 메일 미설정",
+                env("notification.email.enabled" to "true", "account-pnl-monitor.recipient" to "owner@example.test"),
+                false,
+            ),
             Triple("둘 다 꺼짐", env("notification.email.enabled" to "false"), false),
             Triple(
                 "메일 켜짐 recipient 없음",
-                env("notification.email.enabled" to "true", "account-pnl-monitor.recipient" to ""),
+                env("notification.email.enabled" to "true", "owner-alert.email.enabled" to "true", "account-pnl-monitor.recipient" to ""),
                 false,
             ),
         )

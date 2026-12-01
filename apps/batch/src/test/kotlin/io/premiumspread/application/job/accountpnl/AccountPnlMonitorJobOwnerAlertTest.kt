@@ -37,6 +37,8 @@ import io.premiumspread.domain.owneralert.OwnerAlertChannel
 import io.premiumspread.domain.owneralert.OwnerAlertChannels
 import io.premiumspread.domain.owneralert.OwnerAlertDiscordSender
 import io.premiumspread.domain.owneralert.OwnerAlertRoute
+import io.premiumspread.domain.owneralert.OwnerAlertKind
+import io.premiumspread.domain.owneralert.OwnerAlertRouteOverride
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.domain.owneralert.OwnerAlertSendException
 import io.premiumspread.domain.ticker.Currency
@@ -102,8 +104,8 @@ class AccountPnlMonitorJobOwnerAlertTest {
     // ---- 라우팅 (AC8-b) ----
 
     @Test
-    fun `메일과 Discord 가 모두 켜지면 수익 알림은 메일 다음 Discord 2행이고 둘 다 보낸다`() {
-        assertThat(job().run()).isEqualTo(JobResult.Success)
+    fun `수익 알림에 email override 를 주면 메일 다음 Discord 2행이고 둘 다 보낸다`() {
+        assertThat(job(routing = PROFIT_MAIL).run()).isEqualTo(JobResult.Success)
 
         val key = "account-pnl-profit-$t0Millis"
         assertThat(store.rows.map { it.mail.channel }).containsExactly(OwnerAlertChannel.EMAIL, OwnerAlertChannel.DISCORD)
@@ -126,12 +128,12 @@ class AccountPnlMonitorJobOwnerAlertTest {
                 message.title,
                 message.description,
                 OwnerAlertChannel.DISCORD,
-                DiscordRoute(DiscordTarget.PNL, DiscordPush.HERE),
+                DiscordRoute(DiscordTarget.PNL, DiscordPush.SILENT),
                 AccountPnlAlertContent.COLOR_PROFIT,
                 message.layout,
             ),
         )
-        assertThat(discord.sent).containsExactly(DiscordRoute(DiscordTarget.PNL, DiscordPush.HERE) to message)
+        assertThat(discord.sent).containsExactly(DiscordRoute(DiscordTarget.PNL, DiscordPush.SILENT) to message)
     }
 
     @Test
@@ -149,16 +151,16 @@ class AccountPnlMonitorJobOwnerAlertTest {
     }
 
     @Test
-    fun `중단 알림은 메일과 Discord OPS SOUND 2행이다`() {
+    fun `중단 알림은 Discord OPS SOUND 1행만 만든다`() {
         givenOutageOverFiveMinutes()
 
         job().run()
 
-        assertThat(store.rows.map { it.mail.eventKey }).containsOnly("account-pnl-outage-$t0Millis")
-        assertThat(store.rows.map { it.mail.channel }).containsExactly(OwnerAlertChannel.EMAIL, OwnerAlertChannel.DISCORD)
-        assertThat(store.rows[0].mail.subject).startsWith("[실계정] 모니터링 중단 — 빗썸 인증 실패")
-        assertThat(store.rows[1].mail.discordRoute).isEqualTo(DiscordRoute(DiscordTarget.OPS, DiscordPush.SOUND))
-        assertThat(store.rows[1].mail.subject).startsWith("🚨 모니터링 중단 — 빗썸 인증 실패")
+        val row = store.rows.single()
+        assertThat(row.mail.eventKey).isEqualTo("account-pnl-outage-$t0Millis")
+        assertThat(row.mail.channel).isEqualTo(OwnerAlertChannel.DISCORD)
+        assertThat(row.mail.discordRoute).isEqualTo(DiscordRoute(DiscordTarget.OPS, DiscordPush.SOUND))
+        assertThat(row.mail.subject).startsWith("🚨 모니터링 중단 — 빗썸 인증 실패")
     }
 
     @Test
@@ -209,7 +211,7 @@ class AccountPnlMonitorJobOwnerAlertTest {
     fun `Discord 재시도 가능 실패는 메일을 막지 않고 다음 회차의 새 Job 이 다시 보낸다`() {
         discord.failure = { OwnerAlertSendException(false, "Discord webhook PNL returned 503") }
 
-        assertThat(job().run()).isEqualTo(JobResult.Success)
+        assertThat(job(routing = PROFIT_MAIL).run()).isEqualTo(JobResult.Success)
 
         assertThat(store.rows.map { it.mail.channel to it.status })
             .containsExactly(OwnerAlertChannel.EMAIL to Status.SENT, OwnerAlertChannel.DISCORD to Status.PENDING)
@@ -217,7 +219,7 @@ class AccountPnlMonitorJobOwnerAlertTest {
 
         discord.failure = { null }
         clock.advance(Duration.ofMinutes(1))
-        assertThat(job().run()).isEqualTo(JobResult.Success)
+        assertThat(job(routing = PROFIT_MAIL).run()).isEqualTo(JobResult.Success)
 
         assertThat(store.rows).hasSize(2)
         assertThat(store.rows[1].status).isEqualTo(Status.SENT)
@@ -229,14 +231,14 @@ class AccountPnlMonitorJobOwnerAlertTest {
     fun `Discord 재시도 불가 실패는 즉시 FAILED 이고 다음 회차에 다시 보내지 않는다`() {
         discord.failure = { OwnerAlertSendException(true, "Discord webhook rejected: PNL") }
 
-        assertThat(job().run()).isEqualTo(JobResult.Success)
+        assertThat(job(routing = PROFIT_MAIL).run()).isEqualTo(JobResult.Success)
 
         assertThat(store.rows[1].status).isEqualTo(Status.FAILED)
         assertThat(store.rows[1].attempts).isEqualTo(1)
 
         discord.failure = { null }
         clock.advance(Duration.ofMinutes(1))
-        job().run()
+        job(routing = PROFIT_MAIL).run()
 
         assertThat(discord.attempts).hasSize(1)
         assertThat(store.rows[1].status).isEqualTo(Status.FAILED)
@@ -339,5 +341,11 @@ class AccountPnlMonitorJobOwnerAlertTest {
 
     private companion object {
         val BOTH = OwnerAlertRouting(OwnerAlertChannels(email = true, discord = true))
+
+        /** 수익 알림만 메일도 켠다(기본 경로는 메일이 꺼져 있다). 메일·Discord 두 행의 전달을 검증하는 데 쓴다. */
+        val PROFIT_MAIL = OwnerAlertRouting(
+            OwnerAlertChannels(email = true, discord = true),
+            mapOf(OwnerAlertKind.PROFIT to OwnerAlertRouteOverride(email = true)),
+        )
     }
 }

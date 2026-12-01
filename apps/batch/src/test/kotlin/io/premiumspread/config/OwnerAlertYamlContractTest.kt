@@ -35,6 +35,12 @@ class OwnerAlertYamlContractTest {
         }
     }
 
+    @Test
+    fun `owner-alert email enabled 는 기본 false 다`() {
+        assertThat(document.getProperty("owner-alert.email.enabled")?.toString())
+            .isEqualTo("\${OWNER_ALERT_EMAIL_ENABLED:false}")
+    }
+
     private companion object {
         const val PREFIX = "owner-alert.routes."
     }

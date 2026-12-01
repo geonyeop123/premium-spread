@@ -51,8 +51,8 @@ class AccountPnlMonitorEnabledCondition : Condition {
         // 2
         val manualMode = isManualMode(env.getProperty(MODE_KEY))
 
-        val emailRequested = env.getProperty(OWNER_EMAIL_ENABLED_KEY)?.trim().orEmpty()
-            .let { it.isEmpty() || it.equals("true", ignoreCase = true) }
+        // 기본 꺼짐: trim 한 값이 true(대소문자 무시)일 때만 켜진다 (= infra `OwnerAlertChannelRequirements.emailRequested`).
+        val emailRequested = env.getProperty(OWNER_EMAIL_ENABLED_KEY)?.trim().equals("true", ignoreCase = true)
         // SMTP 플래그(notification.email.enabled)에만 해당하는 규칙: EmailAutoConfiguration 의
         // @ConditionalOnProperty(havingValue = "true") 와 같다(trim 없음).
         val smtpOn = env.getProperty(SMTP_ENABLED_KEY).equals("true", ignoreCase = true)
@@ -103,7 +103,7 @@ class AccountPnlMonitorEnabledCondition : Condition {
     // 5
     private fun anyChannelEffective(emailEffective: Boolean, discordEffective: Boolean, logging: Boolean): Boolean {
         val none = !emailEffective && !discordEffective
-        if (none && logging) log.warn("account-pnl-monitor enabled but email disabled; monitor not started")
+        if (none && logging) log.warn("account-pnl-monitor enabled but no owner alert channel ready; monitor not started")
         return !none
     }
 
