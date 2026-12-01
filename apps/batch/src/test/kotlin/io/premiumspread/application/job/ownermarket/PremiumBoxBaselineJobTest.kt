@@ -104,11 +104,12 @@ class PremiumBoxBaselineJobTest {
     }
 
     @Test
-    fun `skips when today's box exists`() {
+    fun `succeeds without reading or saving when today's box exists`() {
         boxes.existing = box(computedAt = kst("00:05:00"))
         aggregations.rows = lastMinutes(43_200)
 
-        assertThat(job().run()).isEqualTo(JobResult.Skipped("already-computed"))
+        // Skipped 는 연속 실패 기록을 지우지 않으므로 이미 저장된 날의 회차는 Success 다
+        assertThat(job().run()).isEqualTo(JobResult.Success)
         assertThat(boxes.saveCalls).isZero()
         assertThat(aggregations.windows).isEmpty()
     }

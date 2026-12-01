@@ -193,9 +193,9 @@ DELETE FROM owner_market_alert_state WHERE signal_key LIKE 'market.<pk>.%';
 ### 실행 시각
 
 - Job `PremiumBoxBaselineJob` 은 cron `30 * * * * *`(매분 30초, `PREMIUM_BOX_CRON`)로 호출된다. 분 집계 cron(0초)이 쓴 뒤에 읽기 위해 30초로 둔다.
-- 매일 `OWNER_ALERT_BOX_COMPUTE_AT`(기본 `00:05`, `AGGREGATION_ZONE`=`Asia/Seoul`) 이전 회차는 건너뛴다. 이후 그날 행이 저장될 때까지 매분 다시 시도한다.
+- 매일 `OWNER_ALERT_BOX_COMPUTE_AT`(기본 `00:05`, KST `Asia/Seoul` 고정 — `AGGREGATION_ZONE` 과 무관) 이전 회차는 건너뛴다. 박스 날짜·입력 구간·마감도 같은 KST 기준이다. 이후 그날 행이 저장될 때까지 매분 다시 시도한다.
 - `OWNER_ALERT_BOX_COMPUTE_DEADLINE`(기본 `01:00`)은 마감이다. 마감 전까지 못 하면 `BOX_UNAVAILABLE` 을 낸다. 마감 뒤에도 **그날 끝까지 매분 재시도**하며, 성공하면 그때 저장한다.
-- 그날 행이 이미 있으면 계산하지 않는다. 저장은 `saveIfAbsent` 이고 **저장된 행은 갱신하지 않는다**(재계산·덮어쓰기 없음). 날짜·pair 가 유일 키다.
+- 그날 행이 이미 있으면 계산하지 않는다(이 회차는 Job 성공으로 기록돼 연속 실패 기록을 지운다). 저장은 `saveIfAbsent` 이고 **저장된 행은 갱신하지 않는다**(재계산·덮어쓰기 없음). 날짜·pair 가 유일 키다.
 
 ### 계산 선행조건
 
@@ -205,6 +205,8 @@ DELETE FROM owner_market_alert_state WHERE signal_key LIKE 'market.<pk>.%';
 ### BOX_UNAVAILABLE 대응
 
 마감까지 저장하지 못하면 운영 알림 `BOX_UNAVAILABLE`(OPS 채널·소리, 메일 없음 `email=false`)이 나간다. **날짜·pair 당 채널별 1건**이며 마감 뒤 회차가 다시 넣어도 `(event_key, channel)` 유일로 늘어나지 않는다.
+- 메일: Discord 채널을 쓸 수 없어도 메일로 대체되지 않는다. 메일 대체는 `OWNER_ALERT_BOX_UNAVAILABLE_EMAIL=true` override 가 있을 때만이다(owner 알림 공통 규칙, [account-pnl-alert.md](account-pnl-alert.md#종류별-override-env)).
+
 알림 본문의 `사유` 줄로 두 경우를 구분한다.
 
 | 사유 | 의미 | 조치 |
@@ -227,7 +229,7 @@ DELETE FROM owner_market_alert_state WHERE signal_key LIKE 'market.<pk>.%';
 | `OWNER_ALERT_BOX_MID_PERCENTILE` | `owner-alert.market.box.mid-percentile` | `0.50` | 중간 분위수 |
 | `OWNER_ALERT_BOX_EXIT_PERCENTILE` | `owner-alert.market.box.exit-percentile` | `0.80` | 청산 분위수. `0 < 진입 < 중간 < 청산 < 1` |
 | `OWNER_ALERT_BOX_MIN_EVIDENCE` | `owner-alert.market.box.min-evidence` | `0.8` | 필요 표본 비율 |
-| `OWNER_ALERT_BOX_COMPUTE_AT` | `owner-alert.market.box.compute-at` | `00:05` | 계산 시작 시각(`AGGREGATION_ZONE`) |
+| `OWNER_ALERT_BOX_COMPUTE_AT` | `owner-alert.market.box.compute-at` | `00:05` | 계산 시작 시각(KST 고정) |
 | `OWNER_ALERT_BOX_COMPUTE_DEADLINE` | `owner-alert.market.box.compute-deadline` | `01:00` | 마감. 넘기면 BOX_UNAVAILABLE |
 | `PREMIUM_BOX_CRON` | `batch.scheduling.premium-box.cron` | `30 * * * * *` | Job 호출 cron |
 | `PREMIUM_BOX_BASELINE_LOCK_KEY`·`_LEASE`·`_TIMEOUT` | `batch.jobs.premium-box-baseline.*` | `lock:owner-market:box-baseline` · `50s` · `40s` | Job lock (lease > timeout) |

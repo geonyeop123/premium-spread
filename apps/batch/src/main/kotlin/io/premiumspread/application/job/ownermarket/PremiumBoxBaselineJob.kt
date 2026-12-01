@@ -34,6 +34,8 @@ import java.util.concurrent.CancellationException
  * 계산할 수 없으면 저장하지 않고 `Skipped` 를 돌려준다 — 자정 직후 23:59 분봉 대기는 정상 상태라 연속 실패 알림을
  * 울리지 않는다. compute-deadline 이 지나도 못 했으면 BOX_UNAVAILABLE 을 outbox 에 넣는다. 같은 eventKey 라
  * 이후 회차가 다시 넣어도 (event_key, channel) 유일로 채널당 1행이다. 읽기·저장 예외는 `Failure` 다.
+ * 그날 행이 이미 있으면 `Success` 다 — Skipped 는 연속 실패 기록을 지우지 않으므로, 하루 1회 성공 뒤 이어지는
+ * 회차가 Skipped 면 드문 일시 실패가 하루 동안 누적돼 JOB_CONSECUTIVE_FAILURES 가 잘못 울릴 수 있다.
  */
 @Suppress("LongParameterList")
 class PremiumBoxBaselineJob(
@@ -45,7 +47,7 @@ class PremiumBoxBaselineJob(
     private val executor: JobExecutor,
     private val clock: Clock,
     private val settings: PremiumBoxSettings = PremiumBoxSettings(),
-    private val zone: ZoneId = ZoneId.of("Asia/Seoul"),
+    private val zone: ZoneId = BOX_ZONE,
     private val jobConfigs: JobConfigProvider = DefaultJobConfigProvider,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -71,7 +73,7 @@ class PremiumBoxBaselineJob(
         if (now < at(day, settings.computeAt)) return JobResult.Skipped(BEFORE_COMPUTE_AT)
 
         val pair = market.defaultMarket().pair
-        if (boxes.find(pair, day) != null) return JobResult.Skipped(ALREADY_COMPUTED)
+        if (boxes.find(pair, day) != null) return JobResult.Success
 
         val window = PremiumBoxCalculator.window(day, settings, zone)
         val outcome = outcome(pair, day, window, now)
@@ -82,12 +84,18 @@ class PremiumBoxBaselineJob(
             return JobResult.Success
         }
 
-        if (now >= at(day, settings.computeDeadline)) {
+        val pastDeadline = now >= at(day, settings.computeDeadline)
+        if (pastDeadline) {
             val message = PremiumBoxAlertContent.unavailable(pair, day, outcome, window, now, zone)
             val rows = OwnerAlertRows.expand(message, routing.resolve(OwnerAlertKind.BOX_UNAVAILABLE))
             if (rows.isNotEmpty()) outbox.enqueue(emptyList(), rows)
         }
-        log.info("Premium box baseline not ready: day={}, outcome={}", day, outcome)
+        // 자정 직후 대기는 정상이라 마감 전에는 DEBUG, 마감 뒤(알림 대상)에만 INFO 로 남긴다
+        if (pastDeadline) {
+            log.info("Premium box baseline not ready after deadline: day={}, outcome={}", day, outcome)
+        } else {
+            log.debug("Premium box baseline not ready: day={}, outcome={}", day, outcome)
+        }
         return JobResult.Skipped(NOT_READY)
     }
 
@@ -105,8 +113,12 @@ class PremiumBoxBaselineJob(
     private fun at(day: LocalDate, time: LocalTime): Instant = day.atTime(time).atZone(zone).toInstant()
 
     companion object {
+        /**
+         * 박스 날짜·입력 구간·compute-at/deadline 의 기준 시간대. 상위 설계 D7 이 입력 구간을 KST 업무일
+         * `[D−30일 00:00, D 00:00)` 로 정한 업무 규칙이라 `aggregation.zone` 설정을 따르지 않고 고정한다.
+         */
+        val BOX_ZONE: ZoneId = ZoneId.of("Asia/Seoul")
         const val BEFORE_COMPUTE_AT = "before-compute-at"
-        const val ALREADY_COMPUTED = "already-computed"
         const val NOT_READY = "box-not-ready"
     }
 }

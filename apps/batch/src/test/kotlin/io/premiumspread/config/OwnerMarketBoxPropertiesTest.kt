@@ -1,19 +1,29 @@
 package io.premiumspread.config
 
+import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import io.premiumspread.application.common.DefaultJobConfigProvider
 import io.premiumspread.application.common.JobConfig
 import io.premiumspread.application.common.JobConfigProvider
 import io.premiumspread.application.common.JobExecutor
+import io.premiumspread.application.common.JobResult
 import io.premiumspread.application.job.ownermarket.PremiumBoxBaselineJob
 import io.premiumspread.domain.accountpnl.OwnerAlertOutbox
+import io.premiumspread.domain.aggregation.AggregationUnit
+import io.premiumspread.domain.aggregation.AggregationWindow
 import io.premiumspread.domain.aggregation.PremiumAggregationReadPort
+import io.premiumspread.domain.batch.BatchMarket
 import io.premiumspread.domain.batch.BatchMarketProvider
 import io.premiumspread.domain.job.JobId
+import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.owneralert.OwnerAlertChannels
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.domain.ownermarket.PremiumBoxSettings
 import io.premiumspread.domain.ownermarket.PremiumBoxStore
+import io.premiumspread.domain.ticker.Currency
+import io.premiumspread.domain.ticker.Quote
+import io.premiumspread.domain.ticker.Symbol
 import io.premiumspread.interfaces.scheduling.BatchSchedulingProperties
 import io.premiumspread.interfaces.scheduling.PremiumBoxBaselineScheduler
 import org.assertj.core.api.Assertions.assertThat
@@ -155,7 +165,24 @@ class OwnerMarketBoxPropertiesTest {
         assertThat(DefaultJobConfigProvider.get(JobId.PREMIUM_BOX_BASELINE)).isEqualTo(BOX_LOCK)
     }
 
+    @Test
+    fun `box job uses KST boundaries even when aggregation zone is UTC`() {
+        runner("aggregation.zone=UTC").run { ctx ->
+            assertThat(ctx).hasNotFailed()
+            // 고정 Clock 2026-12-01T03:00Z = 12:00 KST(UTC 로도 compute-at 뒤) → 박스 날짜 2026-12-01, window_to = 2026-12-01 00:00 KST
+            ctx.getBean(PremiumBoxBaselineJob::class.java).run()
+
+            val windows = mutableListOf<AggregationWindow>()
+            val aggregations = ctx.getBean(PremiumAggregationReadPort::class.java)
+            verify { aggregations.read(PAIR, capture(windows), AggregationUnit.MINUTE) }
+            assertThat(windows.first().to).isEqualTo(Instant.parse("2026-11-30T15:00:00Z"))
+            assertThat(windows.first().from).isEqualTo(Instant.parse("2026-11-30T14:59:00Z"))
+        }
+    }
+
     private companion object {
+        val BTC = Symbol("BTC")
+        val PAIR: MarketPair = MarketPair.default(BTC)
         val BOX_LOCK = JobConfig(
             JobId.PREMIUM_BOX_BASELINE,
             "lock:owner-market:box-baseline",
@@ -167,17 +194,24 @@ class OwnerMarketBoxPropertiesTest {
     @Configuration(proxyBeanMethods = false)
     @EnableConfigurationProperties(BatchSchedulingProperties::class)
     class Stubs {
-        @Bean fun clock(): Clock = Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC)
+        @Bean fun clock(): Clock = Clock.fixed(Instant.parse("2026-12-01T03:00:00Z"), ZoneOffset.UTC)
 
-        @Bean fun jobExecutor(): JobExecutor = mockk(relaxed = true)
+        /** action 을 그대로 실행한다 — zone 회귀 테스트가 실제 Configuration 이 만든 Job 을 돌린다. */
+        @Bean fun jobExecutor(): JobExecutor = mockk<JobExecutor>().also { executor ->
+            every { executor.execute(any(), any()) } answers { secondArg<() -> JobResult>().invoke() }
+        }
 
         @Bean fun jobConfigProvider(): JobConfigProvider = DefaultJobConfigProvider
 
         @Bean fun aggregationReadPort(): PremiumAggregationReadPort = mockk(relaxed = true)
 
-        @Bean fun market(): BatchMarketProvider = mockk(relaxed = true)
+        @Bean fun market(): BatchMarketProvider = BatchMarketProvider {
+            BatchMarket(PAIR, Quote.coin(BTC, Currency.KRW), Quote.coin(BTC, Currency.USD), Currency.USD, Currency.KRW)
+        }
 
-        @Bean fun boxStore(): PremiumBoxStore = mockk(relaxed = true)
+        @Bean fun boxStore(): PremiumBoxStore = mockk<PremiumBoxStore>(relaxed = true).also { store ->
+            every { store.find(any(), any()) } returns null
+        }
 
         @Bean fun outbox(): OwnerAlertOutbox = mockk(relaxed = true)
 

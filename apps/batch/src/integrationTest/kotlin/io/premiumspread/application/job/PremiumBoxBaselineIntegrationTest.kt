@@ -108,7 +108,7 @@ class PremiumBoxBaselineIntegrationTest : BatchIntegrationTestBase() {
 
         // 같은 날 다시 돌린다 — 분봉 값이 바뀌어도 저장된 행은 그대로다
         jdbcTemplate.update("UPDATE premium_minute SET high = 9, low = 9, open = 9, close = 9, avg = 9")
-        assertThat(runAt("00:30:30")).isEqualTo(JobResult.Skipped("already-computed"))
+        assertThat(runAt("00:30:30")).isEqualTo(JobResult.Success)
         assertThat(boxRows()).isEqualTo(1)
         assertThat(boxRow()).isEqualTo(saved)
     }

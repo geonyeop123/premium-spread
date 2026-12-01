@@ -95,6 +95,19 @@ source: https://github.com/geonyeop123/premium-spread/issues/159 · 상위 설�
 | 회귀 | GREEN | `./gradlew :apps:batch:test :apps:batch:integrationTest architectureTest --offline --continue` | `BUILD SUCCESSFUL` — batch unit 58 suites 440 tests 0 fail, batch integration 46 suites 131 tests 0 fail, architectureTest 통과 |
 | 회귀 | GREEN | `./gradlew :domain:test :infrastructure:batch:test --offline` | `BUILD SUCCESSFUL` (JobId 추가 영향 — `OwnerOpsSignalJob.MONITORED_JOBS` 는 `JobId.entries` 기반이라 자동 감시) |
 
+### 최종 리뷰 수정 (2026-12-01)
+
+당일 행이 있는 회차 `Skipped("already-computed")` → `Success`(연속 실패 기록 해소), 박스 zone 을 `aggregation.zone` 대신 KST 고정, 미준비 로그 마감 전 DEBUG·뒤 INFO.
+
+| AC | 단계 | 명령 | 결과 발췌 |
+|---|---|---|---|
+| AC3 | GREEN (수정 뒤) | `./gradlew :apps:batch:integrationTest --tests '*PremiumBoxBaselineIntegrationTest' --offline` | `BUILD SUCCESSFUL` — `midnight race ...`·`late last minute after deadline still saves` 통과 (5 tests 0 fail) |
+| AC4 | GREEN (수정 뒤) | 같은 명령 · `./gradlew :apps:batch:test --offline` | `saved row keeps window and is not changed by rerun` 재실행 단정이 `JobResult.Success`·행 불변으로 통과. unit `succeeds without reading or saving when today's box exists` 통과(`PremiumBoxBaselineJobTest tests="11" failures="0"`) |
+| AC5 | GREEN (수정 뒤) | 같은 명령 | `unavailable alert is one row per channel after deadline`·`insufficient evidence takes the same path` 통과 |
+| AC8 | RED (zone 회귀: Configuration 이 `ZoneId.of("UTC")` 를 넘기도록 임시 변경, 측정 뒤 원복) | `./gradlew :apps:batch:test --tests '*OwnerMarketBoxPropertiesTest' --offline` | `8 tests completed, 1 failed` — `box job uses KST boundaries even when aggregation zone is UTC` `expected: 2026-11-30T15:00:00Z but was: 2026-12-01T00:00:00Z` |
+| AC8 | GREEN (수정 뒤) | `./gradlew :apps:batch:test --offline` | `BUILD SUCCESSFUL` — batch unit 58 suites 441 tests 0 fail, `OwnerMarketBoxPropertiesTest tests="8" failures="0"` (aggregation.zone=UTC context 에서도 window_to = D 00:00 KST) |
+| 문서 | GREEN | `bash docs/check-documentation.sh` | `documentation check passed (20 files, 15 required paths)` |
+
 ## 사람 확인 (T4)
 
 없음.
