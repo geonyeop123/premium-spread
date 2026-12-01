@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { TrackingList } from '@/components/TrackingList';
 import { RecordTrackingForm } from '@/components/RecordTrackingForm';
+import { StatTile } from '@/components/StatTile';
 import { useTrackingList } from '@/hooks/useTrackings';
 
 export default function TrackingsPage() {
@@ -17,7 +18,7 @@ export default function TrackingsPage() {
 
   if (authLoading) {
     return (
-      <div className="container mx-auto px-4 py-6">
+      <div className="mx-auto max-w-6xl px-4 py-4">
         <p className="text-center text-muted-foreground">로딩 중...</p>
       </div>
     );
@@ -25,15 +26,15 @@ export default function TrackingsPage() {
 
   if (!user) {
     return (
-      <div className="container mx-auto px-4 py-6">
+      <div className="mx-auto max-w-6xl px-4 py-4">
         <Card>
           <CardContent className="py-12 text-center">
             <p className="mb-4 text-muted-foreground">
               포지션 기록을 이용하려면 로그인이 필요합니다.
             </p>
-            <Link href="/login">
-              <Button>로그인</Button>
-            </Link>
+            <Button asChild>
+              <Link href="/login">로그인</Link>
+            </Button>
           </CardContent>
         </Card>
       </div>
@@ -41,43 +42,16 @@ export default function TrackingsPage() {
   }
 
   return (
-    <div className="container mx-auto space-y-6 px-4 py-6">
+    <div className="mx-auto max-w-6xl space-y-3 px-4 py-4">
       {summary && (
-        <div className="grid grid-cols-3 gap-4">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground">
-                전체 기록
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold">{summary.totalTrackings}</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground">
-                추적 중
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold text-green-600">
-                {summary.activeTrackings}
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm text-muted-foreground">
-                종료됨
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold text-gray-500">
-                {summary.archivedTrackings}
-              </p>
-            </CardContent>
-          </Card>
+        <div className="grid grid-cols-3 gap-3">
+          <StatTile label="전체 기록" value={summary.totalTrackings} />
+          <StatTile
+            label="추적 중"
+            value={summary.activeTrackings}
+            status={{ kind: 'ok', label: '추적 중' }}
+          />
+          <StatTile label="종료됨" value={summary.archivedTrackings} />
         </div>
       )}
 
@@ -88,7 +62,7 @@ export default function TrackingsPage() {
         </TabsList>
         <TabsContent value="open">
           <Card>
-            <CardContent className="pt-6">
+            <CardContent>
               {loading ? (
                 <p className="py-8 text-center text-muted-foreground">
                   로딩 중...
@@ -101,7 +75,7 @@ export default function TrackingsPage() {
         </TabsContent>
         <TabsContent value="history">
           <Card>
-            <CardContent className="pt-6">
+            <CardContent>
               {loading ? (
                 <p className="py-8 text-center text-muted-foreground">
                   로딩 중...

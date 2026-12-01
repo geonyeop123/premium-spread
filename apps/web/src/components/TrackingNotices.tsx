@@ -48,7 +48,7 @@ export function PriceBasisBadge({ priceBasis, observedAt }: { priceBasis: string
     return <span className="text-xs text-muted-foreground">종료 시점({at}) 관측값 기준</span>;
   }
   if (priceBasis === 'STALE_MARKET') {
-    return <span className="text-xs text-amber-600">{at} 기준 — 현재 시세가 아닙니다</span>;
+    return <span className="text-xs text-status-warn">{at} 기준 — 현재 시세가 아닙니다</span>;
   }
   return <span className="text-xs text-muted-foreground">{at} 기준</span>;
 }
