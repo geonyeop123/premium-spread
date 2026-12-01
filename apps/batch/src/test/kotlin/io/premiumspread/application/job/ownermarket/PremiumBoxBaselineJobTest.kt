@@ -279,6 +279,11 @@ class PremiumBoxBaselineJobTest {
             if (saveResult) saved += box
             return saveResult
         }
+
+        override fun findRange(pair: MarketPair, from: LocalDate, to: LocalDate): List<PremiumBox> =
+            (saved + listOfNotNull(existing))
+                .filter { it.pair == pair && it.boxDate >= from && it.boxDate < to }
+                .sortedBy { it.boxDate }
     }
 
     private class RecordingOutbox : OwnerAlertOutbox {
