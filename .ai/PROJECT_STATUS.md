@@ -168,6 +168,11 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
 - 청산 근접 95% 단계(#158, 구현·검증 완료, PR 예정): 경계에 95(예약 손절 지점, 3배면 진입가 +31.2%)를 더했다. 95 알림 제목은
   `청산 근접 95% · 예약 손절 곧 발동 — 빗썸 매도 준비`, 재무장 폭 10 그대로(95 는 85 밑). V30 이 CHECK 허용 level 에 95 를 더한다.
   라우팅·API·Redis 무변경. [설계](../docs/work/issue-158-liquidation-95/design.md)
+- 헤지 풀림·보유 기한 알림(#163, 구현 완료, PR 예정): 새 owner 알림 `HEDGE_BROKEN`(Discord PNL·HERE)과 `BOX_TIMEOUT`(Discord PNL·SOUND), 둘 다 메일 없음.
+  한쪽 레그만 남은 상태가 연속 2회차면 에피소드당 1건(헤지 회복 시 재무장), 열린 건이 `OWNER_ALERT_BOX_MAX_HOLD_DAYS`(기본 60일)를 넘으면 1건 알린다.
+  상태는 `account_pnl_monitor_state` 5열(V33)에 outbox 와 원자 저장하고, 열린 건은 Domain port `AccountOpenEpisodeReadPort` 로 읽는다.
+  포지션 이력이 꺼져 있으면 `BOX_TIMEOUT` 은 나가지 않는다. API·Redis 무변경.
+  [설계](../docs/work/issue-163-hedge-box-timeout-alert/design.md)와 [runbook](../docs/runbooks/account-pnl-alert.md)을 따른다.
 - 확정 손익(#130, 구현 완료, owner 확인 AC10 대기): 배치 Job `AccountRealizedPnlJob`(`account_realized_pnl`, 5분,
   lock `lock:account-pnl:settlement`)이 종료·축소된 포지션 건의 확정 손익을 빗썸·바이낸스 체결 내역(GET 전용)으로 확정해
   `account_position_episode` nullable 컬럼(V26)에 저장한다. `ACCOUNT_PNL_REALIZED_PNL_ENABLED`로 켠다. API·Redis 무변경.
@@ -204,6 +209,7 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
 | V28 | `account_foreign_leg_observation`·`account_korea_leg_observation` 신규 | HOLDING 관측별 바이낸스·한국 leg 관측(#139, CREATE TABLE only, 롤백 SQL 없음). API(Flyway) 먼저 배포 |
 | V31 | `account_pnl_latest` 에 현금 nullable 3열(`bithumb_krw_balance`·`binance_available_usdt`·`bithumb_usdt_price_krw`) | 박스 진입 알림용 현금 스냅샷(#160, additive, 롤백 SQL 없음). **API(Flyway) 먼저 배포** — batch 가 먼저 뜨면 `find()`/`record()` SELECT 가 실패해 일일 요약이 쉰다 |
 | V32 | `premium_box_baseline` 신규 | 30일 김프 박스 기준선(#159, 날짜·pair 당 1행, 저장 뒤 갱신 없음, CREATE TABLE only, 롤백 SQL 없음). API(Flyway) 먼저 배포 |
+| V33 | `account_pnl_monitor_state` 에 헤지 풀림·보유 기한 상태 5열(`guard_episode_id`·`unhedged_rounds`·`hedge_broken_sent`·`box_timeout_sent`·`guard_closed_observed_at`) + CHECK | 헤지 풀림·보유 기한 알림 상태(#163, additive, 롤백 SQL 없음, 이전 binary 는 새 열을 무시). **API(Flyway) 먼저 배포** — batch 가 먼저 뜨면 상태 로드가 실패한다 |
 
 - migration 파일과 Flyway 실행 owner는 `infrastructure:common`, runtime 실행 owner는 API 하나뿐이다.
 - Batch Flyway는 항상 비활성이다.
