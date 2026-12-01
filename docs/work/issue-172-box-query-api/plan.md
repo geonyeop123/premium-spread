@@ -2,7 +2,7 @@
 
 근거: 같은 디렉터리 `design.md` I1~I9, `dod.md` AC1~AC7. 순서는 Domain 포트 → JDBC adapter → Facade → Controller → 공개 정책·샘플·E2E.
 
-## T1. Domain 포트 + JDBC 구현 (AC3)
+## Task 1. Domain 포트 + JDBC 구현 (AC3)
 
 - 바꿀 파일
   - `domain/src/main/kotlin/io/premiumspread/domain/ownermarket/PremiumBox.kt`: `PremiumBoxStore` 에 메서드를 더한다.
@@ -20,7 +20,7 @@
   - `findRange with equal bounds returns empty`
 - 검증: `./gradlew :infrastructure:common:integrationTest --tests '*JdbcPremiumBoxStoreIntegrationTest' --offline`
 
-## T2. Application DTO + Facade (AC1·AC2)
+## Task 2. Application DTO + Facade (AC1·AC2)
 
 - 바꿀 파일: `apps/api/.../application/premium/PremiumDtos.kt`, `PremiumFacade.kt`. 기존 `PremiumFacadeTest` 생성자 호출도 고친다.
 - Criteria: `FindBoxes(symbol: String, from: LocalDate, to: LocalDate)`, `FindTodayBox(symbol: String)`
@@ -51,7 +51,7 @@
     - ABOVE_HIGH 는 percentile 이 null 이다.
 - 검증: `./gradlew :apps:api:test --tests '*PremiumFacadeBoxRangeTest' --tests '*PremiumFacadeTodayBoxTest' --tests '*PremiumFacadeTest' --offline`
 
-## T3. Controller + Response (AC4)
+## Task 3. Controller + Response (AC4)
 
 - 바꿀 파일: `PremiumController.kt`, `PremiumResponse.kt`, `PremiumControllerTest.kt`
 - 경로
@@ -66,7 +66,7 @@
   - from 누락은 400 이다.
 - 검증: `./gradlew :apps:api:test --tests '*PremiumControllerTest' --offline`
 
-## T4. 공개 정책 테스트·http 샘플·E2E (AC5·AC6·AC7)
+## Task 4. 공개 정책 테스트·http 샘플·E2E (AC5·AC6·AC7)
 
 - `PublicEndpointPolicyTest`: 두 경로 `isPublic(GET, …)` 이 true 다.
 - `http/api/premiums.http`: `GET {{premium-api}}/api/v1/premiums/box/BTC?from=2026-11-01&to=2026-12-01`, `GET {{premium-api}}/api/v1/premiums/box/BTC/today`
