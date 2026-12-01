@@ -27,11 +27,9 @@ internal object OwnerAlertChannelRequirements {
         "owner-alert.discord.webhook.ops",
     )
 
-    /** 비었거나 없으면 true(기본 켜짐), 아니면 equalsIgnoreCase("true"). */
-    fun emailRequested(env: PropertyResolver): Boolean {
-        val raw = env.getProperty(EMAIL_ENABLED_KEY)?.trim().orEmpty()
-        return raw.isEmpty() || raw.equals("true", ignoreCase = true)
-    }
+    /** trim 후 equalsIgnoreCase("true") 일 때만 true. 미설정·빈 값·공백·그 밖은 꺼짐(기본 꺼짐). */
+    fun emailRequested(env: PropertyResolver): Boolean =
+        env.getProperty(EMAIL_ENABLED_KEY)?.trim().equals("true", ignoreCase = true)
 
     /**
      * 메일 요청 ∧ SMTP 켜짐. SMTP 는 trim 없이 equalsIgnoreCase("true") — EmailAutoConfiguration 의

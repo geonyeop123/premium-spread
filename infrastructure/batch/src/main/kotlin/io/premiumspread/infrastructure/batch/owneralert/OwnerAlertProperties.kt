@@ -26,11 +26,8 @@ data class OwnerAlertProperties(
     fun resolvedOverrides(): Map<OwnerAlertKind, OwnerAlertRouteOverride> = parsedOverrides
 
     data class Email(val enabled: String? = null) {
-        /** 비었으면 true, 아니면 equalsIgnoreCase("true") — 조건(OwnerAlertChannelRequirements)과 같은 규칙. */
-        fun resolvedEnabled(): Boolean {
-            val trimmed = enabled?.trim().orEmpty()
-            return trimmed.isEmpty() || trimmed.equals("true", ignoreCase = true)
-        }
+        /** trim 후 equalsIgnoreCase("true") 일 때만 true(기본 꺼짐) — 조건(OwnerAlertChannelRequirements)과 같은 규칙. */
+        fun resolvedEnabled(): Boolean = enabled?.trim().equals("true", ignoreCase = true)
     }
 
     data class Discord(val enabled: String? = null, val webhook: Webhook = Webhook()) {

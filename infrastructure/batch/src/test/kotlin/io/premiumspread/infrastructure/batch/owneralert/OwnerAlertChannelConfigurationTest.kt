@@ -24,7 +24,7 @@ class OwnerAlertChannelConfigurationTest {
         .withUserConfiguration(Stubs::class.java, OwnerAlertChannelConfiguration::class.java)
 
     private val webhook = "owner-alert.discord.webhook.ops=https://discord.example.test/api/webhooks/1/x"
-    private val mail = arrayOf("notification.email.enabled=true", "account-pnl-monitor.recipient=owner@example.test")
+    private val mail = arrayOf("notification.email.enabled=true", "owner-alert.email.enabled=true", "account-pnl-monitor.recipient=owner@example.test")
 
     private fun ApplicationContextRunner.assertNoChannelBeans() = run { ctx ->
         assertThat(ctx).hasNotFailed()
@@ -53,6 +53,12 @@ class OwnerAlertChannelConfigurationTest {
             assertThat(ctx.getBean(OwnerAlertRouting::class.java).channels)
                 .isEqualTo(OwnerAlertChannels(email = true, discord = false))
         }
+    }
+
+    @Test
+    fun `SMTP 와 수신 주소만 있고 owner 메일 미설정이면 채널 bean 이 없다`() {
+        runner.withPropertyValues("notification.email.enabled=true", "account-pnl-monitor.recipient=owner@example.test")
+            .assertNoChannelBeans()
     }
 
     @Test
