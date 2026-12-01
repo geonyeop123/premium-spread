@@ -79,6 +79,76 @@ $ ./gradlew :infrastructure:api:test --tests io.premiumspread.infrastructure.api
 exit 0 — 기존 메서드만 있음. AC5 단정 추가 전 기준선
 ```
 
+### AC1 · AC2 (PremiumFacadeBoxRangeTest · PremiumFacadeTodayBoxTest)
+
+```
+[RED] 2026-12-02 (b1b20f3 작업 중) findBoxes/findTodayBox = TODO()
+$ ./gradlew :apps:api:test --tests '*PremiumFacadeBoxRangeTest' --tests '*PremiumFacadeTodayBoxTest' --offline
+15 tests completed, 15 failed (kotlin.NotImplementedError)
+
+[GREEN] 2026-12-02 b1b20f3 → 보강 4383b84
+$ ./gradlew :apps:api:test --tests io.premiumspread.application.premium.PremiumFacadeBoxRangeTest --tests io.premiumspread.application.premium.PremiumFacadeTodayBoxTest --tests io.premiumspread.interfaces.api.premium.PremiumControllerTest --offline
+BUILD SUCCESSFUL
+판별력: toBox 의 high/low 를 임시로 바꾸면 PremiumFacadeBoxRangeTest·PremiumControllerTest 각 1건 실패(4383b84 작업 중, 원복)
+```
+
+### AC3 (JdbcPremiumBoxStoreIntegrationTest)
+
+```
+[RED] 2026-12-02 (b499cc1 작업 중) findRange = TODO()
+10 tests completed, 4 failed (kotlin.NotImplementedError at JdbcPremiumBoxStoreIntegrationTest.kt:147/:178)
+
+[GREEN] 2026-12-02 86734b7
+$ ./gradlew :infrastructure:common:integrationTest --tests io.premiumspread.infrastructure.common.persistence.jdbc.ownermarket.JdbcPremiumBoxStoreIntegrationTest --offline
+BUILD SUCCESSFUL (11/11)
+CHECK 복원 판별력: MethodName 순서 강제 + 복원 줄 제거 시 `rejects value order violation` 1건 실패 재현(fix round 1)
+```
+
+### AC4 (PremiumControllerTest)
+
+```
+[RED] 2026-12-02 051321e 의 테스트 + b1b20f3 의 PremiumController(엔드포인트 없음)
+$ ./gradlew :apps:api:test --tests io.premiumspread.interfaces.api.premium.PremiumControllerTest --offline
+10 tests completed, 6 failed (java.lang.AssertionError — 구간·today·422·400 두 건 모두 상태 불일치)
+(구현자가 남긴 RED 는 compileKotlin 실패라 무효. 컨트롤러만 되돌려 다시 확보)
+
+[GREEN] 2026-12-02 051321e → 4383b84
+BUILD SUCCESSFUL
+```
+
+### AC5 · AC6 (PublicEndpointPolicyTest · PremiumBoxE2ETest)
+
+```
+[기준선] 정책이 이미 `/api/v1/premiums/**` 를 공개하므로 단정 추가 즉시 통과(0b1d43c)
+[판별력 RED] 2026-12-02 PublicEndpointPolicy 의 `/api/v1/premiums/**` 를 임시로 `/api/v1/premiums/current/**` 로 좁힘
+$ ./gradlew :infrastructure:api:test --tests io.premiumspread.infrastructure.api.security.PublicEndpointPolicyTest :apps:api:integrationTest --tests io.premiumspread.interfaces.api.premium.PremiumBoxE2ETest --continue --offline
+PublicEndpointPolicyTest > 박스 구간과 오늘 위치 조회는 GET으로 공개한다() FAILED (5 tests, 1 failed)
+PremiumBoxE2ETest 2 tests completed, 2 failed
+(정책 원복, git status 깨끗함 확인)
+
+[GREEN] 2026-12-02 0b1d43c
+PublicEndpointPolicyTest BUILD SUCCESSFUL, PremiumBoxE2ETest 2/2 통과
+```
+
+### AC7
+
+```
+[RED] 작성 시점 기준선 두 grep 모두 0
+[GREEN] 0b1d43c
+$ grep -c "^GET {{premium-api}}/api/v1/premiums/box/BTC?from=" http/api/premiums.http
+1
+$ grep -c "^GET {{premium-api}}/api/v1/premiums/box/BTC/today$" http/api/premiums.http
+1
+```
+
+### R1
+
+```
+[GREEN] 2026-12-02 0b1d43c
+$ ./gradlew test architectureTest :infrastructure:common:integrationTest :apps:api:integrationTest --parallel --continue --offline --no-daemon
+BUILD SUCCESSFUL in 5m 25s
+```
+
 ## 사람 확인 (T4)
 
 없음.

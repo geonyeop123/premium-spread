@@ -112,6 +112,10 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
     상태는 `owner_market_alert_state`(`market.{pairKey}.box-extreme-high|low`)이며 migration 은 없다. 일일 요약에 박스 P30·P80·폭·현재 위치와
     보유 기간(열린 에피소드 `opened_at`, `AccountOpenEpisodeReadPort` 선택 주입)을 더했다. API·Redis 무변경.
     [설계](../docs/work/issue-162-box-extreme-summary/design.md)와 [runbook](../docs/runbooks/owner-market-alert.md)
+  - 박스 구간·오늘 위치 조회 API(#172): 공개 `GET /api/v1/premiums/box/{symbol}?from&to`(KST box_date `[from,to)`, 최대 60일, 박스 목록과
+    `missingDates`)와 `GET /api/v1/premiums/box/{symbol}/today`(항상 200, 박스·현재 김프·위치·진입/정리 거리, 위치·거리는 박스 ∧ 현재값 ∧ 신선(≤10초)일 때만)를
+    더했다. 의미 오류는 422 `INVALID_PREMIUM_INPUT`, 형식 오류·누락은 400 `INVALID_ARGUMENT`. Domain port `PremiumBoxStore.findRange` 를 추가했고
+    migration 은 없다. 샘플은 `http/api/premiums.http`.
   후속 후보:
   - `WebSocketConnectionManagerRegressionTest` stop/reconnect 기존 flaky
   - 기준선 돌파 쿨다운 또는 히스테리시스 하한(히스테리시스 0/작은 값에서 flapping 가능)
