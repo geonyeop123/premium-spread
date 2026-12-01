@@ -26,10 +26,10 @@ class OwnerAccountAlertKindTest {
 
     @Test
     fun `계정 알림 네 종류의 기본 경로는 설계 표와 같다`() {
-        assertThat(POSITION_CHANGED.defaultRoute).isEqualTo(OwnerAlertRoute(true, DiscordRoute(PNL, HERE)))
-        assertThat(NET_PERCENT_SWING.defaultRoute).isEqualTo(OwnerAlertRoute(false, DiscordRoute(PNL, SOUND)))
+        assertThat(POSITION_CHANGED.defaultRoute).isEqualTo(OwnerAlertRoute(false, DiscordRoute(PNL, SILENT)))
+        assertThat(NET_PERCENT_SWING.defaultRoute).isEqualTo(OwnerAlertRoute(false, null))
         assertThat(UNRECOVERED_REMINDER.defaultRoute).isEqualTo(OwnerAlertRoute(false, DiscordRoute(PNL, SILENT)))
-        assertThat(REFERENCE_STEP.defaultRoute).isEqualTo(OwnerAlertRoute(false, DiscordRoute(PNL, SOUND)))
+        assertThat(REFERENCE_STEP.defaultRoute).isEqualTo(OwnerAlertRoute(false, DiscordRoute(PNL, SILENT)))
     }
 
     @Test
@@ -54,9 +54,9 @@ class OwnerAccountAlertKindTest {
     }
 
     @Test
-    fun `청산 근접 기본 경로는 메일과 PNL 소리다`() {
+    fun `청산 근접 기본 경로는 메일 없이 PNL here 다`() {
         assertThat(LIQUIDATION_PROXIMITY.key).isEqualTo("liquidation-proximity")
-        assertThat(LIQUIDATION_PROXIMITY.defaultRoute).isEqualTo(OwnerAlertRoute(true, DiscordRoute(PNL, SOUND)))
+        assertThat(LIQUIDATION_PROXIMITY.defaultRoute).isEqualTo(OwnerAlertRoute(false, DiscordRoute(PNL, HERE)))
     }
 
     @Test
@@ -72,11 +72,11 @@ class OwnerAccountAlertKindTest {
             mapOf(REFERENCE_STEP to OwnerAlertRouteOverride(email = true)),
         )
 
-        assertThat(routing.resolve(REFERENCE_STEP)).isEqualTo(OwnerAlertRoute(true, DiscordRoute(PNL, SOUND)))
+        assertThat(routing.resolve(REFERENCE_STEP)).isEqualTo(OwnerAlertRoute(true, DiscordRoute(PNL, SILENT)))
     }
 
     @Test
-    fun `Discord 가 꺼져 있으면 계정 알림 모두 메일만`() {
+    fun `EMAIL_ONLY 는 계정 알림 모두 메일만`() {
         accountKinds.forEach {
             assertThat(OwnerAlertRouting.EMAIL_ONLY.resolve(it)).isEqualTo(OwnerAlertRoute(true, null))
         }
