@@ -712,7 +712,8 @@ class OwnerMarketSignalJobTest {
         assertThat(fields["박스 폭"]).isEqualTo("1.00%p")
         assertThat(fields["박스 내 위치"]).isEqualTo("약 P0 (+1.00%)")
         assertThat(fields["보유 기간"]).isEqualTo("1일 (10/28 진입)")
-        assertThat(boxes.finds).containsOnly(boxDate)
+        // 박스는 회차당 한 번만 읽는다(박스 신호·극단·요약 공유, design C10)
+        assertThat(boxes.finds).containsExactly(boxDate)
     }
 
     @Test
@@ -791,10 +792,43 @@ class OwnerMarketSignalJobTest {
         assertThat(rows.single().eventKey)
             .endsWith(".box-extreme-high.${MarketWindows.of(clock.instant(), zone).minutes.to.minusSeconds(60).epochSecond}")
 
-        // 같은 분봉의 다음 회차는 쿨다운으로 늘지 않는다
+        // 같은 분봉의 다음 회차는 늘지 않고 저장도 충돌하지 않는다(새 key 가 load 목록에 있어야 한다)
         clock.advance(Duration.ofSeconds(20))
-        summaryBoxJob().run()
+        assertThat(summaryBoxJob().run()).isEqualTo(JobResult.Success)
         assertThat(store.rows.filter { ".box-extreme-" in it.eventKey }).hasSize(1)
+
+        // 다음 분봉(새 eventKey)도 쿨다운 1일 안이라 행이 늘지 않는다 - 설정 쿨다운이 Job 까지 전달되는지 판별
+        clock.advance(Duration.ofMinutes(1))
+        assertThat(summaryBoxJob().run()).isEqualTo(JobResult.Success)
+        assertThat(store.rows.filter { ".box-extreme-" in it.eventKey }).hasSize(1)
+    }
+
+    @Test
+    fun `극단 - 설정 쿨다운이 지나면 다음 분봉에 다시 1행이다`() {
+        rate = BigDecimal("4.10")
+        val job = OwnerMarketSignalJob(
+            premiums, aggregations, fx, pnl, { batchMarket }, store, routing, executor, clock, settings,
+            boxSignal = BoxSignalSource(boxes, BoxSignalSettings(extremeCooldown = Duration.ofMinutes(2))),
+        )
+        job.run()
+        clock.advance(Duration.ofMinutes(1))
+        job.run()
+        assertThat(store.rows.filter { ".box-extreme-high." in it.eventKey }).hasSize(1)
+
+        clock.advance(Duration.ofMinutes(1))
+        assertThat(job.run()).isEqualTo(JobResult.Success)
+        assertThat(store.rows.filter { ".box-extreme-high." in it.eventKey }).hasSize(2)
+    }
+
+    @Test
+    fun `극단 - 박스 읽기의 CancellationException 은 다시 던지고 쓰지 않는다`() {
+        rate = BigDecimal("4.10")
+        boxes.next = { _, _ -> throw CancellationException("stop") }
+
+        assertThrows<CancellationException> { summaryBoxJob().run() }
+
+        assertThat(Thread.interrupted()).isTrue()
+        assertThat(store.enqueueCalls).isZero()
     }
 
     @Test

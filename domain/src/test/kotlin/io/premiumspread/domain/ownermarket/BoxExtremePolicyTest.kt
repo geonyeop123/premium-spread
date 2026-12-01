@@ -108,8 +108,10 @@ class BoxExtremePolicyTest {
         assertThatThrownBy { BoxExtremePolicy.decide(BoxExtremeInput(pair, box, BigDecimal("2.6"), day1Ten), wrong, cooldown, day1Ten) }
             .isInstanceOf(IllegalArgumentException::class.java)
 
-        val other = MarketPair(Symbol("ETH"), Exchange.BITHUMB, Exchange.BINANCE)
-        assertThatThrownBy { BoxExtremePolicy.decide(BoxExtremeInput(other, box, BigDecimal("2.6"), day1Ten), states, cooldown, day1Ten) }
+        // 입력 pair·상태는 BTC 이고 박스만 다른 pair 면 박스 pair 검사가 막는다
+        val otherBox = box.copy(pair = MarketPair(Symbol("ETH"), Exchange.BITHUMB, Exchange.BINANCE))
+        assertThatThrownBy { BoxExtremePolicy.decide(BoxExtremeInput(pair, otherBox, BigDecimal("2.6"), day1Ten), states, cooldown, day1Ten) }
             .isInstanceOf(IllegalArgumentException::class.java)
+            .hasMessage("box pair must match the input pair.")
     }
 }

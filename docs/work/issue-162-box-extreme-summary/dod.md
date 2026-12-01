@@ -60,6 +60,15 @@ source: https://github.com/geonyeop123/premium-spread/issues/162 · 상위 설�
 
 | AC | RED | GREEN |
 |---|---|---|
+| AC1 | `BoxExtremePolicy.decide` 를 `NONE` 스텁으로 두고 `BoxExtremePolicyTest`+`PremiumBoxPositionTest` 17건 중 14건 실패(알림 건수·백분위 기대 불일치) | `:domain:test --tests …BoxExtremePolicyTest` 통과 |
+| AC2 | 통합 테스트를 구현 뒤에 작성 — 변이(극단 판정을 포지션 관측이 있을 때만 하도록)로 1건 실패 확인 후 원복 | `OwnerMarketBoxExtremeIntegrationTest` 2/2 |
+| AC3 | `PremiumBoxPosition.of` 를 `Within(0)` 스텁으로 — AC1 과 같은 실행에서 실패 | `:domain:test --tests …PremiumBoxPositionTest` 통과 |
+| AC4 | notice 필드만 추가하고 본문 미구현 상태에서 `OwnerMarketAlertContentTest` 16건 중 6건 실패(요약 golden·박스 없음·위치·보유 기간). 극단 본문 2건은 본문을 먼저 써서 RED 없음 | `:domain:test --tests …OwnerMarketAlertContentTest` 통과 |
+| AC5 | 테스트와 구현을 같은 단계에 작성 — 변이(요약 보류 조건에서 박스·에피소드 읽기 제외, opened_at 미전달)로 3건 실패 확인 후 원복 | `:apps:batch:test --tests …OwnerMarketSignalJobTest` 통과 |
+| AC6 | 종류 행 추가 뒤 key 목록 단정 1건 실패(`premium-box-extreme` 누락) — 테스트 기대값 보정 | `:domain:test --tests …OwnerAlertRoutingTest` 통과 |
+| AC7 | `OwnerMarketBoxProperties.extremeCooldown` 없이 실행 → 1건 실패(env 12h 미반영) | `:apps:batch:test --tests …OwnerMarketBoxPropertiesTest` 통과 |
+
+RED 주의: AC2·AC5 는 변이 RED, AC4 의 극단 본문 단정은 RED 없이 작성됐다. AC6 의 RED 는 기존 단정이 깨진 것이라 새 메서드 자체의 RED 는 아니다.
 
 ## 변경 요청
 
