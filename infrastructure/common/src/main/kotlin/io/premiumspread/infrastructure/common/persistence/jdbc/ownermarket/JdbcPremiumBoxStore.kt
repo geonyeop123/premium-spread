@@ -22,9 +22,7 @@ import java.time.LocalDate
  * 시각은 `Timestamp.from(instant)` 로 쓰고 읽는다(JDBC 세션 시간대 UTC 규약).
  */
 @Repository
-class JdbcPremiumBoxStore(
-    private val jdbcTemplate: JdbcTemplate,
-) : PremiumBoxStore {
+class JdbcPremiumBoxStore(private val jdbcTemplate: JdbcTemplate) : PremiumBoxStore {
 
     override fun find(pair: MarketPair, boxDate: LocalDate): PremiumBox? =
         jdbcTemplate.query(

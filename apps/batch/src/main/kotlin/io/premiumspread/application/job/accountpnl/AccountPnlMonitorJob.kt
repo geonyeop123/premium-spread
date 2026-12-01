@@ -212,9 +212,11 @@ class AccountPnlMonitorJob(
         if (Thread.currentThread().isInterrupted) return // 취소 중이면 DB 를 건드리지 않는다. 플래그는 그대로 둔다
         val latest = when (val observation = observed.observation) {
             is PnlObservation.Computed -> AccountPnlLatest.computed(observation.pnl)
+
             PnlObservation.NoPosition -> observed.round?.observedAt?.let {
                 AccountPnlLatest.noPosition(it, observed.cash ?: AccountCash.NONE)
             }
+
             PnlObservation.Failed -> null
         } ?: return
         try {
