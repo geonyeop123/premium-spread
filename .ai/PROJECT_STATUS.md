@@ -165,6 +165,11 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   sticky Header를 추가했다. 대시보드 차트는 이중 y축을 없애고 김프·환율 두 패널로 나눠 visible logical range 와 크로스헤어를
   동기화한다. 컴포넌트의 hex 직기입은 vitest `src/lib/noHexColors.test.ts` 가 막는다. 웹 vitest 는 9파일 58개다.
   백엔드·API·DB·배치 변경은 없다. [설계](../docs/work/issue-173-web-design-foundation/design.md)를 따른다.
+- apps/web 나머지 화면 디자인 적용(#175, 구현 완료, PR 대기): 로그인·회원가입은 가운데 단일 패널과 버튼 위 오류 문구(D21),
+  포지션 목록·상세는 36px 행·숫자 열 오른쪽 정렬 tabular·`StatTile` 요약·상태 배지(D22)로 바꿨다. 손익 색은 gross 손익·손익률만
+  총 손익 부호(이익 `--up`, 손실 `--down`)로 칠하고 프리미엄 차이·현재 프리미엄은 중립이다. Tailwind 기본 팔레트 색 클래스 직기입은
+  vitest `src/lib/noPaletteColors.test.ts` 가 막는다(웹 vitest 10파일 60개). 동작·API 변경은 없다.
+  [정본 설계](../docs/work/kimp-box-chart-ui/design.md) D21·D22 를 따른다.
 - 실계정 포지션 기록과 매분 관측 이력(#129, 구현·검증 완료, PR 예정, owner 로컬 실계정 확인 AC8 대기): 모니터 회차가 상태를
   저장한 뒤 포지션 건(0→0)·사건(OPENED/INCREASED/REDUCED/ADJUSTED/CLOSED)·매분 관측(HOLDING/FLAT)을 `account_position_episode`·
   `account_position_event`·`account_pnl_observation`(V24)에 남긴다. 기록 실패·취소는 회차 결과에 영향이 없고

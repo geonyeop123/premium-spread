@@ -1,0 +1,6 @@
+{"workflow": "feature-track", "version": 1, "track": "S", "track_reason": "정본 design.md §8 이 #175 를 S 로 지정, 동작·API 변경 없는 화면 스타일 7파일 (크기만 보면 M 경계)",
+ "upgraded_from": null, "user_override": false,
+ "codex": {"mode": "quick", "spec_rounds": 0, "findings": 0, "fixed": 0, "held": 0, "timeout": false},
+ "claude_review": {"findings": null, "fixed": null},
+ "human_check": {"by": "조율 세션", "rounds": 1, "requested_changes": 1, "fixed": 1},
+ "dod_verdict": "n/a", "mr_url": null}
