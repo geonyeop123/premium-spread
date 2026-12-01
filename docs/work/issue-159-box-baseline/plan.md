@@ -6,7 +6,7 @@
 
 ---
 
-## T1 — domain: 박스 모델·계산기·포트·알림 종류·본문
+## Task 1 — domain: 박스 모델·계산기·포트·알림 종류·본문
 
 **파일**
 - 새로: `domain/src/main/kotlin/io/premiumspread/domain/ownermarket/PremiumBox.kt` (모델·설정·결과·포트를 한 파일 또는 `PremiumBoxCalculator.kt` 로 나눔 — 구현자 판단)
@@ -51,7 +51,7 @@ return value.setScale(6, HALF_UP)
 
 ---
 
-## T2 — infrastructure:common: V32 + JDBC adapter
+## Task 2 — infrastructure:common: V32 + JDBC adapter
 
 **파일**
 - 새로: `infrastructure/common/src/main/resources/db/migration/V32__create_premium_box_baseline.sql`
@@ -109,7 +109,7 @@ CREATE TABLE premium_box_baseline (
 
 ---
 
-## T3 — apps:batch: Job·Scheduler·설정
+## Task 3 — apps:batch: Job·Scheduler·설정
 
 **파일**
 - 수정: `domain/.../job/JobPorts.kt` — `JobId.PREMIUM_BOX_BASELINE("premium_box_baseline")`
@@ -154,7 +154,7 @@ CREATE TABLE premium_box_baseline (
 
 ---
 
-## T4 — 문서
+## Task 4 — 문서
 
 - `docs/runbooks/owner-market-alert.md` — 박스 기준선 절: 실행 시각·재시도·마감, BOX_UNAVAILABLE 대응(23:59 분봉 / 표본 부족 구분, 근거 기준을 낮추지 말 것), 설정 키와 env, 테이블 이름·조회 SQL 예시
 - `.ai/PROJECT_STATUS.md` 등 정본 문서는 완료 단계에서 `tech-docs` 에이전트가 갱신
