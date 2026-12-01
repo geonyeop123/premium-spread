@@ -83,7 +83,7 @@ export function TrackingStatusBadge({ status }: { status: Tracking['status'] }) 
   );
 }
 
-const TH = 'h-8 px-3 text-xs font-medium whitespace-nowrap';
+const TH = 'px-3 py-2 align-bottom text-xs font-medium break-keep';
 const TD = 'px-3 whitespace-nowrap';
 const NUM = 'text-right font-mono tabular-nums';
 
@@ -178,7 +178,8 @@ export function TrackingList({ trackings }: TrackingListProps) {
                       <td className={cn(TD, NUM, pnlTone)}>{formatSignedPercentPoint(pnl.premiumRateDelta)}</td>
                       <td className={cn(TD, NUM, 'font-semibold', pnlTone)}>{formatSignedKrw(pnl.totalGrossPnlKrw)}</td>
                       <td className={cn(TD, NUM, pnlTone)}>{formatSignedPercent(pnl.grossPnlPercentOfKoreaNotional)}</td>
-                      <td className={TD}>
+                      {/* 기준 문구는 길어 두 줄(text-xs 32px)까지 허용한다 — 행 높이 36px 안 */}
+                      <td className="min-w-44 px-3 leading-4 break-keep">
                         <PriceBasisBadge priceBasis={pnl.priceBasis} observedAt={pnl.observedAt} />
                       </td>
                     </>

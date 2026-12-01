@@ -242,7 +242,9 @@ export default function TrackingDetailPage() {
                   </Row>
                 </div>
                 <div>
-                  <Row label="진입 프리미엄">{formatSignedPercent(pnl.entryPremiumRate)}</Row>
+                  <Row label="진입 프리미엄" className={TONE_TEXT_CLASS[toneOf(pnl.entryPremiumRate)]}>
+                    {formatSignedPercent(pnl.entryPremiumRate)}
+                  </Row>
                   <Row label="현재 프리미엄" className={TONE_TEXT_CLASS[pnlTone]}>
                     {formatSignedPercent(pnl.referencePremiumRate)}
                   </Row>
