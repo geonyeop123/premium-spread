@@ -1,8 +1,8 @@
 ---
 feature: 계좌 최신 상태에 보유 현금·빗썸 USDT 가격 기록 (2-E)
 slug: issue-160-account-cash-snapshot
-status: DRAFT
-frozen_at:
+status: FROZEN
+frozen_at: 2026-12-01 (사용자 계약 승인)
 verdict_commit:
 source: https://github.com/geonyeop123/premium-spread/issues/160 (상위 설계 kimp-box-alarm D18)
 ---
