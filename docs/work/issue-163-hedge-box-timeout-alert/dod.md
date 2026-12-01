@@ -1,8 +1,8 @@
 ---
 feature: 헤지 풀림·60일 보유 기한 알림 — 재기동에도 유지되는 상태 (2-D)
 slug: issue-163-hedge-box-timeout-alert
-status: DRAFT
-frozen_at:
+status: FROZEN
+frozen_at: 2026-12-01 (계약 승인 — cubing 세션 위임 회신)
 verdict_commit:
 source: https://github.com/geonyeop123/premium-spread/issues/163 · kimp-box-alarm/design.md D12·D14·D15·D17·D20
 ---
@@ -12,7 +12,7 @@ source: https://github.com/geonyeop123/premium-spread/issues/163 · kimp-box-ala
 **포함**
 
 - 도메인: `PositionGuardState`·`PositionGuardPolicy`(HEDGE_BROKEN·BOX_TIMEOUT 판정), `AccountAlert` 두 종류, 문구(`PositionGuardContent`), `OwnerAlertKind` 행 2개 추가, `AccountOpenEpisodeReadPort`, `AccountAlertSettings.maxHoldDays`
-- infrastructure:common: V33 migration(`account_pnl_monitor_state` 4열), `JdbcAccountPnlAlertStore` 상태 왕복, `JdbcAccountPositionHistoryStore` 열린 에피소드 읽기
+- infrastructure:common: V33 migration(`account_pnl_monitor_state` 5열), `JdbcAccountPnlAlertStore` 상태 왕복, `JdbcAccountPositionHistoryStore` 열린 에피소드 읽기
 - apps:batch: `AccountPnlMonitorJob` 포트 읽기·정책 연결, 설정 배선(`owner-alert.market.box.max-hold-days`, routes 2종), `batch-schema.sql` fixture
 - 문서: runbook `account-pnl-alert.md`, 문구 정본 `docs/work/alert-message-template/message-spec.md`, `.ai/PROJECT_STATUS.md` Flyway 표
 
