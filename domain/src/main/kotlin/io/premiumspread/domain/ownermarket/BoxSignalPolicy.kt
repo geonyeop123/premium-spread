@@ -18,11 +18,7 @@ data class BoxSignalInput(
 )
 
 /** 박스 신호 3개의 지속 상태. 무장 = `lastNotifiedAt == null`. */
-data class BoxStates(
-    val entry: MarketAlertState,
-    val exit: MarketAlertState,
-    val approach: MarketAlertState,
-)
+data class BoxStates(val entry: MarketAlertState, val exit: MarketAlertState, val approach: MarketAlertState)
 
 /**
  * 박스 진입·정리·근접 판정(#161 design B5·B6). 무장 = `lastNotifiedAt == null`, 알림을 보내면 해제(`now`),

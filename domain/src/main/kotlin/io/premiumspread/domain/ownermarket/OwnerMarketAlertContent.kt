@@ -37,7 +37,9 @@ object OwnerMarketAlertContent {
             is MarketNotice.DailySummary -> "$base.daily-summary.${notice.date}"
 
             is MarketNotice.BoxEntry -> "$base.box-entry.${notice.barAt.epochSecond}"
+
             is MarketNotice.BoxExit -> "$base.box-exit.${notice.barAt.epochSecond}"
+
             is MarketNotice.BoxApproach -> "$base.box-approach.${notice.barAt.epochSecond}"
         }
     }
@@ -50,9 +52,13 @@ object OwnerMarketAlertContent {
         val author = "시장 · ${notice.pair.symbol.code} ${pairText(notice)}"
         val parts = when (notice) {
             is MarketNotice.Swing -> swing(notice, settings, zone)
+
             is MarketNotice.ThresholdCrossed -> crossed(notice, zone)
+
             is MarketNotice.NewExtreme -> extreme(notice, settings, zone)
+
             is MarketNotice.DailySummary -> summary(notice, zone)
+
             is MarketNotice.BoxEntry, is MarketNotice.BoxExit, is MarketNotice.BoxApproach ->
                 throw IllegalStateException("box notices are handled above.")
         }

@@ -30,13 +30,20 @@ class BoxSignalAlertContentTest {
     )
 
     private val current = PremiumSnapshot(
-        pair, BigDecimal("0.88"), BigDecimal("90000000"), BigDecimal("60000"), BigDecimal("90000000"),
-        BigDecimal("1400"), Instant.parse("2026-10-29T00:00:29Z"),
+        pair,
+        BigDecimal("0.88"),
+        BigDecimal("90000000"),
+        BigDecimal("60000"),
+        BigDecimal("90000000"),
+        BigDecimal("1400"),
+        Instant.parse("2026-10-29T00:00:29Z"),
     )
 
     private fun plan(krw: String, usdt: String): BoxTransferPlan = BoxTransferPlanner.plan(
         AccountCash(BigDecimal(krw), BigDecimal(usdt), BigDecimal("1500")),
-        current.koreaPrice, current.foreignPrice, BoxSignalSettings(),
+        current.koreaPrice,
+        current.foreignPrice,
+        BoxSignalSettings(),
     )
 
     private fun entry(transfer: BoxTransferPlan, current: PremiumSnapshot? = this.current) =
@@ -252,6 +259,9 @@ class BoxSignalAlertContentTest {
     }
 
     private fun holding() = AccountPnlLatest(
-        true, BigDecimal("1.234"), BigDecimal("123456.7"), Instant.parse("2026-10-29T00:00:10Z"),
+        true,
+        BigDecimal("1.234"),
+        BigDecimal("123456.7"),
+        Instant.parse("2026-10-29T00:00:10Z"),
     )
 }

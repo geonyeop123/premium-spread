@@ -215,7 +215,13 @@ class OwnerMarketBoxSignalIntegrationTest : BatchIntegrationTestBase() {
             jdbcTemplate.update(
                 "INSERT INTO premium_minute (symbol, korea_exchange, foreign_exchange, minute_at, high, low, open, close, " +
                     "avg, count, created_at, fx_rate) VALUES ('BTC', 'BITHUMB', 'BINANCE', ?, ?, ?, ?, ?, ?, 60, ?, 1400.0000)",
-                at, BigDecimal(close), BigDecimal(close), BigDecimal(close), BigDecimal(close), BigDecimal(close), at,
+                at,
+                BigDecimal(close),
+                BigDecimal(close),
+                BigDecimal(close),
+                BigDecimal(close),
+                BigDecimal(close),
+                at,
             )
         }
     }

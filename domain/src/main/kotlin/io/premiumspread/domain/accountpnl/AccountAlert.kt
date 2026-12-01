@@ -138,12 +138,8 @@ sealed interface AccountAlert {
      * 열린 포지션이 [unhedgedRounds] 회 연속 한쪽 레그만 남았다 (#163 design L3). [legs] 는 정규화된(롱=flat) 값.
      * 실계정 수량·가격이므로 toString 은 남은 레그·회차·observedAt 만.
      */
-    data class HedgeBroken(
-        val legs: PositionLegs,
-        val unhedgedRounds: Int,
-        val episodeId: Long?,
-        val observedAt: Instant,
-    ) : AccountAlert {
+    data class HedgeBroken(val legs: PositionLegs, val unhedgedRounds: Int, val episodeId: Long?, val observedAt: Instant) :
+        AccountAlert {
         override val kind: OwnerAlertKind get() = OwnerAlertKind.HEDGE_BROKEN
         val remaining: RemainingLeg get() = if (!legs.korea.isEmpty) RemainingLeg.KOREA_ONLY else RemainingLeg.FOREIGN_ONLY
 
@@ -157,12 +153,8 @@ sealed interface AccountAlert {
     }
 
     /** 보유 기한 [maxHold] 경과 (#163 design L3·L12). [deadlineStart] = 기한 시작 시각. */
-    data class BoxTimeout(
-        val episodeId: Long,
-        val deadlineStart: Instant,
-        val maxHold: Duration,
-        val observedAt: Instant,
-    ) : AccountAlert {
+    data class BoxTimeout(val episodeId: Long, val deadlineStart: Instant, val maxHold: Duration, val observedAt: Instant) :
+        AccountAlert {
         override val kind: OwnerAlertKind get() = OwnerAlertKind.BOX_TIMEOUT
         val heldDays: Long get() = Duration.between(deadlineStart, observedAt).toDays()
     }

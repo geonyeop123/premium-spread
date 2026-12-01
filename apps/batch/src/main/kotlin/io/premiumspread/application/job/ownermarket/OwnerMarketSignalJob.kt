@@ -235,6 +235,7 @@ class OwnerMarketSignalJob(
                     )
 
                     is MarketNotice.BoxExit -> notice.copy(current = current)
+
                     else -> notice
                 }
             },

@@ -190,6 +190,7 @@ internal object BoxSignalAlertContent {
             "Binance → 빗썸 ${AlertFormat.usdt2(plan.usdt)} (받는 ${AlertFormat.krwPrice(plan.krwReceived)})"
 
         is BoxTransferPlan.NotNeeded -> "이동 필요 없음"
+
         BoxTransferPlan.Unavailable -> null
     }
 

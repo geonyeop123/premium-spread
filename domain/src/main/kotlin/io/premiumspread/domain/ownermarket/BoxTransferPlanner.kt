@@ -29,11 +29,7 @@ sealed interface BoxTransferPlan {
         override fun toString(): String = "ToBithumb"
     }
 
-    data class NotNeeded(
-        val entryKrw: BigDecimal,
-        val bithumbKrw: BigDecimal,
-        val binanceUsdt: BigDecimal,
-    ) : BoxTransferPlan {
+    data class NotNeeded(val entryKrw: BigDecimal, val bithumbKrw: BigDecimal, val binanceUsdt: BigDecimal) : BoxTransferPlan {
         override fun toString(): String = "NotNeeded"
     }
 

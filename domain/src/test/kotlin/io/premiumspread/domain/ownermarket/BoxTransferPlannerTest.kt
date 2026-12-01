@@ -198,7 +198,11 @@ class BoxTransferPlannerTest {
             Triple("1234567", "9876.5", "0"),
         ).forEach { (krw, usdt, fee) ->
             val exact = BoxTransferPlanner.exact(
-                BigDecimal(krw), BigDecimal(usdt), korea, foreign, price,
+                BigDecimal(krw),
+                BigDecimal(usdt),
+                korea,
+                foreign,
+                price,
                 BoxSignalSettings(transferFeeUsdt = BigDecimal(fee)),
             )!!
             val q = exact.entryKrw.divide(korea, MathContext.DECIMAL128)
