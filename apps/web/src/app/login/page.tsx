@@ -36,42 +36,49 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle>로그인</CardTitle>
+    // 헤더(h-12) 아래 남은 높이에서 가운데 정렬한 단일 패널 (design D21)
+    <div className="flex min-h-[calc(100vh-3rem)] items-center justify-center px-4 py-10">
+      <Card className="w-full max-w-sm gap-5 py-6">
+        <CardHeader className="px-6">
+          <CardTitle className="text-base">로그인</CardTitle>
           <CardDescription>이메일과 비밀번호를 입력하세요.</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="px-6">
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <Label htmlFor="email">이메일</Label>
               <Input
                 id="email"
                 type="email"
+                autoComplete="email"
                 placeholder="email@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
               />
             </div>
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <Label htmlFor="password">비밀번호</Label>
               <Input
                 id="password"
                 type="password"
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
               />
             </div>
-            {error && <p className="text-sm text-red-500">{error}</p>}
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? '로그인 중...' : '로그인'}
             </Button>
-            <p className="text-center text-sm text-muted-foreground">
+            <p className="border-t pt-4 text-center text-sm text-muted-foreground">
               계정이 없으신가요?{' '}
-              <Link href="/register" className="underline">
+              <Link href="/register" className="text-foreground underline underline-offset-4">
                 회원가입
               </Link>
             </p>
