@@ -3,7 +3,7 @@
 설계: `design.md` E1~E9 · 완료 기준: `dod.md`(FROZEN) AC1~AC8.
 태스크는 순서대로 한다(T2·T3 는 T1 의 타입을 쓴다). 각 태스크는 테스트를 먼저 쓰고 기대한 assertion 으로 실패(RED)를 확인한 뒤 구현한다. RED·GREEN 출력은 `dod.md` 증거 로그에 덧붙인다.
 
-## T1 — domain `AccountCash` 와 `AccountPnlLatest.cash`
+## Task 1 — domain `AccountCash` 와 `AccountPnlLatest.cash`
 
 - 파일
   - 신규 `domain/src/main/kotlin/io/premiumspread/domain/accountpnl/AccountCash.kt`
@@ -26,7 +26,7 @@
 - `AccountPnlLatestTest` 에 `computed 는 포지션 스냅샷의 cash 를 싣는다` 추가 — AC2 의 domain 측
 - 검증: `./gradlew :domain:test --offline`
 
-## T2 — migration·JDBC store·batch fixture
+## Task 2 — migration·JDBC store·batch fixture
 
 - 파일
   - 신규 `infrastructure/common/src/main/resources/db/migration/V31__add_account_pnl_latest_cash.sql`
@@ -69,7 +69,7 @@ ON DUPLICATE KEY UPDATE
   - `같은 calculated_at 기록은 모든 열을 갱신한다` — AC7
 - 검증: `./gradlew :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest --tests '*JdbcAccountPnlLatestStoreIntegrationTest' --offline`
 
-## T3 — `AccountPnlMonitorJob` 기록 지점
+## Task 3 — `AccountPnlMonitorJob` 기록 지점
 
 - 파일
   - 변경 `apps/batch/src/main/kotlin/io/premiumspread/application/job/accountpnl/AccountPnlMonitorJob.kt`
