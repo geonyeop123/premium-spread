@@ -1,0 +1,5 @@
+{"workflow": "feature-track", "version": 1, "track": "L", "track_reason": "domain·infrastructure:common·apps:batch 3모듈 변경 (nullable 컬럼 추가 자체는 L 아님)",
+ "upgraded_from": null, "user_override": false,
+ "codex": {"mode": "standard+focused", "spec_rounds": 2, "findings": 2, "fixed": 1, "held": 1, "timeout": false},
+ "claude_review": {"findings": 8, "fixed": 5},
+ "dod_verdict": "PASS", "mr_url": null}

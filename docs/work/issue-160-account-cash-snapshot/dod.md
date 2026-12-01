@@ -3,7 +3,7 @@ feature: 계좌 최신 상태에 보유 현금·빗썸 USDT 가격 기록 (2-E)
 slug: issue-160-account-cash-snapshot
 status: FROZEN
 frozen_at: 2026-12-01 (사용자 계약 승인)
-verdict_commit:
+verdict_commit: f576d49
 source: https://github.com/geonyeop123/premium-spread/issues/160 (상위 설계 kimp-box-alarm D18)
 ---
 
@@ -66,7 +66,58 @@ source: https://github.com/geonyeop123/premium-spread/issues/160 (상위 설계 
 
 ## 증거 로그
 
-> 구현 중 append only.
+> 구현 중 append only. 원본 출력은 각 태스크 구현 보고서에서 옮겼다.
+
+### AC3 · AC4 · AC6 (domain `AccountCashTest`), AC2 domain 측 (`AccountPnlLatestTest`)
+
+```
+[RED] 2026-12-01 (Task 1, 커밋 2bbcc4c 이전, 컴파일되는 스텁: of 가 NONE 반환·toString 기본)
+$ ./gradlew :domain:test --tests ...AccountCashTest --tests ...AccountPnlLatestTest --offline
+13 tests completed, 5 failed  (AccountCashTest 4건 + computed cash 1건, 모두 단정 실패)
+
+[GREEN] 2026-12-01 2bbcc4c
+$ ./gradlew :domain:test --offline --no-daemon
+BUILD SUCCESSFUL
+```
+
+### AC5 · AC7 (`JdbcAccountPnlLatestStoreIntegrationTest`)
+
+```
+[RED] 2026-12-01 (Task 2, 구현 전)
+$ ./gradlew :infrastructure:common:integrationTest --tests 'io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl.JdbcAccountPnlLatestStoreIntegrationTest' --offline
+5 tests completed, 4 failed
+  - 더 이른 기록: Expecting value to be true but was false (stale 기록이 덮어씀)
+  - cash 3건: Expecting actual not to be null (cash 미저장)
+
+[GREEN] 2026-12-01 1f6f70f → 4b28626(VALUES(col) 형식 교체 후 재확인)
+$ 같은 명령
+BUILD SUCCESSFUL, tests=5 failures=0 errors=0
+```
+
+### AC1 · AC2 · AC3 · AC8 (`AccountPnlMonitorLatestRecordTest`)
+
+```
+[RED] 2026-12-01 (Task 3, 구현 전)
+$ ./gradlew :apps:batch:test --tests io.premiumspread.application.job.accountpnl.AccountPnlMonitorLatestRecordTest --offline
+13 tests, 2 failed (NoPosition 회차 cash 가 NONE / 저장 뒤 인터럽트 상태에서 record 호출)
+  AC2·AC3 의 job 경로 테스트는 Task 1 구현 덕에 처음부터 통과 — 두 기준의 RED 는 domain 측(위 Task 1 RED)에 있다
+
+[GREEN] 2026-12-01 5215dcb → 4b28626 재확인
+$ 같은 명령
+BUILD SUCCESSFUL
+```
+
+### 회귀 방어선 R1~R5
+
+```
+[GREEN] 2026-12-01 f576d49
+$ ./gradlew test architectureTest :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest :apps:batch:integrationTest --parallel --continue --offline --no-daemon
+BUILD SUCCESSFUL in 3m 30s (exit 0)
+  domain test 714/0 · infrastructure:common test 61/0 · integrationTest 171/0 (V31 경로 테스트 포함)
+  apps:batch test 426/0 · integrationTest 126/0 · architectureTest 통과
+```
+
+ktlint·detekt: 로컬 도구 bootstrap 은 CI 전용(네트워크 차단)이라 실행하지 못했다. CI `quality-gate.yml` 5단계 결과를 증거로 쓴다.
 
 ## 사람 확인 (T4)
 
@@ -80,11 +131,11 @@ source: https://github.com/geonyeop123/premium-spread/issues/160 (상위 설계 
 ## 최종 판정
 
 ```
-DoD VERDICT: issue-160-account-cash-snapshot @ <commit SHA>
+DoD VERDICT: issue-160-account-cash-snapshot @ f576d49
   수용기준 표:     8개  (T1 8 · T2 0 · T3 0 · T4 0)
-  T1/T2 자동:      8개 중 <p>개 PASS
+  T1/T2 자동:      8개 중 8개 PASS
   T3 기록 제출:    0개 중 0건
   T4 사람 확인:    0개 중 0건 완료, 0건 대기
-  변경 요청:       <k>건
-  =>
+  변경 요청:       0건
+  => VERIFIED
 ```
