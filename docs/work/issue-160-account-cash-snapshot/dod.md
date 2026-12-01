@@ -12,7 +12,7 @@ source: https://github.com/geonyeop123/premium-spread/issues/160 (상위 설계 
 **포함**
 
 - domain `AccountCash` 값 객체, `AccountPnlLatest.cash`, 저장 포트 계약
-- `JdbcAccountPnlLatestStore` 세 열 upsert·조회
+- `JdbcAccountPnlLatestStore` 세 열 upsert·조회, `calculated_at` 기준 조건부 upsert
 - migration `V31__add_account_pnl_latest_cash.sql`(nullable 열 3개), batch 통합 테스트 fixture `batch-schema.sql`
 - `AccountPnlMonitorJob` 기록 지점(포지션 없음·있음 회차)
 
@@ -40,9 +40,11 @@ source: https://github.com/geonyeop123/premium-spread/issues/160 (상위 설계 
 | AC3 | Binance 포지션 출처가 MANUAL_ENV 이면 `AccountCash.of` 의 binanceAvailableUsdt 가 null 이고 빗썸 원화 잔고·가격은 스냅샷 값이다 | 이슈 수용 기준 2 | `요구` | T1 | `신규테스트` `io.premiumspread.domain.accountpnl.AccountCashTest` | `./gradlew :domain:test --tests io.premiumspread.domain.accountpnl.AccountCashTest --offline` | exit 0 |
 | AC4 | 스냅샷의 한 값(빗썸 원화 잔고, Binance 잔고, USDT 가격 각각)이 null 이면 그 값만 null 이고 나머지 두 값은 스냅샷 값이다 | 이슈 수용 기준 3 (어댑터가 조회 실패를 null 로 흡수) | `요구` | T1 | `신규테스트` `io.premiumspread.domain.accountpnl.AccountCashTest` | AC3 과 같음 | exit 0 |
 | AC5 | JDBC store 에 세 값을 기록하면 `find()` 가 같은 값(compareTo 동일)을 돌려주고, 이어서 null 이 섞인 cash 로 기록하면 이전 값이 아니라 null 을 돌려준다 | design E4·E7 — 덮어쓰기가 깨지면 2-B 가 오래된 잔고를 신선하다고 읽는다 | `추론` | T1 | `신규테스트` `io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl.JdbcAccountPnlLatestStoreIntegrationTest` | `./gradlew :infrastructure:common:integrationTest --tests io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl.JdbcAccountPnlLatestStoreIntegrationTest --offline` | exit 0 |
+| AC7 | 기존 행보다 `calculated_at` 이 이른 기록이 오면 JDBC store 가 행의 어떤 열도 바꾸지 않고(`find()` 결과 동일), 같거나 늦은 기록은 모든 열을 갱신한다 | design E8 — 늦게 도착한 회차가 최신 잔고를 덮는 것을 막는다 | `리뷰` | T1 | `신규테스트` `io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl.JdbcAccountPnlLatestStoreIntegrationTest` | AC5 와 같음 | exit 0 |
+| AC8 | 상태 저장 뒤 스레드가 인터럽트 상태이면 모니터가 `AccountPnlLatestStore.record` 를 호출하지 않는다 | design E9 — 잔고 나이 상한(실행 timeout)을 쓰기 지점에서 강제 | `리뷰` | T1 | `신규테스트` `io.premiumspread.application.job.accountpnl.AccountPnlMonitorLatestRecordTest` | AC1 과 같음 | exit 0 |
 | AC6 | `AccountCash`·`AccountPnlLatest` 의 `toString` 결과에 잔고·가격 숫자가 나오지 않는다 | 이슈 "금액은 toString·로그에 넣지 않는다" | `요구` | T1 | `신규테스트` `io.premiumspread.domain.accountpnl.AccountCashTest` | AC3 과 같음 | exit 0 |
 
-**기준 개수**: 6개
+**기준 개수**: 8개
 
 **분할하지 않는 이유**: 해당 없음(8개 이하)
 
@@ -79,8 +81,8 @@ source: https://github.com/geonyeop123/premium-spread/issues/160 (상위 설계 
 
 ```
 DoD VERDICT: issue-160-account-cash-snapshot @ <commit SHA>
-  수용기준 표:     6개  (T1 6 · T2 0 · T3 0 · T4 0)
-  T1/T2 자동:      6개 중 <p>개 PASS
+  수용기준 표:     8개  (T1 8 · T2 0 · T3 0 · T4 0)
+  T1/T2 자동:      8개 중 <p>개 PASS
   T3 기록 제출:    0개 중 0건
   T4 사람 확인:    0개 중 0건 완료, 0건 대기
   변경 요청:       <k>건
