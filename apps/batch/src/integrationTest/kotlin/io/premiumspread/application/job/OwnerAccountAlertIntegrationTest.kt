@@ -24,8 +24,11 @@ import io.premiumspread.domain.job.OperatorAlertMessage
 import io.premiumspread.domain.market.FxRateReadPort
 import io.premiumspread.domain.owneralert.DiscordMessage
 import io.premiumspread.domain.owneralert.DiscordRoute
+import io.premiumspread.domain.owneralert.DiscordTarget
 import io.premiumspread.domain.owneralert.OwnerAlertChannels
 import io.premiumspread.domain.owneralert.OwnerAlertDiscordSender
+import io.premiumspread.domain.owneralert.OwnerAlertKind
+import io.premiumspread.domain.owneralert.OwnerAlertRouteOverride
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.domain.ticker.Currency
 import io.premiumspread.support.BatchIntegrationTestBase
@@ -77,7 +80,13 @@ class OwnerAccountAlertIntegrationTest : BatchIntegrationTestBase() {
             executor,
             clock,
             hourlyReportEnabled = false,
-            routing = OwnerAlertRouting(OwnerAlertChannels(email = true, discord = true)),
+            routing = OwnerAlertRouting(
+                OwnerAlertChannels(email = true, discord = true),
+                mapOf(
+                    OwnerAlertKind.POSITION_CHANGED to OwnerAlertRouteOverride(email = true),
+                    OwnerAlertKind.NET_PERCENT_SWING to OwnerAlertRouteOverride(discordTarget = DiscordTarget.PNL),
+                ),
+            ),
             discordSender = discordSender,
             accountAlerts = AccountAlertSettings(),
         )

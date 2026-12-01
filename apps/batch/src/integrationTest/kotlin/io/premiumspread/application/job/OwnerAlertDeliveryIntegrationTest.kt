@@ -22,6 +22,8 @@ import io.premiumspread.domain.job.OperatorAlert
 import io.premiumspread.domain.job.OperatorAlertMessage
 import io.premiumspread.domain.market.FxRateReadPort
 import io.premiumspread.domain.owneralert.OwnerAlertChannels
+import io.premiumspread.domain.owneralert.OwnerAlertKind
+import io.premiumspread.domain.owneralert.OwnerAlertRouteOverride
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.domain.ticker.Currency
 import io.premiumspread.infrastructure.batch.notification.DiscordWebhookSenderAdapter
@@ -91,7 +93,10 @@ class OwnerAlertDeliveryIntegrationTest : BatchIntegrationTestBase() {
             mailSender,
             executor,
             clock,
-            routing = OwnerAlertRouting(OwnerAlertChannels(email = true, discord = true)),
+            routing = OwnerAlertRouting(
+                OwnerAlertChannels(email = true, discord = true),
+                mapOf(OwnerAlertKind.PROFIT to OwnerAlertRouteOverride(email = true)),
+            ),
             discordSender = discord,
         )
     }
@@ -113,7 +118,9 @@ class OwnerAlertDeliveryIntegrationTest : BatchIntegrationTestBase() {
         assertThat(server.requestCount).isEqualTo(1)
         val request = server.takeRequest()
         assertThat(request.path).isEqualTo("/api/webhooks/1/TOKENpnlQ7")
-        assertThat(mapper.readTree(request.body.readUtf8())["content"].asText()).isEqualTo("@here")
+        val payload = mapper.readTree(request.body.readUtf8())
+        assertThat(payload.has("content")).isFalse()
+        assertThat(payload["flags"].asInt()).isEqualTo(4096)
         assertNoTokenInOutbox()
     }
 

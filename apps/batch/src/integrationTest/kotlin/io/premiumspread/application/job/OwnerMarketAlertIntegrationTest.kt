@@ -26,6 +26,8 @@ import io.premiumspread.domain.owneralert.DiscordRoute
 import io.premiumspread.domain.owneralert.DiscordTarget
 import io.premiumspread.domain.owneralert.OwnerAlertChannels
 import io.premiumspread.domain.owneralert.OwnerAlertDiscordSender
+import io.premiumspread.domain.owneralert.OwnerAlertKind
+import io.premiumspread.domain.owneralert.OwnerAlertRouteOverride
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.domain.ownermarket.MarketAlertSettings
 import io.premiumspread.domain.ownermarket.OwnerMarketAlertStore
@@ -295,7 +297,17 @@ class OwnerMarketAlertIntegrationTest : BatchIntegrationTestBase() {
             Currency.USD,
             Currency.KRW,
         )
-        val ROUTING = OwnerAlertRouting(OwnerAlertChannels(email = true, discord = true))
+        
+        /** 기본 경로가 꺼진 급등·신고가는 MARKET Discord 로 켜고(신고가는 무음 유지), 일일 요약은 메일도 켠다. */
+        val ROUTING = OwnerAlertRouting(
+            OwnerAlertChannels(email = true, discord = true),
+            mapOf(
+                OwnerAlertKind.PREMIUM_SWING to OwnerAlertRouteOverride(discordTarget = DiscordTarget.MARKET),
+                OwnerAlertKind.PREMIUM_NEW_EXTREME to
+                    OwnerAlertRouteOverride(discordTarget = DiscordTarget.MARKET, push = DiscordPush.SILENT),
+                OwnerAlertKind.DAILY_SUMMARY to OwnerAlertRouteOverride(email = true),
+            ),
+        )
     }
 
     // integrationTest source set 은 test source set 의 fake 를 쓸 수 없어 필요한 최소분을 복제한다.
