@@ -167,6 +167,11 @@ owner-alert:
       min-evidence: ${OWNER_ALERT_BOX_MIN_EVIDENCE:0.8}
       compute-at: "${OWNER_ALERT_BOX_COMPUTE_AT:00:05}"
       compute-deadline: "${OWNER_ALERT_BOX_COMPUTE_DEADLINE:01:00}"
+      # 박스 신호(#161). approach-margin 은 진입선 위 근접 폭(김프 %p), transfer-fee-usdt 는 Bithumb↔Binance 송금 수수료.
+      leverage: ${OWNER_ALERT_BOX_LEVERAGE:3}
+      approach-margin: ${OWNER_ALERT_BOX_APPROACH_MARGIN:0.10}
+      position-max-age: ${OWNER_ALERT_BOX_POSITION_MAX_AGE:5m}
+      transfer-fee-usdt: ${OWNER_ALERT_BOX_TRANSFER_FEE_USDT:0}
   # 알림 종류별 경로 덮어쓰기. 빈 값이면 Domain OwnerAlertKind 기본값. 종류를 추가하면 여기 세 줄과 runbook 을 함께 추가한다.
   routes:
     profit:

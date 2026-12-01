@@ -31,7 +31,7 @@ class BatchTestConfig {
             "account_pnl_mail", "account_pnl_monitor_state",
             "account_foreign_leg_observation", "account_korea_leg_observation",
             "account_pnl_observation", "account_position_event", "account_position_episode",
-            "premium_box_baseline",
+            "premium_box_baseline", "owner_market_alert_state", "account_pnl_latest",
         )
     }
 

@@ -15,6 +15,15 @@ import io.premiumspread.domain.market.FxRateReadPort
 import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.owneralert.OwnerAlertKind
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
+import io.premiumspread.domain.accountpnl.AccountPnlLatest
+import io.premiumspread.domain.ownermarket.BoxSignalInput
+import io.premiumspread.domain.ownermarket.BoxSignalPolicy
+import io.premiumspread.domain.ownermarket.BoxSignalSettings
+import io.premiumspread.domain.ownermarket.BoxStates
+import io.premiumspread.domain.ownermarket.BoxTransferPlanner
+import io.premiumspread.domain.ownermarket.MarketNotice
+import io.premiumspread.domain.ownermarket.PremiumBox
+import io.premiumspread.domain.ownermarket.PremiumBoxStore
 import io.premiumspread.domain.ownermarket.DailySummaryInput
 import io.premiumspread.domain.ownermarket.DailySummaryPolicy
 import io.premiumspread.domain.ownermarket.ExtremeStates
@@ -35,8 +44,15 @@ import io.premiumspread.domain.ownermarket.PremiumThresholdPolicy
 import io.premiumspread.domain.premium.PremiumReadPort
 import org.slf4j.LoggerFactory
 import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import java.time.ZoneId
 import java.util.concurrent.CancellationException
+
+/** 박스 신호에 필요한 박스 저장소와 설정(#161 design B13). 박스 기능이 꺼지면 Job 에 null 로 넘긴다. */
+data class BoxSignalSource(val boxes: PremiumBoxStore, val settings: BoxSignalSettings)
 
 /** owner 시장 신호 1회차 판정과 enqueue. 발송은 OwnerAlertDeliveryJob 이 한다 (owner-market-alerts design §7.4). */
 @Suppress("LongParameterList")
@@ -53,6 +69,7 @@ class OwnerMarketSignalJob(
     private val settings: MarketAlertSettings = MarketAlertSettings(),
     private val zone: ZoneId = ZoneId.of("Asia/Seoul"),
     private val jobConfigs: JobConfigProvider = DefaultJobConfigProvider,
+    private val boxSignal: BoxSignalSource? = null,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -81,6 +98,11 @@ class OwnerMarketSignalJob(
                 MarketDirection.entries.forEach { add(MarketKeys.extreme(pairKey, window, it)) }
             }
             add(MarketKeys.dailySummary(pairKey))
+            if (boxSignal != null) {
+                add(MarketKeys.boxEntry(pairKey))
+                add(MarketKeys.boxExit(pairKey))
+                add(MarketKeys.boxApproach(pairKey))
+            }
         }
         val loaded = try {
             store.load(keys)
@@ -97,6 +119,12 @@ class OwnerMarketSignalJob(
             observe("minutes") { aggregations.read(pair, windows.minutes, AggregationUnit.MINUTE) },
             observe("hours") { aggregations.read(pair, windows.hours, AggregationUnit.HOUR) },
         )
+        // 박스 입력은 관측 단계에서 함께 읽는다 - 취소는 attempt 규칙대로 여기서 다시 던져진다
+        val boxInput = boxSignal?.let { source ->
+            val box = observe("box") { source.boxes.find(pair, LocalDate.ofInstant(now, PremiumBoxBaselineJob.BOX_ZONE)) }
+            val latest = observe("pnl-latest") { pnlLatest.find() }
+            Triple(source, box, latest)
+        }
 
         val decisions = mutableListOf<MarketDecision>()
         decisions += PremiumSwingPolicy.decide(
@@ -134,6 +162,10 @@ class OwnerMarketSignalJob(
             }
         }
 
+        boxInput?.let { (source, box, latest) ->
+            decisions += boxDecision(source, pair, pairKey, observation, box, latest, loaded, now)
+        }
+
         val notices = decisions.flatMap { it.notices }
         val rows = notices.flatMap { notice ->
             OwnerAlertRows.expand(OwnerMarketAlertContent.message(notice, settings, zone), routing.resolve(notice.kind))
@@ -159,6 +191,54 @@ class OwnerMarketSignalJob(
             log.info("Owner market alert decided: kind={}, eventKey={}", it.kind, OwnerMarketAlertContent.eventKey(it))
         }
         return JobResult.Success
+    }
+
+    /**
+     * 박스 판정(#161 design B2~B4). 직전 완성 분봉·박스·포지션 중 하나라도 모르면 보류 - 상태를 쓰지 않는다.
+     * 잔고 이동 계획과 현재 김프는 정책이 모르므로 여기서 copy 로 채운다.
+     */
+    @Suppress("LongParameterList")
+    private fun boxDecision(
+        source: BoxSignalSource,
+        pair: MarketPair,
+        pairKey: String,
+        observation: MarketObservation,
+        box: PremiumBox?,
+        latest: AccountPnlLatest?,
+        loaded: Map<String, MarketAlertState>,
+        now: Instant,
+    ): MarketDecision {
+        val settings = source.settings
+        val bar = observation.minutes?.lastOrNull()
+        val expectedBarAt = now.truncatedTo(ChronoUnit.MINUTES).minus(Duration.ofMinutes(1))
+        if (bar == null || bar.observedAt != expectedBarAt || box == null || latest == null) return MarketDecision.NONE
+        if (Duration.between(latest.calculatedAt, now) > settings.positionMaxAge) return MarketDecision.NONE
+
+        fun state(key: String, kind: OwnerAlertKind): MarketAlertState = loaded[key] ?: MarketAlertState.initial(key, kind)
+        val decision = BoxSignalPolicy.decide(
+            BoxSignalInput(pair, box, bar.close, bar.observedAt, latest),
+            BoxStates(
+                state(MarketKeys.boxEntry(pairKey), OwnerAlertKind.BOX_ENTRY),
+                state(MarketKeys.boxExit(pairKey), OwnerAlertKind.BOX_EXIT),
+                state(MarketKeys.boxApproach(pairKey), OwnerAlertKind.BOX_APPROACH),
+            ),
+            settings,
+            now,
+        )
+        val current = observation.current
+        return decision.copy(
+            notices = decision.notices.map { notice ->
+                when (notice) {
+                    is MarketNotice.BoxEntry -> notice.copy(
+                        current = current,
+                        transfer = BoxTransferPlanner.plan(latest.cash, current?.koreaPrice, current?.foreignPrice, settings),
+                    )
+
+                    is MarketNotice.BoxExit -> notice.copy(current = current)
+                    else -> notice
+                }
+            },
+        )
     }
 
     /** 세 입력 중 하나라도 읽지 못하면 null - 요약만 보류한다. */

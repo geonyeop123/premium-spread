@@ -5,6 +5,7 @@ import io.mockk.mockk
 import io.premiumspread.application.common.DefaultJobConfigProvider
 import io.premiumspread.application.common.JobConfigProvider
 import io.premiumspread.application.common.JobExecutor
+import io.premiumspread.application.job.ownermarket.BoxSignalSource
 import io.premiumspread.application.job.ownermarket.OwnerMarketSignalJob
 import io.premiumspread.domain.accountpnl.AccountPnlAlertStore
 import io.premiumspread.domain.accountpnl.AccountPnlLatestStore
@@ -18,6 +19,7 @@ import io.premiumspread.domain.market.LatestMarketTickReadPort
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.domain.ownermarket.MarketAlertSettings
 import io.premiumspread.domain.ownermarket.OwnerMarketAlertStore
+import io.premiumspread.domain.ownermarket.PremiumBoxStore
 import io.premiumspread.domain.premium.PremiumReadPort
 import io.premiumspread.infrastructure.batch.BatchJobSupportConfiguration
 import io.premiumspread.infrastructure.batch.accountpnl.AccountPnlMonitorAdapterConfiguration
@@ -237,6 +239,29 @@ class OwnerMarketAlertWiringTest {
         )
     }
 
+    private fun boxSignalOf(job: OwnerMarketSignalJob): Any? =
+        OwnerMarketSignalJob::class.java.getDeclaredField("boxSignal").also { it.isAccessible = true }.get(job)
+
+    @Test
+    fun `i 박스가 켜져 있으면 박스 신호가 설정과 함께 배선되고 꺼지면 null 이다`() {
+        runner("owner-alert.market.box.leverage=5").withUserConfiguration(OwnerMarketBoxConfiguration::class.java).run { ctx ->
+            assertThat(ctx).hasNotFailed()
+            val source = boxSignalOf(ctx.getBean(OwnerMarketSignalJob::class.java)) as BoxSignalSource
+            assertThat(source.boxes).isSameAs(ctx.getBean(PremiumBoxStore::class.java))
+            assertThat(source.settings.leverage).isEqualByComparingTo("5")
+        }
+        runner("owner-alert.market.box.enabled=false").withUserConfiguration(OwnerMarketBoxConfiguration::class.java).run { ctx ->
+            assertThat(ctx).hasNotFailed()
+            assertThat(ctx).doesNotHaveBean(OwnerMarketBoxProperties::class.java)
+            assertThat(boxSignalOf(ctx.getBean(OwnerMarketSignalJob::class.java))).isNull()
+        }
+        // 박스 설정 bean 이 없으면(박스 Configuration 미등록) 저장소가 있어도 박스 신호는 없다
+        runner().run { ctx ->
+            assertThat(ctx).hasNotFailed()
+            assertThat(boxSignalOf(ctx.getBean(OwnerMarketSignalJob::class.java))).isNull()
+        }
+    }
+
     @Test
     fun `h 출력에 webhook 과 주소 값이 없다`(output: CapturedOutput) {
         runner("owner-alert.market.enabled=false").run { }
@@ -272,6 +297,8 @@ class OwnerMarketAlertWiringTest {
         @Bean fun outbox(): OwnerAlertOutbox = mockk(relaxed = true)
 
         @Bean fun market(): BatchMarketProvider = mockk(relaxed = true)
+
+        @Bean fun boxStore(): PremiumBoxStore = mockk(relaxed = true)
 
         @Bean fun marketStore(): OwnerMarketAlertStore = mockk(relaxed = true)
 

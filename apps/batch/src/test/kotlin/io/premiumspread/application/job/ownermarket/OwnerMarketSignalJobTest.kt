@@ -6,6 +6,7 @@ import io.mockk.slot
 import io.premiumspread.application.common.JobConfig
 import io.premiumspread.application.common.JobExecutor
 import io.premiumspread.application.common.JobResult
+import io.premiumspread.application.job.ownermarket.BoxSignalSource
 import io.premiumspread.application.notification.owneralert.MutableClock
 import io.premiumspread.domain.accountpnl.AccountPnlLatest
 import io.premiumspread.domain.aggregation.AggregationUnit
@@ -22,7 +23,10 @@ import io.premiumspread.domain.owneralert.OwnerAlertChannels
 import io.premiumspread.domain.owneralert.OwnerAlertKind
 import io.premiumspread.domain.owneralert.OwnerAlertRouteOverride
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
+import io.premiumspread.domain.ownermarket.BoxLevel
+import io.premiumspread.domain.ownermarket.BoxSignalSettings
 import io.premiumspread.domain.ownermarket.MarketAlertSettings
+import io.premiumspread.domain.ownermarket.PremiumBox
 import io.premiumspread.domain.ownermarket.MarketAlertState
 import io.premiumspread.domain.ownermarket.MarketDirection
 import io.premiumspread.domain.ownermarket.MarketKeys
@@ -540,6 +544,112 @@ class OwnerMarketSignalJobTest {
             MarketKeys.swing(pairKey, MarketDirection.UP),
             MarketKeys.dailySummary(pairKey),
         )
+    }
+
+    // ---- 박스 신호 (#161 AC3·AC4 의 단위 수준) ----
+
+    private val boxDate = java.time.LocalDate.of(2026, 10, 29)
+    private var box: PremiumBox? = box(boxDate)
+    private val boxes = FakePremiumBoxStore { _, date -> box?.takeIf { it.boxDate == date } }
+
+    private fun box(date: java.time.LocalDate) = PremiumBox(
+        pair, date, Instant.parse("2026-09-28T15:00:00Z"), Instant.parse("2026-10-28T15:00:00Z"),
+        BoxLevel(BigDecimal("0.30"), BigDecimal("2.0")), BoxLevel(BigDecimal("0.50"), BigDecimal("2.5")),
+        BoxLevel(BigDecimal("0.80"), BigDecimal("3.0")), BigDecimal("4"), BigDecimal("1"), 100, 100, start,
+    )
+
+    private fun boxJob() = OwnerMarketSignalJob(
+        premiums, aggregations, fx, pnl, { batchMarket }, store, routing, executor, clock, settings,
+        boxSignal = BoxSignalSource(boxes, BoxSignalSettings()),
+    )
+
+    private fun boxStates() = store.states.keys.filter { ".box-" in it }
+
+    private fun boxRows() = store.rows.filter { it.eventKey.contains(".box-") }
+
+    @Test
+    fun `박스 정상 - 직전 분봉 close 가 P30 미만이고 포지션 없음이면 진입 행과 상태가 생긴다`() {
+        pnl.latest = { AccountPnlLatest(false, null, null, clock.instant().minusSeconds(10)) }
+
+        assertThat(boxJob().run()).isEqualTo(JobResult.Success)
+
+        assertThat(boxStates()).containsExactly(key("box-entry"), key("box-approach"))
+        val rows = boxRows()
+        assertThat(rows).isNotEmpty()
+        assertThat(rows).allMatch { ".box-entry." in it.eventKey }
+        assertThat(rows.single { it.channel == OwnerAlertChannel.DISCORD }.eventKey)
+            .endsWith(".box-entry.${MarketWindows.of(clock.instant(), zone).minutes.to.minusSeconds(60).epochSecond}")
+    }
+
+    @Test
+    fun `박스 - 포지션 모름(없음 또는 읽기 실패 또는 오래됨)이면 박스 상태와 행이 0이다`() {
+        listOf<() -> AccountPnlLatest?>(
+            { null },
+            { throw fail() },
+            { AccountPnlLatest(false, null, null, clock.instant().minusSeconds(301)) },
+        ).forEach { latest ->
+            pnl.latest = latest
+            assertThat(boxJob().run()).isEqualTo(JobResult.Success)
+            assertThat(boxStates()).isEmpty()
+            assertThat(boxRows()).isEmpty()
+        }
+    }
+
+    @Test
+    fun `박스 - 포지션 나이 5분 0초는 알려짐이다`() {
+        pnl.latest = { AccountPnlLatest(false, null, null, clock.instant().minusSeconds(300)) }
+
+        boxJob().run()
+
+        assertThat(boxStates()).isNotEmpty()
+    }
+
+    @Test
+    fun `박스 - 그날 박스가 없으면 전날 박스가 있어도 0이다`() {
+        pnl.latest = { AccountPnlLatest(false, null, null, clock.instant()) }
+        box = box(boxDate.minusDays(1))
+
+        boxJob().run()
+
+        assertThat(boxes.finds).containsOnly(boxDate)
+        assertThat(boxStates()).isEmpty()
+        assertThat(boxRows()).isEmpty()
+    }
+
+    @Test
+    fun `박스 - 읽기 실패면 보류하고 다른 시장 신호는 그대로다`() {
+        pnl.latest = { AccountPnlLatest(false, null, null, clock.instant()) }
+        val failing = FakePremiumBoxStore { _, _ -> throw fail() }
+
+        val result = OwnerMarketSignalJob(
+            premiums, aggregations, fx, pnl, { batchMarket }, store, routing, executor, clock, settings,
+            boxSignal = BoxSignalSource(failing, BoxSignalSettings()),
+        ).run()
+
+        assertThat(result).isEqualTo(JobResult.Success)
+        assertThat(boxStates()).isEmpty()
+    }
+
+    @Test
+    fun `박스 - 직전 분봉이 없고 그 전 분봉만 있으면 0이다`() {
+        pnl.latest = { AccountPnlLatest(false, null, null, clock.instant()) }
+        aggregations.minutes = {
+            val to = MarketWindows.of(clock.instant(), zone).minutes.to
+            listOf(bucket(to.minusSeconds(120)))
+        }
+
+        boxJob().run()
+
+        assertThat(boxStates()).isEmpty()
+        assertThat(boxRows()).isEmpty()
+    }
+
+    @Test
+    fun `박스 - boxSignal 이 null 이면 박스 key 를 읽지 않는다`() {
+        job().run()
+
+        assertThat(store.loadedKeys.single().filter { ".box-" in it }).isEmpty()
+        assertThat(boxes.finds).isEmpty()
     }
 
     private companion object {

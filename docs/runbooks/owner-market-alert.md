@@ -250,6 +250,71 @@ WHERE korea_exchange = 'BITHUMB' AND foreign_exchange = 'BINANCE' AND symbol = '
 ORDER BY box_date DESC LIMIT 7;
 ```
 
+## 박스 진입·정리·근접 신호
+
+위 박스 기준선(P30·P50·P80)과 직전 완성 분봉 close 로 진입·정리·근접을 판정해 알린다(#161). `OwnerMarketSignalJob` 이 30초마다 다른 시장 신호와 같은 회차에서 판정한다. 대상은 기본 pair 하나다. `OWNER_ALERT_BOX_ENABLED=false` 면 박스 판정이 없다.
+
+### 판정 규칙
+
+c = **직전 완성 분봉**(`observedAt = 회차 분 − 1분`)의 close 다. 1초 현재값은 판정에 쓰지 않는다.
+
+| 신호 | 종류 | 발사 구역 | 포지션 조건 | 재무장 |
+|---|---|---|---|---|
+| 진입 | `BOX_ENTRY` | `c < P30` | 포지션 없음 | `c ≥ P50` |
+| 근접 | `BOX_APPROACH` | `P30 ≤ c < P30 + approach-margin` | 포지션 없음 | `c ≥ P50` |
+| 정리 | `BOX_EXIT` | `c ≥ P80` | 보유 중 | `c ≤ P50` |
+
+- **무장/해제**: 신호마다 무장 상태에서만 알린다. 알리면 해제(`last_notified_at = 알린 시각`)하고 재무장 조건을 만나면 무장(`last_notified_at = NULL`)으로 돌린다. 상태 행이 없으면 무장이다 — 그날 박스가 저장된 직후 첫 회차에 이미 진입 구역이면 알린다.
+- 재무장은 그 신호 자신의 발사 구역 밖일 때만 한다(좁은 박스에서 재무장·발사가 번갈아 일어나는 것을 막는다).
+- 진입 알림이 나간 회차에 근접이 무장이면 근접도 함께 해제한다(진입 뒤 근접 알림은 무의미).
+- 같은 분봉의 중복 enqueue 는 eventKey `owner-market.{pairKey}.box-{entry,exit,approach}.{분봉 epochSecond}` 와 `(event_key, channel)` 유일로 막힌다.
+
+### 보류 조건 (판정도 상태 변경도 없다)
+
+| 입력 | 보류 조건 |
+|---|---|
+| 직전 완성 분봉 | 없음·읽기 실패·그보다 오래됨(분 집계가 아직 안 돈 회차는 30초 뒤 회차가 판정) |
+| 박스 | 그날(KST) 행이 없음·읽기 실패. 전날 박스로 대체하지 않는다 |
+| 포지션(`account_pnl_latest`) | 행 없음·읽기 실패·`now − calculatedAt > position-max-age`. 5분 0초는 알려짐, 5분 1초는 모름 |
+
+보류 회차는 재무장도 하지 않는다(상태 행 version 불변). 다른 시장 신호(급변·기준선·신고가·요약)는 영향이 없다.
+
+### 진입 알림의 이동 금액
+
+진입 알림에는 빗썸 원화·Binance 사용 가능 USDT 잔고와, 두 쪽을 맞추는 송금 방향·금액·이동 뒤 진입 금액이 나온다. 숫자는 **참고용 근사**다.
+
+- 현재 김프 스냅샷의 한국가 K·해외가 F, 빗썸 USDT/KRW U, 레버리지 L 로 계산한다. 방향은 수수료 전 불균형으로 정하고 금액은 받는 쪽에서 송금 수수료(`transfer-fee-usdt`)를 뺀 균형식으로 푼다.
+- 이동액이 진입 금액의 0.5% 미만이거나 받는 금액이 0 이하이면 "이동 불필요"다.
+- K·F·U 가 없거나 0 이하, 잔고가 없거나 음수, 현재값이 10초보다 오래되면 "잔고 확인 불가"로 알림은 나간다.
+- **예약 손절**은 Binance 현재가 F × (1 + 0.95 / L) 이다(진입가 대비 `+95/L %`). 유지증거금을 무시한 근사라 "약"으로 표시한다. 실제 95% 경계는 기존 청산 근접 알림(거래소 청산가 기준)이 알린다.
+- 정리 알림에는 최신 순수익률·순손익이 함께 나온다. 근접 알림은 박스 값과 close 만 나온다.
+
+### 설정
+
+| env | property | 기본 | 의미 |
+|---|---|---|---|
+| `OWNER_ALERT_BOX_LEVERAGE` | `owner-alert.market.box.leverage` | `3` | 레버리지 L. 0 이하는 기동 실패 |
+| `OWNER_ALERT_BOX_APPROACH_MARGIN` | `owner-alert.market.box.approach-margin` | `0.10` | 진입선 위 근접 폭(김프 %p). 0 이하는 기동 실패 |
+| `OWNER_ALERT_BOX_POSITION_MAX_AGE` | `owner-alert.market.box.position-max-age` | `5m` | 포지션 관측 최대 나이. 0 이하는 기동 실패 |
+| `OWNER_ALERT_BOX_TRANSFER_FEE_USDT` | `owner-alert.market.box.transfer-fee-usdt` | `0` | 송금 수수료(USDT). 음수는 기동 실패 |
+| `OWNER_ALERT_BOX_ENTRY_EMAIL`·`_DISCORD`·`_PUSH` | `owner-alert.routes.box-entry.*` | 빈 값 | 기본 market·알림 소리 `@here`·메일 없음 |
+| `OWNER_ALERT_BOX_EXIT_EMAIL`·`_DISCORD`·`_PUSH` | `owner-alert.routes.box-exit.*` | 빈 값 | 기본 pnl·`@here`·메일 없음 |
+| `OWNER_ALERT_BOX_APPROACH_EMAIL`·`_DISCORD`·`_PUSH` | `owner-alert.routes.box-approach.*` | 빈 값 | 기본 market·무음·메일 없음 |
+
+route override 값 의미는 [account-pnl-alert.md](account-pnl-alert.md#종류별-override-env)와 같다.
+
+### 상태 행 조회
+
+상태는 기존 `owner_market_alert_state` 에 신호당 1행(`market.{pairKey}.box-entry`·`.box-exit`·`.box-approach`)이다. `last_notified_at IS NULL` 이면 무장, 값이 있으면 해제다. `zone`·`summary_date` 는 쓰지 않는다.
+
+```sql
+SELECT signal_key, alert_kind, last_notified_at, version
+FROM owner_market_alert_state
+WHERE signal_key LIKE 'market.%.box-%';
+```
+
+수동으로 지우면 무장 상태로 돌아가 조건이 맞는 다음 회차에 다시 알린다.
+
 ## 배포
 
 - **V32(`premium_box_baseline` 신규 테이블)는 additive 다.** 순수 `CREATE TABLE` 이라 롤백 SQL 은 없다. V22 와 같이 **API 를 먼저 배포한다.**
