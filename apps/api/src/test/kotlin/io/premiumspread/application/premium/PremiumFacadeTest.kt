@@ -22,7 +22,9 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
+import java.time.Clock
 import java.time.Instant
+import java.time.ZoneOffset
 
 class PremiumFacadeTest {
     private lateinit var tickerService: TickerService
@@ -33,7 +35,13 @@ class PremiumFacadeTest {
     fun setUp() {
         tickerService = mockk()
         premiumService = mockk()
-        facade = PremiumFacade(tickerService, premiumService, AggregationProperties("UTC"))
+        facade = PremiumFacade(
+            tickerService,
+            premiumService,
+            AggregationProperties("UTC"),
+            mockk(),
+            Clock.fixed(Instant.parse("2026-11-30T00:00:00Z"), ZoneOffset.UTC),
+        )
     }
 
     @Test
