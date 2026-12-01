@@ -10,7 +10,8 @@ object AccountAlertPolicy {
      * design §3.5. [round] == null(실패 회차)이면 (state, []).
      * 순서: 포지션 → 급변(positionChanged = 포지션 알림 있음, bucket = NetPercentSwingPolicy.bucketStart(round.observedAt, zone))
      *       → 리마인더 → 기준 포지션 단계([gap] 이 null 이면 판정 안 함, 상태 유지)
-     *       → 청산 근접(#141, [LiquidationProximityPolicy]). alerts 도 이 순서.
+     *       → 청산 근접(#141, [LiquidationProximityPolicy])
+     *       → 헤지 풀림·보유 기한(#163, [PositionGuardPolicy], [episode] = 열린 에피소드). alerts 도 이 순서.
      */
     fun decide(
         state: AccountAlertState,
@@ -18,6 +19,7 @@ object AccountAlertPolicy {
         settings: AccountAlertSettings,
         zone: ZoneId,
         gap: ReferenceGap? = null,
+        episode: OpenEpisodeRef? = null,
     ): AccountAlertDecision {
         if (round == null) return AccountAlertDecision(state, emptyList())
 
@@ -29,8 +31,10 @@ object AccountAlertPolicy {
         val step = ReferenceStepPolicy.decide(state.step, gap, settings.referenceStepWidth)
         val liquidation = LiquidationProximityPolicy.decide(state.liquidation, round)
 
-        val alerts = listOfNotNull(position.alert, swing.alert, reminder.alert, step.alert, liquidation.alert)
-        val next = AccountAlertState(position.next, swing.next, reminder.next, step.next, liquidation.next)
+        val guard = PositionGuardPolicy.decide(state.guard, round, episode, settings.maxHoldDays)
+
+        val alerts = listOfNotNull(position.alert, swing.alert, reminder.alert, step.alert, liquidation.alert) + guard.alerts
+        val next = AccountAlertState(position.next, swing.next, reminder.next, step.next, liquidation.next, guard.next)
         return AccountAlertDecision(next, alerts)
     }
 }

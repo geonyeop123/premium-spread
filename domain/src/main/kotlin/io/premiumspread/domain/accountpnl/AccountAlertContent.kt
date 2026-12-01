@@ -47,6 +47,10 @@ object AccountAlertContent {
         is AccountAlert.LiquidationProximity -> LiquidationProximityContent.eventKey(alert)
 
         is AccountAlert.LiquidationEased -> LiquidationProximityContent.eventKey(alert)
+
+        is AccountAlert.HedgeBroken -> PositionGuardContent.eventKey(alert)
+
+        is AccountAlert.BoxTimeout -> PositionGuardContent.eventKey(alert)
     }
 
     /** basis: 포지션·리마인더 = detectedAt, 급변 = pnl.calculatedAt. author = [AccountPnlAlertContent.AUTHOR]. */
@@ -57,6 +61,8 @@ object AccountAlertContent {
         is AccountAlert.ReferenceStep -> ReferenceStepContent.message(alert, zone)
         is AccountAlert.LiquidationProximity -> LiquidationProximityContent.message(alert, zone)
         is AccountAlert.LiquidationEased -> LiquidationProximityContent.message(alert, zone)
+        is AccountAlert.HedgeBroken -> PositionGuardContent.message(alert, zone)
+        is AccountAlert.BoxTimeout -> PositionGuardContent.message(alert, zone)
     }
 
     // 포지션 변경

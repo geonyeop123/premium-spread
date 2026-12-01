@@ -66,6 +66,26 @@ source: https://github.com/geonyeop123/premium-spread/issues/163 · kimp-box-ala
 
 > 구현 중 append only.
 
+### AC1
+- 2026-12-01 · base commit a82c6ce · `./gradlew :domain:test --tests io.premiumspread.domain.accountpnl.PositionGuardHedgeBrokenTest --offline`
+- RED(정책 stub = 상태 그대로·알림 0건): `PositionGuardHedgeBrokenTest > 미헤지 1회차는 알림이 없고 2회차에 HEDGE_BROKEN 1건 ... FAILED` 외 7건, AssertionFailedError (10개 중 8 실패; 실패 회차·수동 불변·toString 은 stub 으로도 통과)
+- GREEN: `PositionGuardPolicy.decide` 구현 후 10개 전부 통과, exit 0
+
+### AC2
+- 2026-12-01 · base commit a82c6ce · `./gradlew :domain:test --tests io.premiumspread.domain.accountpnl.PositionGuardBoxTimeoutTest --offline`
+- RED: `기한 1ms 전은 0건이고 정각은 BOX_TIMEOUT 1건이다() FAILED` 등 5건 AssertionFailedError (8개 중 5 실패; 0건 기대 3개는 stub 으로도 통과)
+- GREEN: 8개 전부 통과, exit 0
+
+### AC7
+- 2026-12-01 · base commit a82c6ce · `./gradlew :domain:test --tests io.premiumspread.domain.owneralert.PositionGuardRoutingTest --offline`
+- RED(행을 placeholder 경로 PNL 없음 으로 둠): `hedge-broken 기본 경로는 메일 없이 PNL here 다() FAILED`, `box-timeout ... FAILED` AssertionFailedError
+- GREEN: HEDGE_BROKEN(PNL·HERE)·BOX_TIMEOUT(PNL·SOUND) 로 고친 뒤 2개 통과. 종류 목록을 세는 기존 `OwnerAlertRoutingTest` 는 두 종류를 더해 갱신
+
+### AC8
+- 2026-12-01 · base commit a82c6ce · `./gradlew :domain:test --tests io.premiumspread.domain.accountpnl.PositionGuardContentTest --offline`
+- RED(문구 stub = 빈 문자열): 5개 전부 AssertionFailedError (PositionGuardContentTest.kt:32·46·60·69 …)
+- GREEN: `PositionGuardContent` 구현 후 5개 통과. 전체 `./gradlew :domain:test --offline` 762개 통과·실패 0, `./gradlew architectureTest --offline` 성공
+
 ## 사람 확인 (T4)
 
 | # | 확인 사항 | 확인자 | 날짜 | 앵커 |
