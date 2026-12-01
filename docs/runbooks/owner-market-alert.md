@@ -54,20 +54,24 @@ batch 가 이미 수집·집계하는 김프 데이터만 쓰고 거래소 API �
 | 실계정 순수익률 %와 순손익 원 | 포지션 없음이면 `포지션 없음`, PnL 모니터 꺼짐·기록 없음·최근 10분(`OWNER_ALERT_MARKET_SUMMARY_PNL_MAX_AGE`) 안에 계산 없음이면 `없음` |
 
 - 실계정 값은 PnL 모니터가 매 회차 `account_pnl_latest`(단일 행)에 남긴 순수익률(%)과 순손익(원) **두 값만** 쓴다. 거래소 API 를 추가로 부르지 않는다. 수량·평균가·청산가·수수료·포지션 방향은 담지 않는다.
-- **노출 범위:** 실계정 금액은 일일 요약에만, market 채널(또는 fallback 채널)과 메일에 나간다. 이미 PNL 채널 정시 보고에 나가는 값이다. **market 채널을 다른 사람과 공유한다면 금액이 노출되므로** 채널을 분리하거나 `OWNER_ALERT_DAILY_SUMMARY_DISCORD=none` 으로 요약의 Discord 를 끈다.
+- **노출 범위:** 실계정 금액은 일일 요약에만, market 채널(또는 fallback 채널)과(메일을 켠 경우) 메일에 나간다. 이미 PNL 채널 정시 보고에 나가는 값이다. **market 채널을 다른 사람과 공유한다면 금액이 노출되므로** 채널을 분리하거나 `OWNER_ALERT_DAILY_SUMMARY_DISCORD=none` 으로 요약의 Discord 를 끈다.
 - 본문에는 webhook URL, 수신 주소, API key, 예외 메시지, 거래소 원천 가격을 담지 않는다. 로그에도 금액을 남기지 않는다.
 
 ## 라우팅
 
 | 알림 | Discord 대상 | 알림 방식 | 메일 |
 |---|---|---|---|
-| 김프 급변(`PREMIUM_SWING`) | market | 소리 | **아니오** |
+| 김프 급변(`PREMIUM_SWING`) | 없음(기본 꺼짐) | — | **아니오** |
 | 기준선 돌파(`PREMIUM_THRESHOLD_CROSSED`) | market | 소리 | **아니오** |
-| 신고가·신저가(`PREMIUM_NEW_EXTREME`) | market | 무음 | **아니오** |
-| 일일 요약(`DAILY_SUMMARY`) | market | 무음 | 예 |
+| 신고가·신저가(`PREMIUM_NEW_EXTREME`) | 없음(기본 꺼짐) | — | **아니오** |
+| 일일 요약(`DAILY_SUMMARY`) | market | 무음 | **아니오** |
 
-- **Discord 가 꺼져 있으면(기본) 4종 모두 메일로 온다.** 급변·기준선·신고가도 메일이 된다. owner 가 `OWNER_ALERT_{KIND}_EMAIL=false` 를 명시했을 때만 빠진다.
-  Discord 없이 메일만 쓰면 알림이 많아질 수 있다. 기본값 기준 실제 메일 상한은 다음과 같다.
+- **기본 구성에서는 Discord 설정이 필수**다(#157). 4종 모두 기본 메일이 없고 `OWNER_ALERT_EMAIL_ENABLED` 도 기본 꺼짐이라, Discord 가 없으면 채널이 준비되지 않아 시장 알림은 시작되지 않는다.
+  예전의 "Discord 가 꺼져 있으면 4종 모두 메일" 폴백은 없다.
+- **기본으로 끈 종류(`PREMIUM_SWING`·`PREMIUM_NEW_EXTREME`)**: 급변·신고가·신저가는 기본 Discord 가 꺼져 있다(계좌 순수익률 급변 `NET_PERCENT_SWING` 도 같다). 판정과 상태 저장(쿨다운)은 그대로 돌고 outbox 행만 0개다.
+  다시 켜려면 `OWNER_ALERT_PREMIUM_SWING_DISCORD=market`, `OWNER_ALERT_PREMIUM_NEW_EXTREME_DISCORD=market` 처럼 대상을 준다. **`_PUSH` 를 주지 않으면 SOUND** 다(신고가를 무음으로 받으려면 `OWNER_ALERT_PREMIUM_NEW_EXTREME_PUSH=silent` 를 함께 준다).
+- **메일만 쓰는 구성(예외)**: `OWNER_ALERT_EMAIL_ENABLED=true` + `NOTIFICATION_EMAIL_ENABLED=true` + `ACCOUNT_PNL_ALERT_RECIPIENT` + 받을 종류마다 `OWNER_ALERT_{KIND}_EMAIL=true` 가 모두 있어야 한다.
+  종류별 `_EMAIL=true` 가 없으면 readiness 는 통과해도 메일 행은 0개다. 메일로 받으면 알림이 많아질 수 있다. 종류별 메일 상한은 다음과 같다.
 
   | 알림 | 메일 상한 |
   |---|---|
@@ -77,16 +81,14 @@ batch 가 이미 수집·집계하는 김프 데이터만 쓰고 거래소 API �
   | 기준선 돌파 | 쿨다운 없음. 히스테리시스 폭을 넘게 출렁이면 그때마다 반복 |
   | 일일 요약 | 하루 1통 |
 
-  메일만 쓴다면 급변·신고가·기준선 메일을 `OWNER_ALERT_{KIND}_EMAIL=false` 로 줄이는 것을 권장한다.
-- 급변 메일 끄기 예(Discord 를 쓰는 경우 Discord 알림은 그대로, 메일만 끈다):
+  메일을 켜더라도 급변·신고가·기준선 메일은 Discord 로 받고 일일 요약만 메일로 받는 식으로 줄이는 것을 권장한다.
+- 일일 요약만 메일로 받기 예(Discord 는 그대로, 메일 채널은 위 조건을 모두 갖춘 경우):
 
   ```text
-  OWNER_ALERT_PREMIUM_SWING_EMAIL=false
-  OWNER_ALERT_PREMIUM_NEW_EXTREME_EMAIL=false
+  OWNER_ALERT_DAILY_SUMMARY_EMAIL=true
   ```
 
-  Discord 도 꺼져 있으면 급변은 어느 채널로도 가지 않아 행이 만들어지지 않는다(기동 INFO `owner-alert routes:` 에 `premium-swing=off`).
-- Discord 가 켜져 있으면 급변·기준선·신고가는 Discord 로만 오고, 일일 요약만 메일도 함께 온다.
+  Discord 도 꺼져 있고 메일도 켜지 않은 급변은 어느 채널로도 가지 않아 행이 만들어지지 않는다(기동 INFO `owner-alert routes:` 에 `premium-swing=off`).
 - **market webhook(`OWNER_ALERT_DISCORD_WEBHOOK_MARKET`)을 설정하지 않으면** 기존 fallback 으로 `PNL → MARKET → OPS` 순서의 첫 설정 대상으로 간다. 예: `https://discord.example.test/api/webhooks/market-example`.
 - override env 는 `OWNER_ALERT_{KIND}_EMAIL`·`_DISCORD`·`_PUSH` 12개(`{KIND}` = `PREMIUM_SWING`, `PREMIUM_THRESHOLD_CROSSED`, `PREMIUM_NEW_EXTREME`, `DAILY_SUMMARY`)다.
   값과 의미는 [account-pnl-alert.md](account-pnl-alert.md#종류별-override-env)와 같다. 두 채널이 모두 꺼지도록 override 한 알림은 행을 만들지 않는다.
@@ -125,7 +127,7 @@ batch 가 이미 수집·집계하는 김프 데이터만 쓰고 거래소 API �
 - **채널이 준비되지 않으면 시장 알림도 같은 조건으로 시작되지 않는다.** 이때 로그는 기존 `owner-alert channel not ready; owner alert delivery and ops alerts not started: …`(WARN) 또는
   `owner-alert email channel has no owner recipient; owner alert delivery and ops alerts not started: …`(INFO) 한 줄이며 시장 알림을 따로 언급하지 않는다. 채널이 아무것도 켜지지 않은 로컬 기본은 로그가 없다.
 - ready 인데 `OWNER_ALERT_MARKET_ENABLED=false`: INFO `owner-alert market alerts disabled by OWNER_ALERT_MARKET_ENABLED`.
-- 종류별 최종 경로는 기동 INFO `owner-alert routes:` 한 줄에 나온다. 시장 알림 4종 기본값은 `premium-swing=discord(MARKET,SOUND), premium-threshold-crossed=discord(MARKET,SOUND), premium-new-extreme=discord(MARKET,SILENT), daily-summary=email+discord(MARKET,SILENT)` 이다(Discord 가 꺼져 있으면 `email`).
+- 종류별 최종 경로는 기동 INFO `owner-alert routes:` 한 줄에 나온다. 시장 알림 4종 기본값은 `premium-swing=off, premium-threshold-crossed=discord(MARKET,SOUND), premium-new-extreme=off, daily-summary=discord(MARKET,SILENT)` 이다(Discord 가 꺼져 있고 메일도 켜지 않으면 4종 모두 `off`. 메일을 켠 종류는 `email+discord(...)` 처럼 `+` 로 잇는다).
 - 기준선 env 가 모두 비어 있어도 기동은 정상이다(기준선만 쉼). 로그에는 env 이름과 boolean 만 찍히고 값은 찍히지 않는다.
 
 ## 알림 메시지 예
@@ -194,7 +196,7 @@ DELETE FROM owner_market_alert_state WHERE signal_key LIKE 'market.<pk>.%';
 
 자기 Discord 서버에 market 채널 webhook 을 만들어 로컬 batch 를 띄운 뒤 확인하고, 결과를 **PR 코멘트**로 기록한다. (c)(d) 는 관찰 기회가 없으면 "미관찰"로 기록한다.
 
-- [ ] (a) 기동 INFO `owner-alert routes:` 에 시장 알림 4종이 기본 경로로 보인다(`premium-swing=discord(MARKET,SOUND), premium-threshold-crossed=discord(MARKET,SOUND), premium-new-extreme=discord(MARKET,SILENT), daily-summary=email+discord(MARKET,SILENT)`).
-- [ ] (b) 다음 09:00 KST 이후 market 채널에 **무음** 일일 요약이 1통, 메일이 1통 온다.
+- [ ] (a) 기동 INFO `owner-alert routes:` 에 시장 알림 4종이 기본 경로로 보인다(`premium-swing=off, premium-threshold-crossed=discord(MARKET,SOUND), premium-new-extreme=off, daily-summary=discord(MARKET,SILENT)`).
+- [ ] (b) 다음 09:00 KST 이후 market 채널에 **무음** 일일 요약이 1통 온다(메일은 `OWNER_ALERT_DAILY_SUMMARY_EMAIL=true` 등 메일 조건을 갖춘 경우만 1통).
 - [ ] (c) `OWNER_ALERT_MARKET_UPPER_THRESHOLD` 를 현재 김프 바로 위로 두고 기다리면 돌파 시 **소리** 알림이 온다. 설정 직후 이미 넘어 있으면 알리지 않는 것이 정상이다.
-- [ ] (d) 급변·신고가는 관찰되면 기록한다(급변 **소리**, 신고가 **무음**). 관찰 기회가 없으면 "미관찰"로 기록한다.
+- [ ] (d) 급변·신고가는 기본이 꺼져 있다. `OWNER_ALERT_PREMIUM_SWING_DISCORD=market` 등으로 켠 뒤 관찰되면 기록한다(`_PUSH` 를 주지 않으면 둘 다 **소리**). 관찰 기회가 없으면 "미관찰"로 기록한다.

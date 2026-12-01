@@ -16,6 +16,7 @@
 | Scheduler | 필요 시 활성, `AGGREGATION_ZONE` 적용 | 기본 비활성 | 활성, 모든 aggregation cron에 명시 zone |
 | 거래 준비 owner 허가 | `TRADE_PREPARATION_OWNER_EMAILS` 미주입 시 계획 생성이 전부 404 | 계약 테스트가 자기 fixture 회원을 property로 주입 | operator가 host에서 주입, 빈 목록이면 전원 거부 |
 | Management port | API 9080 / Batch 9081, 기본 loopback | random/loopback 통합 테스트 가능 | 컨테이너 0.0.0.0 + host 127.0.0.1 고정 mapping |
+| owner 알림 채널 | `owner-alert.email.enabled` 기본 `false`(`true` 일 때만 켜짐). 기본 구성에서는 Discord 설정이 필수이며, 채널이 하나도 준비되지 않으면 owner 알림 전달·운영 알림·계좌 모니터가 시작되지 않는다 | 동일 | 동일 ([account-pnl-alert.md](account-pnl-alert.md)) |
 | Actuator exposure | `health,prometheus` | `health,prometheus` | 동일, public nginx ingress에는 미노출 |
 | 로그 형식 | text console | text console | masking된 JSON console/file |
 
