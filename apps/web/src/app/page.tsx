@@ -3,7 +3,7 @@ import { PremiumChart } from '@/components/PremiumChart';
 
 export default function Home() {
   return (
-    <div className="container mx-auto space-y-6 px-4 py-6">
+    <div className="mx-auto max-w-6xl space-y-3 px-4 py-4">
       <PremiumDisplay />
       <PremiumChart />
     </div>

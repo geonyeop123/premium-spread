@@ -57,7 +57,7 @@
 | D8 | 토큰 재정의: 배경·카드·테두리·텍스트를 터미널형 저채도 남색 계열(다크)·밝은 회색(라이트)으로, 두 모드 각각 정의(자동 반전 아님). 의미 색 토큰을 추가한다 — `--up`(빨강, 김프 상승·양수), `--down`(파랑, 하락·음수: 국내 관례 S6 유지), `--entry`(진입 구역), `--exit`(정리 구역), `--status-ok/warn/crit`. 컴포넌트에 hex 직기입 금지 | dataviz: 상태 색 예약, 텍스트는 텍스트 토큰 |
 | D9 | 숫자는 Geist Mono + `font-variant-numeric: tabular-nums`. 김프는 소수 2자리 `%`, 차이는 `%p` 부호 표시, 원화는 천 단위 구분 | U3 |
 | D10 | 레이아웃 골격: 상단 고정 헤더(로고·내비 대시보드/박스/포지션·테마 토글·로그인), 본문 최대폭 컨테이너, 카드 대신 얇은 테두리 패널. 지표 타일 공통 컴포넌트 `StatTile`(라벨·값·보조값·상태 점) | U3 미리보기 |
-| D11 | 차트 공통: 이중 y축 금지 — 김프 차트와 환율 차트를 **위아래 두 패널로 분리**하고 시간축을 동기화한다. 동기화 대상은 **visible time range**(logical range 아님 — fxRate 결손으로 두 패널 점 수가 다르다), 한쪽이 반대쪽 범위를 설정하는 동안 반대쪽 콜백은 무시(재진입 가드), 초기·인터벌 전환 시 두 패널 모두 같은 `[from,to]` 로 fit. 동기화는 차트 API 를 인자로 받는 작은 함수(`syncTimeRange`)로 분리해 단위 테스트한다. 선 2px, 그리드는 테두리 토큰보다 옅게, 축 글자는 muted 토큰. 계열 색은 dataviz 검증 스크립트(`validate_palette.js`)를 두 모드 배경에서 통과한 값만 쓴다 | S4, dataviz 비협상 규칙 "One axis" |
+| D11 | 차트 공통: 이중 y축 금지 — 김프 차트와 환율 차트를 **위아래 두 패널로 분리**하고 시간축을 동기화한다. 동기화 대상은 **visible logical range** — 결손 시각(fxRate 없음)은 whitespace 점으로 두 패널 점 집합을 같게 둔다(초기·폴링·과거 구간 모두 같은 합치기 경로). 한쪽이 반대쪽 범위를 설정하는 동안 반대쪽 콜백은 무시(재진입 가드), 초기·인터벌 전환 시 두 패널 모두 같은 `[from,to]` 로 fit. 동기화는 차트 API 를 인자로 받는 작은 함수(`syncVisibleRange`, #173 CR1 에서 `syncTimeRange` 에서 개명)로 분리해 단위 테스트한다. 선 2px, 그리드는 테두리 토큰보다 옅게, 축 글자는 muted 토큰. 계열 색은 dataviz 검증 스크립트(`validate_palette.js`)를 두 모드 배경에서 통과한 값만 쓴다 | S4, dataviz 비협상 규칙 "One axis" |
 | D12 | 모든 차트에 크로스헤어 + 툴팁(시각 KST, 김프, 해당 날짜 P30·P50·P80). 범례는 계열이 둘 이상일 때 항상 표시, 박스선은 선 끝 직접 라벨(`P30 0.99%`) | dataviz 상호작용·접근성 |
 
 ### 4.3 웹 — 박스 화면
@@ -98,7 +98,7 @@
 
 - **API(D1~D6)**: Facade 단위 — 범위 검증(60일 경계 통과·61일 거부, from>to 거부), 없는 날짜는 `boxes` 에서 빠지고 `missingDates` 에 나옴. today — 고정 Clock 으로 KST 23:59(전날 박스)·00:00(그날 박스 조회, 행 없으면 box null)·00:05 경계, JVM 기본 시간대를 UTC 로 둔 테스트에서도 같은 날짜. box·current 조합 4가지(둘 다 있음/박스 없음/스냅샷 없음/둘 다 없음)와 신선도 경계(10초 정각 fresh, 10초+1ms stale → position·거리 null). `JdbcPremiumBoxStore.findRange` 통합 — 다른 MarketPair 행 미포함(음성 기준: 다른 쌍 행을 같은 날짜에 넣고 결과에 없음을 단정), 손상 행이면 예외. Controller contract — 응답 shape, today 의 box null 분기, 400. `PublicEndpointPolicyTest` 두 경로 공개.
 - **웹 기반(D7~D12)**: vitest — 테마 토글이 `<html class>` 와 저장값을 바꾼다, 저장값 없으면 다크. 팔레트 — `validate_palette.js` 를 두 모드 배경으로 돌린 결과를 PR 본문에 붙인다(T3 기록).
-- **박스 화면(D13~D20)**: vitest — 박스 목록 → 계단선 점 변환(box_date 경계 시각, KST 보정이 김프 점과 같은지, **결손 날짜에 whitespace 점이 들어가 전날 값이 이어지지 않음** — 판별력: 결손 없는 입력과 결과가 달라야 한다), `syncTimeRange` 가 재진입 없이 한 번만 반대쪽을 갱신하고 fxRate 결손 데이터에서도 같은 시각 범위를 넘기는지(가짜 timeScale 객체), 위치 타일 문구 3분기(WITHIN·ABOVE_HIGH·BELOW_LOW)와 박스 없음. 차트 렌더는 jsdom 한계로 변환 함수까지만 단위 검증하고, 실제 그림은 로컬 화면 캡처를 PR 에 첨부(T4 사람 확인).
+- **박스 화면(D13~D20)**: vitest — 박스 목록 → 계단선 점 변환(box_date 경계 시각, KST 보정이 김프 점과 같은지, **결손 날짜에 whitespace 점이 들어가 전날 값이 이어지지 않음** — 판별력: 결손 없는 입력과 결과가 달라야 한다), `syncVisibleRange`(#173 CR1, 구 `syncTimeRange`) 가 재진입 없이 한 번만 반대쪽을 갱신하고 fxRate 결손 데이터에서도 whitespace 점으로 같은 논리 범위를 넘기는지(가짜 timeScale 객체), 위치 타일 문구 3분기(WITHIN·ABOVE_HIGH·BELOW_LOW)와 박스 없음. 차트 렌더는 jsdom 한계로 변환 함수까지만 단위 검증하고, 실제 그림은 로컬 화면 캡처를 PR 에 첨부(T4 사람 확인).
 - **나머지 화면(D21~D22)**: 기존 테스트 통과 + 화면 캡처(다크·라이트).
 
 ## 8. 이슈 분해
@@ -126,3 +126,4 @@
 | codex 1차 ISSUE-2 (high) | 박스 없음·스냅샷 없음·stale 조합의 응답 의미 미정 | ACCEPT | D2 응답을 nullable `current{rate,observedAt,fresh}` 로, position·거리는 셋 다 갖춰질 때만. 조합 4가지·신선도 경계 테스트 |
 | codex 1차 ISSUE-3 (high) | 결손 날짜에서 계단선이 전날 박스를 연장 | ACCEPT | D1 `missingDates`, D15 whitespace 로 끊기, D16 음영 생략, 변환 테스트 |
 | codex 1차 ISSUE-4 (medium) | 두 패널 logical range 동기화가 fxRate 결손에서 어긋남·재진입 | ACCEPT | D11 visible time range + 재진입 가드 + `syncTimeRange` 단위 테스트. 브라우저 E2E 인프라가 없어 pan/zoom 은 PR 화면 확인(T4)으로 둔다 |
+| #173 CR1 (구현 실측) | visible time range 동기화는 마지막 봉 오른쪽 빈 공간·봉 사이 소수 위치를 표현하지 못해 김프 패널을 끌면 같은 시각이 두 패널에서 93px 어긋남(headless Chromium, lightweight-charts 5.3) | ACCEPT (조율 세션 재승인 2026-12-02) | D11 동기화 대상을 logical range 로. ISSUE-4 의 기각 사유(점 수 차이)는 whitespace 점으로 해소. `syncTimeRange` → `syncVisibleRange` |
