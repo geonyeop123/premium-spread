@@ -1,6 +1,6 @@
 # 개발자 이해문서 — feat: #163 헤지 풀림·60일 보유 기한 알림
 
-- PR/MR: (생성 전) · 이슈 #163 (상위 #156, kimp-box-alarm 2-D)
+- PR/MR: https://github.com/geonyeop123/premium-spread/pull/169 · 이슈 #163 (상위 #156, kimp-box-alarm 2-D)
 - 브랜치: feat/issue-163-hedge-box-timeout-alert ← dev
 - 작성: 2026-12-02 · 문맥: warm
 
