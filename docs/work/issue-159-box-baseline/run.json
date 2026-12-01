@@ -1,5 +1,5 @@
 {"workflow": "feature-track", "version": 1, "track": "L", "track_reason": "domain·infrastructure:common·apps:batch 3개 모듈 + 신규 테이블·일일 Job",
  "upgraded_from": null, "user_override": false,
- "codex": {"mode": "standard+focused", "spec_rounds": 1, "findings": 5, "fixed": 4, "held": 1, "timeout": false},
+ "codex": {"mode": "standard+focused", "spec_rounds": 1, "findings": 5, "fixed": 5, "held": 0, "timeout": false},
  "claude_review": {"findings": 4, "fixed": 3},
  "dod_verdict": "PASS", "mr_url": null}

@@ -84,11 +84,11 @@ flowchart TD
 
 ## 7. 후속·리스크·함정
 
-- **#157 전 메일 대체(보류):** 현행 `OwnerAlertRouting.resolve`는 Discord 채널이 없으면 명시적 `email=false` override가 없는 한 메일로 보낸다. 모든 owner 알림에 공통인 규칙이고 #157이 바꾼다. #157이 먼저 머지되면 rebase하고 `OwnerAlertRouting.kt` 충돌은 BOX_UNAVAILABLE 행 추가만 남기면 된다.
+- **메일 대체 규칙:** 구현 중에는 #157 전이라 Discord 불가 시 메일로 대체되는 공통 규칙이 남아 있어 codex 지적을 보류했다. #157(#165)이 dev 에 먼저 머지돼 rebase 했고, 이제 BOX_UNAVAILABLE 은 명시적 `email=true` override 가 없으면 메일로 가지 않는다(`OwnerAlertRoutingTest` 에 단정 추가). `OwnerAlertRouting.kt` 충돌은 행 추가만 남겨 해소했다.
 - **표본 부족이 계속되는 경우:** 매분 30일 조회(약 4.3만 행)를 반복한다. Job 실행 제한 40s를 넘기면 Failure가 쌓여 JOB_CONSECUTIVE_FAILURES가 울릴 수 있다. 근거 기준(0.8)을 낮추지 말고 데이터가 쌓이기를 기다린다(runbook에 기재).
 - **운영 `premium_minute` 30일 연속성은 확인하지 않았다.** 부족하면 배포 직후 BOX_UNAVAILABLE이 매일 울린다.
 - **병렬 브랜치 충돌 예상:**
   - `batch-schema.sql`: #158, #160과 겹친다.
   - runbook과 `.ai/PROJECT_STATUS.md`의 Flyway 표(V30·V31과 V32 행): #157, #158, #160과 겹친다.
-  - 머지 순서: #158 → #160 → #157 → #159.
+  - 머지 순서: #158·#157 은 이미 dev 에 머지됨. #160(V31) → #159(V32).
 - **lint:** ktlint·detekt는 로컬 jar가 없어 CI 결과로만 확인한다.

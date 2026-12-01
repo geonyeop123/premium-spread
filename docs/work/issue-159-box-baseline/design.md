@@ -70,3 +70,6 @@
 | codex 스펙 1차 #1 (high) | Discord 부재 시 현행 라우팅은 email=false 종류도 메일로 대체한다 | ACCEPT — `OwnerAlertRouting.kt:84` 확인. 단 #157 이 이 규칙을 바꾸는 선행 이슈 | B10 에 메일 미발송 보장은 #157 소유임을 명시, AC6 은 기본 경로만 단정. 라우팅이 enum·resolve 한 곳 소유라 단위 테스트로 충분(Spring context 테스트는 추가하지 않음) |
 | codex 스펙 1차 #2 (medium) | percentile 순서 불변식이 DB CHECK 에 없다 | ACCEPT | B6 CHECK 에 percentile 순서·범위, sample≤expected 추가, AC7 에 거부 단정 추가 |
 | codex 스펙 1차 #3 (medium) | 동시 저장이 순차 호출로만 검증된다 | ACCEPT | B14 추가, AC7 에 두 스레드 동시 saveIfAbsent → true 1·false 1·행 1 단정 |
+| codex 집중 1차 #1 (medium→R2 high) | Discord 불가 시 BOX_UNAVAILABLE 이 메일로 대체된다 | 구현 시점 보류(#157 소유 공통 규칙) → #157 dev 머지 후 rebase 로 해소 | `OwnerAlertRoutingTest` 에 emailOnly 채널 → 메일 없음, email=true override → 메일 단정 추가 |
+| codex 집중 1차 #2 (medium) | 박스 zone 이 aggregation.zone 을 따라 KST 에서 벗어날 수 있다 | ACCEPT | Job zone 을 Asia/Seoul 고정, UTC 설정 회귀 테스트 |
+| Claude 최종 리뷰 (Important) | 그날 행이 있는 회차 Skipped 가 연속 실패 기록을 지우지 않는다 | ACCEPT | already-computed → Success |

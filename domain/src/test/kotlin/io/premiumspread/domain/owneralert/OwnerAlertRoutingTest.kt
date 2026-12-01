@@ -142,5 +142,10 @@ class OwnerAlertRoutingTest {
         assertThat(BOX_UNAVAILABLE.defaultRoute).isEqualTo(OwnerAlertRoute(false, DiscordRoute(OPS, SOUND)))
         assertThat(OwnerAlertKind.fromKey("box-unavailable")).isEqualTo(BOX_UNAVAILABLE)
         assertThat(OwnerAlertRouting(both).resolve(BOX_UNAVAILABLE)).isEqualTo(OwnerAlertRoute(false, DiscordRoute(OPS, SOUND)))
+        // Discord 를 쓸 수 없어도 명시적 email=true override 가 없으면 메일로 대체하지 않는다 (#157 D1)
+        assertThat(OwnerAlertRouting(emailOnly).resolve(BOX_UNAVAILABLE)).isEqualTo(OwnerAlertRoute(false, null))
+        assertThat(
+            OwnerAlertRouting(emailOnly, mapOf(BOX_UNAVAILABLE to OwnerAlertRouteOverride(email = true))).resolve(BOX_UNAVAILABLE),
+        ).isEqualTo(OwnerAlertRoute(true, null))
     }
 }
