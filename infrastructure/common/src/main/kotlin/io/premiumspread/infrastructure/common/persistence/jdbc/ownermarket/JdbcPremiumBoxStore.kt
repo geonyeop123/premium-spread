@@ -4,8 +4,6 @@ import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.ownermarket.BoxLevel
 import io.premiumspread.domain.ownermarket.PremiumBox
 import io.premiumspread.domain.ownermarket.PremiumBoxStore
-import io.premiumspread.domain.ticker.Exchange
-import io.premiumspread.domain.ticker.Symbol
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
@@ -26,12 +24,8 @@ class JdbcPremiumBoxStore(private val jdbcTemplate: JdbcTemplate) : PremiumBoxSt
 
     override fun find(pair: MarketPair, boxDate: LocalDate): PremiumBox? =
         jdbcTemplate.query(
-            "SELECT korea_exchange, foreign_exchange, symbol, box_date, window_from, window_to, " +
-                "entry_percentile, entry_value, mid_percentile, mid_value, exit_percentile, exit_value, " +
-                "high, low, sample_count, expected_count, computed_at " +
-                "FROM premium_box_baseline " +
-                "WHERE korea_exchange = ? AND foreign_exchange = ? AND symbol = ? AND box_date = ?",
-            { rs, _ -> rs.toBox().also { check(it.pair == pair) { "premium box row pair does not match the requested pair." } } },
+            "$SELECT_BOX WHERE korea_exchange = ? AND foreign_exchange = ? AND symbol = ? AND box_date = ?",
+            { rs, _ -> rs.toBox(pair) },
             pair.koreaExchange.name,
             pair.foreignExchange.name,
             pair.symbol.code,
@@ -68,12 +62,35 @@ class JdbcPremiumBoxStore(private val jdbcTemplate: JdbcTemplate) : PremiumBoxSt
         false
     }
 
-    private fun ResultSet.toBox(): PremiumBox = PremiumBox(
-        pair = MarketPair(
-            symbol = Symbol(getString("symbol")),
-            koreaExchange = Exchange.valueOf(getString("korea_exchange")),
-            foreignExchange = Exchange.valueOf(getString("foreign_exchange")),
-        ),
+    override fun findRange(pair: MarketPair, from: LocalDate, to: LocalDate): List<PremiumBox> {
+        require(from <= to) { "box range must satisfy from <= to." }
+        if (from == to) return emptyList()
+        return jdbcTemplate.query(
+            "$SELECT_BOX WHERE korea_exchange = ? AND foreign_exchange = ? AND symbol = ? " +
+                "AND box_date >= ? AND box_date < ? ORDER BY box_date",
+            { rs, _ -> rs.toBox(pair) },
+            pair.koreaExchange.name,
+            pair.foreignExchange.name,
+            pair.symbol.code,
+            Date.valueOf(from),
+            Date.valueOf(to),
+        )
+    }
+
+    /** 원시 컬럼 문자열이 요청 pair 와 정확히 같을 때만 도메인 객체로 만든다(정규화로 다른 pair 를 같은 것으로 보지 않는다). */
+    private fun ResultSet.toBox(pair: MarketPair): PremiumBox {
+        check(getString("symbol") == pair.symbol.code) { "premium box row symbol does not match the requested pair." }
+        check(getString("korea_exchange") == pair.koreaExchange.name) {
+            "premium box row korea exchange does not match the requested pair."
+        }
+        check(getString("foreign_exchange") == pair.foreignExchange.name) {
+            "premium box row foreign exchange does not match the requested pair."
+        }
+        return toBoxOf(pair)
+    }
+
+    private fun ResultSet.toBoxOf(pair: MarketPair): PremiumBox = PremiumBox(
+        pair = pair,
         boxDate = getDate("box_date").toLocalDate(),
         windowFrom = getTimestamp("window_from").toInstant(),
         windowTo = getTimestamp("window_to").toInstant(),
@@ -86,4 +103,12 @@ class JdbcPremiumBoxStore(private val jdbcTemplate: JdbcTemplate) : PremiumBoxSt
         expectedCount = getInt("expected_count"),
         computedAt = getTimestamp("computed_at").toInstant(),
     )
+
+    private companion object {
+        const val SELECT_BOX =
+            "SELECT korea_exchange, foreign_exchange, symbol, box_date, window_from, window_to, " +
+                "entry_percentile, entry_value, mid_percentile, mid_value, exit_percentile, exit_value, " +
+                "high, low, sample_count, expected_count, computed_at " +
+                "FROM premium_box_baseline"
+    }
 }

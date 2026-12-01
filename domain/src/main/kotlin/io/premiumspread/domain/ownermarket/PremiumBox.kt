@@ -101,4 +101,11 @@ interface PremiumBoxStore {
      * 유일키 경합의 패자(이미 행이 있음)는 false 를 돌려준다. 그 밖의 오류는 삼키지 않고 던진다.
      */
     fun saveIfAbsent(box: PremiumBox): Boolean
+
+    /**
+     * [pair] 의 `[from, to)` 구간 박스를 boxDate 오름차순으로 돌려준다. 다른 MarketPair 행은 섞지 않는다.
+     * `from == to` 면 빈 목록이고 `from > to` 면 [IllegalArgumentException]. 구간 안에 손상 행이 하나라도 있으면
+     * 부분 결과를 돌려주지 않고 예외를 던진다.
+     */
+    fun findRange(pair: MarketPair, from: LocalDate, to: LocalDate): List<PremiumBox>
 }

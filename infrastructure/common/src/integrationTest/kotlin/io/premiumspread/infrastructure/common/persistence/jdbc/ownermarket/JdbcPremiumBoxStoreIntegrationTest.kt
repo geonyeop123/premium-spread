@@ -134,6 +134,67 @@ class JdbcPremiumBoxStoreIntegrationTest {
         assertThat(loaded.low).isEqualTo(BigDecimal("-1.5000"))
     }
 
+    @Test
+    fun `findRange returns rows in from-inclusive to-exclusive ascending order and excludes other pair`() {
+        val d1 = DAY
+        val d2 = DAY.plusDays(1)
+        val d3 = DAY.plusDays(2)
+        val d4 = DAY.plusDays(3)
+        val other = MarketPair(Symbol("BTC"), Exchange.UPBIT, Exchange.BINANCE)
+        listOf(d3, d1, d4, d2).forEach { store.saveIfAbsent(box(boxDate = it)) }
+        store.saveIfAbsent(box(boxDate = d2, pair = other))
+
+        val found = store.findRange(PAIR, d1, d4)
+
+        assertThat(found.map { it.boxDate }).containsExactly(d1, d2, d3)
+        assertThat(found).allSatisfy { assertThat(it.pair).isEqualTo(PAIR) }
+    }
+
+    @Test
+    fun `findRange throws when any row in range is corrupt`() {
+        store.saveIfAbsent(box(boxDate = DAY))
+        jdbcTemplate.execute("ALTER TABLE premium_box_baseline ALTER CHECK ck_premium_box_baseline_value NOT ENFORCED")
+        try {
+            // low(2.0) > entry_value(1.0) — 도메인 불변식 위반 행
+            insertRaw(boxDate = DAY.plusDays(1), entryValue = "1.000000", low = "2.0000")
+
+            assertThatThrownBy { store.findRange(PAIR, DAY, DAY.plusDays(2)) }
+                .isInstanceOf(IllegalArgumentException::class.java)
+        } finally {
+            // LatestSchemaFixture 지문은 ENFORCED 여부를 보지 않으므로 다음 테스트를 위해 직접 복원한다.
+            jdbcTemplate.update("DELETE FROM premium_box_baseline")
+            jdbcTemplate.execute("ALTER TABLE premium_box_baseline ALTER CHECK ck_premium_box_baseline_value ENFORCED")
+        }
+    }
+
+    @Test
+    fun `lowercase symbol row fails find and findRange`() {
+        val d1 = DAY
+        val d2 = DAY.plusDays(1)
+        val d3 = DAY.plusDays(2)
+        store.saveIfAbsent(box(boxDate = d1))
+        insertRaw(symbol = "btc", boxDate = d2)
+        store.saveIfAbsent(box(boxDate = d3))
+
+        assertThatThrownBy { store.findRange(PAIR, d1, DAY.plusDays(3)) }
+            .isInstanceOf(IllegalStateException::class.java)
+        assertThatThrownBy { store.find(PAIR, d2) }
+            .isInstanceOf(IllegalStateException::class.java)
+    }
+
+    @Test
+    fun `findRange with from after to throws`() {
+        assertThatThrownBy { store.findRange(PAIR, DAY.plusDays(1), DAY) }
+            .isInstanceOf(IllegalArgumentException::class.java)
+    }
+
+    @Test
+    fun `findRange with equal bounds returns empty`() {
+        store.saveIfAbsent(box())
+
+        assertThat(store.findRange(PAIR, DAY, DAY)).isEmpty()
+    }
+
     private fun box(
         entry: BoxLevel = BoxLevel(BigDecimal("0.3000"), BigDecimal("1.000000")),
         mid: BoxLevel = BoxLevel(BigDecimal("0.5000"), BigDecimal("2.000000")),
@@ -141,9 +202,11 @@ class JdbcPremiumBoxStoreIntegrationTest {
         high: BigDecimal = BigDecimal("4.0000"),
         low: BigDecimal = BigDecimal("0.5000"),
         computedAt: Instant = COMPUTED_AT,
+        boxDate: LocalDate = DAY,
+        pair: MarketPair = PAIR,
     ) = PremiumBox(
-        pair = PAIR,
-        boxDate = DAY,
+        pair = pair,
+        boxDate = boxDate,
         windowFrom = WINDOW_FROM,
         windowTo = WINDOW_TO,
         entry = entry,
@@ -160,6 +223,8 @@ class JdbcPremiumBoxStoreIntegrationTest {
         entryPercentile: String = "0.300",
         entryValue: String = "1.000000",
         low: String = "0.5000",
+        symbol: String = "BTC",
+        boxDate: LocalDate = DAY,
     ) {
         jdbcTemplate.update(
             "INSERT INTO premium_box_baseline (korea_exchange, foreign_exchange, symbol, box_date, window_from, window_to, " +
@@ -168,8 +233,8 @@ class JdbcPremiumBoxStoreIntegrationTest {
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0.500, 2.000000, 0.800, 3.000000, 4.0000, ?, 40000, 43200, ?)",
             "BITHUMB",
             "BINANCE",
-            "BTC",
-            Date.valueOf(DAY),
+            symbol,
+            Date.valueOf(boxDate),
             Timestamp.from(WINDOW_FROM),
             Timestamp.from(WINDOW_TO),
             BigDecimal(entryPercentile),

@@ -109,4 +109,7 @@ class FakePremiumBoxStore(var next: (MarketPair, LocalDate) -> PremiumBox?) : Pr
     }
 
     override fun saveIfAbsent(box: PremiumBox): Boolean = error("not used")
+
+    override fun findRange(pair: MarketPair, from: LocalDate, to: LocalDate): List<PremiumBox> =
+        generateSequence(from) { it.plusDays(1) }.takeWhile { it < to }.mapNotNull { next(pair, it) }.toList()
 }

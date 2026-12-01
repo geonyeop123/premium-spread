@@ -1,0 +1,5 @@
+{"workflow": "feature-track", "version": 1, "track": "L", "track_reason": "domain·infrastructure:common·apps:api 3개 모듈에 걸친 변경(신규 공개 조회 API 2개 + 포트)",
+ "upgraded_from": null, "user_override": false,
+ "codex": {"mode": "standard+focused", "spec_rounds": 1, "spec_findings": 3, "spec_accepted": 3, "findings": 0, "fixed": 0, "held": 0, "timeout": false},
+ "claude_review": {"findings": 5, "fixed": 3, "held": 2, "task_review_findings_fixed": 1},
+ "dod_verdict": "PASS", "mr_url": "https://github.com/geonyeop123/premium-spread/pull/178"}
