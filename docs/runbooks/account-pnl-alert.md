@@ -142,6 +142,9 @@ owner 알림(실계정 순손익 4종, 계정 알림 6종, 운영 알림 4종)�
 - Discord 가 꺼져 있으면(기본) 지금처럼 4종 모두 메일로 온다. **계정 알림 6종(포지션 변경·순수익률 급변·미반영 리마인더·기준 포지션 단계·청산 근접·청산 위험 완화)도 Discord 가 꺼져 있으면 메일로 온다**(`reference-step`·`liquidation-eased` 는 기본 메일 없음이지만 Discord 를 쓸 수 없으면 메일로 폴백한다. 종류별 `_EMAIL=false` 로 명시하면 메일도 보내지 않는다).
 - 계정 알림 3종은 [#89](https://github.com/geonyeop123/premium-spread/issues/89) 에서 추가됐다. 시장 알림 4종은 [#90](https://github.com/geonyeop123/premium-spread/issues/90) 에서 이 표에 추가됐다. Discord 가 꺼져 있으면 시장 알림 4종도 모두 메일로 온다([owner-market-alert.md](owner-market-alert.md)).
 - PnL 모니터는 매 회차 최신 순수익률을 `account_pnl_latest`(단일 행, V22)에 남긴다. 일일 요약 전용이며 이 저장이 실패해도 모니터 결과·알림에는 영향이 없다.
+  - V31부터 같은 행에 현금 3값(빗썸 원화 잔고·Binance 사용 가능 USDT·빗썸 USDT/KRW 가격)도 성공 회차마다 남긴다(수동 모드는 Binance 값 null, 조회 실패한 값만 null, 이전 값은 이어 쓰지 않는다). 갱신은 조건부다: 새 `calculated_at` 이 저장된 값과 같거나 늦을 때만 모든 열을 갱신하고 더 이른 기록은 무시한다.
+  - **되돌리기 주의:** V31 적용 뒤 batch 를 이전 버전으로 되돌리면 이전 SQL 이 현금 열을 남긴 채 `calculated_at` 만 갱신한다. 오래된 현금 값에 새 시각이 붙는다.
+  - **복구:** 시계 오류 등으로 `calculated_at` 이 미래인 행이 생기면 그 시각까지 기록이 무시된다. `DELETE FROM account_pnl_latest WHERE id = 1` 로 지우면 다음 회차에 다시 채워진다.
 - **무음** = 알림 소리·배지 없이 채널에만 쌓인다. **`@here`** = 채널 멤버 전원에게 알림이 간다. **소리** = 일반 알림.
 
 ### 종류별 override env

@@ -195,6 +195,7 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
 | V26 | `account_position_episode` 에 확정 손익 nullable 컬럼 추가 | 거래소 체결 기반 확정 손익(additive, 롤백 SQL 없음). API(Flyway) 먼저 배포 |
 | V27 | `account_pnl_monitor_state` 에 청산 근접 상태 nullable 3열(`liquidation_side`·`liquidation_entry_price`·`liquidation_level`) + CHECK | 청산 근접 단계 알림 상태(#141, additive, 롤백 SQL 없음). API(Flyway) 먼저 배포 |
 | V28 | `account_foreign_leg_observation`·`account_korea_leg_observation` 신규 | HOLDING 관측별 바이낸스·한국 leg 관측(#139, CREATE TABLE only, 롤백 SQL 없음). API(Flyway) 먼저 배포 |
+| V31 | `account_pnl_latest` 에 현금 nullable 3열(`bithumb_krw_balance`·`binance_available_usdt`·`bithumb_usdt_price_krw`) | 박스 진입 알림용 현금 스냅샷(#160, additive, 롤백 SQL 없음). **API(Flyway) 먼저 배포** — batch 가 먼저 뜨면 `find()`/`record()` SELECT 가 실패해 일일 요약이 쉰다 |
 
 - migration 파일과 Flyway 실행 owner는 `infrastructure:common`, runtime 실행 owner는 API 하나뿐이다.
 - Batch Flyway는 항상 비활성이다.
