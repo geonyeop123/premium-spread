@@ -3,7 +3,7 @@ feature: 헤지 풀림·60일 보유 기한 알림 — 재기동에도 유지되
 slug: issue-163-hedge-box-timeout-alert
 status: FROZEN
 frozen_at: 2026-12-01 (계약 승인 — cubing 세션 위임 회신)
-verdict_commit:
+verdict_commit: 346d728
 source: https://github.com/geonyeop123/premium-spread/issues/163 · kimp-box-alarm/design.md D12·D14·D15·D17·D20
 ---
 
@@ -128,25 +128,26 @@ source: https://github.com/geonyeop123/premium-spread/issues/163 · kimp-box-ala
 
 ## 최종 판정
 
+### 최종 게이트 (2026-12-02, 코드 SHA 346d728)
+
 ```
-DoD VERDICT: issue-163-hedge-box-timeout-alert @ <commit SHA>
+$ ./gradlew test architectureTest :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest :apps:batch:integrationTest --parallel --continue --offline --no-daemon
+BUILD SUCCESSFUL in 1m 21s
+domain test 762/0 · apps:batch test 464/0 · apps:batch integrationTest 134/0
+infrastructure:common test 61/0 · infrastructure:common integrationTest 185/0 · apps:api test 144/0   (tests/failures+errors)
+$ bash docs/check-documentation.sh
+documentation check passed (20 files, 15 required paths)
+```
+
+AC1~AC10 의 신규테스트 10종 모두 위 실행에 포함되어 통과(각 RED 는 위 증거 로그).
+이후 커밋은 문서(understanding·README·run.json)뿐이라 gate 결과를 바꾸지 않는다.
+
+```
+DoD VERDICT: issue-163-hedge-box-timeout-alert @ 346d728
   수용기준 표:     10개  (T1 10 · T2 0 · T3 0 · T4 0)
-  T1/T2 자동:      10개 중 <p>개 PASS
+  T1/T2 자동:      10개 중 10개 PASS
   T3 기록 제출:    0개 중 0건
   T4 사람 확인:    0개 중 0건 완료, 0건 대기
   변경 요청:       0건
-  =>
-```
-
-### AC3 (리뷰 반영 — (d) 판별력 보강)
-
-```
-[리뷰] 2026-12-02 Claude 코드 리뷰 #1: (d) 가 outbox ON DUPLICATE 에 가려 L12 없이도 통과
-[보강] 재진입 뒤 box_timeout_sent = 0, 닫힘 관측 시각 + 60일에 BOX_TIMEOUT 행 2건(다른 eventKey) 단정 추가
-[RED — 변이] 2026-12-02 deadlineStart 를 항상 episode.openedAt 으로 바꾼 뒤
-$ ./gradlew :apps:batch:integrationTest --tests io.premiumspread.application.job.PositionGuardAlertIntegrationTest --offline --no-daemon
-PositionGuardAlertIntegrationTest > BOX_TIMEOUT 을 보낸 에피소드의 닫힘 회차 이력 기록이 실패해도 재진입 회차에 BOX_TIMEOUT 이 늘지 않는다() FAILED
-BUILD FAILED in 32s
-[GREEN] 원복 뒤 같은 명령 + AccountPnlMonitorJobPositionGuardTest·AccountPnlMonitorPositionGuardWiringTest
-BUILD SUCCESSFUL in 2m 45s — tests 3/6/5, failures 0
+  => VERIFIED
 ```
