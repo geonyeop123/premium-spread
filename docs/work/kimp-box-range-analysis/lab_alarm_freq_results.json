@@ -1,0 +1,62 @@
+{
+ "2023~": {
+  "years": 3.92,
+  "trades_per_year": 13.8,
+  "box_entry_loud": 126.1,
+  "box_entry_silent": 779.7,
+  "box_exit_loud": 145.0,
+  "box_exit_silent": 638.8,
+  "box_approach": 455.3,
+  "ep_entry_loud": 33.4,
+  "ep_entry_all": 113.3,
+  "ep_entry6_loud": 29.1,
+  "ep_exit_loud": 34.2,
+  "ep_exit_all": 64.3,
+  "ep_approach_flat": 57.4,
+  "swing": 323.6,
+  "extreme_1h": 1029.8,
+  "extreme_24h": 185.0,
+  "extreme_30d": 38.3,
+  "liq_progress_max": 89.1,
+  "liq_levels": {
+   "50": 1.8,
+   "60": 1.3,
+   "70": 0.5,
+   "80": 0.5,
+   "90": 0.0,
+   "95": 0.0
+  },
+  "timeout": 0.0,
+  "stops": 0.0
+ },
+ "2025~": {
+  "years": 1.92,
+  "trades_per_year": 13.6,
+  "box_entry_loud": 128.4,
+  "box_entry_silent": 677.7,
+  "box_exit_loud": 125.8,
+  "box_exit_silent": 598.8,
+  "box_approach": 491.8,
+  "ep_entry_loud": 33.4,
+  "ep_entry_all": 88.2,
+  "ep_entry6_loud": 30.3,
+  "ep_exit_loud": 25.6,
+  "ep_exit_all": 56.9,
+  "ep_approach_flat": 59.5,
+  "swing": 248.0,
+  "extreme_1h": 1005.0,
+  "extreme_24h": 169.2,
+  "extreme_30d": 36.5,
+  "liq_progress_max": 56.6,
+  "liq_levels": {
+   "50": 1.0,
+   "60": 0.0,
+   "70": 0.0,
+   "80": 0.0,
+   "90": 0.0,
+   "95": 0.0
+  },
+  "timeout": 0.0,
+  "stops": 0.0
+ }
+}
