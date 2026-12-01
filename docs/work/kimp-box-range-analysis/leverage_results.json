@@ -1,0 +1,187 @@
+{
+ "cost": 0.3,
+ "period_from": "2023-01-01",
+ "years": 3.9181126331811265,
+ "results": [
+  {
+   "N": 90,
+   "lo": 0.3,
+   "hi": 0.8,
+   "n": 70,
+   "per_year": 17.86574469738171,
+   "rally_max": 45.395866607423784,
+   "rally_p90": 15.422199269600648,
+   "L1": {
+    "capital_x": 2.0,
+    "hedged_on_capital": 9.313939182493375,
+    "real_on_capital": 8.095267645781307,
+    "real_worst_on_capital": -3.5634210460331737,
+    "liq_threshold_pct": 99.5,
+    "liq_trades": 0,
+    "liq_trades_share": 0.0
+   },
+   "L3": {
+    "capital_x": 1.3333333333333333,
+    "hedged_on_capital": 13.970908773740062,
+    "real_on_capital": 12.752237237027991,
+    "real_worst_on_capital": -2.8199867602266617,
+    "liq_threshold_pct": 32.83333333333333,
+    "liq_trades": 2,
+    "liq_trades_share": 0.02857142857142857
+   },
+   "L6": {
+    "capital_x": 1.1666666666666667,
+    "hedged_on_capital": 15.966752884274355,
+    "real_on_capital": 14.748081347562291,
+    "real_worst_on_capital": -2.5013720663095844,
+    "liq_threshold_pct": 16.166666666666664,
+    "liq_trades": 7,
+    "liq_trades_share": 0.1
+   }
+  },
+  {
+   "N": 60,
+   "lo": 0.2,
+   "hi": 0.8,
+   "n": 59,
+   "per_year": 15.058270530650299,
+   "rally_max": 40.43326303103345,
+   "rally_p90": 17.298886901581085,
+   "L1": {
+    "capital_x": 2.0,
+    "hedged_on_capital": 8.56145795611457,
+    "real_on_capital": 9.783951603188703,
+    "real_worst_on_capital": -2.1146389529057195,
+    "liq_threshold_pct": 99.5,
+    "liq_trades": 0,
+    "liq_trades_share": 0.0
+   },
+   "L3": {
+    "capital_x": 1.3333333333333333,
+    "hedged_on_capital": 12.842186934171854,
+    "real_on_capital": 14.064680581245991,
+    "real_worst_on_capital": -1.723225021405764,
+    "liq_threshold_pct": 32.83333333333333,
+    "liq_trades": 2,
+    "liq_trades_share": 0.03389830508474576
+   },
+   "L6": {
+    "capital_x": 1.1666666666666667,
+    "hedged_on_capital": 14.676785067624975,
+    "real_on_capital": 15.899278714699113,
+    "real_worst_on_capital": -1.5554761936200685,
+    "liq_threshold_pct": 16.166666666666664,
+    "liq_trades": 7,
+    "liq_trades_share": 0.11864406779661017
+   }
+  },
+  {
+   "N": 60,
+   "lo": 0.3,
+   "hi": 0.7,
+   "n": 120,
+   "per_year": 30.626990909797218,
+   "rally_max": 40.943700899309945,
+   "rally_p90": 11.258313063591302,
+   "L1": {
+    "capital_x": 2.0,
+    "hedged_on_capital": 8.395880931069607,
+    "real_on_capital": 9.818339343276136,
+    "real_worst_on_capital": -1.8008999025482868,
+    "liq_threshold_pct": 99.5,
+    "liq_trades": 0,
+    "liq_trades_share": 0.0
+   },
+   "L3": {
+    "capital_x": 1.3333333333333333,
+    "hedged_on_capital": 12.593821396604412,
+    "real_on_capital": 14.016279808810943,
+    "real_worst_on_capital": -1.6916148500861243,
+    "liq_threshold_pct": 32.83333333333333,
+    "liq_trades": 2,
+    "liq_trades_share": 0.016666666666666666
+   },
+   "L6": {
+    "capital_x": 1.1666666666666667,
+    "hedged_on_capital": 14.392938738976468,
+    "real_on_capital": 15.815397151183,
+    "real_worst_on_capital": -1.6621273979701665,
+    "liq_threshold_pct": 16.166666666666664,
+    "liq_trades": 5,
+    "liq_trades_share": 0.041666666666666664
+   }
+  },
+  {
+   "N": 90,
+   "lo": 0.2,
+   "hi": 0.9,
+   "n": 33,
+   "per_year": 8.422422500194235,
+   "rally_max": 44.76741057817046,
+   "rally_p90": 25.886907057831156,
+   "L1": {
+    "capital_x": 2.0,
+    "hedged_on_capital": 7.105413235225348,
+    "real_on_capital": 6.9647780749697565,
+    "real_worst_on_capital": -3.7924479236655046,
+    "liq_threshold_pct": 99.5,
+    "liq_trades": 0,
+    "liq_trades_share": 0.0
+   },
+   "L3": {
+    "capital_x": 1.3333333333333333,
+    "hedged_on_capital": 10.658119852838023,
+    "real_on_capital": 10.517484692582432,
+    "real_worst_on_capital": -4.098205899661715,
+    "liq_threshold_pct": 32.83333333333333,
+    "liq_trades": 1,
+    "liq_trades_share": 0.030303030303030304
+   },
+   "L6": {
+    "capital_x": 1.1666666666666667,
+    "hedged_on_capital": 12.180708403243454,
+    "real_on_capital": 12.04007324298786,
+    "real_worst_on_capital": -4.2292450322315185,
+    "liq_threshold_pct": 16.166666666666664,
+    "liq_trades": 11,
+    "liq_trades_share": 0.3333333333333333
+   }
+  },
+  {
+   "N": 90,
+   "lo": 0.4,
+   "hi": 0.6,
+   "n": 285,
+   "per_year": 72.7391034107684,
+   "rally_max": 33.64494325177909,
+   "rally_p90": 5.93013198142024,
+   "L1": {
+    "capital_x": 2.0,
+    "hedged_on_capital": 7.634560834732387,
+    "real_on_capital": 2.518439654860917,
+    "real_worst_on_capital": -3.897895080959592,
+    "liq_threshold_pct": 99.5,
+    "liq_trades": 0,
+    "liq_trades_share": 0.0
+   },
+   "L3": {
+    "capital_x": 1.3333333333333333,
+    "hedged_on_capital": 11.45184125209858,
+    "real_on_capital": 6.335720072227111,
+    "real_worst_on_capital": -3.7972171397772296,
+    "liq_threshold_pct": 32.83333333333333,
+    "liq_trades": 1,
+    "liq_trades_share": 0.0035087719298245615
+   },
+   "L6": {
+    "capital_x": 1.1666666666666667,
+    "hedged_on_capital": 13.087818573826947,
+    "real_on_capital": 7.971697393955479,
+    "real_worst_on_capital": -3.7540694506990744,
+    "liq_threshold_pct": 16.166666666666664,
+    "liq_trades": 7,
+    "liq_trades_share": 0.02456140350877193
+   }
+  }
+ ]
+}
