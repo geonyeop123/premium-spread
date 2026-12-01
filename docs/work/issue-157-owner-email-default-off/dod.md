@@ -3,7 +3,7 @@ feature: 운영자 알림 이메일 기본값 끄기와 기존 알림 경로 재
 slug: issue-157-owner-email-default-off
 status: FROZEN
 frozen_at: 2026-12-01 (사용자 계약 승인)
-verdict_commit:
+verdict_commit: 69550a3
 source: https://github.com/geonyeop123/premium-spread/issues/157 (설계 정본 docs/work/kimp-box-alarm/design.md D1·D3·D4, 이 디렉터리 design.md E1~E8)
 ---
 
@@ -96,6 +96,46 @@ G1 4행(기대 0) · G2 0행(기대 파일당 1+) · G3 env 표 행이 "기본 `
 G5 0행 · G6 0행 · G7 판정식 행이 "비었거나 없으면 true"(기대 true 일 때만)
 ```
 
+### 구현 중 RED (구현자 보고서 `.superpowers/sdd/plan/task-*-report.md` 에서 옮김)
+
+```
+[RED] AC1·AC2 (Task 1, 테스트 수정 뒤 main 수정 전)
+$ ./gradlew :domain:test --tests 'io.premiumspread.domain.owneralert.*' --offline --no-daemon
+54 tests, 13 failed — 기본 경로 표·전수 email=false·Discord 없음 메일 0·override 대조 단정이 옛 값으로 실패
+
+[RED] AC4 (Task 2)
+$ ./gradlew :infrastructure:batch:test --tests 'io.premiumspread.infrastructure.batch.owneralert.*' --offline --no-daemon
+21 tests, 5 failed — 메일 판정 표·ready·emailRequested·Email.resolvedEnabled·채널 구성(미설정 = 꺼짐 단정)
+
+[RED] AC5 (Task 3, 테스트 수정 뒤 main 수정 전)
+$ ./gradlew :apps:batch:test --tests 'io.premiumspread.config.*' --offline --no-daemon
+15 failed — yml 기본값 계약, 64조합 readiness 행렬, 새 WARN 문구, 메일 요청 없음 → Job 0개
+```
+
+```
+[RED] AC3 (2026-12-01, HEAD 69550a3 에서 domain OwnerAlertRouting.kt 만 e891c38 버전으로 임시 교체 → 실행 → git checkout 원복)
+$ ./gradlew :apps:batch:test --tests io.premiumspread.application.job.ownermarket.OwnerMarketSignalJobTest --tests io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobAccountAlertTest --offline --no-daemon
+36 tests completed, 10 failed — (b) 급등 기본 경로 꺼짐 행 0, (d) 24h 신고가 행 0, (d') override SOUND, (f) 요약 Discord 1행·메일 없음,
+  `같은 시간 안에 0_5퍼센트p … 행 없이 상태만 저장한다`, `빗썸만 바뀐 수동 회차는 Discord 무음으로만…` 등
+  (Job 테스트는 Task 1 의 domain 변경 뒤에 작성돼 구현 순서상 RED 가 없었으므로, 옛 라우팅에 대해 실패함을 사후 확인했다)
+```
+
+### GREEN (2026-12-01, HEAD `69550a3`)
+
+```
+$ ./gradlew :domain:test --tests 'io.premiumspread.domain.owneralert.*' --offline --no-daemon            → exit 0 BUILD SUCCESSFUL (AC1·AC2)
+$ ./gradlew :apps:batch:test --tests …OwnerMarketSignalJobTest --tests …AccountPnlMonitorJobAccountAlertTest --offline --no-daemon → exit 0 (AC3)
+$ ./gradlew :infrastructure:batch:test --tests 'io.premiumspread.infrastructure.batch.owneralert.*' --offline --no-daemon → exit 0 (AC4)
+$ ./gradlew :apps:batch:test --tests 'io.premiumspread.config.*' --offline --no-daemon                    → exit 0 (AC5)
+AC6 G1 0행(exit 1) · G2 account 2행/market 1행 · G3 account-pnl-alert.md:41 "기본 `false`. `true`(대소문자·앞뒤 공백 무관) 일 때만 켜지고…"
+    · G4 market 4행/account 10행(메일-only 조건 4개 함께) · G5 market 1행/account 2행 · G6 configuration-profiles.md:19 · G7 owner-ops-alert.md:68 "trim 후 equalsIgnoreCase("true") 일 때만 true"
+R1 $ ./gradlew test architectureTest --parallel --offline --no-daemon → exit 0 BUILD SUCCESSFUL
+R2 $ ./gradlew :apps:batch:integrationTest --offline --no-daemon → exit 0 BUILD SUCCESSFUL (구현자 실행 126 tests)
+R3 $ bash docs/check-documentation.sh → exit 0 "documentation check passed (20 files, 15 required paths)"
+ktlint: 로컬 bootstrap 이 CI 전용(네트워크 가드)이라 미실행 → PR CI `5. ktlint + detekt` 가 판정. 최종 리뷰어가 ktlint 1.8.0 으로 찾은
+  위반 2건(OwnerMarketAlertIntegrationTest.kt:300 공백 줄)은 69550a3 에서 제거.
+```
+
 ## 사람 확인 (T4)
 
 없음.
@@ -107,4 +147,18 @@ G5 0행 · G6 0행 · G7 판정식 행이 "비었거나 없으면 true"(기대 t
 
 ## 최종 판정
 
-(구현 뒤 기입)
+```
+DoD VERDICT: issue-157-owner-email-default-off @ 69550a3
+  수용기준 표:     6개  (T1 5 · T2 1 · T3 0 · T4 0)
+  T1/T2 자동:      6개 중 6개 PASS
+  T3 기록 제출:    0개 중 0건
+  T4 사람 확인:    0개 중 0건 완료, 0건 대기
+  변경 요청:       0건
+  => VERIFIED
+```
+
+`69550a3` 뒤 커밋은 문서(`docs/work/**`, runbook·`.ai` 동기화)뿐이다. ktlint·detekt 는 PR CI 가 판정한다.
+
+**사람 확인이 필요한 항목**
+
+- 없음 (AC6 은 T2 — 위 G1~G7 재현 명령을 복붙해 확인할 수 있다)
