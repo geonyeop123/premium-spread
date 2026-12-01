@@ -73,6 +73,15 @@ source: https://github.com/geonyeop123/premium-spread/issues/159 · 상위 설�
 | AC6 | GREEN | `./gradlew :domain:test --offline` | `BUILD SUCCESSFUL` — `OwnerAlertRoutingTest tests="12" failures="0"` (`box unavailable default route is ops sound without email`) |
 | 회귀 | GREEN | `./gradlew :domain:test architectureTest :apps:batch:test --tests io.premiumspread.config.OwnerAlertYamlContractTest --offline --continue` · `./gradlew :infrastructure:batch:test :infrastructure:common:test :apps:batch:test --offline --continue` | 둘 다 `BUILD SUCCESSFUL` |
 
+### Task 2 (2026-12-01)
+
+| AC | 단계 | 명령 | 결과 발췌 |
+|---|---|---|---|
+| AC7 | RED (V32 + 껍데기 store: find=null, saveIfAbsent=false) | `./gradlew :infrastructure:common:integrationTest --tests '*JdbcPremiumBoxStoreIntegrationTest' --offline --no-daemon` | `6 tests completed, 4 failed` — `round trips all columns` · `second save of same pair and date returns false and keeps first row` · `concurrent saves leave exactly one row` · `find with another market pair returns null` 모두 단정 실패. CHECK 거부 2건은 V32 스키마를 검증하므로 껍데기와 무관하게 통과 |
+| AC7 | GREEN | 같은 명령 | `BUILD SUCCESSFUL` — 6 tests 통과. CHECK 위반은 Spring 이 `UncategorizedSQLException`(MySQL error 3819, 제약명 포함)으로 옮기므로 그 형태로 단정 |
+| AC9 | 기존 gate GREEN | `./gradlew :infrastructure:common:verifyMigrations --offline --no-daemon` | V32 추가 후 `BUILD SUCCESSFUL` |
+| 회귀 | GREEN | `./gradlew :infrastructure:common:test architectureTest --offline --no-daemon` | `BUILD SUCCESSFUL` |
+
 ## 사람 확인 (T4)
 
 없음.
