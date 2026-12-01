@@ -42,8 +42,8 @@
 
 | ID | 결정 | 근거 |
 |---|---|---|
-| D1 | 새 endpoint `GET /api/v1/premiums/box/{symbol}?from=YYYY-MM-DD&to=YYYY-MM-DD` (KST box_date, `[from, to)` 반열림 — 저장소 range 규칙, 최대 60일). 응답은 날짜 오름차순 `PremiumResponse.Box` 목록: boxDate, windowFrom·windowTo(ISO), entry/mid/exit 각각 {percentile, value}, high, low, sampleCount, expectedCount, computedAt. 없는 날짜는 목록에서 빠진다(빈 값으로 채우지 않는다) | U1·U2, S9. 경로가 `/premiums/**` 아래라 S8 공개 정책을 그대로 탄다 |
-| D2 | 현재 위치용 `GET /api/v1/premiums/box/{symbol}/today` — 오늘(KST) 박스 + 현재 김프 스냅샷으로 계산한 위치(`PremiumBoxPosition`): `{box, currentRate, position: {kind: WITHIN\|ABOVE_HIGH\|BELOW_LOW, percentile?}, distanceToEntry, distanceToExit}`. 오늘 박스가 없으면 `box: null`·`position: null`(200) | S11. 위치 계산을 웹에서 다시 짜면 알림·요약(#162)과 값이 갈린다 |
+| D1 | 새 endpoint `GET /api/v1/premiums/box/{symbol}?from=YYYY-MM-DD&to=YYYY-MM-DD` (KST box_date, `[from, to)` 반열림 — 저장소 range 규칙, 최대 60일). 응답은 날짜 오름차순 `PremiumResponse.Box` 목록: boxDate, windowFrom·windowTo(ISO), entry/mid/exit 각각 {percentile, value}, high, low, sampleCount, expectedCount, computedAt. 없는 날짜는 목록에서 빠지고(빈 값으로 채우지 않는다), 응답 최상위 `missingDates`(요청 구간 중 행이 없는 KST 날짜 오름차순)로 따로 알린다 — 응답 모양 `{boxes: [...], missingDates: [...]}` | U1·U2, S9. 경로가 `/premiums/**` 아래라 S8 공개 정책을 그대로 탄다 |
+| D2 | 현재 위치용 `GET /api/v1/premiums/box/{symbol}/today` (항상 200). **오늘** = 주입 `Clock` 의 `clock.instant().atZone(Asia/Seoul).toLocalDate()` — 서버 기본 시간대·`LocalDate.now()` 금지(박스 Job 과 같은 기준, S9). 응답 `{boxDate, box?, current?, position?, distanceToEntry?, distanceToExit?}`: `box` 는 그날 행(없으면 null). `current = {rate, observedAt, fresh}` 는 최신 김프 스냅샷(없으면 null), `fresh = now − observedAt ≤ 10초`(#161 B9 와 같은 현재값 신선도). `position`(`PremiumBoxPosition`, kind WITHIN\|ABOVE_HIGH\|BELOW_LOW + percentile)과 두 거리(`%p`, P30·P80 − rate)는 **box 있음 ∧ current 있음 ∧ fresh** 일 때만 값, 아니면 null. 스냅샷 부재를 404 로 바꾸지 않는다(기존 `/current` 와 다른 점) | S11. 위치 계산을 웹에서 다시 짜면 알림·요약(#162)과 값이 갈린다. codex ISSUE-1·2 |
 | D3 | Domain `PremiumBoxStore` 에 `findRange(pair, from: LocalDate, to: LocalDate): List<PremiumBox>` 를 더하고 `JdbcPremiumBoxStore` 가 유일키 범위 조회로 구현한다. 손상 행이 하나라도 있으면 부분 결과 대신 예외(아키텍처 규칙 "손상 row 가 하나라도 있으면 부분 결과를 반환하지 않는다") | S10, `.ai/rules/architecture.md` Persistence |
 | D4 | 쌍은 `MarketPair.default(symbol)` — 집계 API 와 같다. Facade 는 api `PremiumFacade` 에 메서드를 더하고(Controller→Facade 단일 주입 유지) infrastructure 타입을 참조하지 않는다 | S7, 아키텍처 규칙 |
 | D5 | 입력 오류(날짜 형식, from>to, 60일 초과, 지원하지 않는 symbol)는 기존 `INVALID_PREMIUM_INPUT` 400 | S7 의 `translateInvalidInput` 패턴 |
@@ -57,7 +57,7 @@
 | D8 | 토큰 재정의: 배경·카드·테두리·텍스트를 터미널형 저채도 남색 계열(다크)·밝은 회색(라이트)으로, 두 모드 각각 정의(자동 반전 아님). 의미 색 토큰을 추가한다 — `--up`(빨강, 김프 상승·양수), `--down`(파랑, 하락·음수: 국내 관례 S6 유지), `--entry`(진입 구역), `--exit`(정리 구역), `--status-ok/warn/crit`. 컴포넌트에 hex 직기입 금지 | dataviz: 상태 색 예약, 텍스트는 텍스트 토큰 |
 | D9 | 숫자는 Geist Mono + `font-variant-numeric: tabular-nums`. 김프는 소수 2자리 `%`, 차이는 `%p` 부호 표시, 원화는 천 단위 구분 | U3 |
 | D10 | 레이아웃 골격: 상단 고정 헤더(로고·내비 대시보드/박스/포지션·테마 토글·로그인), 본문 최대폭 컨테이너, 카드 대신 얇은 테두리 패널. 지표 타일 공통 컴포넌트 `StatTile`(라벨·값·보조값·상태 점) | U3 미리보기 |
-| D11 | 차트 공통: 이중 y축 금지 — 김프 차트와 환율 차트를 **위아래 두 패널로 분리**하고 시간축을 동기화한다(lightweight-charts 별도 인스턴스 + `timeScale` 범위 구독). 선 2px, 그리드는 테두리 토큰보다 옅게, 축 글자는 muted 토큰. 계열 색은 dataviz 검증 스크립트(`validate_palette.js`)를 두 모드 배경에서 통과한 값만 쓴다 | S4, dataviz 비협상 규칙 "One axis" |
+| D11 | 차트 공통: 이중 y축 금지 — 김프 차트와 환율 차트를 **위아래 두 패널로 분리**하고 시간축을 동기화한다. 동기화 대상은 **visible time range**(logical range 아님 — fxRate 결손으로 두 패널 점 수가 다르다), 한쪽이 반대쪽 범위를 설정하는 동안 반대쪽 콜백은 무시(재진입 가드), 초기·인터벌 전환 시 두 패널 모두 같은 `[from,to]` 로 fit. 동기화는 차트 API 를 인자로 받는 작은 함수(`syncTimeRange`)로 분리해 단위 테스트한다. 선 2px, 그리드는 테두리 토큰보다 옅게, 축 글자는 muted 토큰. 계열 색은 dataviz 검증 스크립트(`validate_palette.js`)를 두 모드 배경에서 통과한 값만 쓴다 | S4, dataviz 비협상 규칙 "One axis" |
 | D12 | 모든 차트에 크로스헤어 + 툴팁(시각 KST, 김프, 해당 날짜 P30·P50·P80). 범례는 계열이 둘 이상일 때 항상 표시, 박스선은 선 끝 직접 라벨(`P30 0.99%`) | dataviz 상호작용·접근성 |
 
 ### 4.3 웹 — 박스 화면
@@ -66,7 +66,7 @@
 |---|---|---|
 | D13 | 새 경로 `/box`(내비 "박스"). 대시보드 `/` 상단 지표 줄에도 박스 위치 타일 하나(링크로 `/box`) | U3 미리보기 |
 | D14 | 지표 줄(D10 `StatTile` 4개): 현재 김프 · 박스 안 위치(`약 P38` / `30일 최고 위` / `30일 최저 아래`) · P30 까지 거리(`%p`) · P80 까지 거리. 값은 D2 응답. 오늘 박스 없음이면 "오늘 박스 없음(00:05 계산)" 한 타일로 대체 | D2, #162 C8 표기와 같게 |
-| D15 | 메인 차트 기본 = 1시간봉 최근 30일(집계 1h, 한 번 조회 S7). 박스선 = D1 30일치를 **날짜별 계단선**(lightweight-charts `LineSeries` + `lineType: WithSteps`)으로 P30·P50·P80 세 줄, 각 box_date 00:00 KST 에 값이 바뀐다. 30일 최고·최저는 점선 두 줄(같은 방식) | U2 |
+| D15 | 메인 차트 기본 = 1시간봉 최근 30일(집계 1h, 한 번 조회 S7). 박스선 = D1 30일치를 **날짜별 계단선**(lightweight-charts `LineSeries` + `lineType: WithSteps`)으로 P30·P50·P80 세 줄, 각 box_date 00:00 KST 에 값이 바뀐다. 30일 최고·최저는 점선 두 줄(같은 방식). **결손 날짜**(D1 `missingDates`)에는 그 날 00:00 KST 시각에 whitespace 점(값 없는 점)을 넣어 선을 끊는다 — 전날 박스가 결손일까지 이어지지 않게. 음영(D16)도 결손 날짜는 그리지 않는다 | U2 |
 | D16 | 구역 음영: P30 아래(진입 구역)와 P80 위(정리 구역)를 날짜별 직사각형으로 옅게 칠한다 — lightweight-charts v5 series primitive(사용자 정의 그리기)로 구현. 색은 `--entry`·`--exit` 토큰 10~15% 불투명 | U2 "박스권 표시" |
 | D17 | 1분봉 전환: 최근 24시간 1분봉(S7 한도 안) + 그 구간에 걸치는 box_date 2개의 박스선. 10초 폴링(현행 1m 주기 유지). 1일봉은 박스 화면에서 빼고 대시보드 차트에만 둔다(1일봉 위 일별 박스는 정보가 없다) | U2, S7 |
 | D18 | 차트 아래 "오늘 박스" 표: P30·P50·P80·30일 최고·최저·표본(`42,684 / 43,200`)·입력 구간·계산 시각(KST). 차트 데이터의 표 보기(접근성)는 같은 표에 최근 7일 박스 행을 더하는 것으로 갈음 | dataviz "a table view exists" |
@@ -96,9 +96,9 @@
 
 ## 7. 테스트 전략
 
-- **API(D1~D6)**: Facade 단위 — 범위 검증(60일 경계 통과·61일 거부, from>to 거부), 없는 날짜는 빠짐. `JdbcPremiumBoxStore.findRange` 통합 — 다른 MarketPair 행 미포함(음성 기준: 다른 쌍 행을 같은 날짜에 넣고 결과에 없음을 단정), 손상 행이면 예외. Controller contract — 응답 shape, today 의 box null 분기, 400. `PublicEndpointPolicyTest` 두 경로 공개.
+- **API(D1~D6)**: Facade 단위 — 범위 검증(60일 경계 통과·61일 거부, from>to 거부), 없는 날짜는 `boxes` 에서 빠지고 `missingDates` 에 나옴. today — 고정 Clock 으로 KST 23:59(전날 박스)·00:00(그날 박스 조회, 행 없으면 box null)·00:05 경계, JVM 기본 시간대를 UTC 로 둔 테스트에서도 같은 날짜. box·current 조합 4가지(둘 다 있음/박스 없음/스냅샷 없음/둘 다 없음)와 신선도 경계(10초 정각 fresh, 10초+1ms stale → position·거리 null). `JdbcPremiumBoxStore.findRange` 통합 — 다른 MarketPair 행 미포함(음성 기준: 다른 쌍 행을 같은 날짜에 넣고 결과에 없음을 단정), 손상 행이면 예외. Controller contract — 응답 shape, today 의 box null 분기, 400. `PublicEndpointPolicyTest` 두 경로 공개.
 - **웹 기반(D7~D12)**: vitest — 테마 토글이 `<html class>` 와 저장값을 바꾼다, 저장값 없으면 다크. 팔레트 — `validate_palette.js` 를 두 모드 배경으로 돌린 결과를 PR 본문에 붙인다(T3 기록).
-- **박스 화면(D13~D20)**: vitest — 박스 목록 → 계단선 점 변환(box_date 경계 시각, KST 보정이 김프 점과 같은지), 위치 타일 문구 3분기(WITHIN·ABOVE_HIGH·BELOW_LOW)와 박스 없음. 차트 렌더는 jsdom 한계로 변환 함수까지만 단위 검증하고, 실제 그림은 로컬 화면 캡처를 PR 에 첨부(T4 사람 확인).
+- **박스 화면(D13~D20)**: vitest — 박스 목록 → 계단선 점 변환(box_date 경계 시각, KST 보정이 김프 점과 같은지, **결손 날짜에 whitespace 점이 들어가 전날 값이 이어지지 않음** — 판별력: 결손 없는 입력과 결과가 달라야 한다), `syncTimeRange` 가 재진입 없이 한 번만 반대쪽을 갱신하고 fxRate 결손 데이터에서도 같은 시각 범위를 넘기는지(가짜 timeScale 객체), 위치 타일 문구 3분기(WITHIN·ABOVE_HIGH·BELOW_LOW)와 박스 없음. 차트 렌더는 jsdom 한계로 변환 함수까지만 단위 검증하고, 실제 그림은 로컬 화면 캡처를 PR 에 첨부(T4 사람 확인).
 - **나머지 화면(D21~D22)**: 기존 테스트 통과 + 화면 캡처(다크·라이트).
 
 ## 8. 이슈 분해
@@ -122,4 +122,7 @@
 
 | 차수 | 지적 | 판정 | 반영 |
 |---|---|---|---|
-| (codex 스펙 리뷰 예정) | | | |
+| codex 1차 ISSUE-1 (high) | today 의 '오늘' 계산 기준(Clock·KST) 미정 — UTC 서버에서 전날 박스 조회 | ACCEPT | D2 에 주입 Clock + Asia/Seoul 고정, 자정 경계·UTC JVM 테스트 |
+| codex 1차 ISSUE-2 (high) | 박스 없음·스냅샷 없음·stale 조합의 응답 의미 미정 | ACCEPT | D2 응답을 nullable `current{rate,observedAt,fresh}` 로, position·거리는 셋 다 갖춰질 때만. 조합 4가지·신선도 경계 테스트 |
+| codex 1차 ISSUE-3 (high) | 결손 날짜에서 계단선이 전날 박스를 연장 | ACCEPT | D1 `missingDates`, D15 whitespace 로 끊기, D16 음영 생략, 변환 테스트 |
+| codex 1차 ISSUE-4 (medium) | 두 패널 logical range 동기화가 fxRate 결손에서 어긋남·재진입 | ACCEPT | D11 visible time range + 재진입 가드 + `syncTimeRange` 단위 테스트. 브라우저 E2E 인프라가 없어 pan/zoom 은 PR 화면 확인(T4)으로 둔다 |
