@@ -44,6 +44,18 @@ class MarketAlertModelTest {
     }
 
     @Test
+    fun `박스 신호 상태 key 3개가 설계 표와 같다`() {
+        val pk = "btc-bithumb-binance"
+
+        assertThat(listOf(MarketKeys.boxEntry(pk), MarketKeys.boxExit(pk), MarketKeys.boxApproach(pk)))
+            .containsExactly(
+                "market.btc-bithumb-binance.box-entry",
+                "market.btc-bithumb-binance.box-exit",
+                "market.btc-bithumb-binance.box-approach",
+            )
+    }
+
+    @Test
     fun `상태 key 8개가 설계 표와 같다`() {
         val pk = "btc-bithumb-binance"
 

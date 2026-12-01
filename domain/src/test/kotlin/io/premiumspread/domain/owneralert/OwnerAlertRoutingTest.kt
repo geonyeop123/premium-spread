@@ -21,7 +21,7 @@ class OwnerAlertRoutingTest {
     @Test
     fun `종류 목록과 기본 경로는 설계 표와 같다`() {
         assertThat(OwnerAlertKind.entries.map { it.name })
-            .containsExactly("PROFIT", "HOURLY_REPORT", "MONITORING_OUTAGE", "MONITORING_RECOVERED", "POSITION_CHANGED", "NET_PERCENT_SWING", "UNRECOVERED_REMINDER", "REFERENCE_STEP", "LIQUIDATION_PROXIMITY", "LIQUIDATION_EASED", "FX_INGESTION_DELAYED", "MARKET_STREAM_DOWN", "JOB_CONSECUTIVE_FAILURES", "OPS_RECOVERED", "PREMIUM_SWING", "PREMIUM_THRESHOLD_CROSSED", "PREMIUM_NEW_EXTREME", "DAILY_SUMMARY", "BOX_UNAVAILABLE")
+            .containsExactly("PROFIT", "HOURLY_REPORT", "MONITORING_OUTAGE", "MONITORING_RECOVERED", "POSITION_CHANGED", "NET_PERCENT_SWING", "UNRECOVERED_REMINDER", "REFERENCE_STEP", "LIQUIDATION_PROXIMITY", "LIQUIDATION_EASED", "FX_INGESTION_DELAYED", "MARKET_STREAM_DOWN", "JOB_CONSECUTIVE_FAILURES", "OPS_RECOVERED", "PREMIUM_SWING", "PREMIUM_THRESHOLD_CROSSED", "PREMIUM_NEW_EXTREME", "DAILY_SUMMARY", "BOX_UNAVAILABLE", "HEDGE_BROKEN", "BOX_TIMEOUT", "BOX_ENTRY", "BOX_EXIT", "BOX_APPROACH")
         val expected = mapOf(
             "PROFIT" to DiscordRoute(PNL, SILENT),
             "HOURLY_REPORT" to DiscordRoute(PNL, SILENT),
@@ -42,9 +42,27 @@ class OwnerAlertRoutingTest {
             "PREMIUM_NEW_EXTREME" to null,
             "DAILY_SUMMARY" to DiscordRoute(DiscordTarget.MARKET, SILENT),
             "BOX_UNAVAILABLE" to DiscordRoute(OPS, SOUND),
+            "HEDGE_BROKEN" to DiscordRoute(PNL, HERE),
+            "BOX_TIMEOUT" to DiscordRoute(PNL, SOUND),
+            "BOX_ENTRY" to DiscordRoute(DiscordTarget.MARKET, HERE),
+            "BOX_EXIT" to DiscordRoute(PNL, HERE),
+            "BOX_APPROACH" to DiscordRoute(DiscordTarget.MARKET, SILENT),
         )
         assertThat(OwnerAlertKind.entries.associate { it.name to it.defaultRoute })
             .isEqualTo(expected.mapValues { OwnerAlertRoute(false, it.value) })
+    }
+
+    @Test
+    fun `박스 신호 3종은 기본 경로가 메일 없이 정해지고 fromKey 로 찾아진다`() {
+        assertThat(OwnerAlertKind.BOX_ENTRY.defaultRoute)
+            .isEqualTo(OwnerAlertRoute(false, DiscordRoute(DiscordTarget.MARKET, HERE)))
+        assertThat(OwnerAlertKind.BOX_EXIT.defaultRoute)
+            .isEqualTo(OwnerAlertRoute(false, DiscordRoute(PNL, HERE)))
+        assertThat(OwnerAlertKind.BOX_APPROACH.defaultRoute)
+            .isEqualTo(OwnerAlertRoute(false, DiscordRoute(DiscordTarget.MARKET, SILENT)))
+        assertThat(OwnerAlertKind.fromKey("box-entry")).isEqualTo(OwnerAlertKind.BOX_ENTRY)
+        assertThat(OwnerAlertKind.fromKey("box-exit")).isEqualTo(OwnerAlertKind.BOX_EXIT)
+        assertThat(OwnerAlertKind.fromKey("box-approach")).isEqualTo(OwnerAlertKind.BOX_APPROACH)
     }
 
     @Test
@@ -55,7 +73,7 @@ class OwnerAlertRoutingTest {
     @Test
     fun `key 는 소문자 kebab 이고 fromKey 로 되돌아온다`() {
         assertThat(OwnerAlertKind.entries.map { it.key })
-            .containsExactly("profit", "hourly-report", "monitoring-outage", "monitoring-recovered", "position-changed", "net-percent-swing", "unrecovered-reminder", "reference-step", "liquidation-proximity", "liquidation-eased", "fx-ingestion-delayed", "market-stream-down", "job-consecutive-failures", "ops-recovered", "premium-swing", "premium-threshold-crossed", "premium-new-extreme", "daily-summary", "box-unavailable")
+            .containsExactly("profit", "hourly-report", "monitoring-outage", "monitoring-recovered", "position-changed", "net-percent-swing", "unrecovered-reminder", "reference-step", "liquidation-proximity", "liquidation-eased", "fx-ingestion-delayed", "market-stream-down", "job-consecutive-failures", "ops-recovered", "premium-swing", "premium-threshold-crossed", "premium-new-extreme", "daily-summary", "box-unavailable", "hedge-broken", "box-timeout", "box-entry", "box-exit", "box-approach")
         OwnerAlertKind.entries.forEach { assertThat(OwnerAlertKind.fromKey(it.key)).isEqualTo(it) }
         assertThat(OwnerAlertKind.fromKey(" Hourly-Report ")).isEqualTo(HOURLY_REPORT)
         assertThat(OwnerAlertKind.fromKey("nope")).isNull()

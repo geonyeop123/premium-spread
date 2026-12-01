@@ -214,6 +214,12 @@ CREATE TABLE IF NOT EXISTS account_pnl_monitor_state (
     liquidation_side           VARCHAR(8)   NULL,
     liquidation_entry_price    VARCHAR(64)  NULL,
     liquidation_level          INT          NULL,
+    -- V33 헤지 풀림·보유 기한 상태
+    guard_episode_id           BIGINT       NULL,
+    unhedged_rounds            INT          NOT NULL DEFAULT 0,
+    hedge_broken_sent          BOOLEAN      NOT NULL DEFAULT FALSE,
+    box_timeout_sent           BOOLEAN      NOT NULL DEFAULT FALSE,
+    guard_closed_observed_at   DATETIME(6)  NULL,
     CONSTRAINT ck_account_pnl_monitor_state_singleton CHECK (id = 1),
     CONSTRAINT ck_account_pnl_monitor_state_legs CHECK (
         (korea_quantity IS NULL AND korea_average_buy_price IS NULL
@@ -236,6 +242,7 @@ CREATE TABLE IF NOT EXISTS account_pnl_monitor_state (
             AND reference_foreign_quantity IS NOT NULL AND reference_foreign_price IS NOT NULL
             AND reference_step_phase IN ('HOLDING', 'FLAT') AND reference_step_level IS NOT NULL)
     ),
+    CONSTRAINT ck_account_pnl_monitor_state_guard CHECK (unhedged_rounds >= 0),
     -- V27 과 같은 스키마, 허용 level 은 V30(95 추가)
     CONSTRAINT ck_account_pnl_monitor_state_liquidation CHECK (
         (liquidation_side IS NULL AND liquidation_entry_price IS NULL AND liquidation_level IS NULL)

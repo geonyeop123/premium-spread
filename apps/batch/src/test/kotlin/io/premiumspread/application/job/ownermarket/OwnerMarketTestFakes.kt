@@ -11,10 +11,13 @@ import io.premiumspread.domain.market.FxRateReadPort
 import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.ownermarket.MarketAlertState
 import io.premiumspread.domain.ownermarket.OwnerMarketAlertStore
+import io.premiumspread.domain.ownermarket.PremiumBox
+import io.premiumspread.domain.ownermarket.PremiumBoxStore
 import io.premiumspread.domain.premium.PremiumAggregationSnapshot
 import io.premiumspread.domain.premium.PremiumReadPort
 import io.premiumspread.domain.premium.PremiumSnapshot
 import io.premiumspread.domain.ticker.Currency
+import java.time.LocalDate
 
 class FakePremiumRead(var next: (MarketPair) -> PremiumSnapshot?) : PremiumReadPort {
     override fun findLatest(pair: MarketPair): PremiumSnapshot? = next(pair)
@@ -94,4 +97,16 @@ class FakeOwnerMarketAlertStore : OwnerMarketAlertStore {
         }
         return true
     }
+}
+
+/** 날짜별 박스를 돌려주는 in-memory [PremiumBoxStore]. */
+class FakePremiumBoxStore(var next: (MarketPair, LocalDate) -> PremiumBox?) : PremiumBoxStore {
+    val finds = mutableListOf<LocalDate>()
+
+    override fun find(pair: MarketPair, boxDate: LocalDate): PremiumBox? {
+        finds += boxDate
+        return next(pair, boxDate)
+    }
+
+    override fun saveIfAbsent(box: PremiumBox): Boolean = error("not used")
 }

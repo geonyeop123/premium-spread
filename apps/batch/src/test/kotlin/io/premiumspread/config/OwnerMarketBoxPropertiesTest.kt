@@ -19,6 +19,7 @@ import io.premiumspread.domain.job.JobId
 import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.owneralert.OwnerAlertChannels
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
+import io.premiumspread.domain.ownermarket.BoxSignalSettings
 import io.premiumspread.domain.ownermarket.PremiumBoxSettings
 import io.premiumspread.domain.ownermarket.PremiumBoxStore
 import io.premiumspread.domain.ticker.Currency
@@ -27,6 +28,7 @@ import io.premiumspread.domain.ticker.Symbol
 import io.premiumspread.interfaces.scheduling.BatchSchedulingProperties
 import io.premiumspread.interfaces.scheduling.PremiumBoxBaselineScheduler
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.context.properties.bind.Bindable
@@ -130,6 +132,61 @@ class OwnerMarketBoxPropertiesTest {
                 assertThat(ctx).doesNotHaveBean(PremiumBoxBaselineScheduler::class.java)
             }
         }
+    }
+
+    @Test
+    fun `signal settings default to 3 leverage and design values`() {
+        runner().run { ctx ->
+            assertThat(ctx).hasNotFailed()
+            assertThat(ctx.getBean(OwnerMarketBoxProperties::class.java).toSignalSettings()).isEqualTo(BoxSignalSettings())
+            assertThat(ctx.getBean(OwnerMarketBoxProperties::class.java).toSignalSettings().leverage).isEqualByComparingTo("3")
+        }
+    }
+
+    @Test
+    fun `signal settings keys bind`() {
+        runner(
+            "owner-alert.market.box.leverage=5",
+            "owner-alert.market.box.approach-margin=0.2",
+            "owner-alert.market.box.position-max-age=7m",
+            "owner-alert.market.box.transfer-fee-usdt=1.5",
+        ).run { ctx ->
+            assertThat(ctx).hasNotFailed()
+            assertThat(ctx.getBean(OwnerMarketBoxProperties::class.java).toSignalSettings()).isEqualTo(
+                BoxSignalSettings(BigDecimal("5"), BigDecimal("0.2"), Duration.ofMinutes(7), BigDecimal("1.5")),
+            )
+        }
+    }
+
+    @Test
+    fun `invalid signal settings fail startup`() {
+        listOf(
+            "owner-alert.market.box.leverage=0",
+            "owner-alert.market.box.leverage=-1",
+            "owner-alert.market.box.approach-margin=0",
+            "owner-alert.market.box.approach-margin=-0.1",
+            "owner-alert.market.box.position-max-age=0s",
+            "owner-alert.market.box.position-max-age=-1m",
+            "owner-alert.market.box.transfer-fee-usdt=-0.01",
+        ).forEach { prop ->
+            runner(prop).run { ctx -> assertThat(ctx).describedAs(prop).hasFailed() }
+        }
+        runner("owner-alert.market.box.transfer-fee-usdt=0").run { ctx -> assertThat(ctx).hasNotFailed() }
+    }
+
+    @Test
+    fun `yml placeholders resolve leverage default 3 and OWNER_ALERT_BOX_LEVERAGE override`() {
+        fun bind(env: Map<String, String>): OwnerMarketBoxProperties {
+            val sources = MutablePropertySources()
+            if (env.isNotEmpty()) sources.addFirst(org.springframework.core.env.MapPropertySource("env", env))
+            YamlPropertySourceLoader().load("application", ClassPathResource("application.yml")).forEach(sources::addLast)
+            val binder = Binder(ConfigurationPropertySources.from(sources), PropertySourcesPlaceholdersResolver(sources))
+            return binder.bind("owner-alert.market.box", Bindable.of(OwnerMarketBoxProperties::class.java)).get()
+        }
+        assertThat(bind(emptyMap()).toSignalSettings()).isEqualTo(BoxSignalSettings())
+        assertThat(bind(mapOf("OWNER_ALERT_BOX_LEVERAGE" to "5")).toSignalSettings().leverage).isEqualByComparingTo("5")
+        assertThatThrownBy { bind(mapOf("OWNER_ALERT_BOX_LEVERAGE" to "0")) }.isInstanceOf(Exception::class.java)
+        assertThatThrownBy { bind(mapOf("OWNER_ALERT_BOX_LEVERAGE" to "-2")) }.isInstanceOf(Exception::class.java)
     }
 
     @Test

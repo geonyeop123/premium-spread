@@ -11,6 +11,7 @@ import io.premiumspread.domain.accountpnl.LiquidationProximityState
 import io.premiumspread.domain.accountpnl.OutageState
 import io.premiumspread.domain.accountpnl.PerpSide
 import io.premiumspread.domain.accountpnl.PnlAlertState
+import io.premiumspread.domain.accountpnl.PositionGuardState
 import io.premiumspread.domain.accountpnl.PositionLegs
 import io.premiumspread.domain.accountpnl.PositionWatchState
 import io.premiumspread.domain.accountpnl.ReferenceLegs
@@ -77,7 +78,8 @@ class JdbcAccountPnlAlertStore(
                    manual_funding_usdt, manual_funding_changed_at,
                    reference_korea_quantity, reference_korea_price, reference_foreign_quantity, reference_foreign_price,
                    reference_step_phase, reference_step_level,
-                   liquidation_side, liquidation_entry_price, liquidation_level
+                   liquidation_side, liquidation_entry_price, liquidation_level,
+                   guard_episode_id, unhedged_rounds, hedge_broken_sent, box_timeout_sent, guard_closed_observed_at
             FROM account_pnl_monitor_state
             WHERE id = $STATE_ID
             """.trimIndent(),
@@ -211,8 +213,9 @@ class JdbcAccountPnlAlertStore(
                 manual_funding_usdt, manual_funding_changed_at,
                 reference_korea_quantity, reference_korea_price, reference_foreign_quantity, reference_foreign_price,
                 reference_step_phase, reference_step_level,
-                liquidation_side, liquidation_entry_price, liquidation_level
-            ) VALUES ($STATE_ID, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                liquidation_side, liquidation_entry_price, liquidation_level,
+                guard_episode_id, unhedged_rounds, hedge_broken_sent, box_timeout_sent, guard_closed_observed_at
+            ) VALUES ($STATE_ID, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """.trimIndent(),
             state.alert.inEpisode,
             state.alert.positionFingerprint,
@@ -259,7 +262,12 @@ class JdbcAccountPnlAlertStore(
                 reference_step_level = ?,
                 liquidation_side = ?,
                 liquidation_entry_price = ?,
-                liquidation_level = ?
+                liquidation_level = ?,
+                guard_episode_id = ?,
+                unhedged_rounds = ?,
+                hedge_broken_sent = ?,
+                box_timeout_sent = ?,
+                guard_closed_observed_at = ?
             WHERE id = $STATE_ID
               AND version = ?
             """.trimIndent(),
@@ -299,6 +307,11 @@ class JdbcAccountPnlAlertStore(
             account.liquidation.side?.name,
             account.liquidation.entryPrice?.toPlainString(),
             account.liquidation.level,
+            account.guard.episodeId,
+            account.guard.unhedgedRounds,
+            account.guard.hedgeBrokenSent,
+            account.guard.boxTimeoutSent,
+            account.guard.closedObservedAt?.toSqlTimestamp(),
         )
     }
 
@@ -405,6 +418,7 @@ class JdbcAccountPnlAlertStore(
             ),
             step = toReferenceStep(),
             liquidation = toLiquidation(),
+            guard = toGuard(),
         )
     }
 
@@ -510,5 +524,17 @@ private fun ResultSet.toLiquidation(): LiquidationProximityState {
         side = PerpSide.valueOf(side),
         entryPrice = BigDecimal(getString("liquidation_entry_price")).stripTrailingZeros(),
         level = getInt("liquidation_level"),
+    )
+}
+
+/** V33 헤지 풀림·보유 기한 상태 5열 → [PositionGuardState]. 열은 모두 기본값이 있어 NULL 이 가능한 둘만 nullable 로 읽는다. */
+private fun ResultSet.toGuard(): PositionGuardState {
+    val episodeId = getLong("guard_episode_id").takeUnless { wasNull() }
+    return PositionGuardState(
+        episodeId = episodeId,
+        unhedgedRounds = getInt("unhedged_rounds"),
+        hedgeBrokenSent = getBoolean("hedge_broken_sent"),
+        boxTimeoutSent = getBoolean("box_timeout_sent"),
+        closedObservedAt = getTimestamp("guard_closed_observed_at")?.toInstant(),
     )
 }

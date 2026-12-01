@@ -63,6 +63,7 @@
 | `ACCOUNT_PNL_REALIZED_PNL_ENABLED` | 아니오 | 정리한 포지션의 확정 손익 정산 Job(5분 주기) on/off. 기본 `true`, `false` 면 정산만 끄고 모니터·알림은 그대로다. 아래 "확정 손익" 절 | `true` |
 | `ACCOUNT_PNL_REMINDER_HOUR` | 아니오 | 미반영 리마인더 판정을 시작하는 시각(`Asia/Seoul` 시, `0`~`23`). 기본 `9`. 범위 밖이면 기동 실패 | `9` |
 | `ACCOUNT_PNL_MANUAL_FUNDING_STALE_DAYS` | 아니오 | 수동 펀딩 값을 "미갱신"으로 보는 일수(양의 정수). 기본 `3`. 0 이하면 기동 실패 | `3` |
+| `OWNER_ALERT_BOX_MAX_HOLD_DAYS` | 아니오 | 보유 기한 알림(`BOX_TIMEOUT`)의 기한 일수(`owner-alert.market.box.max-hold-days`). 기본 `60`. 0 이하면 기동 실패. 아래 "헤지 풀림·보유 기한 (#163)" 절 | `60` |
 
 - 플래그가 `true` 여도 모드별 필수 env 중 하나라도 비면 Job 은 뜨지 않는다.
   - 공통: `BITHUMB_ACCESS_KEY`, `BITHUMB_SECRET_KEY`
@@ -99,7 +100,7 @@
 
 ## owner 알림 채널 (메일·Discord)
 
-owner 알림(실계정 순손익 4종, 계정 알림 6종, 운영 알림 4종)은 메일과 Discord webhook 두 채널로 보낼 수 있다. 알림 하나는 켜진 채널 수만큼 outbox 행이 되고 채널별로 따로 재시도한다.
+owner 알림(실계정 순손익 4종, 계정 알림 8종, 운영 알림 4종)은 메일과 Discord webhook 두 채널로 보낼 수 있다. 알림 하나는 켜진 채널 수만큼 outbox 행이 되고 채널별로 따로 재시도한다.
 **기본은 Discord 만이다(#157).** 모든 종류의 기본 메일이 꺼져 있고 `OWNER_ALERT_EMAIL_ENABLED` 도 기본 꺼짐이라, 기본 구성에서는 Discord 설정이 필수다.
 
 **채널 bean 은 PnL 모니터와 독립이다(#91).** 메일·Discord sender 는 batch scheduling 이 켜져 있고 채널 구성이 ready 이면 PnL 모니터를 꺼도 뜬다(운영 알림용).
@@ -137,11 +138,16 @@ owner 알림(실계정 순손익 4종, 계정 알림 6종, 운영 알림 4종)�
 | 신고가·신저가(`PREMIUM_NEW_EXTREME`) | 없음(기본 꺼짐) | — | **아니오** |
 | 일일 요약(`DAILY_SUMMARY`) | market | 무음 | **아니오** |
 | 박스 기준선 계산 불가(`BOX_UNAVAILABLE`) | ops | 소리 | **아니오** |
+| 박스 진입 신호(`BOX_ENTRY`) | market | `@here` | **아니오** |
+| 박스 정리 신호(`BOX_EXIT`) | pnl | `@here` | **아니오** |
+| 박스 진입선 근접(`BOX_APPROACH`) | market | 무음 | **아니오** |
 | 기준 포지션 대비 단계(`REFERENCE_STEP`) | pnl | 무음 | **아니오** |
 | 청산 근접(`LIQUIDATION_PROXIMITY`) | pnl | `@here` | **아니오** |
 | 청산 위험 완화(`LIQUIDATION_EASED`) | pnl | 무음 | **아니오** |
+| 헤지 풀림(`HEDGE_BROKEN`) | pnl | `@here` | **아니오** |
+| 보유 기한(`BOX_TIMEOUT`) | pnl | 소리 | **아니오** |
 
-- **18종 모두 기본 메일이 없다(#157).** 메일은 메일 채널이 준비되고(`OWNER_ALERT_EMAIL_ENABLED=true`) 그 종류에 `OWNER_ALERT_{KIND}_EMAIL=true` 를 준 때만 간다. 예전의 "Discord 가 꺼져 있으면 모두 메일로 폴백" 은 없다.
+- **21종 모두 기본 메일이 없다(#157).** 메일은 메일 채널이 준비되고(`OWNER_ALERT_EMAIL_ENABLED=true`) 그 종류에 `OWNER_ALERT_{KIND}_EMAIL=true` 를 준 때만 간다. 예전의 "Discord 가 꺼져 있으면 모두 메일로 폴백" 은 없다.
 - **메일만 쓰는 구성(예외)**: `OWNER_ALERT_EMAIL_ENABLED=true` + `NOTIFICATION_EMAIL_ENABLED=true` + `ACCOUNT_PNL_ALERT_RECIPIENT` + 받을 종류마다 `OWNER_ALERT_{KIND}_EMAIL=true` 가 모두 있어야 한다. 종류별 `_EMAIL=true` 없이 메일 채널만 켜면 기동은 되지만 메일 행은 0개다.
 - **끈 3종(`PREMIUM_SWING`·`PREMIUM_NEW_EXTREME`·`NET_PERCENT_SWING`)**: 기본은 Discord 도 꺼져 있다. 판정·상태 저장(쿨다운)은 그대로 돌고 outbox 행만 0개다. `OWNER_ALERT_{KIND}_DISCORD=<대상>` 으로 다시 켠다. 이때 `_PUSH` 를 주지 않으면 SOUND 다(무음·`@here` 는 `_PUSH` 로 지정).
 - 푸시 변경(#157): 포지션 변경·수익 알림 `@here`→무음, 기준 포지션 단계 소리→무음, 청산 근접 소리→`@here`.
@@ -154,7 +160,7 @@ owner 알림(실계정 순손익 4종, 계정 알림 6종, 운영 알림 4종)�
 
 ### 종류별 override env
 
-기본 라우팅을 종류별로 바꾼다. `{KIND}` 는 `PROFIT`·`HOURLY_REPORT`·`MONITORING_OUTAGE`·`MONITORING_RECOVERED`·`POSITION_CHANGED`·`NET_PERCENT_SWING`·`UNRECOVERED_REMINDER`·`FX_INGESTION_DELAYED`·`MARKET_STREAM_DOWN`·`JOB_CONSECUTIVE_FAILURES`·`OPS_RECOVERED`·`PREMIUM_SWING`·`PREMIUM_THRESHOLD_CROSSED`·`PREMIUM_NEW_EXTREME`·`DAILY_SUMMARY`·`REFERENCE_STEP`·`LIQUIDATION_PROXIMITY`·`LIQUIDATION_EASED`·`BOX_UNAVAILABLE` 19개. 값은 앞뒤 공백·대소문자를 무시하고 빈 값 = 지정 안 함.
+기본 라우팅을 종류별로 바꾼다. `{KIND}` 는 `PROFIT`·`HOURLY_REPORT`·`MONITORING_OUTAGE`·`MONITORING_RECOVERED`·`POSITION_CHANGED`·`NET_PERCENT_SWING`·`UNRECOVERED_REMINDER`·`FX_INGESTION_DELAYED`·`MARKET_STREAM_DOWN`·`JOB_CONSECUTIVE_FAILURES`·`OPS_RECOVERED`·`PREMIUM_SWING`·`PREMIUM_THRESHOLD_CROSSED`·`PREMIUM_NEW_EXTREME`·`DAILY_SUMMARY`·`REFERENCE_STEP`·`LIQUIDATION_PROXIMITY`·`LIQUIDATION_EASED`·`BOX_UNAVAILABLE`·`HEDGE_BROKEN`·`BOX_TIMEOUT`·`BOX_ENTRY`·`BOX_EXIT`·`BOX_APPROACH` 24개. 값은 앞뒤 공백·대소문자를 무시하고 빈 값 = 지정 안 함.
 잘못된 값이면 기동이 실패한다(오류에는 key 만 찍히고 값은 찍히지 않는다).
 
 | env | 값 | 의미 |
@@ -167,6 +173,7 @@ owner 알림(실계정 순손익 4종, 계정 알림 6종, 운영 알림 4종)�
 정시 보고도 메일로 받기 `OWNER_ALERT_HOURLY_REPORT_EMAIL=true`(메일 채널이 준비된 경우).
 기준 포지션 단계 알림(`reference-step`)도 같은 형식이다: `OWNER_ALERT_REFERENCE_STEP_EMAIL`·`OWNER_ALERT_REFERENCE_STEP_DISCORD`·`OWNER_ALERT_REFERENCE_STEP_PUSH`.
 청산 근접(`liquidation-proximity`)·완화(`liquidation-eased`)도 같다: `OWNER_ALERT_LIQUIDATION_PROXIMITY_{EMAIL,DISCORD,PUSH}`·`OWNER_ALERT_LIQUIDATION_EASED_{EMAIL,DISCORD,PUSH}`.
+헤지 풀림(`hedge-broken`)·보유 기한(`box-timeout`)도 같다: `OWNER_ALERT_HEDGE_BROKEN_{EMAIL,DISCORD,PUSH}`·`OWNER_ALERT_BOX_TIMEOUT_{EMAIL,DISCORD,PUSH}`.
 
 두 채널이 모두 꺼지도록 override 한 알림은 행을 만들지 않는다. `ACCOUNT_PNL_HOURLY_REPORT_ENABLED` 는 정시 보고 **생성** on/off 이고 라우팅과 별개다.
 
@@ -227,7 +234,7 @@ footer `매시 정각 발송 · 환율 1,400.00원/USD`, timestamp 로 구성된
 - 채널을 끄면 그 채널로 쌓여 있던 행은 다음 회차에 1회 시도 후 `FAILED` 가 된다(보낼 수단이 없다).
 - 발송은 at-least-once 다. 드물게(성공 직후 프로세스 종료 등) 같은 알림이 두 번 올 수 있다.
 - 기동 INFO(Discord 가 켜졌을 때): `owner-alert discord webhooks: pnl=set, market=fallback(PNL), ops=set` — URL 이 아니라 `set` 또는 `fallback(대상)` 만 나온다.
-- 기동 INFO(항상): 종류별로 최종 해석된 경로를 한 줄로 남긴다 — 예 `owner-alert routes: profit=discord(PNL,SILENT), hourly-report=discord(PNL,SILENT), monitoring-outage=discord(OPS,SOUND), monitoring-recovered=discord(OPS,SOUND), position-changed=discord(PNL,SILENT), net-percent-swing=off, unrecovered-reminder=discord(PNL,SILENT), reference-step=discord(PNL,SILENT), liquidation-proximity=discord(PNL,HERE), liquidation-eased=discord(PNL,SILENT), fx-ingestion-delayed=discord(OPS,SOUND), market-stream-down=discord(OPS,SOUND), job-consecutive-failures=discord(OPS,SOUND), ops-recovered=discord(OPS,SILENT), premium-swing=off, premium-threshold-crossed=discord(MARKET,SOUND), premium-new-extreme=off, daily-summary=discord(MARKET,SILENT), box-unavailable=discord(OPS,SOUND)`. 형식은 `종류=email+discord(대상,푸시)` 이고 두 채널 부분을 `+` 로 잇는다. 어느 채널로도 가지 않는 종류는 `off` 로 나온다(기본 상태의 끈 3종, `_DISCORD=none`, 또는 메일 채널만 있고 종류별 `_EMAIL=true` override 가 없을 때). override 가 의도대로 들어갔는지 여기서 확인한다.
+- 기동 INFO(항상): 종류별로 최종 해석된 경로를 한 줄로 남긴다 — 예 `owner-alert routes: profit=discord(PNL,SILENT), hourly-report=discord(PNL,SILENT), monitoring-outage=discord(OPS,SOUND), monitoring-recovered=discord(OPS,SOUND), position-changed=discord(PNL,SILENT), net-percent-swing=off, unrecovered-reminder=discord(PNL,SILENT), reference-step=discord(PNL,SILENT), liquidation-proximity=discord(PNL,HERE), liquidation-eased=discord(PNL,SILENT), fx-ingestion-delayed=discord(OPS,SOUND), market-stream-down=discord(OPS,SOUND), job-consecutive-failures=discord(OPS,SOUND), ops-recovered=discord(OPS,SILENT), premium-swing=off, premium-threshold-crossed=discord(MARKET,SOUND), premium-new-extreme=off, daily-summary=discord(MARKET,SILENT), box-unavailable=discord(OPS,SOUND), hedge-broken=discord(PNL,HERE), box-timeout=discord(PNL,SOUND), box-entry=discord(MARKET,HERE), box-exit=discord(PNL,HERE), box-approach=discord(MARKET,SILENT)`. 형식은 `종류=email+discord(대상,푸시)` 이고 두 채널 부분을 `+` 로 잇는다. 어느 채널로도 가지 않는 종류는 `off` 로 나온다(기본 상태의 끈 3종, `_DISCORD=none`, 또는 메일 채널만 있고 종류별 `_EMAIL=true` override 가 없을 때). override 가 의도대로 들어갔는지 여기서 확인한다.
 - **Discord 를 꺼 둔 상태여도 webhook env 에 잘못된 값(`http://` 또는 URL 이 아닌 값)이 있으면 기동이 실패한다.** 비우거나 https URL 로 고친다.
 - **검증 시점(#91):** 채널 구성이 ready 이면 PnL 모니터 켜짐 여부와 Discord 켜짐 여부에 무관하게 webhook 형식과 `OWNER_ALERT_*_EMAIL/_DISCORD/_PUSH` override 값을 검증하고 틀리면 기동이 실패한다. 이전에는 PnL 모니터가 뜰 때만 검증했다.
   오류 메시지에는 `owner-alert.discord.webhook.pnl must be an https URL` 처럼 key 만 찍히고 값은 찍히지 않는다.
@@ -641,6 +648,13 @@ PC 가 잠자기 상태였다면 깨어난 뒤 지난 시간을 감지해 메일
 - [ ] (e) (#158) 배포 순서: API(Flyway V30)를 batch 보다 먼저 올린다. batch 가 먼저 뜨면 level 95 저장이 CHECK 에 막혀 진행률 95 이상인 동안 그 회차 상태·outbox 저장이 실패한다.
   롤백: 이전 코드는 level 95 를 읽지 못하므로(`require`) 롤백 전에 `UPDATE account_pnl_monitor_state SET liquidation_level = 90 WHERE liquidation_level = 95` 로 내린다.
 
+## 헤지 풀림·보유 기한 체크리스트 (#163)
+
+- [ ] (a) Discord 가 켜진 상태에서 기동 INFO `owner-alert routes:` 에 `hedge-broken=discord(PNL,HERE)` 와 `box-timeout=discord(PNL,SOUND)` 가 보인다(Discord 가 꺼져 있으면 둘 다 `off`).
+- [ ] (b) 배포 뒤 `flyway_schema_history` 에 V33(`add position guard state`)이 성공으로 있다.
+- [ ] (c) 배포 순서: API(Flyway V33)를 batch 보다 먼저 올렸다. 롤백 시 이전 binary 는 새 열을 모른 채 무시하므로 롤백 SQL 은 없다.
+- [ ] (d) `ACCOUNT_PNL_POSITION_HISTORY_ENABLED=false` 라면 batch 로그에 WARN `BOX_TIMEOUT disabled: position history is off` 가 보이고 보유 기한 알림은 오지 않는 것을 안다.
+
 ## 청산 근접 단계 알림 (#141)
 
 바이낸스 선물 포지션의 진입가→청산가 진행률이 50·60·70·80·90·95% 경계를 넘을 때 알린다. 같은 모니터 회차·outbox·라우팅을 쓰며 새 Job·테이블은 없다
@@ -666,6 +680,27 @@ PC 가 잠자기 상태였다면 깨어난 뒤 지난 시간을 감지해 메일
 - 교차 마진은 지갑 잔고가 청산가를 움직이므로 같은 포지션에서도 진행률이 바뀔 수 있다.
 - hedge mode 의 LONG 행은 바이낸스 어댑터가 읽지 않아 판정하지 않는다.
 - 전달은 at-least-once 다(다른 owner 알림과 같다).
+
+## 헤지 풀림·보유 기한 알림 (#163)
+
+같은 모니터 회차·outbox·라우팅을 쓰며 새 Job·테이블은 없다. 경로는 위 "기본 라우팅" 표(`hedge-broken` pnl·`@here`, `box-timeout` pnl·소리, 둘 다 메일 없음)와 종류별 override env 를 따른다.
+문구 정본은 [message-spec](../work/alert-message-template/message-spec.md) 이다. 상태는 `account_pnl_monitor_state` 의 V33 5열에 outbox 와 같은 version 조건부 트랜잭션으로 저장한다.
+
+- **헤지 풀림(`HEDGE_BROKEN`)**: 빗썸 현물·바이낸스 선물 중 한쪽만 남은 상태가 **연속 2회차** 성공 회차에서 이어지면 1건 보낸다. 제목은 남은 레그로 갈린다(빗썸만 남음 `헤지 풀림 · 빗썸 현물 즉시 매도 필요`, 바이낸스만 남음 `헤지 풀림 · 바이낸스 선물 정리 필요`).
+  - 에피소드당 1회다. 헤지가 회복되면(두 레그가 다시 모두 있으면) 회차 카운트가 0 으로 돌아가고 발송 표시가 풀려(재무장) 다시 풀릴 때 다시 알린다.
+  - 에피소드가 바뀐 것을 보면(닫힘을 놓침) 처음부터 다시 센다. 두 레그가 모두 없으면 상태를 비운다.
+- **보유 기한(`BOX_TIMEOUT`)**: 열린 포지션 건이 `OWNER_ALERT_BOX_MAX_HOLD_DAYS`(기본 60일)를 넘으면 1건 보낸다. 기한 시작은 건의 열린 시각이다. 에피소드당 1회이고 재무장은 없다.
+- **판정하지 않는 회차**: 실패 회차와 바이낸스 수동 모드(`MANUAL_ENV`)는 판정하지 않고 상태도 그대로 둔다.
+- **이력 기록 실패 뒤 재진입 보정**: 상태는 포지션 이력보다 먼저 저장된다. 닫힘 회차의 이력 기록이 실패한 뒤 재진입하면 이력은 새 포지션을 이전 건의 연속으로 기록하므로, 모니터가 직접 본 마지막 닫힘 시각(`guard_closed_observed_at`)이 건의 열린 시각보다 늦으면 그 시각을 기한 시작으로 쓴다.
+- **`ACCOUNT_PNL_POSITION_HISTORY_ENABLED=false` 면 `BOX_TIMEOUT` 은 나가지 않는다**(열린 건을 읽을 수 없다). 기동 시 WARN `BOX_TIMEOUT disabled: position history is off` 한 줄이 남는다. 헤지 풀림 판정은 그대로 동작한다.
+- 열린 건 조회가 일시 실패한 회차는 `BOX_TIMEOUT` 판정만 건너뛰고 헤지 풀림은 판정한다.
+- **V33**: `account_pnl_monitor_state` 에 열 5개(`guard_episode_id`·`unhedged_rounds`·`hedge_broken_sent`·`box_timeout_sent`·`guard_closed_observed_at`)와 CHECK 하나를 더한다. 수량·가격은 저장하지 않는다. 기존 행은 기본값(에피소드 없음·미헤지 0회·미발송)으로 채워진다.
+
+### V33 배포와 롤백
+
+- V33 은 **additive** 다 — 롤백 SQL 은 없다. 이전 binary 의 INSERT·UPDATE 는 열 이름을 명시하고 새 열은 기본값/NULL 허용이라 새 열을 모른 채 그대로 동작하고, 새 열 값은 무시된다(보존된다).
+- **API(Flyway V33) 먼저 → batch.** 새 batch 가 V33 보다 먼저 뜨면 상태 로드가 `Unknown column` 으로 실패해 회차가 실패로 남는다.
+- 신 → 구 binary 로 되돌리면 이 두 알림만 멈춘다. 다시 신 binary 로 올리면 보존된 상태에서 이어 판정한다. 스키마는 되돌리지 않는다.
 
 ## 알림 문구 템플릿화 배포 (V23)
 
@@ -861,7 +896,7 @@ seed 건(2026-10-28~11-08) 또는 실제 정리 건으로 로컬 batch를 띄워
 - Discord 만 끄기: `OWNER_ALERT_DISCORD_ENABLED=false` 후 batch 재시작(쌓여 있던 Discord 행은 1회 시도 후 `FAILED`). 이후 Discord 로 가던 알림은 메일을 따로 켜지(`OWNER_ALERT_EMAIL_ENABLED=true` + 종류별 `_EMAIL=true`) 않으면 어느 채널로도 가지 않고, 채널이 하나도 준비되지 않으면 전달·운영 알림·모니터가 시작되지 않는다.
 - 모드 전환(`api` ↔ `manual`)은 env 수정 + batch 재시작이다. 수량·진입가가 같으면 에피소드가 유지된다.
 - 상태·outbox 테이블:
-  - `account_pnl_monitor_state` — 단일 행(`id=1`). 에피소드·마지막 발송·중단 알림 여부 + 계정 알림 leg·급변 기준선·리마인더 보낸 날·수동 펀딩 변경 시각 + 기준 포지션 단계 상태(기준 leg·국면·단계, V25).
+  - `account_pnl_monitor_state` — 단일 행(`id=1`). 에피소드·마지막 발송·중단 알림 여부 + 계정 알림 leg·급변 기준선·리마인더 보낸 날·수동 펀딩 변경 시각 + 기준 포지션 단계 상태(기준 leg·국면·단계, V25) + 헤지 풀림·보유 기한 상태(에피소드 id·미헤지 회차·발송 표시 2개·마지막 닫힘 관측 시각, V33).
   - `account_pnl_mail` — owner 알림 공용 outbox(메일·Discord, `channel` 컬럼 `EMAIL`/`DISCORD`, Discord 칸 배치 `discord_layout`; 상태 `PENDING`/`PROCESSING`/`SENT`/`FAILED`). 수신 주소·webhook URL 은 저장하지 않는다.
 - 기능을 완전히 접으려면 두 테이블의 행을 지운다(테이블 자체는 migration 소유이므로 drop 하지 않는다).
 - **`FAILED` 메일은 redrive 하지 않는다.** 시간이 지난 수익 알림은 보낼 가치가 없다. 필요하면 원인만 확인하고 행을 정리한다.

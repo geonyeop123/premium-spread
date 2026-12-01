@@ -1,9 +1,11 @@
 package io.premiumspread.domain.ownermarket
 
+import io.premiumspread.domain.accountpnl.AccountPnlLatest
 import io.premiumspread.domain.exchangerate.ExchangeRateSnapshot
 import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.owneralert.OwnerAlertKind
 import io.premiumspread.domain.premium.PremiumAggregationSnapshot
+import io.premiumspread.domain.premium.PremiumSnapshot
 import io.premiumspread.domain.ticker.Currency
 import java.math.BigDecimal
 import java.time.Duration
@@ -80,6 +82,46 @@ sealed interface MarketNotice {
         val pnl: SummaryPnl,
     ) : MarketNotice {
         override val kind: OwnerAlertKind get() = OwnerAlertKind.DAILY_SUMMARY
+    }
+
+    /** 박스 진입 신호(#161). [close] = 판정한 직전 완성 분봉 종가, [barAt] = 그 분봉 시각, [current] = 1초 현재값(표시용). */
+    data class BoxEntry(
+        override val pair: MarketPair,
+        override val at: Instant,
+        val box: PremiumBox,
+        val close: BigDecimal,
+        val barAt: Instant,
+        val leverage: BigDecimal,
+        val current: PremiumSnapshot? = null,
+        val transfer: BoxTransferPlan = BoxTransferPlan.Unavailable,
+    ) : MarketNotice {
+        override val kind: OwnerAlertKind get() = OwnerAlertKind.BOX_ENTRY
+    }
+
+    /** 박스 정리 신호. [pnl] = 보유 중 최신 관측. */
+    data class BoxExit(
+        override val pair: MarketPair,
+        override val at: Instant,
+        val box: PremiumBox,
+        val close: BigDecimal,
+        val barAt: Instant,
+        val pnl: AccountPnlLatest,
+        val current: PremiumSnapshot? = null,
+    ) : MarketNotice {
+        override val kind: OwnerAlertKind get() = OwnerAlertKind.BOX_EXIT
+    }
+
+    /** 박스 진입선 근접 신호. [margin] = 진입선 위 근접 폭(%p). */
+    data class BoxApproach(
+        override val pair: MarketPair,
+        override val at: Instant,
+        val box: PremiumBox,
+        val close: BigDecimal,
+        val barAt: Instant,
+        val margin: BigDecimal,
+        val current: PremiumSnapshot? = null,
+    ) : MarketNotice {
+        override val kind: OwnerAlertKind get() = OwnerAlertKind.BOX_APPROACH
     }
 }
 
