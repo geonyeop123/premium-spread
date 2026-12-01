@@ -15,3 +15,9 @@ GET {{premium-api}}/api/v1/premiums/aggregation/BTC?interval=1h&from=2024-01-01T
 
 ### 프리미엄 집계 데이터 조회 (1일)
 GET {{premium-api}}/api/v1/premiums/aggregation/BTC?interval=1d&from=2024-01-01T00:00:00Z&to=2024-02-01T00:00:00Z
+
+### 박스 구간 조회
+GET {{premium-api}}/api/v1/premiums/box/BTC?from=2026-11-01&to=2026-12-01
+
+### 박스 오늘 위치 조회
+GET {{premium-api}}/api/v1/premiums/box/BTC/today

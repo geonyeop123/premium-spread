@@ -7,6 +7,8 @@ import io.premiumspread.application.common.ApplicationException
 import io.premiumspread.application.premium.PremiumCriteria
 import io.premiumspread.application.premium.PremiumFacade
 import io.premiumspread.application.premium.PremiumResult
+import org.hamcrest.Matchers.hasKey
+import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
@@ -14,12 +16,10 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath as jp
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
-import org.hamcrest.Matchers.hasKey
-import org.hamcrest.Matchers.nullValue
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath as jp
 
 @WebMvcTest(PremiumController::class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -75,7 +75,12 @@ class PremiumControllerTest {
 
     @Test
     fun `box 구간 조회는 boxDate와 missingDates를 ISO 문자열로 직렬화한다`() {
-        every { facade.findBoxes(PremiumCriteria.FindBoxes("BTC", LocalDate.parse("2026-11-01"), LocalDate.parse("2026-11-03"))) } returns
+        val criteria = PremiumCriteria.FindBoxes(
+            "BTC",
+            LocalDate.parse("2026-11-01"),
+            LocalDate.parse("2026-11-03"),
+        )
+        every { facade.findBoxes(criteria) } returns
             PremiumResult.BoxRange(listOf(box()), listOf(LocalDate.parse("2026-11-02")))
         mockMvc.get("/api/v1/premiums/box/BTC") {
             param("from", "2026-11-01")

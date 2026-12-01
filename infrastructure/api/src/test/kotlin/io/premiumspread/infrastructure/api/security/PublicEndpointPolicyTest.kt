@@ -15,6 +15,12 @@ class PublicEndpointPolicyTest {
     }
 
     @Test
+    fun `박스 구간과 오늘 위치 조회는 GET으로 공개한다`() {
+        assertThat(PublicEndpointPolicy.isPublic(HttpMethod.GET, "/api/v1/premiums/box/BTC")).isTrue()
+        assertThat(PublicEndpointPolicy.isPublic(HttpMethod.GET, "/api/v1/premiums/box/BTC/today")).isTrue()
+    }
+
+    @Test
     fun `설정된 Swagger 진입 경로는 GET만 공개한다`() {
         assertThat(PublicEndpointPolicy.isPublic(HttpMethod.GET, "/swagger-ui.html")).isTrue()
         assertThat(PublicEndpointPolicy.isPublic(HttpMethod.POST, "/swagger-ui.html")).isFalse()
