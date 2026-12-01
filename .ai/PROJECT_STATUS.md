@@ -76,7 +76,8 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   로컬 실행 검산(AC9)은 미완료이며
   [runbook](../docs/runbooks/account-pnl-alert.md)을 따른다
 - owner 알림 채널(구현 완료, `OWNER_ALERT_*` env): 수익·정시 보고·중단·복구 알림을 종류별로 메일 및/또는 Discord webhook 으로
-  라우팅(Domain `OwnerAlertKind`), `OwnerAlertDispatcher`(apps:batch)·`DiscordWebhookSenderAdapter`(infrastructure:batch),
+  라우팅(Domain `OwnerAlertKind`; #157 이후 메일은 `owner-alert.email.enabled=true` 이고 종류별 email=true override 가 있을 때만,
+  `PREMIUM_SWING`·`PREMIUM_NEW_EXTREME`·`NET_PERCENT_SWING` 은 기본 Discord 도 꺼짐), `OwnerAlertDispatcher`(apps:batch)·`DiscordWebhookSenderAdapter`(infrastructure:batch),
   outbox `account_pnl_mail` 에 `channel`·Discord 컬럼과 `UNIQUE(event_key, channel)`(V19). owner Discord 수신 확인(AC13)은
   미완료이며 후속은 이슈 #89~#91이다
 - owner 계정 알림 3종(#89, 구현·검증 완료, PR #94 merged `728e3f1`, AC14 (c)(d)(e) owner 확인 대기): 실계정 포지션 변경,
@@ -149,13 +150,13 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   [설계](../docs/work/issue-129-position-history/design.md)와 [runbook](../docs/runbooks/account-pnl-alert.md)을 따른다. 후속 #130·#131 이
   이 저장 기반을 읽는다. #139 는 HOLDING 관측과 같은 트랜잭션에 바이낸스·한국 leg 관측을
   `account_foreign_leg_observation`·`account_korea_leg_observation`(V28)에 더한다(수동 모드는 바이낸스 행 없음, 미반영 값은 NULL).
-- 기준 포지션 대비 단계 알림(#131, 구현·검증 완료, PR 예정): 새 owner 알림 `REFERENCE_STEP`(Discord PNL·SOUND, 메일 없음).
+- 기준 포지션 대비 단계 알림(#131, 구현·검증 완료, PR 예정): 새 owner 알림 `REFERENCE_STEP`(Discord PNL·SILENT, 메일 없음).
   기준 포지션 매수김프 대비 현재 김프 차이(실시간 환율)가 단계 폭(`ACCOUNT_PNL_REFERENCE_STEP_PERCENT`, 기본 0.5, 최소 0.01)
   경계를 넘을 때마다 히스테리시스로 1회 알림하고, 포지션이 없는 기간도 직전 포지션을 기준으로 판정한다. 상태는
   `account_pnl_monitor_state` nullable 6열(V25, CHECK 포함)에 outbox 와 원자 저장하고, 기준이 없을 때만 Domain port
   `AccountReferencePositionReadPort` 로 #129 이력에서 부트스트랩한다. API·Redis 무변경.
   [설계](../docs/work/issue-131-reference-position-step-alert/design.md)와 [runbook](../docs/runbooks/account-pnl-alert.md)을 따른다.
-- 청산 근접 단계 알림(#141, 구현·검증 완료, PR 예정): 새 owner 알림 `LIQUIDATION_PROXIMITY`(메일 + Discord PNL·SOUND)와
+- 청산 근접 단계 알림(#141, 구현·검증 완료, PR 예정; #157 이후 `LIQUIDATION_PROXIMITY` 는 메일 없이 Discord PNL·HERE): 새 owner 알림 `LIQUIDATION_PROXIMITY`(도입 당시 메일 + Discord PNL·SOUND)와
   `LIQUIDATION_EASED`(Discord PNL·SILENT, 메일 없음). 바이낸스 진입가→청산가 진행률이 50~90% 경계(10% 단위)를 넘을 때
   가장 높은 경계 하나만 알리고, 한 단계 아래로 내려가면 재무장하며 완화 알림 1건을 보낸다. 상태는
   `account_pnl_monitor_state` nullable 3열(V27, CHECK 포함)에 outbox 와 원자 저장한다. 수동 모드·청산가 없음 회차는 판정하지 않는다.
