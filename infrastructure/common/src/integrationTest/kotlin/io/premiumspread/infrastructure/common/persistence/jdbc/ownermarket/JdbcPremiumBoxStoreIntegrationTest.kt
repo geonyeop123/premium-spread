@@ -154,21 +154,38 @@ class JdbcPremiumBoxStoreIntegrationTest {
     fun `findRange throws when any row in range is corrupt`() {
         store.saveIfAbsent(box(boxDate = DAY))
         jdbcTemplate.execute("ALTER TABLE premium_box_baseline ALTER CHECK ck_premium_box_baseline_value NOT ENFORCED")
-        // low(2.0) > entry_value(1.0) — 도메인 불변식 위반 행
-        insertRaw(boxDate = DAY.plusDays(1), entryValue = "1.000000", low = "2.0000")
+        try {
+            // low(2.0) > entry_value(1.0) — 도메인 불변식 위반 행
+            insertRaw(boxDate = DAY.plusDays(1), entryValue = "1.000000", low = "2.0000")
 
-        assertThatThrownBy { store.findRange(PAIR, DAY, DAY.plusDays(2)) }
-            .isInstanceOf(IllegalArgumentException::class.java)
+            assertThatThrownBy { store.findRange(PAIR, DAY, DAY.plusDays(2)) }
+                .isInstanceOf(IllegalArgumentException::class.java)
+        } finally {
+            // LatestSchemaFixture 지문은 ENFORCED 여부를 보지 않으므로 다음 테스트를 위해 직접 복원한다.
+            jdbcTemplate.update("DELETE FROM premium_box_baseline")
+            jdbcTemplate.execute("ALTER TABLE premium_box_baseline ALTER CHECK ck_premium_box_baseline_value ENFORCED")
+        }
     }
 
     @Test
     fun `lowercase symbol row fails find and findRange`() {
-        insertRaw(symbol = "btc")
+        val d1 = DAY
+        val d2 = DAY.plusDays(1)
+        val d3 = DAY.plusDays(2)
+        store.saveIfAbsent(box(boxDate = d1))
+        insertRaw(symbol = "btc", boxDate = d2)
+        store.saveIfAbsent(box(boxDate = d3))
 
-        assertThatThrownBy { store.findRange(PAIR, DAY, DAY.plusDays(1)) }
+        assertThatThrownBy { store.findRange(PAIR, d1, DAY.plusDays(3)) }
             .isInstanceOf(IllegalStateException::class.java)
-        assertThatThrownBy { store.find(PAIR, DAY) }
+        assertThatThrownBy { store.find(PAIR, d2) }
             .isInstanceOf(IllegalStateException::class.java)
+    }
+
+    @Test
+    fun `findRange with from after to throws`() {
+        assertThatThrownBy { store.findRange(PAIR, DAY.plusDays(1), DAY) }
+            .isInstanceOf(IllegalArgumentException::class.java)
     }
 
     @Test
