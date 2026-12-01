@@ -1,0 +1,36 @@
+# 박스 진입·정리·근접 신호 (#161, 2-B) — 설계
+
+- 상위 설계(정본): `docs/work/kimp-box-alarm/design.md` (브랜치 `docs/kimp-box-range-analysis`) D8~D12·D17~D19. 이 문서는 그 결정을 현행 코드에 붙이는 방법만 정한다.
+- 트랙: L (D19 이동 금액 계산 = 금액 계산 로직)
+- 착수 시 S6~S8·S16 재확인(dev 697d38c): 모두 그대로다. 시장 신호 Job 은 30초 주기 기본 쌍 하나(S6), `AccountPnlLatestStore` 를 이미 읽는다(S7), 임계값 H2(S8), `MarketAlertState.zone` 은 임계값 전용(S16). #159 로 `PremiumBoxStore.find(pair, date)`(KST 박스 날짜), #160 으로 `AccountPnlLatest.cash`(빗썸 원화·Binance 사용 가능 USDT·빗썸 USDT/KRW)가 들어와 있다.
+
+## 결정
+
+| ID | 결정 | 근거 |
+|---|---|---|
+| B1 | **상태 저장은 기존 `owner_market_alert_state` 를 그대로 쓴다. 새 migration 없음(V34 미사용).** 신호 3개 = 행 3개: `market.{pairKey}.box-entry`(BOX_ENTRY), `.box-exit`(BOX_EXIT), `.box-approach`(BOX_APPROACH). **무장 여부 = `lastNotifiedAt == null`**. 알림을 보내면 `lastNotifiedAt = now`(해제), 재무장 조건을 만나면 `lastNotifiedAt = null`(무장). 행이 없으면(version 0) 무장 상태다 | 필요한 상태가 무장 1비트뿐이고 기존 열로 표현된다. `zone`·`summaryDate` 는 쓰지 않는다(S16 제약 유지). 상태·outbox 는 기존 `OwnerMarketAlertStore.enqueue` 의 version 조건부 한 트랜잭션 |
+| B2 | 판정 값 = **직전 완성 분봉 close**. 이번 회차 분 창(`MarketWindows.minutes`, `[.., floorMinute(now))`)의 마지막 분봉이고, 그 `observedAt` 이 `floorMinute(now) − 2분` 이상일 때만 쓴다. 아니면(없음·읽기 실패·오래됨) 박스 판정 전체 보류 | D8. 분 집계는 매분 0초에 쓰므로 30초 주기 회차가 직전 분봉보다 먼저 돌 수 있어 1분 여유를 둔다 |
+| B3 | 박스 = `PremiumBoxStore.find(pair, today(KST))`. 없거나 읽기 실패면 보류(상태 미기록). 전날 박스로 대체하지 않는다 | D7·D10. 박스 날짜 기준은 `PremiumBoxBaselineJob.BOX_ZONE`(KST 고정) |
+| B4 | 포지션 = `AccountPnlLatestStore.find()`. 행 없음·읽기 실패·`now − calculatedAt > position-max-age(5m)` 이면 '모름' → 진입·정리·근접 판정과 재무장 갱신 모두 보류(상태 미기록) | D10 |
+| B5 | 구역(c = close, 경계 비교는 compareTo): 진입 `c < P30`, 근접 `P30 ≤ c < P30 + approach-margin`, 정리 `c ≥ P80`. 재무장: 진입·근접은 `c ≥ P50`, 정리는 `c ≤ P50` | 상위 설계 전략(김프 < P30 진입, ≥ P80 정리), D9 |
+| B6 | 한 회차 판정 순서(신호별 독립, 포지션 알려짐 전제): ① 해제 상태이고 재무장 조건이면 무장으로 바꾼다(포지션 무관). ② 무장 상태이고 구역 + 포지션 조건(진입·근접 = 포지션 없음, 정리 = 보유)이면 알림 + 해제. ③ 진입 알림이 나간 회차에 근접이 무장이면 근접도 해제한다(진입 뒤 근접 알림은 무의미) | D9·D10·D11. 행이 없으면 무장이라 박스 저장 직후 첫 회차에 이미 진입 구역이면 알린다(D11) |
+| B7 | 신호가 바뀐 행만 `next` 로 낸다. 알림 eventKey = `market.{pairKey}.box-{entry,exit,approach}.{분봉 observedAt epochSecond}` — 같은 분봉의 중복 enqueue 는 outbox 유일로 막힌다 | 기존 시장 알림 eventKey 패턴 |
+| B8 | 이동 금액은 domain 순수 계산 `BoxTransferPlanner.plan(cash, K, F, L, fee)` → `BoxTransferPlan`(`ToBinance(krw, usdtReceived)`·`ToBithumb(usdt, krwReceived)`·`NotNeeded`·`Unavailable`) + 이동 뒤 진입 금액 N(원). 수식은 상위 D19, 수수료는 받는 쪽에서 빼고 균형식을 푼다: `x = (KRW·r − USDT + fee) / (1/U + r)`, `y = (USDT − KRW·r + fee·U·r) / (1 + U·r)`. x > 0 이면 빗썸→Binance, 아니면 y > 0 이면 Binance→빗썸, 아니면 이동 불필요. 이동액(원 환산)이 N 의 0.5% 미만이면 `NotNeeded`. 중간 계산 `MathContext.DECIMAL64`, 표시는 원 scale 0·USDT scale 2 | D19. fee=0 이면 상위 수식과 같다 |
+| B9 | K = 현재 김프 스냅샷의 `koreaPrice`, F = `foreignPrice`(1초 현재값 — 표시·이동 계산용, 판정에는 쓰지 않음). U = `cash.bithumbUsdtPriceKrw`. 잔고·U·K·F 중 하나라도 없거나 현재값이 10초보다 오래되면 `Unavailable`("잔고 확인 불가") — 알림은 보낸다. 잔고 나이는 B4 의 position-max-age 를 통과한 같은 관측이라 따로 보지 않는다 | D18 |
+| B10 | 예약 손절 표시 = Binance 현재가 F × (1 + 0.95 / L), 진입가 대비 `+95/L %`. 유지증거금을 무시한 근사라 "약"을 붙인다. 실제 95% 경계 알림은 기존 LIQUIDATION_PROXIMITY(거래소 청산가 기준)가 한다 | D17·D19. 진입 전에는 거래소 청산가가 없다 |
+| B11 | 새 종류 3개는 `OwnerAlertKind` **행 추가만**: BOX_ENTRY(MARKET·HERE)·BOX_EXIT(PNL·HERE)·BOX_APPROACH(MARKET·SILENT), 모두 email=false. `application.yml` routes 에 종류별 세 줄 추가 | D12 |
+| B12 | 설정: `owner-alert.market.box.` 아래 `leverage`(env `OWNER_ALERT_BOX_LEVERAGE`, 기본 3, > 0), `approach-margin`(기본 0.10 %p, > 0), `position-max-age`(기본 5m, > 0), `transfer-fee-usdt`(기본 0, ≥ 0)를 `OwnerMarketBoxProperties` 에 더하고 domain `BoxSignalSettings` 로 넘긴다. 잘못된 값은 바인딩 시 기동 실패 | D17·D19 |
+| B13 | 배선: `OwnerMarketSignalJob` 에 nullable `boxSignal: BoxSignalSource?`(PremiumBoxStore + BoxSignalSettings) 를 더한다. `owner-alert.market.box.enabled=false` 면 null → 박스 판정 없음. 박스 판정 실패는 다른 시장 신호 판정에 영향이 없다 | 박스 기능 on/off 를 #159 와 같은 키로 |
+| B14 | 정리 알림 본문에 최신 순수익률·순손익(보유 중 관측값)을 함께 보인다. 근접 알림 본문은 박스 값과 현재 close 만 | 정리 판단 재료. 잔고·이동 금액은 진입 알림에만(D18) |
+
+## 기각
+
+| 대안 | 기각 사유 |
+|---|---|
+| 박스 전용 상태 테이블(V34) | 필요한 상태가 무장 1비트이고 기존 `last_notified_at` 로 표현된다. migration 이 생기면 #163 머지 순서 제약도 생긴다 |
+| 무장 여부를 매 회차 분봉 이력에서 계산(무상태) | 마지막 알림 이후 분봉을 날짜 경계(박스 교체)를 넘어 다시 읽어야 하고 '모름' 회차 보류 의미(상태 불변)를 표현할 수 없다 |
+| 1초 현재값으로 판정 | D8 |
+
+## 외부 계약
+
+없음. 새 env 키 4개와 route override 3종(`OWNER_ALERT_BOX_ENTRY_*`·`_EXIT_*`·`_APPROACH_*`)은 runbook 에 적는다.
