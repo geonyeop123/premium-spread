@@ -66,7 +66,7 @@
 |---|---|---|
 | D13 | 새 경로 `/box`(내비 "박스"). 대시보드 `/` 상단 지표 줄에도 박스 위치 타일 하나(링크로 `/box`) | U3 미리보기 |
 | D14 | 지표 줄(D10 `StatTile` 4개): 현재 김프 · 박스 안 위치(`약 P38` / `30일 최고 위` / `30일 최저 아래`) · P30 까지 거리(`%p`) · P80 까지 거리. 값은 D2 응답. 오늘 박스 없음이면 "오늘 박스 없음(00:05 계산)" 한 타일로 대체 | D2, #162 C8 표기와 같게 |
-| D15 | 메인 차트 기본 = 1시간봉 최근 30일(집계 1h, 한 번 조회 S7). 박스선 = D1 30일치를 **날짜별 계단선**(lightweight-charts `LineSeries` + `lineType: WithSteps`)으로 P30·P50·P80 세 줄, 각 box_date 00:00 KST 에 값이 바뀐다. 30일 최고·최저는 점선 두 줄(같은 방식). **결손 날짜**(D1 `missingDates`)에는 그 날 00:00 KST 시각에 whitespace 점(값 없는 점)을 넣어 선을 끊는다 — 전날 박스가 결손일까지 이어지지 않게. 음영(D16)도 결손 날짜는 그리지 않는다 | U2 |
+| D15 | 메인 차트 기본 = 1시간봉 최근 30일(집계 1h, 한 번 조회 S7). 박스선 = D1 30일치를 **날짜별 계단선**(lightweight-charts `LineSeries` + `lineType: WithSteps`)으로 P30·P50·P80 세 줄, 각 box_date 00:00 KST 에 값이 바뀐다. 30일 최고·최저는 점선 두 줄(같은 방식). **결손 날짜**(D1 `missingDates`)에는 그 날 00:00 KST 시각에 **투명 색 값 점**(`color: 'transparent'`, 값은 다음 박스 날 값)을 넣어 그 날 구간만 그리지 않는다 — 전날 박스가 결손일까지 이어지지 않게(#174 CR2 정정: lightweight-charts 5.3 은 계열 안 whitespace 점에서 선을 끊지 않고 값 점끼리 잇는다. 처음 적은 "whitespace 점으로 끊는다"는 실측과 달랐다). 음영(D16)도 결손 날짜는 그리지 않는다 | U2 |
 | D16 | 구역 음영: P30 아래(진입 구역)와 P80 위(정리 구역)를 날짜별 직사각형으로 옅게 칠한다 — lightweight-charts v5 series primitive(사용자 정의 그리기)로 구현. 색은 `--entry`·`--exit` 토큰 10~15% 불투명 | U2 "박스권 표시" |
 | D17 | 1분봉 전환: 최근 24시간 1분봉(S7 한도 안) + 그 구간에 걸치는 box_date 2개의 박스선. 10초 폴링(현행 1m 주기 유지). 1일봉은 박스 화면에서 빼고 대시보드 차트에만 둔다(1일봉 위 일별 박스는 정보가 없다) | U2, S7 |
 | D18 | 차트 아래 "오늘 박스" 표: P30·P50·P80·30일 최고·최저·표본(`42,684 / 43,200`)·입력 구간·계산 시각(KST). 차트 데이터의 표 보기(접근성)는 같은 표에 최근 7일 박스 행을 더하는 것으로 갈음 | dataviz "a table view exists" |
@@ -127,3 +127,4 @@
 | codex 1차 ISSUE-3 (high) | 결손 날짜에서 계단선이 전날 박스를 연장 | ACCEPT | D1 `missingDates`, D15 whitespace 로 끊기, D16 음영 생략, 변환 테스트 |
 | codex 1차 ISSUE-4 (medium) | 두 패널 logical range 동기화가 fxRate 결손에서 어긋남·재진입 | ACCEPT | D11 visible time range + 재진입 가드 + `syncTimeRange` 단위 테스트. 브라우저 E2E 인프라가 없어 pan/zoom 은 PR 화면 확인(T4)으로 둔다 |
 | #173 CR1 (구현 실측) | visible time range 동기화는 마지막 봉 오른쪽 빈 공간·봉 사이 소수 위치를 표현하지 못해 김프 패널을 끌면 같은 시각이 두 패널에서 93px 어긋남(headless Chromium, lightweight-charts 5.3) | ACCEPT (조율 세션 재승인 2026-12-02) | D11 동기화 대상을 logical range 로. ISSUE-4 의 기각 사유(점 수 차이)는 whitespace 점으로 해소. `syncTimeRange` → `syncVisibleRange` |
+| #174 CR2 (구현 실측) | 결손 날 whitespace 점이 계단선을 끊지 않는다 — lightweight-charts 5.3 `walkLine` 은 whitespace 를 뺀 값 점끼리 잇는다(캡처 확대로 결손 띠를 가로지르는 박스선 확인). 같은 이유로 D11·#173 CR1 의 "whitespace 가 선을 끊는다"는 전제 문구도 틀렸다(두 패널 시간축 맞춤 결론은 유효) | ACCEPT (조율 세션 재승인 2026-12-02) | D15 결손 날 점을 투명 색 값 점으로. 박스선 크로스헤어 마커 끔, 결손 날이 마지막이면 박스선 가격 축 라벨 끔 |
