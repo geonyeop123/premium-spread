@@ -149,7 +149,14 @@ class PositionGuardAlertIntegrationTest : BatchIntegrationTestBase() {
         runAt(deadline.plusSeconds(120))
         runAt(deadline.plusSeconds(180))
 
+        // 오래된 OPEN 건의 opened_at 이 아니라 닫힘 관측 시각부터 센다 — 즉시 재판정·발송 표시가 없다
         assertThat(count("account-pnl-box-timeout-%")).isEqualTo(1)
+        assertThat(stateText("box_timeout_sent")).isEqualTo("0")
+
+        // 닫힘 관측 시각 + 60일에 같은 에피소드 id 지만 다른 eventKey 로 1건이 더 나간다(이전 발송 행에 막히지 않는다)
+        runAt(deadline.plusSeconds(60).plus(Duration.ofDays(60)))
+        assertThat(count("account-pnl-box-timeout-%")).isEqualTo(2)
+        assertThat(stateText("box_timeout_sent")).isEqualTo("1")
     }
 
     // ---- 도우미 ----

@@ -29,6 +29,7 @@ import io.premiumspread.domain.accountpnl.AccountReferencePositionReadPort
 import io.premiumspread.domain.accountpnl.AccountRound
 import io.premiumspread.domain.accountpnl.ForeignPerpAccountReadPort
 import io.premiumspread.domain.accountpnl.ForeignPerpAccountSnapshot
+import io.premiumspread.domain.accountpnl.ForeignPerpPositionSource
 import io.premiumspread.domain.accountpnl.KoreaSpotAccountReadPort
 import io.premiumspread.domain.accountpnl.KoreaSpotAccountSnapshot
 import io.premiumspread.domain.accountpnl.LegObservations
@@ -199,7 +200,8 @@ class AccountPnlMonitorJob(
     /** 성공 회차에서만 읽는다. 실패하면 null — 그 회차는 BOX_TIMEOUT 판정만 빠진다(#163 L6). */
     private fun readOpenEpisode(round: AccountRound?): OpenEpisodeRef? {
         val port = openEpisodes ?: return null
-        round ?: return null
+        // 실패·수동 회차는 정책이 판정하지 않으므로 읽지 않는다
+        if (round == null || round.source == ForeignPerpPositionSource.MANUAL_ENV) return null
         return try {
             port.findOpenEpisode()
         } catch (exception: Exception) {

@@ -201,7 +201,8 @@ class AccountPnlMonitorConfiguration {
         referencePositions: ObjectProvider<AccountReferencePositionReadPort>,
         openEpisodes: ObjectProvider<AccountOpenEpisodeReadPort>,
     ): AccountPnlMonitorJob {
-        if (!positionHistoryEnabled) log.warn("BOX_TIMEOUT disabled: position history is off")
+        val episodes = if (positionHistoryEnabled) openEpisodes.ifAvailable else null
+        if (episodes == null) log.warn("BOX_TIMEOUT disabled: position history is off")
         return AccountPnlMonitorJob(
             korea,
             foreign,
@@ -219,7 +220,7 @@ class AccountPnlMonitorConfiguration {
             latestPnl = latestPnl.ifAvailable,
             positionHistory = if (positionHistoryEnabled) positionHistory.ifAvailable else null,
             referencePositions = if (positionHistoryEnabled) referencePositions.ifAvailable else null,
-            openEpisodes = if (positionHistoryEnabled) openEpisodes.ifAvailable else null,
+            openEpisodes = episodes,
         )
     }
 

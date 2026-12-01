@@ -83,7 +83,7 @@ class AccountPnlMonitorJobPositionGuardTest {
         assertThat(round(job)).isEqualTo(JobResult.Success)
 
         assertThat(port.reads).isEqualTo(1)
-        assertThat(rows("account-pnl-box-timeout-7-")).isNotEmpty()
+        assertThat(rows("account-pnl-box-timeout-7-")).hasSize(1)
         assertThat(store.state.account.guard.boxTimeoutSent).isTrue()
         assertThat(store.state.account.guard.episodeId).isEqualTo(7)
     }
@@ -96,7 +96,7 @@ class AccountPnlMonitorJobPositionGuardTest {
         assertThat(rows("account-pnl-hedge-broken-")).isEmpty()
         round(job)
 
-        assertThat(rows("account-pnl-hedge-broken-")).isNotEmpty()
+        assertThat(rows("account-pnl-hedge-broken-")).hasSize(1)
         assertThat(store.state.account.guard.hedgeBrokenSent).isTrue()
     }
 
@@ -108,7 +108,7 @@ class AccountPnlMonitorJobPositionGuardTest {
         assertThat(round(job)).isEqualTo(JobResult.Success)
         assertThat(round(job)).isEqualTo(JobResult.Success)
 
-        assertThat(rows("account-pnl-hedge-broken-")).isNotEmpty()
+        assertThat(rows("account-pnl-hedge-broken-")).hasSize(1)
         assertThat(rows("account-pnl-box-timeout-")).isEmpty()
         assertThat(store.state.account.guard.boxTimeoutSent).isFalse()
         assertThat(port.reads).isEqualTo(2)
@@ -147,7 +147,7 @@ class AccountPnlMonitorJobPositionGuardTest {
         round(job)
 
         assertThat(rows("account-pnl-box-timeout-")).isEmpty()
-        assertThat(rows("account-pnl-hedge-broken-")).isNotEmpty()
+        assertThat(rows("account-pnl-hedge-broken-")).hasSize(1)
     }
 
     private class RecordingPort : AccountOpenEpisodeReadPort {

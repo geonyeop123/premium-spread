@@ -137,3 +137,16 @@ DoD VERDICT: issue-163-hedge-box-timeout-alert @ <commit SHA>
   변경 요청:       0건
   =>
 ```
+
+### AC3 (리뷰 반영 — (d) 판별력 보강)
+
+```
+[리뷰] 2026-12-02 Claude 코드 리뷰 #1: (d) 가 outbox ON DUPLICATE 에 가려 L12 없이도 통과
+[보강] 재진입 뒤 box_timeout_sent = 0, 닫힘 관측 시각 + 60일에 BOX_TIMEOUT 행 2건(다른 eventKey) 단정 추가
+[RED — 변이] 2026-12-02 deadlineStart 를 항상 episode.openedAt 으로 바꾼 뒤
+$ ./gradlew :apps:batch:integrationTest --tests io.premiumspread.application.job.PositionGuardAlertIntegrationTest --offline --no-daemon
+PositionGuardAlertIntegrationTest > BOX_TIMEOUT 을 보낸 에피소드의 닫힘 회차 이력 기록이 실패해도 재진입 회차에 BOX_TIMEOUT 이 늘지 않는다() FAILED
+BUILD FAILED in 32s
+[GREEN] 원복 뒤 같은 명령 + AccountPnlMonitorJobPositionGuardTest·AccountPnlMonitorPositionGuardWiringTest
+BUILD SUCCESSFUL in 2m 45s — tests 3/6/5, failures 0
+```
