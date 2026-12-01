@@ -139,8 +139,11 @@ describe('toBoxOverlay — 시각 충돌 방지', () => {
       [end, 2],
     ]);
     assertStrictlyAscending(overlay);
-    // 폭 0 구간(12-01: [end, end))은 만들지 않는다
-    expect(overlay.segments.map((s) => s.box.boxDate)).toEqual(['2026-11-30']);
+    // 12-01 은 창의 마지막 날이라 폭 0 이어도 `[end, end]` 포함 구간으로 남는다(창 끝 툴팁). 음영은 소비자가 건너뛴다
+    expect(overlay.segments.map((s) => [s.from, s.to, s.box.boxDate, s.toInclusive])).toEqual([
+      [times[0], end, '2026-11-30', false],
+      [end, end, '2026-12-01', true],
+    ]);
   });
 
   it('박스 날 시작이 창 시작과 같으면 당긴 점과 겹치지 않는다', () => {
@@ -159,7 +162,7 @@ describe('toBoxOverlay — 시각 충돌 방지', () => {
     const times = premiumTimes('2026-11-30T03:00:00Z', '2026-11-30T03:00:00Z', 3600);
     const overlay = toBoxOverlay({ boxes: [box('2026-11-30', 1)], missingDates: [] }, times);
     expect(pts(overlay.lines.entry)).toEqual([[times[0], 1]]);
-    expect(overlay.segments).toEqual([]);
+    expect(overlay.segments.map((s) => [s.from, s.to, s.toInclusive])).toEqual([[times[0], times[0], true]]);
   });
 
   it('박스·결손 날 조합을 훑어도 모든 줄이 시각 오름차순·중복 없음', () => {
@@ -177,7 +180,10 @@ describe('toBoxOverlay — 시각 충돌 방지', () => {
         const missingDates = dates.filter((_, i) => !(mask & (1 << i)));
         const overlay = toBoxOverlay({ boxes, missingDates }, times);
         assertStrictlyAscending(overlay);
-        for (const s of overlay.segments) expect(s.to).toBeGreaterThan(s.from);
+        for (const s of overlay.segments) expect(s.to > s.from || s.toInclusive).toBe(true);
+        // 포함 구간은 마지막 하나뿐이다
+        expect(overlay.segments.filter((s) => s.toInclusive).length).toBeLessThanOrEqual(1);
+        if (overlay.segments.some((s) => s.toInclusive)) expect(overlay.segments.at(-1)!.toInclusive).toBe(true);
       }
     }
   });

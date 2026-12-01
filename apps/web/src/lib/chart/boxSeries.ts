@@ -5,11 +5,16 @@ import { toKstChartTime } from './time';
 /** 박스선 한 줄. 결손 날은 값 없는 whitespace 점(선이 끊긴다). */
 export type BoxLine = (LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>)[];
 
-/** 구역 음영·툴팁용 박스 날 구간 `[from, to)` (마지막 구간은 `to` 포함). */
+/**
+ * 구역 음영·툴팁용 박스 날 구간 `[from, to)`. 창의 마지막 남은 날로 만든 구간만 `toInclusive` 이고 `[from, to]` 다
+ * (창 끝 시각 = 최신 봉도 그 날 박스). 이 구간은 폭 0(`from === to`, 창 끝이 그 날 00:00)일 수 있으므로
+ * 음영을 그리는 쪽은 폭 0 구간을 건너뛴다.
+ */
 export interface BoxSegment {
   from: UTCTimestamp;
   to: UTCTimestamp;
   box: Box;
+  toInclusive: boolean;
 }
 
 export interface BoxOverlay {
@@ -102,7 +107,7 @@ export function toBoxOverlay(range: BoxRange, premiumTimes: UTCTimestamp[]): Box
     }
 
     const to = next == null ? end : next.time;
-    if (to > day.time) segments.push({ from: day.time, to, box: day.box });
+    if (to > day.time || next == null) segments.push({ from: day.time, to, box: day.box, toInclusive: next == null });
   });
 
   return { lines, segments };
@@ -118,12 +123,10 @@ export function timeAnchor(premiumTimes: UTCTimestamp[], overlay: BoxOverlay): W
   return [...times].sort((a, b) => a - b).map((time) => ({ time: time as UTCTimestamp }));
 }
 
-/** 툴팁용: 시각이 속한 박스 날의 박스. `from ≤ time < to`, 마지막 구간은 `time ≤ to`. 결손 날·구간 밖은 null. */
+/** 툴팁용: 시각이 속한 박스 날의 박스. `from ≤ time < to`, `toInclusive` 구간은 `time ≤ to`. 결손 날·구간 밖은 null. */
 export function boxAt(segments: BoxSegment[], time: number): Box | null {
-  const last = segments.length - 1;
-  for (let i = 0; i <= last; i++) {
-    const { from, to, box } = segments[i];
-    if (time >= from && (time < to || (i === last && time === to))) return box;
+  for (const { from, to, box, toInclusive } of segments) {
+    if (time >= from && (time < to || (toInclusive && time === to))) return box;
   }
   return null;
 }
