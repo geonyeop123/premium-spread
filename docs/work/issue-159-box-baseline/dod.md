@@ -3,7 +3,7 @@ feature: 30일 김프 박스 기준선 매일 계산·저장과 계산 불가 �
 slug: issue-159-box-baseline
 status: FROZEN
 frozen_at: 2026-12-01
-verdict_commit: 70560d4
+verdict_commit: ae16ba7
 source: https://github.com/geonyeop123/premium-spread/issues/159 · 상위 설계 docs/work/kimp-box-alarm/design.md D7·D12·D17
 ---
 
@@ -119,6 +119,18 @@ $ bash docs/check-documentation.sh
 documentation check passed (20 files, 15 required paths)
 ```
 
+### R1 재실행 (dev rebase 뒤 — #157·#158 머지 반영)
+
+```
+[GREEN] 2026-12-01 ae16ba7
+$ ./gradlew test architectureTest :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest :apps:batch:integrationTest --parallel --continue --offline --no-daemon
+BUILD SUCCESSFUL in 8m 7s
+74 actionable tasks: 50 executed, 24 up-to-date
+$ bash docs/check-documentation.sh
+documentation check passed (20 files, 15 required paths)
+AC6 추가 단정: emailOnly 채널 + override 없음 → OwnerAlertRoute(false, null), email=true override → OwnerAlertRoute(true, null) (OwnerAlertRoutingTest)
+```
+
 ## 사람 확인 (T4)
 
 없음.
@@ -131,7 +143,7 @@ documentation check passed (20 files, 15 required paths)
 ## 최종 판정
 
 ```
-DoD VERDICT: issue-159-box-baseline @ 70560d4
+DoD VERDICT: issue-159-box-baseline @ ae16ba7
   수용기준 표:     9개  (T1 9 · T2 0 · T3 0 · T4 0)
   T1/T2 자동:      9개 중 9개 PASS
   T3 기록 제출:    0개 중 0건
