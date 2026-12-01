@@ -1,6 +1,6 @@
 # 개발자 이해문서 — feat: 박스 조회 API — 날짜 구간·오늘 위치 (#172)
 
-- PR: (생성 후 본문에 링크)
+- PR: https://github.com/geonyeop123/premium-spread/pull/178
 - 브랜치: feat/issue-172-box-query-api ← dev
 - 작성: 2026-12-02 · 문맥: warm
 
