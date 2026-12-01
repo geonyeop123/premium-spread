@@ -1,6 +1,6 @@
 # 개발자 이해문서 — feat: 웹 디자인 기반 — 다크 기본 테마·토큰·헤더·지표 타일·차트 두 패널 (#173)
 
-- PR/MR: (생성 전 — PR 본문에 링크)
+- PR/MR: https://github.com/geonyeop123/premium-spread/pull/177
 - 브랜치: feat/issue-173-web-design-foundation ← dev
 - 작성: 2026-12-02 · 문맥: warm
 

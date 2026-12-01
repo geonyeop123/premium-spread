@@ -3,4 +3,4 @@
  "codex": {"mode": "standard", "spec_rounds": 0, "findings": 0, "fixed": 0, "held": 0, "timeout": false},
  "claude_review": {"findings": 8, "fixed": 5, "held": 3},
  "contract_changes": ["CR1 동기화 대상 time range → logical range (실측 93px 어긋남)", "CR2 폴링·prepend 합치기 단일 경로와 whitespace 단정"],
- "dod_verdict": "PASS", "mr_url": null}
+ "dod_verdict": "PASS", "mr_url": "https://github.com/geonyeop123/premium-spread/pull/177"}
