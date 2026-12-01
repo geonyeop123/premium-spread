@@ -1,3 +1,6 @@
+import { formatPercent } from '@/lib/format';
+import { levelLabel, type Box } from './boxApi';
+
 export interface LegendItem {
   key: string;
   label: string;
@@ -17,4 +20,10 @@ export function boxLegend(boxCount: number, boxError: boolean): LegendItem[] {
     { key: 'exit', label: 'P80', swatch: 'exit' },
     { key: 'extreme', label: '최고/최저', swatch: 'extreme' },
   ];
+}
+
+/** 김프 패널 툴팁의 박스 줄(design I4). 그 시각이 속한 날 박스의 P30·P50·P80, 없으면 "박스 없음" 한 줄. */
+export function boxTooltipRows(box: Box | null): string[] {
+  if (box == null) return ['박스 없음'];
+  return [box.entry, box.mid, box.exit].map((level) => `${levelLabel(level)} ${formatPercent(level.value)}`);
 }

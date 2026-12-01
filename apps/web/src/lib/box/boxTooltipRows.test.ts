@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import type { Box } from './boxApi';
+import { boxTooltipRows } from './boxChartStates';
+
+const box: Box = {
+  boxDate: '2026-12-01',
+  windowFrom: '2026-10-31T15:00:00Z',
+  windowTo: '2026-11-30T15:00:00Z',
+  entry: { percentile: 0.3, value: 0.987 },
+  mid: { percentile: 0.5, value: 1.5 },
+  exit: { percentile: 0.8, value: -0.004 },
+  high: 3,
+  low: -1,
+  sampleCount: 43000,
+  expectedCount: 43200,
+  computedAt: '2026-11-30T15:05:00Z',
+};
+
+describe('boxTooltipRows — 툴팁 박스 줄 (design I4)', () => {
+  it('그 날 박스가 있으면 P30·P50·P80 세 줄', () => {
+    expect(boxTooltipRows(box)).toEqual(['P30 0.99%', 'P50 1.50%', 'P80 0.00%']);
+  });
+
+  it('결손 날·구간 밖이면 박스 없음 한 줄', () => {
+    expect(boxTooltipRows(null)).toEqual(['박스 없음']);
+  });
+});
