@@ -27,12 +27,18 @@ export function usePolling<T>(
 
   useEffect(() => {
     let cancelled = false;
+    // 조회가 끝나기 전 주기는 건너뛴다 — 느린 응답이 겹쳐 새 데이터를 덮어쓰지 못하게 한다.
+    let inFlight = false;
     const tick = () => {
+      if (inFlight) return;
+      inFlight = true;
       fetcherRef.current().then(
         (data) => {
+          inFlight = false;
           if (!cancelled) setState({ key, data, error: false, settled: true });
         },
         () => {
+          inFlight = false;
           if (cancelled) return;
           setState((prev) => ({ key, data: prev.key === key ? prev.data : null, error: true, settled: true }));
         },

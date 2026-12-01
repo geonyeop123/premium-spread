@@ -94,6 +94,62 @@ describe('usePolling', () => {
     expect(result.current.data).toBe('new');
   });
 
+  it('조회가 진행 중이면 다음 주기를 건너뛰고, 끝난 뒤 첫 주기에 다시 부른다', async () => {
+    let resolveSlow!: (v: string) => void;
+    const fetcher = vi
+      .fn<() => Promise<string>>()
+      .mockImplementationOnce(() => new Promise<string>((r) => (resolveSlow = r)))
+      .mockResolvedValue('next');
+    const { result } = renderHook(() => usePolling(fetcher, 1000, 'k'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2500);
+    });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      resolveSlow('slow');
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.data).toBe('slow');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(result.current.data).toBe('next');
+  });
+
+  it('같은 key 에서 fetcher 함수가 새로 만들어져도 즉시 다시 부르지 않는다', async () => {
+    const calls = vi.fn<() => Promise<string>>().mockResolvedValue('v');
+    const { rerender } = renderHook(() => usePolling(() => calls(), 1000, 'k'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    rerender();
+    rerender();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(calls).toHaveBeenCalledTimes(1);
+  });
+
+  it('key 전환 뒤 첫 조회가 실패하면 data null, error true', async () => {
+    const fetcher = vi
+      .fn<() => Promise<string>>()
+      .mockResolvedValueOnce('a-data')
+      .mockRejectedValueOnce(new Error('x'));
+    const { result, rerender } = renderHook(({ k }) => usePolling(fetcher, 1000, k), {
+      initialProps: { k: 'a' },
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.data).toBe('a-data');
+    rerender({ k: 'b' });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current).toEqual({ data: null, error: true, loading: false });
+  });
+
   it('언마운트 뒤에는 호출하지 않는다', async () => {
     const fetcher = vi.fn<() => Promise<string>>().mockResolvedValue('v');
     const { unmount } = renderHook(() => usePolling(fetcher, 1000, 'k'));
