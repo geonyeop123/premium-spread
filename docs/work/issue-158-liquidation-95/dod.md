@@ -1,9 +1,9 @@
 ---
 feature: 강제청산 근접 95% 단계 — 예약 손절 지점 알림 (1-B)
 slug: issue-158-liquidation-95
-status: FROZEN
+status: FROZEN · VERIFIED
 frozen_at: 2026-12-01 (사용자 계약 승인 — 95 재무장은 폭 10 그대로, 85 밑)
-verdict_commit:
+verdict_commit: fc13537
 source: https://github.com/geonyeop123/premium-spread/issues/158
 ---
 
@@ -108,6 +108,16 @@ BUILD SUCCESSFUL (exit 0). architectureTest 36 · common integrationTest 167 · 
 $ bash docs/check-documentation.sh   -> documentation check passed (20 files, 15 required paths)
 ```
 
+### 최종 게이트 (fc13537, 리뷰 반영 후)
+
+```
+[GREEN] 2026-12-01 fc13537
+$ ./gradlew test architectureTest :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest :apps:batch:integrationTest --parallel --continue --offline --no-daemon
+BUILD SUCCESSFUL in 4m 15s (exit 0) — domain test 710 · architectureTest 36 · common integrationTest 167(AC4 포함) · batch integrationTest 126, 실패 0
+$ AC1·AC2·AC3 개별 --tests 명령 -> 각각 exit=0
+$ bash docs/check-documentation.sh -> documentation check passed (20 files, 15 required paths)
+```
+
 ## 사람 확인 (T4)
 
 없음.
@@ -120,11 +130,13 @@ $ bash docs/check-documentation.sh   -> documentation check passed (20 files, 15
 ## 최종 판정
 
 ```
-DoD VERDICT: issue-158-liquidation-95 @ <commit SHA>
+DoD VERDICT: issue-158-liquidation-95 @ fc13537
   수용기준 표:     5개  (T1 5 · T2 0 · T3 0 · T4 0)
-  T1/T2 자동:      5개 중 <p>개 PASS
+  T1/T2 자동:      5개 중 5개 PASS
   T3 기록 제출:    0개 중 0건
   T4 사람 확인:    0개 중 0건 완료, 0건 대기
   변경 요청:       0건
-  =>
+  => VERIFIED
 ```
+
+fc13537 이후 커밋은 문서(dod·run.json)만 바꾼다 — gate 결과에 영향 없음.
