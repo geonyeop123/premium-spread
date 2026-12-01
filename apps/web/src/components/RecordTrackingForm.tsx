@@ -199,7 +199,7 @@ export function RecordTrackingForm({ onSuccess }: RecordTrackingFormProps) {
             </div>
           </div>
 
-          <div className="rounded-lg border p-4">
+          <div className="rounded-md border p-4">
             <p className="mb-3 text-sm font-medium text-muted-foreground">
               한국 (롱)
             </p>
@@ -242,7 +242,7 @@ export function RecordTrackingForm({ onSuccess }: RecordTrackingFormProps) {
             </div>
           </div>
 
-          <div className="rounded-lg border p-4">
+          <div className="rounded-md border p-4">
             <p className="mb-3 text-sm font-medium text-muted-foreground">
               해외 (숏)
             </p>
@@ -312,7 +312,11 @@ export function RecordTrackingForm({ onSuccess }: RecordTrackingFormProps) {
             </div>
           )}
 
-          {error && <p className="text-sm text-red-500">{error}</p>}
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
           <Button type="submit" className="w-full" disabled={submitting}>
             {submitting
               ? '생성 중...'

@@ -8,6 +8,15 @@ import { apiClient, ApiError } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useTracking, useGrossPnl } from '@/hooks/useTrackings';
+import { TrackingStatusBadge } from '@/components/TrackingList';
+import { cn } from '@/lib/utils';
+import {
+  formatKrw,
+  formatSignedPercent,
+  formatSignedPercentPoint,
+  toneOf,
+  TONE_TEXT_CLASS,
+} from '@/lib/format';
 import {
   NonOrderNotice,
   GrossPnlFootnote,
@@ -19,10 +28,20 @@ import {
   UnknownClosedAtNotice,
 } from '@/components/TrackingNotices';
 
-const formatKrw = (n: number) =>
-  n.toLocaleString('ko-KR', { maximumFractionDigits: 0 });
-const formatSigned = (n: number) =>
-  `${n > 0 ? '+' : ''}${n.toLocaleString('ko-KR', { maximumFractionDigits: 0 })}`;
+const formatSignedKrw = (n: number) => `${n > 0 ? '+' : ''}${formatKrw(n)}`;
+const formatDateTime = (iso: string) => new Date(iso).toLocaleString('ko-KR');
+
+/** 라벨·값 한 줄. 값은 숫자 표기(font-mono tabular-nums)로 오른쪽 정렬한다 — design D22 */
+function Row({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
+  return (
+    <div className="flex h-9 items-center justify-between gap-4 border-b last:border-0">
+      <span className="text-muted-foreground">{label}</span>
+      <span className={cn('text-right font-mono tabular-nums', className)}>{children}</span>
+    </div>
+  );
+}
+
+const PAGE = 'mx-auto max-w-6xl px-4 py-4';
 
 export default function TrackingDetailPage() {
   const { user, loading: authLoading } = useAuth();
@@ -54,7 +73,7 @@ export default function TrackingDetailPage() {
 
   if (authLoading) {
     return (
-      <div className="container mx-auto px-4 py-6">
+      <div className={PAGE}>
         <p className="text-center text-muted-foreground">로딩 중...</p>
       </div>
     );
@@ -62,15 +81,15 @@ export default function TrackingDetailPage() {
 
   if (!user) {
     return (
-      <div className="container mx-auto px-4 py-6">
+      <div className={PAGE}>
         <Card>
           <CardContent className="py-12 text-center">
             <p className="mb-4 text-muted-foreground">
               포지션 기록 상세를 보려면 로그인이 필요합니다.
             </p>
-            <Link href="/login">
-              <Button>로그인</Button>
-            </Link>
+            <Button asChild>
+              <Link href="/login">로그인</Link>
+            </Button>
           </CardContent>
         </Card>
       </div>
@@ -79,7 +98,7 @@ export default function TrackingDetailPage() {
 
   if (loading) {
     return (
-      <div className="container mx-auto px-4 py-6">
+      <div className={PAGE}>
         <p className="text-center text-muted-foreground">로딩 중...</p>
       </div>
     );
@@ -87,13 +106,15 @@ export default function TrackingDetailPage() {
 
   if (loadError && !tracking) {
     return (
-      <div className="container mx-auto px-4 py-6">
+      <div className={PAGE}>
         <Card>
           <CardContent className="py-12 text-center">
-            <p className="mb-4 text-red-500">{loadError}</p>
-            <Link href="/trackings">
-              <Button variant="outline">목록으로 돌아가기</Button>
-            </Link>
+            <p role="alert" className="mb-4 text-destructive">
+              {loadError}
+            </p>
+            <Button variant="outline" asChild>
+              <Link href="/trackings">목록으로 돌아가기</Link>
+            </Button>
           </CardContent>
         </Card>
       </div>
@@ -102,246 +123,146 @@ export default function TrackingDetailPage() {
 
   if (!tracking) return null;
 
-  const profitable = pnl ? pnl.totalGrossPnlKrw >= 0 : false;
+  // 손익 색은 총 gross 손익의 부호: 이익 --up(빨강), 손실 --down(파랑) — design D22
+  const pnlTone = pnl ? toneOf(pnl.totalGrossPnlKrw) : 'neutral';
 
   return (
-    <div className="container mx-auto space-y-6 px-4 py-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">포지션 기록 상세</h1>
-        <NonOrderNotice />
-        <Link href="/trackings">
-          <Button variant="outline" size="sm">
-            목록으로
-          </Button>
-        </Link>
+    <div className={cn(PAGE, 'space-y-3')}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <h1 className="text-lg font-semibold">
+            포지션 기록 상세 <span className="font-mono">{tracking.symbol}</span>
+          </h1>
+          <TrackingStatusBadge status={tracking.status} />
+        </div>
+        <Button variant="outline" size="sm" asChild>
+          <Link href="/trackings">목록으로</Link>
+        </Button>
+      </div>
+      <NonOrderNotice />
+
+      <div className="grid gap-3 md:grid-cols-3">
+        <Card>
+          <CardHeader>
+            <CardTitle>한국 (롱)</CardTitle>
+          </CardHeader>
+          <CardContent className="text-sm">
+            <Row label="거래소" className="font-sans font-medium">
+              {tracking.koreaExchange}
+            </Row>
+            <Row label="수량">{tracking.koreaQuantity}</Row>
+            <Row label="진입가">{formatKrw(tracking.koreaEntryPrice)} KRW</Row>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>해외 (숏)</CardTitle>
+          </CardHeader>
+          <CardContent className="text-sm">
+            <Row label="거래소" className="font-sans font-medium">
+              {tracking.foreignExchange}
+            </Row>
+            <Row label="수량">{tracking.foreignQuantity}</Row>
+            <Row label="진입가">
+              {tracking.foreignEntryPrice.toLocaleString('en-US', {
+                maximumFractionDigits: 2,
+              })}{' '}
+              USD
+            </Row>
+            <Row label="레버리지">{tracking.foreignLeverage}x</Row>
+            <div className="pt-2">
+              <LeverageFootnote />
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>진입</CardTitle>
+          </CardHeader>
+          <CardContent className="text-sm">
+            <Row label="진입 환율">
+              {tracking.entryFxRate.toLocaleString('ko-KR', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}{' '}
+              KRW/USD
+            </Row>
+            <Row label="진입 프리미엄율" className={TONE_TEXT_CLASS[toneOf(tracking.entryPremiumRate)]}>
+              {formatSignedPercent(tracking.entryPremiumRate)}
+            </Row>
+            <Row label="관측 시각">{formatDateTime(tracking.entryObservedAt)}</Row>
+            <Row label="종료 시각">
+              {tracking.status === 'ARCHIVED'
+                ? tracking.closedAt
+                  ? formatDateTime(tracking.closedAt)
+                  : <UnknownClosedAtNotice />
+                : '-'}
+            </Row>
+          </CardContent>
+        </Card>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center justify-between">
-            <span>{tracking.symbol}</span>
-            <span
-              className={`inline-flex rounded-full px-3 py-1 text-sm font-medium ${
-                tracking.status === 'ACTIVE'
-                  ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
-                  : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'
-              }`}
-            >
-              {tracking.status === 'ACTIVE' ? '추적 중' : '종료됨'}
-            </span>
-          </CardTitle>
+          <CardTitle>gross 손익</CardTitle>
+          <GrossPnlFootnote />
         </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="rounded-lg border p-4">
-              <p className="mb-3 text-sm font-medium text-muted-foreground">
-                한국 (롱)
-              </p>
-              <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">거래소</span>
-                  <span className="font-medium">{tracking.koreaExchange}</span>
+        <CardContent>
+          {pnl ? (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-4">
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground">
+                    총 gross 손익 (KRW) <PriceBasisBadge priceBasis={pnl.priceBasis} observedAt={pnl.observedAt} />
+                  </p>
+                  <p className={cn('font-mono text-3xl font-semibold tabular-nums', TONE_TEXT_CLASS[pnlTone])}>
+                    {formatSignedKrw(pnl.totalGrossPnlKrw)}원
+                  </p>
+                  <p className={cn('font-mono text-base tabular-nums', TONE_TEXT_CLASS[pnlTone])}>
+                    {formatSignedPercent(pnl.grossPnlPercentOfKoreaNotional)} <DenominatorLabel />
+                  </p>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">수량</span>
-                  <span className="font-medium">{tracking.koreaQuantity}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">진입가</span>
-                  <span className="font-medium">
-                    {formatKrw(tracking.koreaEntryPrice)} KRW
-                  </span>
+                <div className="space-y-1 text-right">
+                  <p className="text-xs text-muted-foreground">
+                    프리미엄 차이{' '}
+                    <span className={cn('font-mono tabular-nums', TONE_TEXT_CLASS[pnlTone])}>
+                      {formatSignedPercentPoint(pnl.premiumRateDelta)}
+                    </span>
+                  </p>
+                  <PremiumDirectionNote />
                 </div>
               </div>
-            </div>
-            <div className="rounded-lg border p-4">
-              <p className="mb-3 text-sm font-medium text-muted-foreground">
-                해외 (숏)
-              </p>
-              <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">거래소</span>
-                  <span className="font-medium">
-                    {tracking.foreignExchange}
-                  </span>
+              <div className="grid gap-x-8 text-sm md:grid-cols-2">
+                <div>
+                  <Row label="한국 PnL" className={TONE_TEXT_CLASS[toneOf(pnl.koreaLegGrossPnlKrw)]}>
+                    {formatSignedKrw(pnl.koreaLegGrossPnlKrw)}원
+                  </Row>
+                  <Row label="해외 PnL (KRW 환산)" className={TONE_TEXT_CLASS[toneOf(pnl.foreignLegGrossPnlKrw)]}>
+                    {formatSignedKrw(pnl.foreignLegGrossPnlKrw)}원
+                  </Row>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">수량</span>
-                  <span className="font-medium">
-                    {tracking.foreignQuantity}
-                  </span>
+                <div>
+                  <Row label="진입 프리미엄">{formatSignedPercent(pnl.entryPremiumRate)}</Row>
+                  <Row label="현재 프리미엄" className={TONE_TEXT_CLASS[pnlTone]}>
+                    {formatSignedPercent(pnl.referencePremiumRate)}
+                  </Row>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">진입가</span>
-                  <span className="font-medium">
-                    {tracking.foreignEntryPrice.toLocaleString('en-US', {
-                      maximumFractionDigits: 2,
-                    })}{' '}
-                    USD
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">레버리지</span>
-                  <span className="font-medium">
-                    {tracking.foreignLeverage}x
-                  </span>
-                </div>
-                <LeverageFootnote />
               </div>
-            </div>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-3 text-sm">
-            <div>
-              <p className="text-muted-foreground">진입 환율</p>
-              <p className="text-lg font-semibold">
-                {tracking.entryFxRate.toLocaleString('ko-KR', {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}{' '}
-                KRW/USD
+              <p className="font-mono text-xs text-muted-foreground tabular-nums">
+                계산 시각: {formatDateTime(pnl.calculatedAt)}
               </p>
             </div>
-            <div>
-              <p className="text-muted-foreground">진입 프리미엄율</p>
-              <p className="text-lg font-semibold">
-                <span
-                  className={
-                    tracking.entryPremiumRate > 0
-                      ? 'text-red-500'
-                      : tracking.entryPremiumRate < 0
-                        ? 'text-blue-500'
-                        : ''
-                  }
-                >
-                  {tracking.entryPremiumRate > 0 ? '+' : ''}
-                  {tracking.entryPremiumRate.toFixed(2)}%
-                </span>
-              </p>
-            </div>
-            <div>
-              <p className="text-muted-foreground">종료 시각</p>
-              <p className="text-lg font-semibold">
-                {tracking.status === 'ARCHIVED'
-                  ? tracking.closedAt
-                    ? new Date(tracking.closedAt).toLocaleString('ko-KR')
-                    : <UnknownClosedAtNotice />
-                  : '-'}
-              </p>
-            </div>
-            <div>
-              <p className="text-muted-foreground">관측 시각</p>
-              <p className="text-lg font-semibold">
-                {new Date(tracking.entryObservedAt).toLocaleString('ko-KR')}
-              </p>
-            </div>
-          </div>
+          ) : (
+            <ConfirmUnavailableNotice />
+          )}
         </CardContent>
       </Card>
 
-      <Card>
-          <CardHeader>
-            <CardTitle>gross 손익</CardTitle>
-            <GrossPnlFootnote />
-          </CardHeader>
-          <CardContent>
-            {pnl ? (
-              <div className="space-y-4">
-                <div
-                  className={`rounded-lg p-4 text-center ${
-                    profitable
-                      ? 'bg-green-50 dark:bg-green-900/20'
-                      : 'bg-red-50 dark:bg-red-900/20'
-                  }`}
-                >
-                  <p className="text-sm text-muted-foreground">
-                    총 gross 손익 (KRW) <PriceBasisBadge priceBasis={pnl.priceBasis} observedAt={pnl.observedAt} />
-                  </p>
-                  <p
-                    className={`text-3xl font-bold ${
-                      profitable ? 'text-green-600' : 'text-red-600'
-                    }`}
-                  >
-                    {formatSigned(pnl.totalGrossPnlKrw)}원
-                  </p>
-                  <p
-                    className={`text-lg font-semibold ${
-                      profitable ? 'text-green-600' : 'text-red-600'
-                    }`}
-                  >
-                    {pnl.grossPnlPercentOfKoreaNotional > 0 ? '+' : ''}
-                    {pnl.grossPnlPercentOfKoreaNotional.toFixed(2)}%
-                  </p>
-                  <DenominatorLabel />
-                  <PremiumDirectionNote />
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    프리미엄 차이{' '}
-                    <span
-                      className={
-                        profitable ? 'text-green-600' : 'text-red-600'
-                      }
-                    >
-                      {pnl.premiumRateDelta > 0 ? '+' : ''}
-                      {pnl.premiumRateDelta.toFixed(2)}%p
-                    </span>
-                  </p>
-                </div>
-                <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div className="rounded-lg border p-3">
-                    <p className="text-muted-foreground">한국 PnL</p>
-                    <p
-                      className={`text-lg font-semibold ${
-                        pnl.koreaLegGrossPnlKrw >= 0 ? 'text-green-600' : 'text-red-600'
-                      }`}
-                    >
-                      {formatSigned(pnl.koreaLegGrossPnlKrw)}원
-                    </p>
-                  </div>
-                  <div className="rounded-lg border p-3">
-                    <p className="text-muted-foreground">해외 PnL (KRW 환산)</p>
-                    <p
-                      className={`text-lg font-semibold ${
-                        pnl.foreignLegGrossPnlKrw >= 0
-                          ? 'text-green-600'
-                          : 'text-red-600'
-                      }`}
-                    >
-                      {formatSigned(pnl.foreignLegGrossPnlKrw)}원
-                    </p>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div>
-                    <p className="text-muted-foreground">진입 프리미엄</p>
-                    <p className="text-lg font-semibold">
-                      {pnl.entryPremiumRate > 0 ? '+' : ''}
-                      {pnl.entryPremiumRate.toFixed(2)}%
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground">현재 프리미엄</p>
-                    <p
-                      className={`text-lg font-semibold ${
-                        profitable ? 'text-green-600' : 'text-red-600'
-                      }`}
-                    >
-                      {pnl.referencePremiumRate > 0 ? '+' : ''}
-                      {pnl.referencePremiumRate.toFixed(2)}%
-                    </p>
-                  </div>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  계산 시각:{' '}
-                  {new Date(pnl.calculatedAt).toLocaleString('ko-KR')}
-                </p>
-              </div>
-            ) : (
-              <ConfirmUnavailableNotice />
-            )}
-          </CardContent>
-        </Card>
-
-      {actionError && <p className="text-sm text-red-500">{actionError}</p>}
+      {actionError && (
+        <p role="alert" className="text-sm text-destructive">
+          {actionError}
+        </p>
+      )}
 
       {tracking.status === 'ACTIVE' && (
         <Button

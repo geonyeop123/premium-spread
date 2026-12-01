@@ -10,6 +10,14 @@ import {
   DenominatorLabel,
   PriceBasisBadge,
 } from '@/components/TrackingNotices';
+import { cn } from '@/lib/utils';
+import {
+  formatKrw,
+  formatSignedPercent,
+  formatSignedPercentPoint,
+  toneOf,
+  TONE_TEXT_CLASS,
+} from '@/lib/format';
 
 export interface Tracking {
   id: number;
@@ -52,10 +60,7 @@ interface TrackingListProps {
   trackings: Tracking[];
 }
 
-const formatKrw = (n: number) =>
-  n.toLocaleString('ko-KR', { maximumFractionDigits: 0 });
-const formatSigned = (n: number) =>
-  `${n > 0 ? '+' : ''}${n.toLocaleString('ko-KR', { maximumFractionDigits: 0 })}`;
+const formatSignedKrw = (n: number) => `${n > 0 ? '+' : ''}${formatKrw(n)}`;
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleString('ko-KR', {
     month: '2-digit',
@@ -63,6 +68,24 @@ const formatDate = (iso: string) =>
     hour: '2-digit',
     minute: '2-digit',
   });
+
+/** 추적 상태 배지. 색 점만으로 뜻을 전하지 않도록 문구를 함께 보인다(목록·상세 공용). */
+export function TrackingStatusBadge({ status }: { status: Tracking['status'] }) {
+  const active = status === 'ACTIVE';
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+      <span
+        aria-hidden
+        className={cn('inline-block size-1.5 rounded-full', active ? 'bg-status-ok' : 'bg-muted-foreground/50')}
+      />
+      {active ? '추적 중' : '종료됨'}
+    </span>
+  );
+}
+
+const TH = 'h-8 px-3 text-xs font-medium whitespace-nowrap';
+const TD = 'px-3 whitespace-nowrap';
+const NUM = 'text-right font-mono tabular-nums';
 
 export function TrackingList({ trackings }: TrackingListProps) {
   const [grossPnlMap, setPnlMap] = useState<Record<number, GrossPnlData>>({});
@@ -108,99 +131,76 @@ export function TrackingList({ trackings }: TrackingListProps) {
   }
 
   return (
-    <div className="overflow-x-auto">
+    <div>
       <div className="mb-3 space-y-1">
         <NonOrderNotice />
         <GrossPnlFootnote />
       </div>
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b text-left text-muted-foreground">
-            <th className="pb-2 pr-4 font-medium">심볼</th>
-            <th className="pb-2 pr-4 font-medium text-right">한국 수량</th>
-            <th className="pb-2 pr-4 font-medium text-right">한국 진입가</th>
-            <th className="pb-2 pr-4 font-medium text-right">진입 프리미엄</th>
-            <th className="pb-2 pr-4 font-medium text-right">gross 손익 <DenominatorLabel /></th>
-            <th className="pb-2 pr-4 font-medium">진입 시각</th>
-            <th className="pb-2 pr-4 font-medium">상태</th>
-            <th className="pb-2 font-medium"></th>
-          </tr>
-        </thead>
-        <tbody>
-          {trackings.map((p) => {
-            const pnl = grossPnlMap[p.id];
-            const profitable = pnl ? pnl.totalGrossPnlKrw >= 0 : false;
-            return (
-              <tr key={p.id} className="border-b last:border-0">
-                <td className="py-3 pr-4 font-medium">{p.symbol}</td>
-                <td className="py-3 pr-4 text-right">{p.koreaQuantity}</td>
-                <td className="py-3 pr-4 text-right">
-                  {formatKrw(p.koreaEntryPrice)} KRW
-                </td>
-                <td className="py-3 pr-4 text-right">
-                  <span
-                    className={
-                      p.entryPremiumRate > 0
-                        ? 'text-red-500'
-                        : p.entryPremiumRate < 0
-                          ? 'text-blue-500'
-                          : ''
-                    }
-                  >
-                    {p.entryPremiumRate > 0 ? '+' : ''}
-                    {p.entryPremiumRate.toFixed(2)}%
-                  </span>
-                </td>
-                <td className="py-3 pr-4 text-right">
-                  {p.status === 'ACTIVE' && pnl ? (
-                    <div
-                      className={`font-semibold ${
-                        profitable ? 'text-green-600' : 'text-red-600'
-                      }`}
-                    >
-                      <div>
-                        {pnl.premiumRateDelta > 0 ? '+' : ''}
-                        {pnl.premiumRateDelta.toFixed(2)}%p
-                      </div>
-                      <div className="text-xs font-normal">
-                        {formatSigned(pnl.totalGrossPnlKrw)}원
-                        <PriceBasisBadge priceBasis={pnl.priceBasis} observedAt={pnl.observedAt} /> (
-                        {pnl.grossPnlPercentOfKoreaNotional > 0 ? '+' : ''}
-                        {pnl.grossPnlPercentOfKoreaNotional.toFixed(2)}%)
-                      </div>
-                    </div>
-                  ) : p.status === 'ACTIVE' ? (
-                    <span className="text-muted-foreground">-</span>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b text-left text-muted-foreground">
+              <th className={TH}>심볼</th>
+              <th className={TH}>상태</th>
+              <th className={cn(TH, 'text-right')}>한국 수량</th>
+              <th className={cn(TH, 'text-right')}>한국 진입가 (KRW)</th>
+              <th className={cn(TH, 'text-right')}>진입 프리미엄</th>
+              <th className={cn(TH, 'text-right')}>프리미엄 차이</th>
+              <th className={cn(TH, 'text-right')}>gross 손익 (원)</th>
+              <th className={cn(TH, 'text-right')}>
+                손익률 <DenominatorLabel />
+              </th>
+              <th className={TH}>기준</th>
+              <th className={TH}>진입 시각</th>
+              <th className={TH}>
+                <span className="sr-only">상세</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {trackings.map((p) => {
+              const pnl = p.status === 'ACTIVE' ? grossPnlMap[p.id] : undefined;
+              // 손익 셀은 총 gross 손익의 부호로 칠한다: 이익 --up(빨강), 손실 --down(파랑) — design D22
+              const pnlTone = TONE_TEXT_CLASS[toneOf(pnl?.totalGrossPnlKrw ?? 0)];
+              return (
+                <tr key={p.id} className="h-9 border-b transition-colors last:border-0 hover:bg-accent/50">
+                  <td className={cn(TD, 'font-medium')}>{p.symbol}</td>
+                  <td className={TD}>
+                    <TrackingStatusBadge status={p.status} />
+                  </td>
+                  <td className={cn(TD, NUM)}>{p.koreaQuantity}</td>
+                  <td className={cn(TD, NUM)}>{formatKrw(p.koreaEntryPrice)}</td>
+                  <td className={cn(TD, NUM, TONE_TEXT_CLASS[toneOf(p.entryPremiumRate)])}>
+                    {formatSignedPercent(p.entryPremiumRate)}
+                  </td>
+                  {pnl ? (
+                    <>
+                      <td className={cn(TD, NUM, pnlTone)}>{formatSignedPercentPoint(pnl.premiumRateDelta)}</td>
+                      <td className={cn(TD, NUM, 'font-semibold', pnlTone)}>{formatSignedKrw(pnl.totalGrossPnlKrw)}</td>
+                      <td className={cn(TD, NUM, pnlTone)}>{formatSignedPercent(pnl.grossPnlPercentOfKoreaNotional)}</td>
+                      <td className={TD}>
+                        <PriceBasisBadge priceBasis={pnl.priceBasis} observedAt={pnl.observedAt} />
+                      </td>
+                    </>
                   ) : (
-                    <span className="text-muted-foreground">종료</span>
+                    <td colSpan={4} className={cn(TD, 'text-right text-muted-foreground')}>
+                      {p.status === 'ACTIVE' ? '-' : '종료'}
+                    </td>
                   )}
-                </td>
-                <td className="py-3 pr-4 text-muted-foreground">
-                  {formatDate(p.entryObservedAt)}
-                </td>
-                <td className="py-3 pr-4">
-                  <span
-                    className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
-                      p.status === 'ACTIVE'
-                        ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
-                        : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'
-                    }`}
-                  >
-                    {p.status === 'ACTIVE' ? '추적 중' : '종료됨'}
-                  </span>
-                </td>
-                <td className="py-3">
-                  <Link href={`/trackings/${p.id}`}>
-                    <Button variant="outline" size="xs">
-                      상세
+                  <td className={cn(TD, 'font-mono text-xs text-muted-foreground tabular-nums')}>
+                    {formatDate(p.entryObservedAt)}
+                  </td>
+                  <td className={cn(TD, 'text-right')}>
+                    <Button variant="outline" size="xs" asChild>
+                      <Link href={`/trackings/${p.id}`}>상세</Link>
                     </Button>
-                  </Link>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
