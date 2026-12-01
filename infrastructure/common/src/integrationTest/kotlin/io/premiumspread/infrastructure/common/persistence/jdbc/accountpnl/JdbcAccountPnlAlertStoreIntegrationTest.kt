@@ -660,6 +660,27 @@ class JdbcAccountPnlAlertStoreIntegrationTest {
     }
 
     @Test
+    fun `청산 근접 95 단계를 저장하고 새 인스턴스가 복원하며 96 은 거부한다`() {
+        val liquidation = LiquidationProximityState(PerpSide.SHORT, BigDecimal("83549.4"), 95)
+        assertThat(store.save(0, STATE.copy(account = FULL_ACCOUNT.copy(liquidation = liquidation)), emptyList())).isTrue()
+
+        val restartedSource = DriverManagerDataSource(jdbcUrl, mysql.username, mysql.password)
+        val restarted = JdbcAccountPnlAlertStore(
+            JdbcTemplate(restartedSource),
+            DataSourceTransactionManager(restartedSource),
+            Clock.fixed(NOW, ZoneOffset.UTC),
+        )
+        val loaded = restarted.load().account.liquidation
+        assertThat(loaded.side).isEqualTo(PerpSide.SHORT)
+        assertThat(loaded.entryPrice).isEqualByComparingTo("83549.4")
+        assertThat(loaded.level).isEqualTo(95)
+
+        assertThatThrownBy {
+            jdbcTemplate.update("UPDATE account_pnl_monitor_state SET liquidation_level = 96 WHERE id = 1")
+        }.hasMessageContaining("ck_account_pnl_monitor_state_liquidation")
+    }
+
+    @Test
     fun `청산 근접 단계 열이 모두 NULL 인 행은 INITIAL 로 읽힌다`() {
         jdbcTemplate.update(
             "INSERT INTO account_pnl_monitor_state (id, in_episode, outage_notified, version, updated_at) " +
