@@ -1,11 +1,13 @@
 package io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl
 
+import io.premiumspread.domain.accountpnl.AccountOpenEpisodeReadPort
 import io.premiumspread.domain.accountpnl.AccountPositionHistoryStore
 import io.premiumspread.domain.accountpnl.AccountReferencePositionReadPort
 import io.premiumspread.domain.accountpnl.ForeignLeg
 import io.premiumspread.domain.accountpnl.KoreaLeg
 import io.premiumspread.domain.accountpnl.LegObservations
 import io.premiumspread.domain.accountpnl.OpenEpisode
+import io.premiumspread.domain.accountpnl.OpenEpisodeRef
 import io.premiumspread.domain.accountpnl.PositionEvent
 import io.premiumspread.domain.accountpnl.PositionEventType
 import io.premiumspread.domain.accountpnl.PositionEpisodePolicy
@@ -47,7 +49,8 @@ class JdbcAccountPositionHistoryStore(
     transactionManager: PlatformTransactionManager,
     private val clock: Clock,
 ) : AccountPositionHistoryStore,
-    AccountReferencePositionReadPort {
+    AccountReferencePositionReadPort,
+    AccountOpenEpisodeReadPort {
 
     private val log = LoggerFactory.getLogger(javaClass)
     private val transaction = TransactionTemplate(transactionManager)
@@ -68,6 +71,13 @@ class JdbcAccountPositionHistoryStore(
     /** 단일 SELECT 둘이라 트랜잭션·잠금이 필요 없다. 열린 건 reference 우선, 없으면 최근 닫힌 건. */
     override fun findLatestReference(): ReferenceLegs? =
         openEpisodeReference() ?: latestReferenceEpisode()?.second
+
+    /** 단일 SELECT 라 트랜잭션·잠금이 필요 없다. `uk_account_position_episode_open` 이 OPEN 을 최대 한 건으로 보장한다. */
+    override fun findOpenEpisode(): OpenEpisodeRef? =
+        jdbcTemplate.query(
+            "SELECT id, opened_at FROM account_position_episode WHERE status = 'OPEN'",
+        ) { rs, _ -> OpenEpisodeRef(rs.getLong("id"), rs.getTimestamp("opened_at").toInstant()) }
+            .singleOrNull()
 
     private fun recordInTransaction(round: PositionHistoryRound): RecordedEvent? {
         val open = lockOpenEpisode()

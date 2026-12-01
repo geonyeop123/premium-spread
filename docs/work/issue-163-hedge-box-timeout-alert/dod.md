@@ -86,6 +86,21 @@ source: https://github.com/geonyeop123/premium-spread/issues/163 · kimp-box-ala
 - RED(문구 stub = 빈 문자열): 5개 전부 AssertionFailedError (PositionGuardContentTest.kt:32·46·60·69 …)
 - GREEN: `PositionGuardContent` 구현 후 5개 통과. 전체 `./gradlew :domain:test --offline` 762개 통과·실패 0, `./gradlew architectureTest --offline` 성공
 
+### AC4
+- 2026-12-02 · base commit d81a5f7 · `./gradlew :infrastructure:common:integrationTest --tests '*JdbcAccountPnlAlertStorePositionGuardIntegrationTest' --offline --no-daemon`
+- RED(store 가 guard 열을 안 읽고 안 씀): `guard 5필드를 저장하고 같은 값으로 읽는다() FAILED` AssertionFailedError (:45), `version 이 다르면 guard 열도 outbox 행도 호출 전과 같다() FAILED` (:64) — 2개 실패
+- GREEN: store load/insert/update 에 5열 추가 후 2개 통과. `:infrastructure:common:integrationTest :infrastructure:common:verifyMigrations` 전체 BUILD SUCCESSFUL
+
+### AC5
+- 2026-12-02 · base commit d81a5f7 · `./gradlew :infrastructure:common:integrationTest --tests '*V33PositionGuardStateMigrationIntegrationTest' --offline --no-daemon`
+- RED(V33 없음): `V32 상태의 기존 행에 latest 를 적용하면 guard 열은 기본값이고 ... FAILED`(:33, applied versions 에 33 없음), `unhedged_rounds 에 음수를 넣으면 CHECK 위반으로 거부된다() FAILED`(:55)
+- GREEN: `V33__add_position_guard_state.sql` 추가 후 2개 통과
+
+### AC6
+- 2026-12-02 · base commit d81a5f7 · `./gradlew :infrastructure:common:integrationTest --tests '*JdbcAccountOpenEpisodeReadIntegrationTest' --offline --no-daemon`
+- RED(findOpenEpisode stub = null): `OPEN 건이 있으면 그 id 와 opened_at 을 낸다() FAILED` AssertionFailedError (:42). 닫힌 건만·건 없음 2개는 stub 으로도 통과(3개 중 1 실패)
+- GREEN: `SELECT id, opened_at ... WHERE status='OPEN'` 구현 후 3개 통과
+
 ## 사람 확인 (T4)
 
 | # | 확인 사항 | 확인자 | 날짜 | 앵커 |
