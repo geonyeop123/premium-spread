@@ -160,7 +160,7 @@ export function TrackingList({ trackings }: TrackingListProps) {
           <tbody>
             {trackings.map((p) => {
               const pnl = p.status === 'ACTIVE' ? grossPnlMap[p.id] : undefined;
-              // 손익 셀은 총 gross 손익의 부호로 칠한다: 이익 --up(빨강), 손실 --down(파랑) — design D22
+              // 손익 열(gross 손익·손익률)만 총 손익 부호로 칠한다: 이익 --up, 손실 --down. 프리미엄 차이는 방향에 따라 부호와 손익이 뒤집혀 중립 — design D22
               const pnlTone = TONE_TEXT_CLASS[toneOf(pnl?.totalGrossPnlKrw ?? 0)];
               return (
                 <tr key={p.id} className="h-9 border-b transition-colors last:border-0 hover:bg-accent/50">
@@ -175,7 +175,7 @@ export function TrackingList({ trackings }: TrackingListProps) {
                   </td>
                   {pnl ? (
                     <>
-                      <td className={cn(TD, NUM, pnlTone)}>{formatSignedPercentPoint(pnl.premiumRateDelta)}</td>
+                      <td className={cn(TD, NUM)}>{formatSignedPercentPoint(pnl.premiumRateDelta)}</td>
                       <td className={cn(TD, NUM, 'font-semibold', pnlTone)}>{formatSignedKrw(pnl.totalGrossPnlKrw)}</td>
                       <td className={cn(TD, NUM, pnlTone)}>{formatSignedPercent(pnl.grossPnlPercentOfKoreaNotional)}</td>
                       {/* 기준 문구는 길어 두 줄(text-xs 32px)까지 허용한다 — 행 높이 36px 안 */}

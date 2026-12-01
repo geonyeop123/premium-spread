@@ -123,7 +123,7 @@ export default function TrackingDetailPage() {
 
   if (!tracking) return null;
 
-  // 손익 색은 총 gross 손익의 부호: 이익 --up(빨강), 손실 --down(파랑) — design D22
+  // 총 손익·손익률만 총 손익 부호로 칠한다(이익 --up, 손실 --down). 프리미엄 차이·현재 프리미엄은 중립 — design D22
   const pnlTone = pnl ? toneOf(pnl.totalGrossPnlKrw) : 'neutral';
 
   return (
@@ -225,7 +225,7 @@ export default function TrackingDetailPage() {
                 <div className="space-y-1 text-right">
                   <p className="text-xs text-muted-foreground">
                     프리미엄 차이{' '}
-                    <span className={cn('font-mono tabular-nums', TONE_TEXT_CLASS[pnlTone])}>
+                    <span className="font-mono text-foreground tabular-nums">
                       {formatSignedPercentPoint(pnl.premiumRateDelta)}
                     </span>
                   </p>
@@ -245,7 +245,7 @@ export default function TrackingDetailPage() {
                   <Row label="진입 프리미엄" className={TONE_TEXT_CLASS[toneOf(pnl.entryPremiumRate)]}>
                     {formatSignedPercent(pnl.entryPremiumRate)}
                   </Row>
-                  <Row label="현재 프리미엄" className={TONE_TEXT_CLASS[pnlTone]}>
+                  <Row label="현재 프리미엄">
                     {formatSignedPercent(pnl.referencePremiumRate)}
                   </Row>
                 </div>
