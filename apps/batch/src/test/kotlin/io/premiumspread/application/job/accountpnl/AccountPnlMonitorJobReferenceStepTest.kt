@@ -139,7 +139,7 @@ class AccountPnlMonitorJobReferenceStepTest {
         assertThat(levels("account-pnl-reference-step-down-")).containsExactly("0", "-1", "-2")
         (up + down).forEach {
             assertThat(it.mail.channel).isEqualTo(OwnerAlertChannel.DISCORD)
-            assertThat(it.mail.discordRoute).isEqualTo(DiscordRoute(DiscordTarget.PNL, DiscordPush.SOUND))
+            assertThat(it.mail.discordRoute).isEqualTo(DiscordRoute(DiscordTarget.PNL, DiscordPush.SILENT))
         }
         assertThat(rows("account-pnl-reference-step-").none { it.mail.channel == OwnerAlertChannel.EMAIL }).isTrue()
         assertThat(down.first().mail.subject + down.first().mail.body).contains("직전 진입 수준 도달")

@@ -82,7 +82,7 @@ class AccountPnlMonitorJobLiquidationTest {
     private fun rows(prefix: String) = store.rows.filter { it.mail.eventKey.startsWith(prefix) }
 
     @Test
-    fun `숏 진행률이 경계를 넘으면 save 한 번에 메일과 PNL 소리 행이 상태와 함께 들어간다`() {
+    fun `숏 진행률이 경계를 넘으면 save 한 번에 PNL HERE Discord 행 하나가 상태와 함께 들어간다`() {
         val job = job()
         round(job, "73500") // 35%
         assertThat(rows("account-pnl-liquidation-")).isEmpty()
@@ -92,11 +92,9 @@ class AccountPnlMonitorJobLiquidationTest {
 
         assertThat(store.state.version).isEqualTo(version + 1)
         val rows = rows("account-pnl-liquidation-")
-        assertThat(rows).hasSize(2)
-        assertThat(rows.map { it.mail.channel })
-            .containsExactlyInAnyOrder(OwnerAlertChannel.EMAIL, OwnerAlertChannel.DISCORD)
-        val discord = rows.single { it.mail.channel == OwnerAlertChannel.DISCORD }
-        assertThat(discord.mail.discordRoute).isEqualTo(DiscordRoute(DiscordTarget.PNL, DiscordPush.SOUND))
+        assertThat(rows).hasSize(1)
+        assertThat(rows.map { it.mail.channel }).containsExactly(OwnerAlertChannel.DISCORD)
+        assertThat(rows.single().mail.discordRoute).isEqualTo(DiscordRoute(DiscordTarget.PNL, DiscordPush.HERE))
         assertThat(store.state.account.liquidation.level).isEqualTo(50)
     }
 

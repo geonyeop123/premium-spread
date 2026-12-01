@@ -20,6 +20,7 @@ import io.premiumspread.domain.owneralert.DiscordTarget
 import io.premiumspread.domain.owneralert.OwnerAlertChannel
 import io.premiumspread.domain.owneralert.OwnerAlertChannels
 import io.premiumspread.domain.owneralert.OwnerAlertKind
+import io.premiumspread.domain.owneralert.OwnerAlertRouteOverride
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.domain.ownermarket.MarketAlertSettings
 import io.premiumspread.domain.ownermarket.MarketAlertState
@@ -124,6 +125,14 @@ class OwnerMarketSignalJobTest {
 
     private fun key(name: String) = "market.$pairKey.$name"
 
+    /** 기본 경로가 꺼진 종류(PREMIUM_SWING/PREMIUM_NEW_EXTREME)를 override 로 MARKET Discord 에 켠다. */
+    private fun routeOffByDefaultKindsToMarket(vararg kinds: OwnerAlertKind) {
+        routing = OwnerAlertRouting(
+            OwnerAlertChannels(email = true, discord = true),
+            kinds.associateWith { OwnerAlertRouteOverride(discordTarget = DiscordTarget.MARKET) },
+        )
+    }
+
     private fun fail(message: String = "secret-detail") = IllegalStateException(message)
 
     @Test
@@ -136,7 +145,23 @@ class OwnerMarketSignalJobTest {
     }
 
     @Test
-    fun `(b) 급등이면 PREMIUM_SWING Discord MARKET SOUND 1행, 메일 없음, swing-up 상태`() {
+    fun `(b) 급등이어도 기본 경로가 꺼져 있으면 행 0개이고 swing-up 상태만 저장한다`() {
+        fullMinutes = false
+        rate = BigDecimal("1.00")
+        premiums.next = { snapshot(BigDecimal("1.60"), clock.instant().minusSeconds(1), pair) }
+
+        assertThat(job().run()).isEqualTo(JobResult.Success)
+
+        assertThat(store.rows).isEmpty()
+        val state = store.states.values.single()
+        assertThat(state.signalKey).isEqualTo(key("swing-up"))
+        assertThat(state.alertKind).isEqualTo(OwnerAlertKind.PREMIUM_SWING)
+        assertThat(state.lastNotifiedAt).isEqualTo(start)
+    }
+
+    @Test
+    fun `(b') PREMIUM_SWING override discordTarget MARKET 이면 Discord MARKET SOUND 1행, 메일 없음, swing-up 상태`() {
+        routeOffByDefaultKindsToMarket(OwnerAlertKind.PREMIUM_SWING)
         fullMinutes = false
         rate = BigDecimal("1.00")
         premiums.next = { snapshot(BigDecimal("1.60"), clock.instant().minusSeconds(1), pair) }
@@ -155,6 +180,7 @@ class OwnerMarketSignalJobTest {
 
     @Test
     fun `(c) 쿨다운 안 재조건은 0회이고 30분 뒤는 새 eventKey 행이다`() {
+        routeOffByDefaultKindsToMarket(OwnerAlertKind.PREMIUM_SWING)
         fullMinutes = false
         premiums.next = { snapshot(BigDecimal("1.60"), clock.instant().minusSeconds(1), pair) }
         val job = job()
@@ -174,13 +200,25 @@ class OwnerMarketSignalJobTest {
     }
 
     @Test
-    fun `(d) 24h 신고가면 PREMIUM_NEW_EXTREME MARKET SILENT 1행과 상태 2개`() {
+    fun `(d) 24h 신고가여도 기본 경로가 꺼져 있으면 행 0개이고 상태 2개만 저장한다`() {
+        premiums.next = { snapshot(BigDecimal("1.20"), clock.instant().minusSeconds(1), pair) }
+
+        assertThat(job().run()).isEqualTo(JobResult.Success)
+
+        assertThat(store.rows).isEmpty()
+        assertThat(store.states.keys).containsExactlyInAnyOrder(key("extreme-24h-high"), key("extreme-1h-high"))
+    }
+
+    @Test
+    fun `(d') PREMIUM_NEW_EXTREME override discordTarget MARKET 이면 Discord 1행과 상태 2개`() {
+        routeOffByDefaultKindsToMarket(OwnerAlertKind.PREMIUM_NEW_EXTREME)
         premiums.next = { snapshot(BigDecimal("1.20"), clock.instant().minusSeconds(1), pair) }
 
         assertThat(job().run()).isEqualTo(JobResult.Success)
 
         val row = store.rows.single()
-        assertThat(row.discordRoute).isEqualTo(DiscordRoute(DiscordTarget.MARKET, DiscordPush.SILENT))
+        assertThat(row.channel).isEqualTo(OwnerAlertChannel.DISCORD)
+        assertThat(row.discordRoute).isEqualTo(DiscordRoute(DiscordTarget.MARKET, DiscordPush.SOUND))
         assertThat(row.eventKey).isEqualTo("owner-market.$pairKey.extreme-24h-high.${start.toEpochMilli()}")
         assertThat(store.states.keys).containsExactlyInAnyOrder(key("extreme-24h-high"), key("extreme-1h-high"))
     }
@@ -222,23 +260,38 @@ class OwnerMarketSignalJobTest {
     }
 
     @Test
-    fun `(f) 09시 회차는 요약 EMAIL+DISCORD 2행이고 fxBase fxQuote 는 BatchMarket 값, 같은 날 다음 회차는 0행`() {
+    fun `(f) 09시 회차는 요약 Discord 1행이고 메일은 없고 fxBase fxQuote 는 BatchMarket 값, 같은 날 다음 회차는 0행`() {
         batchMarket = market(Currency.KRW, Currency.USD)
         clock.advance(Duration.ofHours(3))
         val job = job()
 
         assertThat(job.run()).isEqualTo(JobResult.Success)
 
-        assertThat(store.rows.map { it.channel }).containsExactly(OwnerAlertChannel.EMAIL, OwnerAlertChannel.DISCORD)
+        assertThat(store.rows.map { it.channel }).containsExactly(OwnerAlertChannel.DISCORD)
+        assertThat(store.rows.single().discordRoute).isEqualTo(DiscordRoute(DiscordTarget.MARKET, DiscordPush.SILENT))
         assertThat(store.rows.map { it.eventKey }.toSet())
             .containsExactly("owner-market.$pairKey.daily-summary.2026-10-28")
-        assertThat(store.rows.first().body).contains("KRW/USD")
         assertThat(store.states.keys).containsExactly(key("daily-summary"))
 
         clock.advance(Duration.ofSeconds(30))
         assertThat(job.run()).isEqualTo(JobResult.Success)
-        assertThat(store.rows).hasSize(2)
+        assertThat(store.rows).hasSize(1)
         assertThat(store.enqueueCalls).isEqualTo(1)
+    }
+
+    @Test
+    fun `(f') DAILY_SUMMARY email override 이면 EMAIL 행 본문이 BatchMarket 의 fxBase fxQuote 를 쓴다`() {
+        routing = OwnerAlertRouting(
+            OwnerAlertChannels(email = true, discord = true),
+            mapOf(OwnerAlertKind.DAILY_SUMMARY to OwnerAlertRouteOverride(email = true)),
+        )
+        batchMarket = market(Currency.KRW, Currency.USD)
+        clock.advance(Duration.ofHours(3))
+
+        assertThat(job().run()).isEqualTo(JobResult.Success)
+
+        assertThat(store.rows.map { it.channel }).containsExactly(OwnerAlertChannel.EMAIL, OwnerAlertChannel.DISCORD)
+        assertThat(store.rows.first().body).contains("KRW/USD")
     }
 
     @Test
@@ -254,6 +307,7 @@ class OwnerMarketSignalJobTest {
     }
 
     private fun summaryRun(breakSource: () -> Unit, source: String, output: CapturedOutput) {
+        routeOffByDefaultKindsToMarket(OwnerAlertKind.PREMIUM_SWING)
         clock.advance(Duration.ofHours(3))
         fullMinutes = false
         premiums.next = { snapshot(BigDecimal("1.60"), clock.instant().minusSeconds(1), pair) }
@@ -272,7 +326,7 @@ class OwnerMarketSignalJobTest {
         clock.advance(Duration.ofSeconds(30))
         assertThat(job.run()).isEqualTo(JobResult.Success)
 
-        assertThat(store.rows.filter { it.eventKey.contains("daily-summary") }).hasSize(2)
+        assertThat(store.rows.filter { it.eventKey.contains("daily-summary") }).hasSize(1)
         assertThat(store.states.keys).contains(key("daily-summary"))
     }
 
@@ -321,6 +375,7 @@ class OwnerMarketSignalJobTest {
 
     @Test
     fun `(h) 시 읽기 예외면 24h 만 빠지고 1h 는 판정한다`(output: CapturedOutput) {
+        routeOffByDefaultKindsToMarket(OwnerAlertKind.PREMIUM_NEW_EXTREME)
         premiums.next = { snapshot(BigDecimal("1.20"), clock.instant().minusSeconds(1), pair) }
         aggregations.hours = { throw fail() }
 
@@ -333,6 +388,7 @@ class OwnerMarketSignalJobTest {
 
     @Test
     fun `(i) 새 Job 인스턴스도 저장된 쿨다운을 유지한다`() {
+        routeOffByDefaultKindsToMarket(OwnerAlertKind.PREMIUM_SWING)
         fullMinutes = false
         premiums.next = { snapshot(BigDecimal("1.60"), clock.instant().minusSeconds(1), pair) }
         job().run()

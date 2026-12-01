@@ -36,6 +36,8 @@ import io.premiumspread.domain.owneralert.DiscordRoute
 import io.premiumspread.domain.owneralert.DiscordTarget
 import io.premiumspread.domain.owneralert.OwnerAlertChannel
 import io.premiumspread.domain.owneralert.OwnerAlertChannels
+import io.premiumspread.domain.owneralert.OwnerAlertKind
+import io.premiumspread.domain.owneralert.OwnerAlertRouteOverride
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.domain.ticker.Currency
 import org.assertj.core.api.Assertions.assertThat
@@ -132,30 +134,51 @@ class AccountPnlMonitorJobAccountAlertTest {
     }
 
     @Test
-    fun `빗썸만 바뀐 수동 회차는 메일과 Discord @here 로 변경을 알리고 경고는 한 번뿐이다`() {
+    fun `빗썸만 바뀐 수동 회차는 Discord 무음으로만 변경을 알리고 경고는 한 번뿐이다`() {
         job().run()
         korea.quantity = BigDecimal("0.02")
         clock.advance(Duration.ofMinutes(1))
         job().run()
 
         val first = rows("account-pnl-position-")
-        assertThat(first.map { it.mail.channel }).containsExactly(OwnerAlertChannel.EMAIL, OwnerAlertChannel.DISCORD)
+        assertThat(first.map { it.mail.channel }).containsExactly(OwnerAlertChannel.DISCORD)
         assertThat(first.map { it.status }).containsOnly(Status.SENT)
-        assertThat(first[1].mail.discordRoute).isEqualTo(DiscordRoute(DiscordTarget.PNL, DiscordPush.HERE))
-        assertThat(first[1].mail.discordColor).isEqualTo(AccountAlertContent.COLOR_HEDGE_MISMATCH)
+        assertThat(first[0].mail.discordRoute).isEqualTo(DiscordRoute(DiscordTarget.PNL, DiscordPush.SILENT))
+        assertThat(first[0].mail.discordColor).isEqualTo(AccountAlertContent.COLOR_HEDGE_MISMATCH)
 
         korea.quantity = BigDecimal("0.03")
         clock.advance(Duration.ofMinutes(1))
         job().run()
 
         val all = rows("account-pnl-position-")
-        assertThat(all).hasSize(4)
+        assertThat(all).hasSize(2)
         assertThat(all.last().mail.discordColor).isEqualTo(AccountAlertContent.COLOR_POSITION_CHANGED)
     }
 
     @Test
-    fun `같은 시간 안에 0_5퍼센트p 움직이면 Discord 소리로 한 번만 알린다`() {
+    fun `같은 시간 안에 0_5퍼센트p 움직여도 기본 경로가 꺼져 있으면 행 없이 상태만 저장한다`() {
         val job = job()
+        job.run()
+        korea.bid = BigDecimal("100600000")
+        clock.advance(Duration.ofMinutes(1))
+        job.run()
+
+        assertThat(rows("account-pnl-swing-")).isEmpty()
+        assertThat(store.state.account.swing.upSent).isTrue()
+
+        korea.bid = BigDecimal("100900000")
+        clock.advance(Duration.ofMinutes(1))
+        job.run()
+        assertThat(rows("account-pnl-swing-")).isEmpty()
+    }
+
+    @Test
+    fun `NET_PERCENT_SWING override discordTarget PNL 이면 Discord 소리로 한 번만 알린다`() {
+        val routing = OwnerAlertRouting(
+            OwnerAlertChannels(email = true, discord = true),
+            mapOf(OwnerAlertKind.NET_PERCENT_SWING to OwnerAlertRouteOverride(discordTarget = DiscordTarget.PNL)),
+        )
+        val job = job(routing = routing)
         job.run()
         korea.bid = BigDecimal("100600000")
         clock.advance(Duration.ofMinutes(1))
@@ -250,8 +273,8 @@ class AccountPnlMonitorJobAccountAlertTest {
         clock.advance(Duration.ofMinutes(1))
         job(alertStore = conflicting).run()
         val retried = rows("account-pnl-position-")
-        assertThat(retried.map { it.mail.channel }).containsExactly(OwnerAlertChannel.EMAIL, OwnerAlertChannel.DISCORD)
-        assertThat(retried[1].mail.discordColor).isEqualTo(AccountAlertContent.COLOR_HEDGE_MISMATCH)
+        assertThat(retried.map { it.mail.channel }).containsExactly(OwnerAlertChannel.DISCORD)
+        assertThat(retried[0].mail.discordColor).isEqualTo(AccountAlertContent.COLOR_HEDGE_MISMATCH)
     }
 
     // ---- fakes ----

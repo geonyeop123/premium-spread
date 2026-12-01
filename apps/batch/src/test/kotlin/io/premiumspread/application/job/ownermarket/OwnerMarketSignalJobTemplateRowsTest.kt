@@ -11,6 +11,7 @@ import io.premiumspread.domain.alertmessage.OwnerAlertMessage
 import io.premiumspread.domain.batch.BatchMarket
 import io.premiumspread.domain.exchangerate.ExchangeRateSnapshot
 import io.premiumspread.domain.market.MarketPair
+import io.premiumspread.domain.owneralert.DiscordTarget
 import io.premiumspread.domain.owneralert.OwnerAlertChannel
 import io.premiumspread.domain.owneralert.OwnerAlertChannels
 import io.premiumspread.domain.owneralert.OwnerAlertKind
@@ -82,7 +83,7 @@ class OwnerMarketSignalJobTemplateRowsTest {
         store,
         OwnerAlertRouting(
             OwnerAlertChannels(email = true, discord = true),
-            mapOf(kind to OwnerAlertRouteOverride(email = true)),
+            mapOf(kind to OwnerAlertRouteOverride(email = true, discordTarget = DiscordTarget.MARKET)),
         ),
         executor,
         clock,
