@@ -62,6 +62,17 @@ source: https://github.com/geonyeop123/premium-spread/issues/159 · 상위 설�
 
 > 구현 중 append only. 지우거나 고쳐 쓰지 말 것. 신규 테스트 클래스는 아직 없으므로 RED 는 각 태스크의 테스트 작성 직후 기록한다.
 
+### Task 1 (2026-12-01, 구현 커밋 03bccb7)
+
+| AC | 단계 | 명령 | 결과 발췌 |
+|---|---|---|---|
+| AC6 | RED (테스트만, 구현 없음) | `./gradlew :domain:test --offline` | `:domain:compileTestKotlin FAILED` — `OwnerAlertRoutingTest.kt:8:58 Unresolved reference 'BOX_UNAVAILABLE'` (종류 부재) |
+| AC1 | RED (시그니처 stub: percentile=0, compute=LastMinuteMissing) | `./gradlew :domain:test --offline --continue` | `PremiumBoxCalculatorTest > percentile matches numpy linear for fixed samples() FAILED` — `Expecting actual: ["0", "0", "0", "0", "0"] to contain exactly ["2.123400", …]`; `unsorted minutes give numpy linear box values() FAILED` — `LastMinuteMissing cannot be cast to Computed` |
+| AC2 | RED (같은 stub) | 같은 명령 | `insufficient at 34559 of 43200 and computed at 34560() FAILED` — `expected: InsufficientEvidence(actual=34559, expected=43200) but was: LastMinuteMissing`. 합계 `725 tests completed, 15 failed` |
+| AC1·AC2 | GREEN | `./gradlew :domain:test --offline` | `BUILD SUCCESSFUL` — `PremiumBoxCalculatorTest tests="8" failures="0" errors="0"` (numpy 사전 계산 리터럴, 생성 명령은 테스트 주석) |
+| AC6 | GREEN | `./gradlew :domain:test --offline` | `BUILD SUCCESSFUL` — `OwnerAlertRoutingTest tests="12" failures="0"` (`box unavailable default route is ops sound without email`) |
+| 회귀 | GREEN | `./gradlew :domain:test architectureTest :apps:batch:test --tests io.premiumspread.config.OwnerAlertYamlContractTest --offline --continue` · `./gradlew :infrastructure:batch:test :infrastructure:common:test :apps:batch:test --offline --continue` | 둘 다 `BUILD SUCCESSFUL` |
+
 ## 사람 확인 (T4)
 
 없음.
