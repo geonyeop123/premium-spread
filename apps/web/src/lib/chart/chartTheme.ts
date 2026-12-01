@@ -1,0 +1,70 @@
+import { CrosshairMode, LineStyle, type ChartOptions, type DeepPartial, type Time } from 'lightweight-charts';
+import { formatChartTime } from './time';
+
+/**
+ * 차트(canvas)는 CSS 변수를 직접 못 읽으므로 globals.css 토큰을 읽어 색 문자열로 넘긴다.
+ * 테마가 바뀌면 다시 읽어 applyOptions 한다(useTheme 의 값이 바뀔 때).
+ */
+export interface ChartTheme {
+  text: string;
+  grid: string;
+  border: string;
+  crosshair: string;
+  premium: string;
+  fx: string;
+  up: string;
+  down: string;
+  entry: string;
+  exit: string;
+  fontFamily: string;
+}
+
+const TOKENS: Record<Exclude<keyof ChartTheme, 'fontFamily'>, string> = {
+  text: '--chart-axis',
+  grid: '--chart-grid',
+  border: '--border',
+  crosshair: '--chart-crosshair',
+  premium: '--chart-premium',
+  fx: '--chart-fx',
+  up: '--up',
+  down: '--down',
+  entry: '--entry',
+  exit: '--exit',
+};
+
+export function readChartTheme(root: HTMLElement = document.documentElement): ChartTheme {
+  const style = getComputedStyle(root);
+  const read = (name: string) => style.getPropertyValue(name).trim();
+  const colors = Object.fromEntries(
+    Object.entries(TOKENS).map(([key, token]) => [key, read(token)]),
+  ) as Omit<ChartTheme, 'fontFamily'>;
+  // Geist Mono 변수는 body 에 붙는다(next/font)
+  const mono = getComputedStyle(document.body).getPropertyValue('--font-geist-mono').trim();
+  return { ...colors, fontFamily: mono ? `${mono}, ui-monospace, monospace` : 'ui-monospace, monospace' };
+}
+
+/** 공통 차트 옵션: 옅은 그리드, muted 축 글자, 크로스헤어, KST 시각 표기 (design D11·D12). */
+export function baseChartOptions(theme: ChartTheme): DeepPartial<ChartOptions> {
+  return {
+    autoSize: true,
+    layout: {
+      background: { color: 'transparent' },
+      textColor: theme.text,
+      fontFamily: theme.fontFamily,
+      fontSize: 11,
+      attributionLogo: false,
+    },
+    grid: {
+      vertLines: { color: theme.grid },
+      horzLines: { color: theme.grid },
+    },
+    crosshair: {
+      mode: CrosshairMode.Normal,
+      vertLine: { color: theme.crosshair, style: LineStyle.Dashed, labelBackgroundColor: theme.crosshair },
+      horzLine: { color: theme.crosshair, style: LineStyle.Dashed, labelBackgroundColor: theme.crosshair },
+    },
+    rightPriceScale: { borderColor: theme.border },
+    timeScale: { borderColor: theme.border, timeVisible: true, secondsVisible: false },
+    localization: { locale: 'ko-KR', timeFormatter: (time: Time) => (typeof time === 'number' ? formatChartTime(time) : String(time)) },
+  };
+}
