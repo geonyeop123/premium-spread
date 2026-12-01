@@ -341,13 +341,17 @@ CREATE TABLE IF NOT EXISTS premium_box_baseline (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 -- 실계정 순손익 모니터가 회차마다 남기는 최신 순수익률(단일 행). 일일 요약(#90)이 읽는다.
 -- has_position = FALSE 면 포지션 없음 관측이고 금액 열은 NULL 이다. 수량·가격·수수료·credential 은 저장하지 않는다.
+-- 현금 세 열은 V31(#160)과 같다. Batch 는 Flyway 를 쓰지 않으므로 fixture 로 만든다.
 CREATE TABLE IF NOT EXISTS account_pnl_latest (
-    id            TINYINT       NOT NULL PRIMARY KEY,
-    has_position  BOOLEAN       NOT NULL,
-    net_percent   DECIMAL(12,2) NULL,
-    net_krw       DECIMAL(20,0) NULL,
-    calculated_at DATETIME(6)   NOT NULL,
-    updated_at    DATETIME(6)   NOT NULL,
+    id                     TINYINT       NOT NULL PRIMARY KEY,
+    has_position           BOOLEAN       NOT NULL,
+    net_percent            DECIMAL(12,2) NULL,
+    net_krw                DECIMAL(20,0) NULL,
+    calculated_at          DATETIME(6)   NOT NULL,
+    updated_at             DATETIME(6)   NOT NULL,
+    bithumb_krw_balance    DECIMAL(24,8) NULL,
+    binance_available_usdt DECIMAL(30,8) NULL,
+    bithumb_usdt_price_krw DECIMAL(20,8) NULL,
     CONSTRAINT ck_account_pnl_latest_singleton CHECK (id = 1),
     CONSTRAINT ck_account_pnl_latest_values CHECK (
         (has_position = TRUE AND net_percent IS NOT NULL AND net_krw IS NOT NULL)

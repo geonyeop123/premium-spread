@@ -11,10 +11,13 @@ import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.Fake
 import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.FakeSender
 import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.FakeStore
 import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.MutableClock
+import io.premiumspread.domain.accountpnl.AccountCash
 import io.premiumspread.domain.accountpnl.AccountPnlLatest
 import io.premiumspread.domain.accountpnl.AccountPnlLatestStore
 import io.premiumspread.domain.accountpnl.AccountReadException
 import io.premiumspread.domain.accountpnl.AccountReadFailureCategory
+import io.premiumspread.domain.accountpnl.ForeignPerpBalance
+import io.premiumspread.domain.accountpnl.ForeignPerpPositionSource
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -89,7 +92,59 @@ class AccountPnlMonitorLatestRecordTest {
 
         assertThat(job.run()).isEqualTo(JobResult.Success)
 
-        assertThat(latest.records).containsExactly(AccountPnlLatest.noPosition(t0.plusSeconds(1)))
+        assertThat(latest.records).containsExactly(AccountPnlLatest.noPosition(t0.plusSeconds(1), AccountCash.NONE))
+    }
+
+    private fun withCash() {
+        korea.krwBalance = BigDecimal("1234567")
+        korea.usdtPrice = BigDecimal("1450")
+        foreign.balance = ForeignPerpBalance(BigDecimal("900"), BigDecimal("800.5"))
+    }
+
+    private val expectedCash = AccountCash(BigDecimal("1234567"), BigDecimal("800.5"), BigDecimal("1450"))
+
+    @Test
+    fun `NoPosition 회차는 잔고와 USDT 가격을 함께 기록한다`() {
+        withCash()
+        korea.quantity = BigDecimal.ZERO
+
+        assertThat(job.run()).isEqualTo(JobResult.Success)
+
+        assertThat(latest.records).containsExactly(AccountPnlLatest.noPosition(t0, expectedCash))
+    }
+
+    @Test
+    fun `Computed 회차도 잔고와 USDT 가격을 기록하고 순수익 값은 그대로다`() {
+        withCash()
+
+        assertThat(job.run()).isEqualTo(JobResult.Success)
+
+        val recorded = latest.records.single()
+        assertThat(recorded.cash).isEqualTo(expectedCash)
+        assertThat(recorded.position).isTrue()
+        assertThat(recorded.netPercent).isEqualByComparingTo("1.96")
+        assertThat(recorded.calculatedAt).isEqualTo(t0)
+    }
+
+    @Test
+    fun `수동 모드 회차는 Binance 잔고를 null 로 기록한다`() {
+        withCash()
+        foreign.positionSource = ForeignPerpPositionSource.MANUAL_ENV
+
+        assertThat(job.run()).isEqualTo(JobResult.Success)
+
+        assertThat(latest.records.single().cash)
+            .isEqualTo(AccountCash(BigDecimal("1234567"), null, BigDecimal("1450")))
+    }
+
+    @Test
+    fun `저장 뒤 인터럽트 상태면 기록하지 않는다`() {
+        store.onSaved = { Thread.currentThread().interrupt() }
+
+        job.run()
+
+        assertThat(latest.records).isEmpty()
+        assertThat(Thread.currentThread().isInterrupted).isTrue()
     }
 
     @Test

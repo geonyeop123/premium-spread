@@ -11,6 +11,7 @@ import io.premiumspread.domain.accountpnl.AccountAlertDecision
 import io.premiumspread.domain.accountpnl.AccountAlertPolicy
 import io.premiumspread.domain.accountpnl.AccountAlertSettings
 import io.premiumspread.domain.accountpnl.AccountAlertState
+import io.premiumspread.domain.accountpnl.AccountCash
 import io.premiumspread.domain.accountpnl.AccountHedgePosition
 import io.premiumspread.domain.accountpnl.AccountNetPnl
 import io.premiumspread.domain.accountpnl.AccountPnlAlertStore
@@ -208,9 +209,12 @@ class AccountPnlMonitorJob(
     /** 성공 회차(Computed·NoPosition)의 최신 순수익률을 기록한다. 실패해도 회차 결과·전달은 바뀌지 않는다 (design §6.3). */
     private fun recordLatest(observed: Observed) {
         val store = latestPnl ?: return
+        if (Thread.currentThread().isInterrupted) return // 취소 중이면 DB 를 건드리지 않는다. 플래그는 그대로 둔다
         val latest = when (val observation = observed.observation) {
             is PnlObservation.Computed -> AccountPnlLatest.computed(observation.pnl)
-            PnlObservation.NoPosition -> observed.round?.observedAt?.let { AccountPnlLatest.noPosition(it) }
+            PnlObservation.NoPosition -> observed.round?.observedAt?.let {
+                AccountPnlLatest.noPosition(it, observed.cash ?: AccountCash.NONE)
+            }
             PnlObservation.Failed -> null
         } ?: return
         try {
@@ -250,6 +254,8 @@ class AccountPnlMonitorJob(
         val round: AccountRound?,
         /** 성공 회차(Computed·NoPosition)만. 실패면 null. */
         val history: PositionHistoryRound? = null,
+        /** NoPosition 회차만. Computed 의 현금은 AccountPnlLatest.computed(pnl) 이 pnl.position 에서 유도한다. */
+        val cash: AccountCash? = null,
     )
 
     private fun observe(): Observed = try {
@@ -268,6 +274,7 @@ class AccountPnlMonitorJob(
                 null,
                 round(koreaSnapshot, foreignSnapshot, null, completedAt),
                 history(koreaSnapshot, foreignSnapshot, fxSnapshot, null, completedAt),
+                AccountCash.of(koreaSnapshot, foreignSnapshot),
             )
         } else {
             val pnl = AccountNetPnl.calculate(position, fxSnapshot.rate, fxSnapshot.observedAt, completedAt)
