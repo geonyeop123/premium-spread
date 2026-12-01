@@ -14,6 +14,7 @@ import io.premiumspread.domain.accountpnl.AccountAlertState
 import io.premiumspread.domain.accountpnl.AccountCash
 import io.premiumspread.domain.accountpnl.AccountHedgePosition
 import io.premiumspread.domain.accountpnl.AccountNetPnl
+import io.premiumspread.domain.accountpnl.AccountOpenEpisodeReadPort
 import io.premiumspread.domain.accountpnl.AccountPnlAlertStore
 import io.premiumspread.domain.accountpnl.AccountPnlAlertContent
 import io.premiumspread.domain.accountpnl.AccountPnlLatest
@@ -33,6 +34,7 @@ import io.premiumspread.domain.accountpnl.KoreaSpotAccountSnapshot
 import io.premiumspread.domain.accountpnl.LegObservations
 import io.premiumspread.domain.accountpnl.MarketQuote
 import io.premiumspread.domain.accountpnl.MonitoringOutagePolicy
+import io.premiumspread.domain.accountpnl.OpenEpisodeRef
 import io.premiumspread.domain.accountpnl.OutageNotice
 import io.premiumspread.domain.accountpnl.OwnerAlertRows
 import io.premiumspread.domain.accountpnl.PnlAlertPolicy
@@ -105,6 +107,8 @@ class AccountPnlMonitorJob(
     private val positionHistory: AccountPositionHistoryStore? = null,
     /** 기준 포지션 단계 부트스트랩 조회(#131). null 이면 상태에 기준이 없는 FLAT 회차는 판정하지 않는다. */
     private val referencePositions: AccountReferencePositionReadPort? = null,
+    /** 열린 에피소드 읽기(#163 BOX_TIMEOUT). null 이면 보유 기한 판정만 빠지고 헤지 풀림은 그대로 판정한다. */
+    private val openEpisodes: AccountOpenEpisodeReadPort? = null,
 ) {
     init {
         require(!routing.channels.discord || discordSender != null) {
@@ -145,6 +149,7 @@ class AccountPnlMonitorJob(
                 it,
                 zone,
                 referenceGap(observed.history, loaded.account.step),
+                readOpenEpisode(observed.round),
             )
         }
             ?: AccountAlertDecision(loaded.account, emptyList())
@@ -186,6 +191,23 @@ class AccountPnlMonitorJob(
                 Thread.currentThread().interrupt()
             } else {
                 log.warn("Account reference step judgment failed: error={}", exception.javaClass.simpleName)
+            }
+            null
+        }
+    }
+
+    /** 성공 회차에서만 읽는다. 실패하면 null — 그 회차는 BOX_TIMEOUT 판정만 빠진다(#163 L6). */
+    private fun readOpenEpisode(round: AccountRound?): OpenEpisodeRef? {
+        val port = openEpisodes ?: return null
+        round ?: return null
+        return try {
+            port.findOpenEpisode()
+        } catch (exception: Exception) {
+            if (exception.isCancellation()) {
+                Thread.currentThread().interrupt()
+            } else {
+                // 수량·가격·메시지는 싣지 않는다
+                log.warn("Account open episode read failed: error={}", exception.javaClass.simpleName)
             }
             null
         }

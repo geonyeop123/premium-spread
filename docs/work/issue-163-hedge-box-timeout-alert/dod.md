@@ -101,6 +101,21 @@ source: https://github.com/geonyeop123/premium-spread/issues/163 · kimp-box-ala
 - RED(findOpenEpisode stub = null): `OPEN 건이 있으면 그 id 와 opened_at 을 낸다() FAILED` AssertionFailedError (:42). 닫힌 건만·건 없음 2개는 stub 으로도 통과(3개 중 1 실패)
 - GREEN: `SELECT id, opened_at ... WHERE status='OPEN'` 구현 후 3개 통과
 
+### AC9
+- 2026-12-02 · base commit 10dd18c · `./gradlew :apps:batch:test --tests '*AccountPnlMonitorJobPositionGuardTest' --offline --no-daemon`
+- RED(Job 이 포트를 읽어 정책에 넘기는 줄을 null 로 둠): `성공 회차에 열린 에피소드를 읽어 ... BOX_TIMEOUT 행이 생긴다() FAILED`, `포트가 예외를 던져도 HEDGE_BROKEN 은 판정하고 ... FAILED`, `포트 취소 예외는 interrupt 로 되돌리고 ... FAILED` (6개 중 3 실패, 나머지는 포트를 안 읽어도 통과하는 경로)
+- GREEN: `readOpenEpisode` 연결(성공 회차만·취소는 interrupt·그 밖 예외는 WARN 후 null) 뒤 6개 통과
+
+### AC10
+- 2026-12-02 · base commit 10dd18c · `./gradlew :apps:batch:test --tests '*AccountPnlMonitorPositionGuardWiringTest' --offline --no-daemon`
+- RED(설정 미반영·Job 에 포트 null): `설정한 보유 기한이 반영된다() FAILED`, `보유 기한이 0 이면 기동 실패다() FAILED`, `이력 기능이 켜져 있으면 Job 이 열린 에피소드 port 를 받는다() FAILED` (5개 중 3 실패)
+- GREEN: `owner-alert.market.box.max-hold-days` → `AccountAlertSettings.maxHoldDays`, 이력 켜짐일 때만 `openEpisodes` 주입, 꺼짐이면 WARN 후 null. `./gradlew :apps:batch:test` 전체 BUILD SUCCESSFUL
+
+### AC3
+- 2026-12-02 · base commit 10dd18c · `./gradlew :apps:batch:integrationTest --tests '*PositionGuardAlertIntegrationTest' --offline --no-daemon`
+- RED(Job 이 열린 에피소드를 정책에 넘기지 않음): `기한이 지난 회차에 BOX_TIMEOUT 한 건이 나가고 ... FAILED`(PositionGuardAlertIntegrationTest.kt:123), `BOX_TIMEOUT 을 보낸 에피소드의 닫힘 회차 이력 기록이 실패해도 ... FAILED`(:135) — 3개 중 2 실패. HEDGE_BROKEN 시나리오(a)(b)는 포트 없이 판정되어 통과
+- GREEN: 연결 후 3개 통과. (d) 는 한 번만 예외를 던지는 이력 store 래퍼로 닫힘 회차 기록을 실패시키고(OPEN 건 유지·guard_closed_observed_at 기록 확인) 재진입 회차에도 BOX_TIMEOUT 행 수가 1 로 유지됨을 확인
+
 ## 사람 확인 (T4)
 
 | # | 확인 사항 | 확인자 | 날짜 | 앵커 |

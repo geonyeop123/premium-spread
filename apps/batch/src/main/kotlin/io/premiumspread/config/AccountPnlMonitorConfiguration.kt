@@ -5,6 +5,7 @@ import io.premiumspread.application.common.JobExecutor
 import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJob
 import io.premiumspread.application.notification.owneralert.OwnerAlertDispatcher
 import io.premiumspread.domain.accountpnl.AccountAlertSettings
+import io.premiumspread.domain.accountpnl.AccountOpenEpisodeReadPort
 import io.premiumspread.domain.accountpnl.AccountPnlAlertStore
 import io.premiumspread.domain.accountpnl.AccountPnlLatestStore
 import io.premiumspread.domain.accountpnl.AccountPnlMailSender
@@ -169,8 +170,14 @@ class AccountPnlMonitorConfiguration {
         @Value("\${account-pnl-monitor.account-alerts.reminder-hour:9}") reminderHour: Int,
         @Value("\${account-pnl-monitor.account-alerts.manual-funding-stale-days:3}") manualFundingStaleDays: Long,
         @Value("\${account-pnl-monitor.account-alerts.reference-step-percent:0.50}") referenceStepWidth: BigDecimal,
-    ): AccountAlertSettings =
-        AccountAlertSettings(swingThreshold, reminderHour, Duration.ofDays(manualFundingStaleDays), referenceStepWidth)
+        @Value("\${owner-alert.market.box.max-hold-days:60}") maxHoldDays: Long,
+    ): AccountAlertSettings = AccountAlertSettings(
+        swingThreshold,
+        reminderHour,
+        Duration.ofDays(manualFundingStaleDays),
+        referenceStepWidth,
+        Duration.ofDays(maxHoldDays),
+    )
 
     @Bean
     @Suppress("LongParameterList")
@@ -192,22 +199,31 @@ class AccountPnlMonitorConfiguration {
         @Value("\${account-pnl-monitor.position-history.enabled:true}") positionHistoryEnabled: Boolean,
         positionHistory: ObjectProvider<AccountPositionHistoryStore>,
         referencePositions: ObjectProvider<AccountReferencePositionReadPort>,
-    ): AccountPnlMonitorJob = AccountPnlMonitorJob(
-        korea,
-        foreign,
-        fx,
-        lastSuccess,
-        store,
-        mailSender.ifAvailable ?: OwnerAlertDispatcher.UNAVAILABLE_MAIL_SENDER,
-        executor,
-        clock,
-        jobConfigs = jobConfigs,
-        hourlyReportEnabled = hourlyReportEnabled,
-        routing = routing,
-        discordSender = discordSender.ifAvailable,
-        accountAlerts = accountAlerts,
-        latestPnl = latestPnl.ifAvailable,
-        positionHistory = if (positionHistoryEnabled) positionHistory.ifAvailable else null,
-        referencePositions = if (positionHistoryEnabled) referencePositions.ifAvailable else null,
-    )
+        openEpisodes: ObjectProvider<AccountOpenEpisodeReadPort>,
+    ): AccountPnlMonitorJob {
+        if (!positionHistoryEnabled) log.warn("BOX_TIMEOUT disabled: position history is off")
+        return AccountPnlMonitorJob(
+            korea,
+            foreign,
+            fx,
+            lastSuccess,
+            store,
+            mailSender.ifAvailable ?: OwnerAlertDispatcher.UNAVAILABLE_MAIL_SENDER,
+            executor,
+            clock,
+            jobConfigs = jobConfigs,
+            hourlyReportEnabled = hourlyReportEnabled,
+            routing = routing,
+            discordSender = discordSender.ifAvailable,
+            accountAlerts = accountAlerts,
+            latestPnl = latestPnl.ifAvailable,
+            positionHistory = if (positionHistoryEnabled) positionHistory.ifAvailable else null,
+            referencePositions = if (positionHistoryEnabled) referencePositions.ifAvailable else null,
+            openEpisodes = if (positionHistoryEnabled) openEpisodes.ifAvailable else null,
+        )
+    }
+
+    private companion object {
+        val log = LoggerFactory.getLogger(AccountPnlMonitorConfiguration::class.java)
+    }
 }
