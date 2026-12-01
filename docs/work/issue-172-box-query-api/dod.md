@@ -3,7 +3,7 @@ feature: 박스 조회 API — 날짜 구간·오늘 위치 (A)
 slug: issue-172-box-query-api
 status: FROZEN
 frozen_at: 2026-12-02 (승인: 조율 세션 "premium-spread repo onboarding" 회신, O1=A)
-verdict_commit:
+verdict_commit: c6b956b
 source: https://github.com/geonyeop123/premium-spread/issues/172 · 정본 docs/work/kimp-box-chart-ui/design.md §4.1 D1~D6·§7 · 이 디렉터리 design.md I1~I9
 ---
 
@@ -144,6 +144,12 @@ $ grep -c "^GET {{premium-api}}/api/v1/premiums/box/BTC/today$" http/api/premium
 ### R1
 
 ```
+[GREEN] 2026-12-02 c6b956b (origin/dev 0475018 로 rebase 후 재실행)
+$ ./gradlew test architectureTest :infrastructure:common:integrationTest :apps:api:integrationTest --parallel --continue --offline --no-daemon
+BUILD SUCCESSFUL in 1m 44s
+$ bash docs/check-documentation.sh
+documentation check passed (20 files, 15 required paths)
+
 [GREEN] 2026-12-02 0b1d43c
 $ ./gradlew test architectureTest :infrastructure:common:integrationTest :apps:api:integrationTest --parallel --continue --offline --no-daemon
 BUILD SUCCESSFUL in 5m 25s
@@ -160,4 +166,14 @@ BUILD SUCCESSFUL in 5m 25s
 
 ## 최종 판정
 
-(구현 후 기입)
+```
+DoD VERDICT: issue-172-box-query-api @ c6b956b
+  수용기준 표:     7개  (T1 6 · T2 1 · T3 0 · T4 0)
+  T1/T2 자동:      7개 중 7개 PASS
+  T3 기록 제출:    0개 중 0건
+  T4 사람 확인:    0개 중 0건 완료, 0건 대기
+  변경 요청:       0건
+  => VERIFIED
+```
+
+판정 이후 커밋은 이 판정 기록(문서)뿐이다.
