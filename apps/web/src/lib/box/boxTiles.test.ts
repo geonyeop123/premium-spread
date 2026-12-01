@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest';
+import type { Box, BoxToday } from './boxApi';
+import { boxTodayTiles, dashboardBoxTile, positionText } from './boxTiles';
+
+const box: Box = {
+  boxDate: '2026-12-02',
+  windowFrom: '2026-11-01T15:00:00Z',
+  windowTo: '2026-12-01T15:00:00Z',
+  entry: { percentile: 30, value: 1.1 },
+  mid: { percentile: 50, value: 1.5 },
+  exit: { percentile: 80, value: 2.4 },
+  high: 3,
+  low: 0.5,
+  sampleCount: 100,
+  expectedCount: 100,
+  computedAt: '2026-12-01T16:17:30Z',
+};
+
+function today(over: Partial<BoxToday> = {}): BoxToday {
+  return {
+    boxDate: '2026-12-02',
+    box,
+    current: { rate: 1.234, observedAt: '2026-12-02T01:00:00Z', fresh: true },
+    position: { kind: 'WITHIN', percentile: 38 },
+    distanceToEntry: 0.25,
+    distanceToExit: -0.4,
+    ...over,
+  };
+}
+
+describe('positionText', () => {
+  it('세 종류 문구', () => {
+    expect(positionText({ kind: 'WITHIN', percentile: 38 })).toBe('약 P38');
+    expect(positionText({ kind: 'ABOVE_HIGH', percentile: null })).toBe('30일 최고 위');
+    expect(positionText({ kind: 'BELOW_LOW', percentile: null })).toBe('30일 최저 아래');
+  });
+});
+
+describe('boxTodayTiles', () => {
+  it('정상: 4개 타일, 위치·거리 문구', () => {
+    const tiles = boxTodayTiles(today());
+    expect(tiles).toHaveLength(4);
+    expect(tiles[0].value).toBe('+1.23%');
+    expect(tiles[0].tone).toBe('up');
+    expect(tiles[0].status).toEqual({ kind: 'ok', label: '실시간' });
+    expect(tiles[1].value).toBe('약 P38');
+    expect(tiles[2].value).toBe('+0.25%p');
+    expect(tiles[3].value).toBe('-0.40%p');
+  });
+
+  it('ABOVE_HIGH · BELOW_LOW 문구', () => {
+    expect(boxTodayTiles(today({ position: { kind: 'ABOVE_HIGH', percentile: null } }))[1].value).toBe('30일 최고 위');
+    expect(boxTodayTiles(today({ position: { kind: 'BELOW_LOW', percentile: null } }))[1].value).toBe('30일 최저 아래');
+  });
+
+  it('box null: 타일 2개, 박스 없음', () => {
+    const tiles = boxTodayTiles(today({ box: null, position: null, distanceToEntry: null, distanceToExit: null }));
+    expect(tiles).toHaveLength(2);
+    expect(tiles[1]).toMatchObject({ label: '박스', value: '오늘 박스 없음', sub: '00:05 계산' });
+  });
+
+  it('current null: 현재 김프 —·시세 없음, 위치 —', () => {
+    const tiles = boxTodayTiles(today({ current: null, position: null, distanceToEntry: null, distanceToExit: null }));
+    expect(tiles[0].value).toBe('—');
+    expect(tiles[0].status).toEqual({ kind: 'crit', label: '시세 없음' });
+    expect(tiles[1].value).toBe('—');
+    expect(tiles[1].sub).toBe('시세 없음');
+    expect(tiles[2].value).toBe('—');
+    expect(tiles[3].value).toBe('—');
+  });
+
+  it('fresh=false: 상태 지연, 위치 —', () => {
+    const tiles = boxTodayTiles(
+      today({
+        current: { rate: 1.234, observedAt: '2026-12-02T01:00:00Z', fresh: false },
+        position: null,
+        distanceToEntry: null,
+        distanceToExit: null,
+      }),
+    );
+    expect(tiles[0].status).toEqual({ kind: 'warn', label: '지연' });
+    expect(tiles[1].value).toBe('—');
+    expect(tiles[1].sub).toBe('시세 지연');
+  });
+});
+
+describe('dashboardBoxTile', () => {
+  it('같은 위치 문구와 /box 링크', () => {
+    expect(dashboardBoxTile(today(), false)).toMatchObject({ value: '약 P38', href: '/box' });
+    expect(dashboardBoxTile(today({ position: { kind: 'ABOVE_HIGH', percentile: null } }), false).value).toBe(
+      '30일 최고 위',
+    );
+  });
+
+  it('박스 없음 · 오류 · 시세 없음', () => {
+    expect(dashboardBoxTile(today({ box: null, position: null }), false)).toMatchObject({
+      value: '오늘 박스 없음',
+      href: '/box',
+    });
+    expect(dashboardBoxTile(null, true)).toMatchObject({ value: '—', href: '/box' });
+    expect(dashboardBoxTile(today({ current: null, position: null }), false)).toMatchObject({
+      value: '—',
+      sub: '시세 없음',
+    });
+  });
+});
