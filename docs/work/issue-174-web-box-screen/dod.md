@@ -83,6 +83,48 @@ Tests 6 skipped → exit 0
   그래서 AC1~AC4 는 한 파일의 describe 필터 대신 파일 하나씩으로 나눴다.
 ```
 
+### AC5 · AC6 · AC7
+
+```
+[RED] 2026-12-02 5692e37 전 (stub 이 빈 값 반환, Node 24.23.0)
+$ npm --prefix apps/web run test -- src/lib/box/boxApi.test.ts      → exit 1, Tests 7 failed (7)
+  AssertionError: expected { from: '', to: '' } to deeply equal { Object (from, to) }
+$ npm --prefix apps/web run test -- src/lib/box/boxTiles.test.ts    → exit 1, Tests 8 failed (8)
+  AssertionError: expected '' to be '약 P38'
+$ npm --prefix apps/web run test -- src/lib/box/boxTable.test.ts    → exit 1, Tests 4 failed (4)
+  AssertionError: expected [] to deeply equal [ '2026-12-02', '2026-12-01', …(5) ]
+[RED] 2026-12-02 f0dbf2e 전 (리뷰 수정: 레벨 percentile 0~1)
+$ npm --prefix apps/web run test -- src/lib/box/boxTiles.test.ts    → AssertionError: expected 'P0.3 까지' to be 'P30 까지'
+```
+
+### AC1 · AC2 · AC3 · AC4
+
+```
+[RED] 2026-12-02 d3a986a 전 (stub: 빈 lines/segments, 빈 anchor, boxAt=null)
+$ npm --prefix apps/web run test -- src/lib/chart/boxSeries.steps.test.ts   → exit 1, Tests 7 failed | 4 passed (11)
+  AssertionError: expected [] to deeply equal [ [ 1796018400, 1 ], …(2) ]
+$ npm --prefix apps/web run test -- src/lib/chart/boxSeries.missing.test.ts → exit 1, Tests 9 failed (9)
+  AssertionError: expected undefined to deeply equal { time: 1795996800 }
+$ npm --prefix apps/web run test -- src/lib/chart/boxSeries.align.test.ts   → exit 1, Tests 3 failed | 2 passed (5)
+  AssertionError: expected [] to include 1795996800
+$ npm --prefix apps/web run test -- src/lib/chart/boxSeries.lookup.test.ts  → exit 1, Tests 2 failed | 3 passed (5)
+  AssertionError: expected undefined to be '2026-11-29'
+[RED] 2026-12-02 cf4d0b4 전 (리뷰 수정: 창 끝 경계)
+$ npm --prefix apps/web run test -- src/lib/chart/boxSeries.lookup.test.ts  → exit 1, Tests 2 failed | 5 passed (7)
+  (a) 마지막 날 결손 → expected { boxDate: '2026-11-29', … } to be null
+  (b) 창 끝 = 11-30 00:00 KST → expected '2026-11-29' to be '2026-11-30'
+```
+
+### AC9
+
+```
+[RED] 2026-12-02 4b0101d 전 (stub)
+$ npm --prefix apps/web run test -- src/lib/box/boxChartStates.test.tsx → exit 1, Tests 9 failed | 1 passed (10)
+  boxLegend: expected [] to deeply equal …; usePolling: expected "vi.fn()" to be called 1 times, but got 0 times;
+  ChartPanelState: Unable to find an element by: [data-testid="chart-panel-skeleton"]
+(4aaf1dc 진행 중 요청 건너뛰기 테스트는 가드와 함께 작성 — 재리뷰가 가드 없이는 3회 호출로 실패함을 코드로 확인)
+```
+
 ## 사람 확인 (T4)
 
 > 판정 주체는 사람뿐이다. AI가 이 표를 채우지 않는다.
