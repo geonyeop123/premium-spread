@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { apiClient } from '@/lib/api';
 import { StatTile } from '@/components/StatTile';
 import { formatKrw, formatSignedPercent, formatUsd, toneOf } from '@/lib/format';
+import { cn } from '@/lib/utils';
 
 interface PremiumData {
   symbol: string;
@@ -27,8 +28,12 @@ function formatKstClock(iso: string): string {
   return new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Asia/Seoul', hourCycle: 'h23' });
 }
 
-/** 대시보드 상단 지표 줄 (design D10). */
-export function PremiumDisplay() {
+/**
+ * 대시보드 상단 지표 줄 (design D10). `trailing` 을 주면 5번째 칸에 둔다(#174 I12: 박스 위치 타일) —
+ * 로딩·오류 중에도 같은 자리에 둬 줄 모양이 흔들리지 않게 한다.
+ */
+export function PremiumDisplay({ trailing }: { trailing?: ReactNode } = {}) {
+  const grid = cn('grid grid-cols-2 gap-2', trailing ? 'lg:grid-cols-5' : 'lg:grid-cols-4');
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState(false);
 
@@ -49,7 +54,7 @@ export function PremiumDisplay() {
   if (!snapshot) {
     const placeholder = error ? '—' : '…';
     return (
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4" aria-busy={!error}>
+      <div className={grid} aria-busy={!error}>
         <StatTile
           label="현재 김프"
           value={placeholder}
@@ -58,6 +63,7 @@ export function PremiumDisplay() {
         <StatTile label="한국 가격" value={placeholder} />
         <StatTile label="해외 가격 (KRW 환산)" value={placeholder} />
         <StatTile label="환율" value={placeholder} />
+        {trailing}
       </div>
     );
   }
@@ -70,7 +76,7 @@ export function PremiumDisplay() {
       : { kind: 'warn' as const, label: '지연' };
 
   return (
-    <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+    <div className={grid}>
       <StatTile
         label={`${data.symbol} 김프`}
         value={formatSignedPercent(data.premiumRate)}
@@ -85,6 +91,7 @@ export function PremiumDisplay() {
         sub={`$${formatUsd(data.foreignPrice)}`}
       />
       <StatTile label="환율" value={formatUsd(data.fxRate)} sub="KRW/USD" />
+      {trailing}
     </div>
   );
 }
