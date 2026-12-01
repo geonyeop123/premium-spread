@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   createChart,
   LineSeries,
+  LineType,
   type IChartApi,
   type ISeriesApi,
   type LineData,
@@ -52,7 +53,8 @@ function bindTooltip(
   const handler = (param: MouseEventParams<Time>) => {
     const point = param.point;
     const data = param.seriesData.get(series) as LineData | undefined;
-    if (!point || param.time == null || !data || data.value == null) {
+    // 반대 패널이 맞춰 그린 크로스헤어(sourceEvent 없음)에는 툴팁을 띄우지 않는다 — 축 라벨이 시각·값을 보인다
+    if (!param.sourceEvent || !point || param.time == null || !data || data.value == null) {
       tooltip.style.display = 'none';
       return;
     }
@@ -67,6 +69,25 @@ function bindTooltip(
   };
   chart.subscribeCrosshairMove(handler);
   return () => chart.unsubscribeCrosshairMove(handler);
+}
+
+/**
+ * 한 패널에서 마우스가 움직이면 반대 패널에도 같은 시각에 크로스헤어를 그린다.
+ * 두 계열은 점 집합·순서가 같아(whitespace) 같은 논리 인덱스로 값을 찾는다. 사용자 마우스 이벤트(sourceEvent 있음)만
+ * 넘겨 setCrosshairPosition 이 다시 부르는 이벤트로 핑퐁하지 않는다. 환율 결손 시각은 반대 패널 크로스헤어를 지운다.
+ */
+function bindCrosshairSync(source: IChartApi, target: IChartApi, targetSeries: ISeriesApi<'Line'>) {
+  const handler = (param: MouseEventParams<Time>) => {
+    if (!param.sourceEvent) return;
+    const point = param.logical == null ? null : (targetSeries.dataByIndex(param.logical) as LineData | null);
+    if (param.time == null || !point || point.value == null) {
+      target.clearCrosshairPosition();
+      return;
+    }
+    target.setCrosshairPosition(point.value, param.time, targetSeries);
+  };
+  source.subscribeCrosshairMove(handler);
+  return () => source.unsubscribeCrosshairMove(handler);
 }
 
 function ChartTooltip({ tooltipRef }: { tooltipRef: React.RefObject<HTMLDivElement | null> }) {
@@ -216,11 +237,13 @@ export function PremiumChart() {
     const premiumSeries = premiumChart.addSeries(LineSeries, {
       color: colors.premium,
       lineWidth: 2,
+      lineType: LineType.Simple, // 시세는 보간하지 않는다(곡선 보간은 없는 값을 그린다)
       priceFormat: { type: 'custom', minMove: 0.01, formatter: (v: number) => formatPercent(v) },
     });
     const fxSeries = fxChart.addSeries(LineSeries, {
       color: colors.fx,
       lineWidth: 2,
+      lineType: LineType.Simple,
       priceFormat: { type: 'price', precision: 2, minMove: 0.01 },
     });
 
@@ -235,6 +258,8 @@ export function PremiumChart() {
     );
     const unbindPremiumTip = bindTooltip(premiumChart, premiumSeries, premiumTipRef.current, formatPercent);
     const unbindFxTip = bindTooltip(fxChart, fxSeries, fxTipRef.current, (v) => `${formatUsd(v)} KRW`);
+    const unbindPremiumCross = bindCrosshairSync(premiumChart, fxChart, fxSeries);
+    const unbindFxCross = bindCrosshairSync(fxChart, premiumChart, premiumSeries);
 
     // 왼쪽 끝 가까이 스크롤하면 과거 구간을 더 불러온다(두 패널이 동기화돼 있어 김프 패널만 본다)
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -255,6 +280,8 @@ export function PremiumChart() {
       unsync();
       unbindPremiumTip();
       unbindFxTip();
+      unbindPremiumCross();
+      unbindFxCross();
       premiumChart.remove();
       fxChart.remove();
       premiumChartRef.current = null;
