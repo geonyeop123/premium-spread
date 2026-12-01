@@ -23,11 +23,13 @@ import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.notification.ActiveNotificationSubscription
 import io.premiumspread.domain.notification.PremiumThresholdMailContent
 import io.premiumspread.domain.notification.ThresholdDirection
+import io.premiumspread.domain.ownermarket.BoxLevel
 import io.premiumspread.domain.ownermarket.ExtremeWindow
 import io.premiumspread.domain.ownermarket.MarketAlertSettings
 import io.premiumspread.domain.ownermarket.MarketDirection
 import io.premiumspread.domain.ownermarket.MarketNotice
 import io.premiumspread.domain.ownermarket.OwnerMarketAlertContent
+import io.premiumspread.domain.ownermarket.PremiumBox
 import io.premiumspread.domain.ownermarket.SummaryPnl
 import io.premiumspread.domain.ownermarket.ThresholdLine
 import io.premiumspread.domain.ownerops.OpsAlertSettings
@@ -175,6 +177,11 @@ class AlertMessageSpecConformanceTest {
     )
     private val summaryFx = ExchangeRateSnapshot("USD", "KRW", bd("1390.50"), observed)
     private val summaryPnl = SummaryPnl.Value(bd("1.23"), bd("123456.7"), Instant.parse("2026-10-28T23:58:00Z"))
+    private val summaryBox = PremiumBox(
+        pair, LocalDate.parse("2026-10-29"), Instant.parse("2026-09-28T15:00:00Z"), Instant.parse("2026-10-28T15:00:00Z"),
+        BoxLevel(bd("0.30"), bd("1.00")), BoxLevel(bd("0.50"), bd("1.50")), BoxLevel(bd("0.80"), bd("2.00")),
+        bd("3.00"), bd("0.00"), 40000, 43200, Instant.parse("2026-10-28T15:05:00Z"),
+    )
 
     private fun market(notice: MarketNotice) = OwnerMarketAlertContent.message(notice, marketSettings, zone)
     private fun ops(notice: OpsNotice) = OwnerOpsAlertContent.message(notice, opsSettings, zone)
@@ -294,7 +301,7 @@ class AlertMessageSpecConformanceTest {
                 market(MarketNotice.NewExtreme(pair, marketAt, ExtremeWindow.ONE_HOUR, MarketDirection.DOWN, bd("1.50"), bd("1.35"), observed)),
             ),
             Scenario(
-                21, "일일 요약", marketPrefix, true, marketAuthor, true, listOf(3, 2, 2, 1), marketAt,
+                21, "일일 요약", marketPrefix, true, marketAuthor, true, listOf(3, 2, 3, 1, 2, 2), marketAt,
                 market(
                     MarketNotice.DailySummary(
                         pair,
@@ -305,6 +312,9 @@ class AlertMessageSpecConformanceTest {
                         Currency.KRW,
                         summaryFx,
                         summaryPnl,
+                        summaryBox,
+                        bd("1.25"),
+                        Instant.parse("2026-10-17T03:00:00Z"),
                     ),
                 ),
             ),

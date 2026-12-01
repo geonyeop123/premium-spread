@@ -94,13 +94,35 @@ class OwnerMarketAlertContentTest {
     private val fx = ExchangeRateSnapshot("USD", "KRW", bd("1390.50"), Instant.parse("2026-10-28T23:59:00Z"))
     private val pnl = SummaryPnl.Value(bd("1.23"), bd("123456.7"), Instant.parse("2026-10-28T23:58:00Z"))
 
+    /** 오늘(10/29) 박스 low 0.00 · P30 1.00 · P50 1.50 · P80 2.00 · high 3.00. */
+    private val box = PremiumBox(
+        pair = pair,
+        boxDate = LocalDate.parse("2026-10-29"),
+        windowFrom = Instant.parse("2026-09-28T15:00:00Z"),
+        windowTo = Instant.parse("2026-10-28T15:00:00Z"),
+        entry = BoxLevel(bd("0.30"), bd("1.00")),
+        mid = BoxLevel(bd("0.50"), bd("1.50")),
+        exit = BoxLevel(bd("0.80"), bd("2.00")),
+        high = bd("3.00"),
+        low = bd("0.00"),
+        sampleCount = 40000,
+        expectedCount = 43200,
+        computedAt = Instant.parse("2026-10-28T15:05:00Z"),
+    )
+
+    /** 10/17 12:00 KST 진입 - 요약 시각(10/29 09:00)까지 11일 21시간. */
+    private val openedAt = Instant.parse("2026-10-17T03:00:00Z")
+
     private fun summary(
         d: PremiumAggregationSnapshot? = day,
         f: ExchangeRateSnapshot? = fx,
         p: SummaryPnl = pnl,
         base: Currency = Currency.USD,
         quote: Currency = Currency.KRW,
-    ) = MarketNotice.DailySummary(pair, at, LocalDate.parse("2026-10-28"), d, base, quote, f, p)
+        b: PremiumBox? = box,
+        rate: BigDecimal? = bd("1.25"),
+        opened: Instant? = openedAt,
+    ) = MarketNotice.DailySummary(pair, at, LocalDate.parse("2026-10-28"), d, base, quote, f, p, b, rate, opened)
 
     private fun msg(notice: MarketNotice): OwnerAlertMessage = OwnerMarketAlertContent.message(notice, settings, zone)
 
@@ -314,12 +336,19 @@ class OwnerMarketAlertContentTest {
             시가 +2.10% · 고가 +2.80% · 저가 +1.90%
             종가 +2.50% · 평균 +2.35%
 
+            ■ 오늘 박스
+            P30        +1.00%
+            P80        +2.00%
+            폭         1.00%p
+            현재 위치  약 P40 (+1.25%)
+
             ■ 환율 (USD/KRW)
             전일 마감  1,385.20원
             현재       1,390.50원
 
             ■ 실계정
-            순수익률  +1.23% (+123,457원)
+            순수익률   +1.23% (+123,457원)
+            보유 기간  11일 (10/17 진입)
 
             $basis
             """.trimIndent(),
@@ -332,10 +361,12 @@ class OwnerMarketAlertContentTest {
         assertThat(e.rows).containsExactly(
             listOf(cell("시가", "+2.10%"), cell("고가", "+2.80%"), cell("저가", "+1.90%")),
             listOf(cell("종가", "+2.50%"), cell("평균", "+2.35%")),
+            listOf(cell("박스 P30", "+1.00%"), cell("박스 P80", "+2.00%"), cell("박스 폭", "1.00%p")),
+            listOf(cell("박스 내 위치", "약 P40 (+1.25%)")),
             listOf(cell("환율 전일 마감", "1,385.20원/USD"), cell("환율 현재", "1,390.50원/USD")),
-            listOf(cell("실계정 순수익률", "+1.23% (+123,457원)")),
+            listOf(cell("실계정 순수익률", "+1.23% (+123,457원)"), cell("보유 기간", "11일 (10/17 진입)")),
         )
-        // 행 [3,2,2,1] — 2번째 행(2칸) 뒤에 칸 2개 이상인 행이 와서 행 끊기 1개, 3번째 행 뒤는 1칸 행이라 행 끊기 없음 = 9개
+        // 행 [3,2,3,1,2,2] — 2칸 행 뒤에 칸 2개 이상인 행이 오면 행 끊기(2번째·5번째 뒤)
         val layout = e.toDiscordMessage().layout!!
         assertThat(layout.fields).isEqualTo(
             listOf(
@@ -345,9 +376,15 @@ class OwnerMarketAlertContentTest {
                 gf("종가", "+2.50%", true),
                 gf("평균", "+2.35%", true),
                 GOLDEN_ROW_BREAK,
+                gf("박스 P30", "+1.00%", true),
+                gf("박스 P80", "+2.00%", true),
+                gf("박스 폭", "1.00%p", true),
+                gf("박스 내 위치", "약 P40 (+1.25%)", false),
                 gf("환율 전일 마감", "1,385.20원/USD", true),
                 gf("환율 현재", "1,390.50원/USD", true),
-                gf("실계정 순수익률", "+1.23% (+123,457원)", false),
+                GOLDEN_ROW_BREAK,
+                gf("실계정 순수익률", "+1.23% (+123,457원)", true),
+                gf("보유 기간", "11일 (10/17 진입)", true),
             ),
         )
         assertThat(layout.author).isEqualTo(author)
@@ -356,7 +393,7 @@ class OwnerMarketAlertContentTest {
 
     @Test
     fun `일일 요약 결측은 없음 표기다`() {
-        val m = msg(summary(d = null, f = null, p = SummaryPnl.Unavailable))
+        val m = msg(summary(d = null, f = null, p = SummaryPnl.Unavailable, b = null))
 
         assertThat(m.mail.body()).isEqualTo(
             """
@@ -364,6 +401,9 @@ class OwnerMarketAlertContentTest {
 
             ■ 김프
             전일 집계 없음
+
+            ■ 오늘 박스
+            박스 없음
 
             ■ 환율 (USD/KRW)
             전일 마감  없음
@@ -377,6 +417,7 @@ class OwnerMarketAlertContentTest {
         )
         assertThat(m.discord.rows).containsExactly(
             listOf(cell("김프", "전일 집계 없음")),
+            listOf(cell("박스", "박스 없음")),
             listOf(cell("환율 전일 마감", "없음"), cell("환율 현재", "없음")),
             listOf(cell("실계정 순수익률", "없음")),
         )
@@ -388,11 +429,105 @@ class OwnerMarketAlertContentTest {
 
         assertThat(m.mail.body()).contains("■ 환율 (KRW/USD)").contains("전일 마감  1,385.20 USD")
             .contains("순수익률  포지션 없음")
-        assertThat(m.discord.rows[2]).containsExactly(
+        assertThat(m.discord.rows[4]).containsExactly(
             cell("환율 전일 마감", "1,385.20 USD/KRW"),
             cell("환율 현재", "1,390.50 USD/KRW"),
         )
-        assertThat(m.discord.rows[3]).containsExactly(cell("실계정 순수익률", "포지션 없음"))
+        // 포지션 없음이면 보유 기간 칸·줄이 없다
+        assertThat(m.discord.rows[5]).containsExactly(cell("실계정 순수익률", "포지션 없음"))
+        assertThat(m.mail.body()).doesNotContain("보유 기간")
+    }
+
+    @Test
+    fun `요약 박스 내 위치는 박스 밖과 현재 김프 없음을 따로 표기한다`() {
+        fun position(rate: BigDecimal?) = msg(summary(rate = rate)).discord.rows[3].single().value
+
+        assertThat(position(bd("3.01"))).isEqualTo("30일 최고 위 (+3.01%)")
+        assertThat(position(bd("-0.01"))).isEqualTo("30일 최저 아래 (-0.01%)")
+        assertThat(position(null)).isEqualTo("위치 확인 불가")
+        assertThat(msg(summary(rate = null)).mail.body()).contains("현재 위치  위치 확인 불가")
+    }
+
+    @Test
+    fun `요약 보유 기간은 열린 에피소드가 없으면 확인 불가다`() {
+        val m = msg(summary(opened = null))
+
+        assertThat(m.mail.body()).contains("보유 기간  확인 불가")
+        assertThat(m.discord.rows[5]).containsExactly(
+            cell("실계정 순수익률", "+1.23% (+123,457원)"),
+            cell("보유 기간", "확인 불가"),
+        )
+    }
+
+    @Test
+    fun `요약 보유 기간은 경과 시간을 일 단위로 내림한다`() {
+        // 정확히 12일 - 1초 전 진입은 11일, 정확히 12일 전 진입은 12일
+        assertThat(msg(summary(opened = at.minus(Duration.ofDays(12)).plusSeconds(1))).mail.body()).contains("보유 기간  11일 (10/17 진입)")
+        assertThat(msg(summary(opened = at.minus(Duration.ofDays(12)))).mail.body()).contains("보유 기간  12일 (10/17 진입)")
+    }
+
+    @Test
+    fun `박스 밖 극단 위쪽 golden`() {
+        val notice = MarketNotice.BoxExtreme(
+            pair,
+            at,
+            box,
+            MarketDirection.UP,
+            bd("3.10"),
+            Instant.parse("2026-10-28T23:59:00Z"),
+            Duration.ofDays(1),
+        )
+        val m = msg(notice)
+
+        assertThat(m.eventKey).isEqualTo("owner-market.btc-bithumb-binance.box-extreme-high.${Instant.parse("2026-10-28T23:59:00Z").epochSecond}")
+        assertThat(m.mail.subject).isEqualTo("[시장] 김프 30일 최고 돌파 +3.10% (BTC)")
+        assertThat(m.mail.body()).isEqualTo(
+            """
+            BTC 김프가 박스 30일 최고를 넘었습니다. (빗썸/바이낸스)
+
+            판정 김프  +3.10% (08:59 분봉)
+
+            ■ 박스
+            30일 최고     +3.00%
+            차이          +0.10%p
+            P30 (진입선)  +1.00%
+            P80 (정리선)  +2.00%
+
+            기준: 오늘 박스의 30일 최고(저장값). 같은 방향은 24시간 동안 다시 알리지 않습니다.
+
+            $basis
+            """.trimIndent(),
+        )
+        val e = m.discord
+        assertThat(e.author).isEqualTo(author)
+        assertThat(e.title).isEqualTo("⬆️ 김프 30일 최고 돌파 +3.10%")
+        assertThat(e.color).isEqualTo(OwnerMarketAlertContent.UP_COLOR)
+        assertThat(e.footer).isEqualTo("오늘 박스 30일 최고 기준 · 같은 방향은 24시간 동안 다시 알리지 않음")
+        assertThat(e.rows).containsExactly(
+            listOf(cell("30일 최고", "+3.00%"), cell("차이", "+0.10%p")),
+            listOf(cell("P30", "+1.00%"), cell("P80", "+2.00%")),
+            listOf(cell("판정 김프", "+3.10% (08:59 분봉)")),
+        )
+    }
+
+    @Test
+    fun `박스 밖 극단 아래쪽은 30일 최저 이탈이다`() {
+        val notice = MarketNotice.BoxExtreme(
+            pair,
+            at,
+            box,
+            MarketDirection.DOWN,
+            bd("-0.20"),
+            Instant.parse("2026-10-28T23:59:00Z"),
+            Duration.ofHours(12),
+        )
+        val m = msg(notice)
+
+        assertThat(m.eventKey).contains(".box-extreme-low.")
+        assertThat(m.discord.title).isEqualTo("⬇️ 김프 30일 최저 이탈 -0.20%")
+        assertThat(m.discord.color).isEqualTo(OwnerMarketAlertContent.DOWN_COLOR)
+        assertThat(m.discord.rows.first()).containsExactly(cell("30일 최저", "+0.00%"), cell("차이", "-0.20%p"))
+        assertThat(m.mail.body()).contains("30일 최저 아래로 내려갔습니다").contains("12시간 동안")
     }
 
     @Test

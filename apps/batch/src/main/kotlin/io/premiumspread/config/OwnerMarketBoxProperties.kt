@@ -24,6 +24,7 @@ data class OwnerMarketBoxProperties(
     val approachMargin: BigDecimal = BigDecimal("0.10"),
     val positionMaxAge: Duration = Duration.ofMinutes(5),
     val transferFeeUsdt: BigDecimal = BigDecimal.ZERO,
+    val extremeCooldown: Duration = Duration.ofDays(1),
 ) {
     init {
         // 잘못된 값은 바인딩 시점에 PremiumBoxSettings init 메시지로 기동 실패한다 — 매일 BOX_UNAVAILABLE 만 내는 설정을 막는다
@@ -41,6 +42,12 @@ data class OwnerMarketBoxProperties(
         computeDeadline,
     )
 
-    /** 박스 신호 설정(#161 design B12). 잘못된 값은 [BoxSignalSettings] init 으로 기동 실패한다. */
-    fun toSignalSettings(): BoxSignalSettings = BoxSignalSettings(leverage, approachMargin, positionMaxAge, transferFeeUsdt)
+    /** 박스 신호 설정(#161 design B12, 극단 쿨다운은 #162 design C4). 잘못된 값은 [BoxSignalSettings] init 으로 기동 실패한다. */
+    fun toSignalSettings(): BoxSignalSettings = BoxSignalSettings(
+        leverage,
+        approachMargin,
+        positionMaxAge,
+        transferFeeUsdt,
+        extremeCooldown,
+    )
 }

@@ -8,7 +8,9 @@ import io.premiumspread.application.common.JobExecutor
 import io.premiumspread.application.common.JobResult
 import io.premiumspread.application.job.ownermarket.BoxSignalSource
 import io.premiumspread.application.notification.owneralert.MutableClock
+import io.premiumspread.domain.accountpnl.AccountOpenEpisodeReadPort
 import io.premiumspread.domain.accountpnl.AccountPnlLatest
+import io.premiumspread.domain.accountpnl.OpenEpisodeRef
 import io.premiumspread.domain.aggregation.AggregationUnit
 import io.premiumspread.domain.aggregation.AggregationWindow
 import io.premiumspread.domain.batch.BatchMarket
@@ -674,6 +676,139 @@ class OwnerMarketSignalJobTest {
 
         assertThat(store.loadedKeys.single().filter { ".box-" in it }).isEmpty()
         assertThat(boxes.finds).isEmpty()
+    }
+
+    // ---- 박스 밖 극단·요약 박스 정보 (#162 AC5, AC2 의 단위 수준) ----
+
+    private var episode: () -> OpenEpisodeRef? = { OpenEpisodeRef(1, Instant.parse("2026-10-28T00:00:00Z")) }
+
+    private fun summaryBoxJob(episodes: AccountOpenEpisodeReadPort? = AccountOpenEpisodeReadPort { episode() }) =
+        OwnerMarketSignalJob(
+            premiums, aggregations, fx, pnl, { batchMarket }, store, routing, executor, clock, settings,
+            boxSignal = BoxSignalSource(boxes, BoxSignalSettings()),
+            openEpisodes = episodes,
+        )
+
+    private fun summaryRows() = store.rows.filter { it.eventKey.contains("daily-summary") }
+
+    private fun summaryFields(): Map<String, String> =
+        summaryRows().single { it.channel == OwnerAlertChannel.DISCORD }.discordLayout!!.fields.associate { it.name to it.value }
+
+    /** 09:00 KST, 보유 중 최신 관측. */
+    private fun atSummaryHolding() {
+        clock.advance(Duration.ofHours(3))
+        pnl.latest = { AccountPnlLatest(true, BigDecimal("1.5"), BigDecimal("150000"), clock.instant()) }
+    }
+
+    @Test
+    fun `요약 - 오늘 박스 현재 김프 opened_at 을 본문에 담는다`() {
+        atSummaryHolding()
+
+        assertThat(summaryBoxJob().run()).isEqualTo(JobResult.Success)
+
+        val fields = summaryFields()
+        assertThat(fields["박스 P30"]).isEqualTo("+2.00%")
+        assertThat(fields["박스 P80"]).isEqualTo("+3.00%")
+        assertThat(fields["박스 폭"]).isEqualTo("1.00%p")
+        assertThat(fields["박스 내 위치"]).isEqualTo("약 P0 (+1.00%)")
+        assertThat(fields["보유 기간"]).isEqualTo("1일 (10/28 진입)")
+        assertThat(boxes.finds).containsOnly(boxDate)
+    }
+
+    @Test
+    fun `요약 - 그날 박스가 없거나 박스 기능이 꺼져 있으면 박스 없음이다`() {
+        atSummaryHolding()
+        box = null
+        summaryBoxJob().run()
+        assertThat(summaryFields()["박스"]).isEqualTo("박스 없음")
+
+        store.rows.clear()
+        store.states.clear()
+        job().run()
+        assertThat(summaryFields()["박스"]).isEqualTo("박스 없음")
+    }
+
+    @Test
+    fun `요약 - 박스 읽기 예외면 그 회차 요약을 보류하고 다음 회차에 1건`(output: CapturedOutput) {
+        atSummaryHolding()
+        boxes.next = { _, _ -> throw fail() }
+        val job = summaryBoxJob()
+
+        assertThat(job.run()).isEqualTo(JobResult.Success)
+        assertThat(summaryRows()).isEmpty()
+        assertThat(store.states.keys).doesNotContain(key("daily-summary"))
+        assertThat(output.all).contains("Owner market observation failed: source=box, error=IllegalStateException")
+
+        boxes.next = { _, date -> box?.takeIf { it.boxDate == date } }
+        clock.advance(Duration.ofSeconds(30))
+        assertThat(job.run()).isEqualTo(JobResult.Success)
+        assertThat(summaryRows().filter { it.channel == OwnerAlertChannel.DISCORD }).hasSize(1)
+        assertThat(store.states.keys).contains(key("daily-summary"))
+    }
+
+    @Test
+    fun `요약 - 에피소드 읽기 예외면 그 회차 요약을 보류하고 다음 회차에 1건`(output: CapturedOutput) {
+        atSummaryHolding()
+        episode = { throw fail() }
+        val job = summaryBoxJob()
+
+        assertThat(job.run()).isEqualTo(JobResult.Success)
+        assertThat(summaryRows()).isEmpty()
+        assertThat(store.states.keys).doesNotContain(key("daily-summary"))
+        assertThat(output.all).contains("Owner market observation failed: source=episode, error=IllegalStateException")
+
+        episode = { OpenEpisodeRef(1, Instant.parse("2026-10-28T00:00:00Z")) }
+        clock.advance(Duration.ofSeconds(30))
+        assertThat(job.run()).isEqualTo(JobResult.Success)
+        assertThat(summaryFields()["보유 기간"]).isEqualTo("1일 (10/28 진입)")
+    }
+
+    @Test
+    fun `요약 - 에피소드 포트가 없거나 열린 에피소드가 없으면 보유 기간은 확인 불가다`() {
+        atSummaryHolding()
+        summaryBoxJob(episodes = null).run()
+        assertThat(summaryFields()["보유 기간"]).isEqualTo("확인 불가")
+
+        store.rows.clear()
+        store.states.clear()
+        episode = { null }
+        summaryBoxJob().run()
+        assertThat(summaryFields()["보유 기간"]).isEqualTo("확인 불가")
+    }
+
+    @Test
+    fun `극단 - 포지션을 몰라도 직전 분봉 close 가 30일 최고를 넘으면 MARKET SILENT 행과 상태가 생긴다`() {
+        pnl.latest = { null }
+        rate = BigDecimal("4.10")
+        premiums.next = { snapshot(BigDecimal("4.10"), clock.instant().minusSeconds(1), pair) }
+
+        assertThat(summaryBoxJob().run()).isEqualTo(JobResult.Success)
+
+        assertThat(store.states.keys.filter { "box-extreme" in it }).containsExactly(key("box-extreme-high"))
+        val rows = store.rows.filter { ".box-extreme-high." in it.eventKey }
+        assertThat(rows.map { it.channel }).containsExactly(OwnerAlertChannel.DISCORD)
+        assertThat(rows.single().discordRoute).isEqualTo(DiscordRoute(DiscordTarget.MARKET, DiscordPush.SILENT))
+        assertThat(rows.single().eventKey)
+            .endsWith(".box-extreme-high.${MarketWindows.of(clock.instant(), zone).minutes.to.minusSeconds(60).epochSecond}")
+
+        // 같은 분봉의 다음 회차는 쿨다운으로 늘지 않는다
+        clock.advance(Duration.ofSeconds(20))
+        summaryBoxJob().run()
+        assertThat(store.rows.filter { ".box-extreme-" in it.eventKey }).hasSize(1)
+    }
+
+    @Test
+    fun `극단 - 그날 박스가 없거나 직전 분봉이 없으면 극단 상태와 행이 0이다`() {
+        rate = BigDecimal("4.10")
+        box = box(boxDate.minusDays(1))
+        summaryBoxJob().run()
+        assertThat(store.states.keys.filter { "box-extreme" in it }).isEmpty()
+
+        box = box(boxDate)
+        aggregations.minutes = { listOf(bucket(MarketWindows.of(clock.instant(), zone).minutes.to.minusSeconds(120))) }
+        summaryBoxJob().run()
+        assertThat(store.states.keys.filter { "box-extreme" in it }).isEmpty()
+        assertThat(store.rows.filter { ".box-extreme-" in it.eventKey }).isEmpty()
     }
 
     private companion object {

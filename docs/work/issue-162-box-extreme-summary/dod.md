@@ -1,8 +1,8 @@
 ---
 feature: 30일 박스 밖 극단 알림과 일일 요약 박스 정보 (2-C)
 slug: issue-162-box-extreme-summary
-status: DRAFT
-frozen_at:
+status: FROZEN
+frozen_at: 2026-12-02 (승인: cubing 세션 위임 회신)
 source: https://github.com/geonyeop123/premium-spread/issues/162 · 상위 설계 docs/work/kimp-box-alarm/design.md D13·D16·D17 · 이 디렉터리 design.md C1~C11
 ---
 

@@ -97,6 +97,33 @@ class DailySummaryPolicyTest {
     }
 
     @Test
+    fun `b - 박스 현재 김프 opened_at 을 notice 로 그대로 옮긴다`() {
+        val box = PremiumBox(
+            pair = pair,
+            boxDate = LocalDate.of(2026, 10, 29),
+            windowFrom = Instant.parse("2026-09-28T15:00:00Z"),
+            windowTo = Instant.parse("2026-10-28T15:00:00Z"),
+            entry = BoxLevel(BigDecimal("0.30"), BigDecimal("1.0")),
+            mid = BoxLevel(BigDecimal("0.50"), BigDecimal("1.5")),
+            exit = BoxLevel(BigDecimal("0.80"), BigDecimal("2.0")),
+            high = BigDecimal("3.0"),
+            low = BigDecimal("0.0"),
+            sampleCount = 40000,
+            expectedCount = 43200,
+            computedAt = Instant.parse("2026-10-28T15:05:00Z"),
+        )
+        val opened = now.minusSeconds(86_400)
+        val input = DailySummaryInput(null, Currency.USD, Currency.KRW, null, null, box, BigDecimal("1.25"), opened)
+
+        val notice = DailySummaryPolicy.decide(state(null), pair, input, settings, now, zone)
+            .notices.single() as MarketNotice.DailySummary
+
+        assertThat(notice.box).isEqualTo(box)
+        assertThat(notice.currentRate).isEqualByComparingTo("1.25")
+        assertThat(notice.openedAt).isEqualTo(opened)
+    }
+
+    @Test
     fun `b - day 와 fx 가 없어도 요약하고 fx 라벨은 input 값이다`() {
         val input = DailySummaryInput(null, Currency.USD, Currency.KRW, null, null)
 

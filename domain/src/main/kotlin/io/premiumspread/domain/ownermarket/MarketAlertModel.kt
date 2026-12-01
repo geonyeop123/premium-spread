@@ -43,6 +43,10 @@ object MarketKeys {
 
     fun boxApproach(pairKey: String): String = "market.$pairKey.box-approach"
 
+    /** 30일 박스 밖 극단(#162). UP = high, DOWN = low. */
+    fun boxExtreme(pairKey: String, direction: MarketDirection): String =
+        "market.$pairKey.box-extreme-${if (direction == MarketDirection.UP) "high" else "low"}"
+
     /** 정책 공통 key 검사. 다르면 IllegalArgumentException("market state key mismatch."). */
     fun requireKey(state: MarketAlertState, expected: String) {
         require(state.signalKey == expected) { "market state key mismatch." }
