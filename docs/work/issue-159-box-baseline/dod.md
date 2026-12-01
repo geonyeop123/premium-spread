@@ -3,7 +3,7 @@ feature: 30일 김프 박스 기준선 매일 계산·저장과 계산 불가 �
 slug: issue-159-box-baseline
 status: FROZEN
 frozen_at: 2026-12-01
-verdict_commit:
+verdict_commit: 70560d4
 source: https://github.com/geonyeop123/premium-spread/issues/159 · 상위 설계 docs/work/kimp-box-alarm/design.md D7·D12·D17
 ---
 
@@ -108,6 +108,17 @@ source: https://github.com/geonyeop123/premium-spread/issues/159 · 상위 설�
 | AC8 | GREEN (수정 뒤) | `./gradlew :apps:batch:test --offline` | `BUILD SUCCESSFUL` — batch unit 58 suites 441 tests 0 fail, `OwnerMarketBoxPropertiesTest tests="8" failures="0"` (aggregation.zone=UTC context 에서도 window_to = D 00:00 KST) |
 | 문서 | GREEN | `bash docs/check-documentation.sh` | `documentation check passed (20 files, 15 required paths)` |
 
+### R1 (최종 gate)
+
+```
+[GREEN] 2026-12-01 70560d4
+$ ./gradlew test architectureTest :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest :apps:batch:integrationTest --parallel --continue --offline --no-daemon
+BUILD SUCCESSFUL in 3m 11s
+74 actionable tasks: 34 executed, 40 up-to-date
+$ bash docs/check-documentation.sh
+documentation check passed (20 files, 15 required paths)
+```
+
 ## 사람 확인 (T4)
 
 없음.
@@ -120,11 +131,11 @@ source: https://github.com/geonyeop123/premium-spread/issues/159 · 상위 설�
 ## 최종 판정
 
 ```
-DoD VERDICT: issue-159-box-baseline @ <commit SHA>
+DoD VERDICT: issue-159-box-baseline @ 70560d4
   수용기준 표:     9개  (T1 9 · T2 0 · T3 0 · T4 0)
-  T1/T2 자동:      9개 중 <p>개 PASS
+  T1/T2 자동:      9개 중 9개 PASS
   T3 기록 제출:    0개 중 0건
   T4 사람 확인:    0개 중 0건 완료, 0건 대기
   변경 요청:       0건
-  =>
+  => VERIFIED
 ```
