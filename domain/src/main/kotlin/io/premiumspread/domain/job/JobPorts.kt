@@ -36,6 +36,7 @@ enum class JobId(val tag: String) {
     OWNER_MARKET_SIGNAL("owner_market_signal"),
     ACCOUNT_REALIZED_PNL("account_realized_pnl"),
     ACCOUNT_OBSERVATION_RETENTION("account_observation_retention"),
+    PREMIUM_BOX_BASELINE("premium_box_baseline"),
 }
 
 /**

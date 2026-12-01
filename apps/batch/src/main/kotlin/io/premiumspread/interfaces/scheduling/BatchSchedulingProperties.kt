@@ -30,11 +30,19 @@ data class BatchSchedulingProperties(
     @field:Valid val ownerAlertDelivery: FixedRate = FixedRate(Duration.ofSeconds(60)),
     @field:Valid val ownerOpsSignal: FixedRate = FixedRate(Duration.ofSeconds(30)),
     @field:Valid val ownerMarketSignal: FixedRate = FixedRate(Duration.ofSeconds(30)),
+    /** 박스 기준선(#159 design B8) — 매분 30초. 분 집계(`0 * * * * *`)와 겹치지 않는다. */
+    @field:Valid val premiumBox: Cron = Cron("30 * * * * *"),
     @field:NotBlank val zone: String = "Asia/Seoul",
 ) {
     data class FixedRate(val fixedRate: Duration) {
         init {
             require(fixedRate.isPositive()) { "fixedRate must be positive." }
+        }
+    }
+
+    data class Cron(@field:NotBlank val cron: String) {
+        init {
+            validateCron(cron, "premiumBox.cron")
         }
     }
 

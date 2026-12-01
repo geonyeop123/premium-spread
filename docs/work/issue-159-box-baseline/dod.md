@@ -82,6 +82,19 @@ source: https://github.com/geonyeop123/premium-spread/issues/159 · 상위 설�
 | AC9 | 기존 gate GREEN | `./gradlew :infrastructure:common:verifyMigrations --offline --no-daemon` | V32 추가 후 `BUILD SUCCESSFUL` |
 | 회귀 | GREEN | `./gradlew :infrastructure:common:test architectureTest --offline --no-daemon` | `BUILD SUCCESSFUL` |
 
+### Task 3 (2026-12-01)
+
+| AC | 단계 | 명령 | 결과 발췌 |
+|---|---|---|---|
+| AC3·AC4·AC5 (unit) | RED (Job 껍데기: run() = executor 안에서 Success) | `./gradlew :apps:batch:test --tests '*PremiumBoxBaselineJobTest' --offline` | `11 tests completed, 10 failed` — `skips before compute at` `expected: Skipped(reason=before-compute-at) but was: Success`, `does not read full window when last minute missing` `expected: Skipped(reason=box-not-ready) but was: Success`, `saves computed box with window of previous 30 days` `Expecting actual: [] to contain exactly [(2026-11-30T14:59:00Z, 2026-11-30T15:00:00Z), (2026-10-31T15:00:00Z, 2026-11-30T15:00:00Z)]`, `cancellation restores interrupt and is rethrown` `Expected java.lang.RuntimeException to be thrown, but nothing was thrown` |
+| AC3·AC4·AC5 (unit) | GREEN | 같은 명령 | `BUILD SUCCESSFUL` — `PremiumBoxBaselineJobTest tests="11" failures="0"` |
+| AC8 | RED (properties 껍데기: 검증 없음·toSettings()=기본값, cron 검증 없음, yml 키 없음) | `./gradlew :apps:batch:test --tests '*OwnerMarketBoxPropertiesTest' --offline` | `7 tests completed, 4 failed` — `invalid values fail startup` `[owner-alert.market.box.entry-percentile=0.5] Expecting: <Started application ...> to have failed`, `all keys bind` `expected: PremiumBoxSettings(windowDays=20, ...) but was: PremiumBoxSettings(windowDays=30, ...)`, `yml defaults match design` `NoSuchElementException: No value bound`, `invalid premium box cron fails startup` `to have failed but context started successfully` |
+| AC8 | GREEN | 같은 명령 | `BUILD SUCCESSFUL` — `OwnerMarketBoxPropertiesTest tests="7" failures="0"` (entry ≥ mid · min-evidence 0/1.1 · deadline ≤ compute-at · window-days 0 각각 기동 실패, 기본값 = `PremiumBoxSettings()`) |
+| AC3·AC4·AC5 | RED (구현된 Job 에 `if (true) return@execute JobResult.Success` 를 임시로 넣어 평가를 건너뜀 — 측정 뒤 원복) | `./gradlew :apps:batch:integrationTest --tests '*PremiumBoxBaselineIntegrationTest' --offline` | `5 tests completed, 5 failed` — `midnight race ...`·`late last minute ...`·`unavailable alert ...`·`insufficient evidence ...` `expected: Skipped(reason=box-not-ready) but was: Success`, `saved row keeps window ...` `EmptyResultDataAccessException: Incorrect result size: expected 1, actual 0` |
+| AC3·AC4·AC5 | GREEN | 같은 명령 | `BUILD SUCCESSFUL` — `tests="5" failures="0"` (00:05 행 0 → 23:59 삽입 후 00:06 행 1, 01:10 늦은 분봉 저장, window_from `2026-10-15 15:00:00`·window_to `2026-11-14 15:00:00` UTC, 재실행 `already-computed`·행 불변, 00:59 outbox 0 → 01:00·01:01 뒤 `DISCORD` 1행, 79% 동일) |
+| 회귀 | GREEN | `./gradlew :apps:batch:test :apps:batch:integrationTest architectureTest --offline --continue` | `BUILD SUCCESSFUL` — batch unit 58 suites 440 tests 0 fail, batch integration 46 suites 131 tests 0 fail, architectureTest 통과 |
+| 회귀 | GREEN | `./gradlew :domain:test :infrastructure:batch:test --offline` | `BUILD SUCCESSFUL` (JobId 추가 영향 — `OwnerOpsSignalJob.MONITORED_JOBS` 는 `JobId.entries` 기반이라 자동 감시) |
+
 ## 사람 확인 (T4)
 
 없음.

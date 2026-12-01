@@ -44,6 +44,8 @@ data class BatchJobProperties(
     LockSpec("lock:account-pnl:settlement", Duration.ofSeconds(150), Duration.ofSeconds(120)),
     @field:Valid val accountObservationRetention: LockSpec =
     LockSpec("lock:account-pnl:observation-retention", Duration.ofSeconds(150), Duration.ofSeconds(120)),
+    @field:Valid val premiumBoxBaseline: LockSpec =
+    LockSpec("lock:owner-market:box-baseline", Duration.ofSeconds(50), Duration.ofSeconds(40)),
 ) : JobConfigProvider {
     override fun get(jobId: JobId): JobConfig = when (jobId) {
         JobId.FX_INGESTION -> fxIngestion
@@ -65,6 +67,7 @@ data class BatchJobProperties(
         JobId.OWNER_MARKET_SIGNAL -> ownerMarketSignal
         JobId.ACCOUNT_REALIZED_PNL -> accountRealizedPnl
         JobId.ACCOUNT_OBSERVATION_RETENTION -> accountObservationRetention
+        JobId.PREMIUM_BOX_BASELINE -> premiumBoxBaseline
     }.toJobConfig(jobId)
 
     data class LockSpec(@field:NotBlank val lockKey: String, val lease: Duration, val executionTimeout: Duration) {
