@@ -1,6 +1,6 @@
 # 개발자 이해문서 — feat: 30일 박스 밖 극단 알림과 일일 요약 박스 정보 (#162)
 
-- PR/MR: (생성 전) · 이슈 #162 (상위 #156, 2-C)
+- PR/MR: https://github.com/geonyeop123/premium-spread/pull/170 · 이슈 #162 (상위 #156, 2-C)
 - 브랜치: `feat/issue-162-box-extreme-summary` ← `dev`
 - 작성: 2026-12-02 · 문맥: warm
 
