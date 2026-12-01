@@ -1,0 +1,84 @@
+---
+feature: 30일 김프 박스 기준선 매일 계산·저장과 계산 불가 알림 (2-A)
+slug: issue-159-box-baseline
+status: DRAFT
+frozen_at:
+verdict_commit:
+source: https://github.com/geonyeop123/premium-spread/issues/159 · 상위 설계 docs/work/kimp-box-alarm/design.md D7·D12·D17
+---
+
+## 범위
+
+**포함**
+
+- domain: `PremiumBox` 모델, 백분위·근거·선행조건 순수 계산(`PremiumBoxCalculator`), 저장 포트 `PremiumBoxStore`, 알림 본문 `PremiumBoxAlertContent`, `OwnerAlertKind.BOX_UNAVAILABLE` 행 추가
+- infrastructure:common: `V32__create_premium_box_baseline.sql`, `JdbcPremiumBoxStore`
+- apps:batch: `PremiumBoxBaselineJob`, `PremiumBoxBaselineScheduler`, `owner-alert.market.box.*` 설정, `JobId.PREMIUM_BOX_BASELINE` lock 설정, `batch-schema.sql`
+- `docs/runbooks/owner-market-alert.md` 박스 기준선 절
+
+**제외** *(명시적으로 하지 않는 것)*
+
+- 박스 신호 판정·판정 보류 구현(2-B #161), 극단·일일 요약(2-C), leverage·approach-margin 등 나머지 box 설정 키
+- 기존 `OwnerAlertKind` 행 수정(#157 소유)
+- 운영 DB `premium_minute` 연속성 점검
+
+## 기존 gate 조사
+
+| 찾아본 것 | 있었나 | 쓸 수 있나 |
+|---|---|---|
+| architecture test | 있음 — root `architectureTest`(모듈 의존·import·bytecode 경계) | 예 — 새 Job 이 infrastructure 타입을 import 하지 않는지 회귀로 사용 |
+| lint 규칙 | 있음 — ktlint·detekt 는 CI `quality-gate.yml` 5단계에서만 실행(`.ci-tools/*.jar`, Gradle task 아님) | 회귀로만 사용. 로컬 jar 가 있으면 실행, 없으면 CI 결과가 증거 |
+| custom gradle task | 있음 — `:infrastructure:common:verifyMigrations`(버전 유일성·파괴적 SQL), `verifyTestIsolationPolicy`, `harnessCheck` | `verifyMigrations` 를 V32 검증에 사용. 하네스는 건드리지 않음 |
+| CI job | 있음 — `.github/workflows/quality-gate.yml` (test·integrationTest·문서 검사) | 회귀로 사용. coverage 는 CI artifact 가 증거 |
+
+## 수용기준
+
+| # | 수용기준 (관찰 가능) | 근거 | 출처 | 티어 | 검증 수단 | 검증 명령 | 통과 조건 |
+|---|---|---|---|---|---|---|---|
+| AC1 | 고정 표본(n=1, 홀수, 짝수, 비정렬 입력)과 p∈{0, 0.3, 0.5, 0.8, 1} 에서 `PremiumBoxCalculator.percentile` 이 numpy `percentile(..., method="linear")` 손계산·사전 계산 값과 scale 6 에서 같은 값을 낸다 | 분석 결과와 대조 가능해야 함 | `요구` | T1 | `신규테스트` `io.premiumspread.domain.ownermarket.PremiumBoxCalculatorTest` | `./gradlew :domain:test --tests io.premiumspread.domain.ownermarket.PremiumBoxCalculatorTest --offline` | exit 0 |
+| AC2 | 기대 표본 43,200(30일×1440) 에 대해 34,559(79.99%) 이면 `InsufficientEvidence`, 34,560(80%) 이면 `Computed` 를 낸다. 마지막 분(D 00:00−1분) 행이 없으면 표본 수와 무관하게 `LastMinuteMissing` 을 낸다 | D7 근거·선행조건 | `요구` | T1 | `신규테스트` `io.premiumspread.domain.ownermarket.PremiumBoxCalculatorTest` (AC1 과 같은 클래스, 다른 메서드) | AC1 과 같은 명령 | exit 0 |
+| AC3 | 23:59 분봉 없이 KST 00:05 회차를 돌리면 `premium_box_baseline` 행이 0개이고, 그 분봉을 넣은 뒤 00:06 회차를 돌리면 행이 1개가 된다 | 자정 경합 재현 | `요구` | T1 | `신규테스트` `io.premiumspread.application.job.PremiumBoxBaselineIntegrationTest` | `./gradlew :apps:batch:integrationTest --tests io.premiumspread.application.job.PremiumBoxBaselineIntegrationTest --offline` | exit 0 |
+| AC4 | 저장된 행의 window_from = (D−30일) 00:00 KST, window_to = D 00:00 KST 이고, 같은 날 다시 돌리면 행 수 1·computed_at·값이 그대로다 | D7 입력 구간·멱등 | `요구` | T1 | `신규테스트` `io.premiumspread.application.job.PremiumBoxBaselineIntegrationTest` | AC3 과 같은 명령 | exit 0 |
+| AC5 | 그날 행 없이 01:00 이후 회차를 2번 돌리면 outbox 에 `box-unavailable.{pair}.{D}` 알림이 켜진 채널당 정확히 1행이고, 00:59 회차에서는 0행이다. 표본 79% 인 경우도 같은 결과다 | D7 마감 알림 | `요구` | T1 | `신규테스트` `io.premiumspread.application.job.PremiumBoxBaselineIntegrationTest` | AC3 과 같은 명령 | exit 0 |
+| AC6 | `BOX_UNAVAILABLE` 기본 경로가 email=false · Discord OPS · SOUND 이고, Discord 채널이 없을 때 override 없이 메일 행을 만들지 않는다 | D12 기본 경로 + #157 D1 규칙 | `상위` | T1 | `신규테스트` `io.premiumspread.domain.owneralert.OwnerAlertRoutingTest` (기존 클래스에 메서드 추가) | `./gradlew :domain:test --tests io.premiumspread.domain.owneralert.OwnerAlertRoutingTest --offline` | exit 0 |
+| AC7 | `JdbcPremiumBoxStore.saveIfAbsent` 를 같은 (pair, date) 로 두 번 부르면 두 번째가 false 이고 행 값이 첫 번째 그대로다. 다른 MarketPair 로 `find` 하면 null 이다. low > entry_value 인 행은 DB CHECK 로 거부된다 | 다중 인스턴스 동시 저장·MarketPair 보존 | `추론` | T1 | `신규테스트` `io.premiumspread.infrastructure.common.persistence.jdbc.ownermarket.JdbcPremiumBoxStoreIntegrationTest` | `./gradlew :infrastructure:common:integrationTest --tests io.premiumspread.infrastructure.common.persistence.jdbc.ownermarket.JdbcPremiumBoxStoreIntegrationTest --offline` | exit 0 |
+| AC8 | `owner-alert.market.box` 에 entry ≥ mid, min-evidence = 0 또는 > 1, compute-deadline ≤ compute-at 중 하나라도 있으면 batch context 기동이 실패하고, 값이 없으면 D17 기본값으로 바인딩된다 | 잘못된 설정이 조용히 매일 BOX_UNAVAILABLE 을 내는 것을 막음 | `추론` | T1 | `신규테스트` `io.premiumspread.config.OwnerMarketBoxPropertiesTest` | `./gradlew :apps:batch:test --tests io.premiumspread.config.OwnerMarketBoxPropertiesTest --offline` | exit 0 |
+| AC9 | V32 가 빈 DB 와 이전 버전 DB 에 적용되고 버전 유일성·파괴적 SQL gate 를 통과한다 | append-only migration | `상위` | T1 | `기존` `:infrastructure:common:verifyMigrations` | `./gradlew :infrastructure:common:verifyMigrations --offline` | exit 0 |
+
+**기준 개수**: 9개
+
+**분할하지 않는 이유**: AC1·AC2 는 같은 계산기, AC3~AC5 는 같은 Job 의 서로 다른 시각 분기라 나누면 같은 클래스를 두 MR 이 동시에 만진다. AC6~AC9 는 각각 저장·라우팅·설정·migration 경계의 독립 단정이고 하나라도 빠지면 Job 이 그 경계에서 조용히 틀린다. 이슈 자체가 이미 상위 설계에서 7개 child 로 분할된 결과물이다.
+
+**티어 강등 사유**: 없음 (전부 T1)
+
+## 회귀 방어선
+
+| # | 지켜야 할 동작 | 검증 명령 |
+|---|---|---|
+| R1 | 이슈 수용 기준의 전체 gate | `./gradlew test architectureTest :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest :apps:batch:integrationTest --parallel --continue --offline --no-daemon` |
+| R2 | 정본 문서 검사(runbook 변경) | `bash docs/check-documentation.sh` |
+
+## 증거 로그
+
+> 구현 중 append only. 지우거나 고쳐 쓰지 말 것. 신규 테스트 클래스는 아직 없으므로 RED 는 각 태스크의 테스트 작성 직후 기록한다.
+
+## 사람 확인 (T4)
+
+없음.
+
+## 변경 요청
+
+| 대상 | 변경 전 | 변경 후 | 사유 | 승인 |
+|---|---|---|---|---|
+
+## 최종 판정
+
+```
+DoD VERDICT: issue-159-box-baseline @ <commit SHA>
+  수용기준 표:     9개  (T1 9 · T2 0 · T3 0 · T4 0)
+  T1/T2 자동:      9개 중 <p>개 PASS
+  T3 기록 제출:    0개 중 0건
+  T4 사람 확인:    0개 중 0건 완료, 0건 대기
+  변경 요청:       0건
+  =>
+```
