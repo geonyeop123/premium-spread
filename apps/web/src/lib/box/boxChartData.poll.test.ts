@@ -60,6 +60,27 @@ describe('loadBoxChart — 폴링과 과거 구간 공존 (H4·H5, AC2)', () => 
     });
   });
 
+  it('과거 실패 표시(historyError)도 폴링이 그대로 넘긴다', async () => {
+    const d = deps([], { boxes: [], missingDates: [] });
+    const result = await loadBoxChart('1h', NOW, { ...withHistory(true), historyError: true }, d);
+    expect(result.historyError).toBe(true);
+  });
+
+  it('과거를 불렀어도 창보다 오래 잠들었다 깨면(마지막 행이 창 시작 이전) 과거를 버리고 창 전체를 다시 받는다 — 중간 구멍 방지', async () => {
+    const asleep: BoxChartData = { ...withHistory(true), rows: [row('2026-10-03T05:00:00Z'), row('2026-10-20T00:00:00Z')] };
+    const d = deps([row('2026-11-02T05:00:00Z'), row('2026-12-02T05:00:00Z')], { boxes: [box('2026-12-02')], missingDates: [] });
+    const result = await loadBoxChart('1h', NOW, asleep, d);
+    expect(d.fetchAggregation).toHaveBeenCalledWith('1h', new Date('2026-11-02T05:00:00Z'), NOW);
+    expect(result.rows.map((r) => r.observedAt)).toEqual(['2026-11-02T05:00:00Z', '2026-12-02T05:00:00Z']);
+    expect(result.range?.boxes.map((b) => b.boxDate)).toEqual(['2026-12-02']);
+    expect(result).toMatchObject({
+      windowFrom: '2026-11-02T05:00:00.000Z',
+      historyLoaded: false,
+      historyEnd: false,
+      historyError: false,
+    });
+  });
+
   it('폴링의 박스 요청은 최근 30일 그대로다(박스 API 60일 한도)', async () => {
     const d = deps([], { boxes: [], missingDates: [] });
     await loadBoxChart('1h', NOW, withHistory(true), d);

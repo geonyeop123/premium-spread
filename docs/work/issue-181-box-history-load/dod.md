@@ -62,4 +62,39 @@ source: https://github.com/geonyeop123/premium-spread/issues/181 · 상위 설�
 
 ## 증거 로그
 
-(구현 중 RED·GREEN 로그를 붙인다)
+모든 명령은 Node 24.23.0 로 실행했다.
+
+### RED (구현 전, stub 이 빈 값을 반환 — import 오류가 아닌 단정 실패)
+
+```
+[RED] 2026-12-02 11c6718 위 stub (boxChartData.ts prependRows·mergeBoxRange·loadBoxHistory)
+AC1 boxChartData.merge.test.ts   Tests 4 failed | 2 passed (6)
+  × 기존 첫 행보다 이른 행만 붙인다 … AssertionError: expected [ {…}, {…} ] to deeply equal [ {…}, {…}, {…} ]
+  × [from,to) 안 날짜는 새 응답이 이기고 … AssertionError: expected {…(2)} to deeply equal {…(2)}
+AC2 boxChartData.poll.test.ts    Tests 2 failed | 1 passed (3)   ← 변경 전 loadBoxChart 그대로(판별 테스트)
+  × 과거를 불러온 상태면 폴링 1회 뒤에도 가장 오래된 행과 박스가 남는다 — 첫 행이 10-03 이 아니다(창 밖 행 버림)
+AC3 boxChartData.history.test.ts Tests 9 failed (9)
+  × 1시간봉은 windowFrom 앞 30일 … expected "vi.fn()" to be called with arguments
+  × 집계 0행이면 historyEnd … expected false to be true
+
+[RED] 2026-12-02 5e62260 위 stub (BoxChartSession snapshot 항상 null)
+AC4 boxChartSession.test.ts      Tests 5 failed | 1 passed (6)   ((c) 는 stub 이 null 을 내서 통과)
+  × (a) … expected undefined to be true   × (f) … expected null to match object { historyLoaded: true, … }
+
+[RED] 2026-12-02 5e62260 위 stub (prependedCount 0, keepViewAfterPrepend·bindHistoryTrigger 빈 함수, boxHistoryNote null)
+AC5 keepViewAfterPrepend.test.ts Tests 4 failed | 5 passed (9)
+  × 이전 첫 시각보다 이른 점만 센다 — expected +0 to be 3
+  × 선조회 1회 뒤 범위가 from ≥ 10 으로 밀리고 … expected [] to have a length of 1 but got +0
+AC6 boxHistoryNote.test.ts       Tests 3 failed | 1 passed (4)
+  × 진행 중이면 불러오는 중 — expected null to be '과거 구간 불러오는 중'
+```
+
+연쇄 방지 단정의 판별력(변이 검사): `prependedCount` 가 항상 0 을 내게 바꾸면(위치 유지 실패) 연쇄 방지 테스트가
+`expected { from: +0, to: 719 } to deeply equal { from: 720, to: 1439 }` 로 실패했다. 되돌린 뒤 통과.
+
+### 구현 중 발견 — 캡처 실측 (계약 범위 안, 기준 변경 없음)
+
+9월(전부 결손 날)만 보이게 끌면 박스선 축 라벨이 투명 점에 넣어 둔 10-01 박스 값(`P30 -0.04%` 등)을 보였다.
+lightweight-charts 는 보이는 마지막 점 값을 라벨로 쓰고 `lastValueVisible: false` 여도 `title` 을 그린다. 이슈 요구
+"직접 라벨이 과거 구간에서도 그 날짜 박스로"에 어긋나 `missingAt`(보이는 오른쪽 끝 날 결손 판정, CR2 `lastIsMissing`
+확장)으로 값·제목을 함께 끈다. 테스트 `src/lib/chart/boxSeries.labels.test.ts`(RED 4 failed → GREEN 5 passed). 커밋 0b5a54b.

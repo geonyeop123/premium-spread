@@ -124,6 +124,22 @@ describe('BoxChartSession — 과거 조회 가드 (H7, AC4)', () => {
     expect(session.snapshot?.rows[0]).toEqual(row('2026-10-03T05:00:00Z'));
   });
 
+  it('간격을 바꾸면 이전 간격의 대기 작업은 fetch 없이 끝나고 새 간격 폴링이 기다리지 않는다', async () => {
+    const { session, history, deps } = await started(RECENT);
+    history.push(deferred<AggregationRow[]>());
+    void session.loadHistory();
+    const stalePoll = session.poll();
+    session.switchInterval('1m');
+
+    const fresh = await session.poll(); // 과거 조회(pending)가 끝나기 전에 돈다
+    expect(fresh.windowFrom).toBe('2026-12-01T05:37:00.000Z');
+    await expect(stalePoll).rejects.toThrow('stale');
+    // 첫 폴링 + 1분봉 폴링뿐 — 전환 전에 줄을 선 과거 조회·폴링은 차례가 와도 fetch 하지 않는다
+    expect(deps.fetchAggregation.mock.calls.map(([interval]) => interval)).toEqual(['1h', '1m']);
+    expect(history).toHaveLength(1); // 과거 응답(pending)을 꺼내지 않았다
+    expect(session.snapshot?.windowFrom).toBe('2026-12-01T05:37:00.000Z');
+  });
+
   it('(f) 간격을 바꾸면 그 간격의 과거 상태를 새로 시작한다', async () => {
     const { session, history, historyCalls } = await started(RECENT);
     history.push([row('2026-10-03T05:00:00Z')], []);

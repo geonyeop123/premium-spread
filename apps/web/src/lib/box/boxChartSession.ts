@@ -7,7 +7,8 @@ import { loadBoxChart, loadBoxHistory, type BoxChartData, type BoxChartDeps, typ
  *
  * - `loadHistory()`: 진행 중·끝(`historyEnd`)·데이터 없음이면 fetch 없이 `null`. 세대가 바뀐 뒤 끝난 결과도 `null`
  * - `switchInterval()`: 세대를 올리고 스냅숏을 비운다 — 새 간격은 과거 상태를 처음부터 시작한다
- * - `poll()`: 결과를 그대로 돌려준다. 세대가 바뀐 뒤 끝난 결과는 스냅숏에 쓰지 않는다(usePolling 이 key 로 버린다)
+ * - `poll()`: 결과를 그대로 돌려준다. 세대가 바뀐 뒤 끝난 결과는 스냅숏에 쓰지 않고, 세대가 바뀐 뒤 차례가 온 폴링은
+ *   fetch 없이 거부한다(usePolling 이 key 로 버린다). 간격을 바꾸면 줄을 새로 시작한다
  */
 export class BoxChartSession {
   private queue: Promise<unknown> = Promise.resolve();
@@ -30,6 +31,8 @@ export class BoxChartSession {
   }
 
   switchInterval(interval: BoxInterval): void {
+    // 이전 간격의 작업은 결과를 버리므로 순서를 지킬 필요가 없다 — 새 간격 첫 폴링이 기다리지 않게 줄을 끊는다
+    this.queue = Promise.resolve();
     this.generation += 1;
     this.interval = interval;
     this.current = null;
@@ -40,8 +43,9 @@ export class BoxChartSession {
     const generation = this.generation;
     const interval = this.interval;
     return this.enqueue(async () => {
-      const prev = generation === this.generation ? this.current : null;
-      const next = await loadBoxChart(interval, this.clock(), prev, this.deps);
+      // 이전 간격의 대기 폴링은 fetch 하지 않는다(usePolling 이 key 로 이미 버렸다)
+      if (generation !== this.generation) throw new Error('stale interval');
+      const next = await loadBoxChart(interval, this.clock(), this.current, this.deps);
       if (generation === this.generation) this.current = next;
       return next;
     });

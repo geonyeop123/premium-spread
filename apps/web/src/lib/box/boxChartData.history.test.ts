@@ -122,6 +122,31 @@ describe('loadBoxHistory — 끝 판정 (H3, AC3)', () => {
   });
 });
 
+describe('loadBoxHistory — 리뷰 반영 경계', () => {
+  it('서버가 to 경계 행만 돌려주면(기존 첫 행보다 이른 행 0개) 끝이다', async () => {
+    const prev = snapshot('2026-11-02T05:00:00.000Z');
+    const result = await loadBoxHistory('1h', NOW, prev, deps([row('2026-11-02T05:00:00.000Z', 9)], { boxes: [], missingDates: [] }));
+    expect(result.historyEnd).toBe(true);
+    expect(result.rows).toBe(prev.rows);
+    expect(result.windowFrom).toBe(prev.windowFrom);
+    expect(result.historyLoaded).toBe(false);
+  });
+
+  it('들고 있는 박스 구간이 없으면(박스 조회 실패 상태) 과거를 붙이지 않는다 — 과거 박스만 최근까지 늘어나지 않게', async () => {
+    const prev = snapshot('2026-11-02T05:00:00.000Z', { range: null, boxError: true });
+    const d = deps([row('2026-10-03T05:00:00Z')], { boxes: [box('2026-11-02')], missingDates: [] });
+    const result = await loadBoxHistory('1h', NOW, prev, d);
+    expect(result).toEqual({ ...prev, historyError: true });
+    expect(d.fetchAggregation).not.toHaveBeenCalled();
+  });
+
+  it('상한에 닿아 끝나면 이전 실패 표시를 끈다', async () => {
+    const prev = snapshot('2025-12-02T05:00:00.000Z', { historyError: true });
+    const result = await loadBoxHistory('1h', NOW, prev, deps([], { boxes: [], missingDates: [] }));
+    expect(result).toMatchObject({ historyEnd: true, historyError: false });
+  });
+});
+
 describe('loadBoxHistory — 실패는 아무것도 붙이지 않는다 (H2, AC3)', () => {
   const prev = snapshot('2026-11-02T05:00:00.000Z');
 

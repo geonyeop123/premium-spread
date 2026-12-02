@@ -176,12 +176,13 @@ export function BoxChart() {
     // 왼쪽 끝 가까이 끌면 과거 한 덩어리(H8). 두 패널이 동기화돼 있어 김프 패널만 본다
     const unbindHistory = bindHistoryTrigger(premiumChart.timeScale(), () => {
       const pending = session.loadHistory();
-      if (!session.historyLoading) return; // 진행 중·끝·데이터 없음 — fetch 없이 끝났다
+      if (!session.historyLoading) return; // 끝·데이터 없음 — fetch 없이 끝났다(진행 중이면 그 조회가 표시를 내린다)
       setHistoryLoading(true);
       pending
         .then((next) => {
           if (next) setHistoryVersion((v) => v + 1);
         })
+        .catch(() => undefined) // loadBoxHistory 는 실패를 historyError 로 돌려준다. 예상 밖 예외만 여기서 삼킨다
         .finally(() => setHistoryLoading(session.historyLoading));
     });
 
@@ -218,8 +219,9 @@ export function BoxChart() {
     BOX_INTERVALS.find((i) => i.value === activeInterval)!.refreshMs,
     activeInterval,
   );
-  // 세션 스냅숏이 가장 최신이다(폴링 결과 + 그 뒤에 붙인 과거). 이번 간격의 첫 폴링 전에는 없다
-  const data = polled == null ? null : (session.snapshot ?? polled);
+  // 세션 스냅숏이 가장 최신이다(폴링 결과 + 그 뒤에 붙인 과거). 이번 간격의 첫 폴링 전에는 없다 — 그때 usePolling 이
+  // 이전 key 값을 잠깐 돌려줘도 그것(다른 간격 데이터)으로 그리지 않는다
+  const data = polled == null ? null : session.snapshot;
 
   useEffect(() => {
     const charts = chartsRef.current;

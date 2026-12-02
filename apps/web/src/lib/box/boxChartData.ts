@@ -111,7 +111,8 @@ function dropBoxDatesBefore(range: BoxRange, date: string): BoxRange {
  *
  * 자르기(#181 H4): 과거를 안 불렀으면 창 시작 이전 행·박스 날짜를 버려 창이 지금과 함께 밀린다. 과거를 불렀으면
  * `windowFrom` 으로 잘라 사용자가 불러온 과거를 지킨다. 박스 요청은 어느 쪽이든 최근 창(60일 한도 안)이고
- * `mergeBoxRange` 로 이전 구간에 합친다. 과거 필드는 그대로 넘긴다.
+ * `mergeBoxRange` 로 이전 구간에 합친다. 과거 필드는 그대로 넘긴다. 과거를 불렀어도 마지막 행이 창 시작보다 이르면
+ * (창보다 오래 잠듦) 과거를 버리고 창 전체를 다시 받는다.
  *
  * - 집계 실패: 이전 행이 없으면 거부(패널 오류, 다음 주기 재시도), 있으면 이전 행 유지 + `aggregationError`
  * - 박스 실패: 이전 박스 유지 + `boxError`
@@ -119,11 +120,13 @@ function dropBoxDatesBefore(range: BoxRange, date: string): BoxRange {
 export async function loadBoxChart(
   interval: BoxInterval,
   now: Date,
-  prev: BoxChartData | null,
+  previous: BoxChartData | null,
   deps: BoxChartDeps,
 ): Promise<BoxChartData> {
   const config = intervalConfig(interval);
   const windowStart = floorTo(now.getTime() - config.windowMs, config.unitMs);
+  // 과거를 불렀는데 창보다 오래 잠들었다 깨면 최근 구간만 받아서는 중간이 영영 빈다 — 과거를 버리고 처음부터 받는다
+  const prev = asleepWithHistory(previous, windowStart) ? null : previous;
   const full = prev == null || prev.rows.length === 0;
   const from = full ? windowStart : tailFrom(prev.rows, now, windowStart, config);
   const boxDates = kstBoxDateRange(windowStart, now);
@@ -163,7 +166,8 @@ export async function loadBoxChart(
  * 과거 한 덩어리(#181 H1~H3). `[windowFrom - chunkMs, windowFrom)` 집계와 그 구간에 걸치는 박스 날짜를 함께 받아
  * 앞에 붙인다. `from` 은 상한(`now - historyMaxMs`, 봉 단위 내림)보다 앞서지 않는다.
  *
- * - 상한에 이미 닿았거나 집계 0행: `historyEnd` 만 켠다(행·박스·`windowFrom` 그대로)
+ * - 상한에 이미 닿았거나 기존 첫 행보다 이른 행이 없음: `historyEnd` 만 켠다(행·박스·`windowFrom` 그대로)
+ * - 박스 구간이 없음(박스 조회 실패 상태): 조회하지 않고 `historyError` — 박스가 돌아온 뒤 다시 받는다
  * - 집계·박스 중 하나라도 실패: 아무것도 붙이지 않고 `historyError` — 다음 트리거가 같은 구간을 다시 받는다
  * - 성공: `windowFrom` 을 앞으로 옮기고 `historyLoaded`. 상한까지 받았으면 `historyEnd`
  */
@@ -176,7 +180,9 @@ export async function loadBoxHistory(
   const config = intervalConfig(interval);
   const to = new Date(prev.windowFrom);
   const limit = floorTo(now.getTime() - config.historyMaxMs, config.unitMs);
-  if (to.getTime() <= limit.getTime()) return { ...prev, historyEnd: true };
+  if (to.getTime() <= limit.getTime()) return { ...prev, historyEnd: true, historyError: false };
+  // 박스 구간이 아예 없으면(박스 조회 실패 상태) 과거 박스만 붙어 마지막 과거 날 박스가 최근까지 늘어난다 — 붙이지 않는다
+  if (prev.range == null) return { ...prev, historyError: true };
 
   const from = new Date(Math.max(to.getTime() - config.chunkMs, limit.getTime()));
   const boxDates = kstBoxDateRange(from, to);
@@ -186,17 +192,24 @@ export async function loadBoxHistory(
   ]);
 
   if (agg.status === 'rejected' || box.status === 'rejected') return { ...prev, historyError: true };
-  if (agg.value.length === 0) return { ...prev, historyEnd: true, historyError: false };
+  // 서버는 `to` 버킷(기존 첫 행)도 돌려준다 — 그보다 이른 행이 없으면 끝이다
+  const rows = prependRows(prev.rows, agg.value);
+  if (rows.length === prev.rows.length) return { ...prev, historyEnd: true, historyError: false };
 
   return {
     ...prev,
-    rows: prependRows(prev.rows, agg.value),
+    rows,
     range: mergeBoxRange(prev.range, box.value, boxDates.from, boxDates.to),
     windowFrom: from.toISOString(),
     historyLoaded: true,
     historyEnd: from.getTime() === limit.getTime(),
     historyError: false,
   };
+}
+
+function asleepWithHistory(prev: BoxChartData | null, windowStart: Date): boolean {
+  if (prev == null || !prev.historyLoaded || prev.rows.length === 0) return false;
+  return Date.parse(prev.rows[prev.rows.length - 1].observedAt) < windowStart.getTime();
 }
 
 /** 최근 구간 시작. 마지막 행이 그보다 오래면 마지막 행 시각부터(공백 재조회), 창 시작보다 앞서지는 않는다. */
