@@ -4,7 +4,7 @@
 공통 규칙: 금액·수량·환율은 로그·예외 메시지·`toString` 에 넣지 않는다. 테스트는 고정 `Clock`·명시 zone. TDD — 각 AC 테스트를 먼저
 쓰고 기대한 assertion 으로 실패하는 RED 를 확인한 뒤 구현한다. RED/GREEN 출력 요약을 태스크 보고에 넣는다.
 
-## T1. Domain — 장부 모델·정책·owner 정책 (AC3·AC4·AC5)
+## Task 1. Domain — 장부 모델·정책·owner 정책 (AC3·AC4·AC5)
 
 파일(`domain/src/main/kotlin/io/premiumspread/domain/accountpnl/`):
 - `AccountPnlLedger.kt`
@@ -29,7 +29,7 @@
 
 검증: `./gradlew :domain:test --tests 'io.premiumspread.domain.accountpnl.AccountPnlLedger*' --offline`
 
-## T2. Domain — 확정 알림 종류·문구 (AC8)
+## Task 2. Domain — 확정 알림 종류·문구 (AC8)
 
 - `OwnerAlertKind.REALIZED_PNL_SETTLED(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.PNL, DiscordPush.SILENT)))`.
   이 enum 에 대한 `when` 이 있는 곳(테스트·설정 표)이 있으면 함께 갱신한다 — `grep -rn "OwnerAlertKind\." ` 로 확인.
@@ -43,7 +43,7 @@
 
 검증: `./gradlew :domain:test --tests io.premiumspread.domain.accountpnl.RealizedPnlSettledContentTest --tests io.premiumspread.domain.alertmessage.AlertMessageSpecConformanceTest --offline`
 
-## T3. infrastructure:common — 조회 adapter (AC6)
+## Task 3. infrastructure:common — 조회 adapter (AC6)
 
 - `infrastructure/common/.../persistence/jdbc/accountpnl/JdbcAccountPnlLedgerReader.kt` `@Repository` : `AccountPnlLedgerReadPort`.
   - `page`: `WHERE (? IS NULL OR opened_at >= ?) AND (? IS NULL OR opened_at < ?) AND (cursor 없음 OR (opened_at < ? OR (opened_at = ? AND id < ?))) ORDER BY opened_at DESC, id DESC LIMIT size+1` — size+1 번째가 있으면 `next` = size 번째 행의 (opened_at, id).
@@ -54,7 +54,7 @@
 
 검증: `./gradlew :infrastructure:common:integrationTest --tests io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl.JdbcAccountPnlLedgerReaderIntegrationTest --offline`
 
-## T4. 정산 기록 + 알림 한 트랜잭션 (AC14) 과 Job (AC7)
+## Task 4. 정산 기록 + 알림 한 트랜잭션 (AC14) 과 Job (AC7)
 
 - Domain port 변경: `AccountRealizedPnlStore.record(outcome: SettlementOutcome, nextAttemptAt: Instant?, alerts: List<AccountPnlMail> = emptyList()): Boolean`.
   KDoc: settled 이고 UPDATE 1행이면 같은 트랜잭션에서 [alerts] 를 넣는다; 미확정이면 [alerts] 는 비어 있어야 한다(`require`).
@@ -72,7 +72,7 @@
 
 검증: 위 두 클래스 명령(dod AC7·AC14) + `./gradlew :apps:batch:test --offline`
 
-## T5. apps:api — 설정·Facade·Controller (AC1·AC2·AC9)
+## Task 5. apps:api — 설정·Facade·Controller (AC1·AC2·AC9)
 
 - 설정 `apps/api/src/main/resources/application.yml`:
   ```yaml
@@ -98,7 +98,7 @@
 
 검증: dod AC1·AC2·AC9 명령 + `./gradlew :apps:api:test --offline`
 
-## T6. apps/web — `/pnl` (AC10·AC11·AC12)
+## Task 6. apps/web — `/pnl` (AC10·AC11·AC12)
 
 - 선행: worktree 에서 `npm --prefix apps/web ci --prefer-offline`.
 - `src/lib/pnl/pnlApi.ts` — 타입(`PnlSummary`, `PnlEpisode`, `PnlEpisodePage`)과 `fetchPnlSummary()`, `fetchPnlEpisodes(cursor?)`(`apiClient` 사용).
@@ -112,7 +112,7 @@
 
 검증: dod AC10~12 명령 + `npm --prefix apps/web run lint` + `npm --prefix apps/web run test`
 
-## T7. 문서 (D9)
+## Task 7. 문서 (D9)
 
 - `docs/runbooks/account-pnl-alert.md` "확정 손익 장부 (#183)" 절: 두 endpoint, 거절 규칙(401/404, fail-closed), env 3개, 합계 정의(CONFIRMED 만), 알림 키·경로·at-least-once.
 - `docs/runbooks/deployment.md` owner 허가 목록 절에 `ACCOUNT_PNL_OWNER_EMAILS`(기본 = 거래 준비 목록)·`ACCOUNT_PNL_SEED_KRW`.
@@ -122,4 +122,4 @@
 
 ## 순서
 
-T1 → T2 → (T3 ∥ T5 의 설정·에러코드) → T4 → T5 → T6 → T7. T4 는 L 위험 영역(트랜잭션·멱등)이라 가장 강한 모델로 구현한다.
+Task 1 → 2 → 3 → 4 → 5 → 6 → 7 (직렬). Task 4 는 L 위험 영역(트랜잭션·멱등)이라 가장 강한 모델로 구현한다.
