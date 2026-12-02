@@ -1,6 +1,6 @@
 # 개발자 이해문서 — feat: #181 박스 화면 과거 구간 불러오기 — 왼쪽 끝으로 끌면 30일씩
 
-- PR/MR: (생성 전)
+- PR/MR: https://github.com/geonyeop123/premium-spread/pull/182
 - 브랜치: feat/issue-181-box-history-load ← dev
 - 작성: 2026-12-02 · 문맥: warm
 

@@ -27,5 +27,5 @@
  "found_in_capture": "과거 결손 구간만 보일 때 박스선 축 라벨 값·제목이 다른 날 박스 값을 보임 → missingAt 으로 끔",
  "human_check": "AC7 조율 세션 통과",
  "dod_verdict": "PASS",
- "mr_url": null
+ "mr_url": "https://github.com/geonyeop123/premium-spread/pull/182"
 }
