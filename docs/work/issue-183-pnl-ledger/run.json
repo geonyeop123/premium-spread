@@ -1,0 +1,5 @@
+{"workflow": "feature-track", "version": 1, "track": "L", "track_reason": "owner 전용 인가 신설 + 알림 멱등·트랜잭션 경계 + 5개 모듈(domain·infra common·api·batch·web)",
+ "upgraded_from": null, "user_override": false,
+ "codex": {"mode": "standard+focused", "spec_rounds": 1, "spec_findings": 4, "spec_accepted": 4, "findings": 1, "fixed": 0, "held": 0, "rebutted_accepted": 1, "timeout": false},
+ "claude_review": {"findings": 8, "fixed": 8},
+ "dod_verdict": "AWAITING_HUMAN", "mr_url": null}

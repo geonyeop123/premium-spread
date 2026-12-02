@@ -3,7 +3,7 @@ feature: 확정 손익 장부 — owner 전용 조회 API·웹 /pnl·정산 확�
 slug: issue-183-pnl-ledger
 status: FROZEN
 frozen_at: 2026-12-02 (계약 승인 — MANUAL 합계 제외 권장안)
-verdict_commit:
+verdict_commit: 943f182
 source: https://github.com/geonyeop123/premium-spread/issues/183
 ---
 
@@ -70,7 +70,30 @@ source: https://github.com/geonyeop123/premium-spread/issues/183
 
 ## 증거 로그
 
-> 구현 중 append only.
+> 구현 중 append only. RED/GREEN 원문은 태스크 보고서(로컬 `.superpowers/sdd/plan/task-N-report.md`)에 있고 여기에는 요약을 남긴다.
+
+```
+[RED] 2026-12-02 — 태스크별 (assertion 수준, 신규 타입 컴파일 실패만 있던 Task 1 제외)
+AC3·AC4·AC5  Task 1: 신규 타입 부재 컴파일 실패 후 GREEN (21 tests)
+AC8          Task 2: RealizedPnlSettledContent 부재 → OwnerAlertRoutingTest 2건 assertion 실패 → GREEN
+AC6          Task 3: 변이 RED (tie-break 제거·to 포함) → 7 tests 중 3 failed → 복원 GREEN 7/7
+AC7·AC14     Task 4: alerts 무시 상태로 실행 → 행 수 단언 실패 → GREEN 5/5·5/5
+AC1·AC9      Task 5: owner 판정 제거 변이 → expected 404 but was 200 / NON_NULL 변이 → 필드 누락 → GREEN
+AC2          Task 5: 회귀 가드(처음부터 통과 — 공개 목록에 넣은 적 없음)
+AC10~AC12    Task 6: 테스트 파일별 assertion 실패 후 GREEN, 최종 리뷰 수정(KST 시각·순손익) 4건 RED 후 GREEN
+
+[GREEN] 2026-12-02 @ 943f182 (이후 커밋은 문서만)
+R1 ./gradlew test architectureTest :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest :apps:api:integrationTest :apps:batch:integrationTest --parallel --continue --offline --no-daemon
+   BUILD SUCCESSFUL in 5m 53s, 실패 0
+   AccountPnlLedgerAuthContractTest 3+1(EmptyAllowList) · AccountPnlEndpointNotPublicTest 2 · AccountPnlLedgerPolicyTest 13
+   AccountPnlLedgerMonthTest 4 · AccountPnlLedgerReturnTest 4 · JdbcAccountPnlLedgerReaderIntegrationTest 7
+   AccountRealizedPnlSettledAlertIntegrationTest 5 · RealizedPnlSettledContentTest 5 · AccountPnlLedgerContractTest 12
+   JdbcAccountRealizedPnlStoreAlertIntegrationTest 5 — 모두 failures=0 errors=0
+R2 npm --prefix apps/web run lint → exit 0
+R3 npm --prefix apps/web run test (Node 24.23.0) → Test Files 34 passed, Tests 251 passed (pnlView·PnlScreen·Header 포함)
+R4 ./gradlew harnessCheck --offline → 하네스 검사 통과: 파일 22개 · docs/check-documentation.sh → passed
+ktlint 1.8.0 (로컬 캐시 jar) → 위반 0
+```
 
 ## 사람 확인 (T4)
 
@@ -94,11 +117,15 @@ source: https://github.com/geonyeop123/premium-spread/issues/183
 ## 최종 판정
 
 ```
-DoD VERDICT: issue-183-pnl-ledger @ <commit SHA>
+DoD VERDICT: issue-183-pnl-ledger @ 943f182 (코드 최종, 이후 문서만)
   수용기준 표:     14개  (T1 13 · T2 0 · T3 0 · T4 1)
-  T1/T2 자동:      13개 중 <p>개 PASS
+  T1/T2 자동:      13개 중 13개 PASS
   T3 기록 제출:    0개 중 0건
-  T4 사람 확인:    1개 중 <r>건 완료, <1-r>건 대기
-  변경 요청:       <k>건
-  =>
+  T4 사람 확인:    1개 중 0건 완료, 1건 대기
+  변경 요청:       1건
+  => AWAITING_HUMAN
 ```
+
+**사람 확인이 필요한 항목**
+
+- AC13: `/pnl` 다크·라이트 캡처(픽스처 데이터, 실제 금액 없음)를 PR 코멘트에 첨부하고 승인
