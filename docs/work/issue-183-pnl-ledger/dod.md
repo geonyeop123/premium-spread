@@ -1,8 +1,8 @@
 ---
 feature: 확정 손익 장부 — owner 전용 조회 API·웹 /pnl·정산 확정 알림
 slug: issue-183-pnl-ledger
-status: DRAFT
-frozen_at:
+status: FROZEN
+frozen_at: 2026-12-02 (계약 승인 — MANUAL 합계 제외 권장안)
 verdict_commit:
 source: https://github.com/geonyeop123/premium-spread/issues/183
 ---
