@@ -157,6 +157,15 @@ V1은 단일 owner 시스템이며 근거는 [design.md D10](../work/private-liv
 직접 확인해야 한다. 조회·무효화·refresh는 이 검사를 받지 않으므로 그쪽이 200이라고 해서 허가 목록이
 올바른 것은 아니다.
 
+#### 확정 손익 장부 허가 목록
+
+`GET /api/v1/account-pnl/*`(owner 전용 확정 손익 장부, #183)도 같은 fail-closed 규칙이다. 허가 목록은
+`ACCOUNT_PNL_OWNER_EMAILS`이고 **지정하지 않으면 `TRADE_PREPARATION_OWNER_EMAILS`를 그대로 쓴다.** 저장된 표기와 정확히
+일치해야 하며, 허가 밖·비어 있음은 404 `ACCOUNT_PNL_NOT_FOUND`, 토큰 없음은 401이다.
+
+`ACCOUNT_PNL_SEED_KRW`는 수익률 계산용 시드(원)다. 비우면 수익률을 내지 않고, 0 이하이거나 숫자가 아니면 api 가
+기동하지 않는다. 절차와 합계 정의는 [account-pnl-alert 런북](account-pnl-alert.md)의 "확정 손익 장부"를 따른다.
+
 ### 환율 제공자 (Twelve Data)
 
 환율은 Twelve Data `/exchange_rate` 로 수집한다. env 이름은 기존 `EXCHANGE_RATE_*` 그대로이고 값만 바뀐다.

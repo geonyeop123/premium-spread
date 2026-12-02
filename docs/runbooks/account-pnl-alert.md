@@ -893,6 +893,62 @@ seed 건(2026-10-28~11-08) 또는 실제 정리 건으로 로컬 batch를 띄워
 - **API(Flyway V26) 먼저 → batch.** 새 batch가 V26보다 먼저 뜨면 정산 Job이 `Unknown column`으로 실패한다(ops 신호 대상). 모니터·알림은 영향 없다.
 - 구 binary로 되돌려도 안전하다 — 구 binary는 새 열을 쓰지 않는다.
 
+## 확정 손익 장부 (#183)
+
+정산이 끝난 건(위 확정 손익 #130)을 owner 만 모아 보는 읽기 전용 장부다. `account_position_episode` 만 읽고 새 테이블·migration 은 없다.
+화면은 web `/pnl`이고 헤더 "손익" 메뉴는 owner 일 때만 보인다. 호출 예는 `http/api/account-pnl.http`다.
+
+### endpoint
+
+| endpoint | 내용 |
+|---|---|
+| `GET /api/v1/account-pnl/episodes?from&to&size&cursor` | 건 목록. `opened_at DESC, id DESC`, `[from,to)`는 `opened_at`에 적용. `size` 기본 100·최대 500, 다음 페이지는 응답 `nextCursor`를 `cursor`로 넘긴다 |
+| `GET /api/v1/account-pnl/summary` | 전체 기간 요약(확정 합계·건수·월별·누적 곡선·시드 대비 수익률) |
+
+### 접근 규칙 (fail-closed)
+
+- 토큰이 없으면 401. 허가 목록에 없는 회원·회원 행 없음·허가 목록이 빈 경우는 모두 404 `ACCOUNT_PNL_NOT_FOUND`로 같다 — 응답만으로 원인을 구분할 수 없다.
+- 허가 목록은 `ACCOUNT_PNL_OWNER_EMAILS`(쉼표 구분)다. **지정하지 않으면 `TRADE_PREPARATION_OWNER_EMAILS`를 쓴다.** 둘 다 비면 아무도 못 본다.
+- 값은 `member.email`에 **저장된 표기와 정확히 일치**해야 한다. 대소문자만 달라도 404다([deployment 런북](deployment.md)의 허가 목록 절 참조).
+- 형식이 틀린 쿼리 파라미터(날짜·숫자)는 owner 판정 전에 400 `INVALID_ARGUMENT`가 나므로 400 으로 owner 여부를 판단하지 않는다.
+
+### 설정
+
+| 이름 | 필수 | 설명 |
+|---|---|---|
+| `ACCOUNT_PNL_OWNER_EMAILS` | 아니오 | 장부 허가 목록. 기본은 `TRADE_PREPARATION_OWNER_EMAILS` |
+| `ACCOUNT_PNL_SEED_KRW` | 아니오 | 시드(원). 비우면 `seedKrw`·`returnPercent`가 `null`이라 수익률을 내지 않는다. **0 이하이거나 숫자가 아니면 api 가 기동하지 않는다** |
+
+알림 라우팅 override 는 위 "종류별 override env"의 `OWNER_ALERT_REALIZED_PNL_SETTLED_{EMAIL,DISCORD,PUSH}`다. 이 env 는 api 가 아니라 batch 가 읽는다.
+
+### 합계 정의
+
+- 각 건은 `ledgerState`로 분류된다. **`confirmedTotalKrw`·월별·곡선은 `CONFIRMED`(정산 확정 + 합계 있음) 건의 `totalRealizedKrw`만 합친다.**
+- `MANUAL`(바이낸스 수동 모드라 합계 없음)·`PENDING`(아직 정산 안 됨)은 `counts`로 건수만 센다. 합계에 넣지 않는다.
+- 쪽별 값(빗썸 KRW·바이낸스 USDT)은 서로 단위가 달라 **합산하지 않는다.** 특히 MANUAL 건의 빗썸 값은 합계에 들어가지 않는다.
+- 확정된 건 뒤에 새 정리 사건이 PENDING 이면 건은 `CONFIRMED`로 남고 확정 시점 합계를 쓴다. 이런 건은 `counts.pending`에도 센다.
+- **덮어쓰기 주의:** 건 합계는 건 전체의 마지막 확정 값이다. 재정산되면 이전 값이 바뀌므로 과거에 본 합계·월별 값이 달라질 수 있다.
+- 월은 `settled_at`의 **KST(`Asia/Seoul`)** 월이다. 재정산된 건은 최신 `settled_at`의 월로 옮겨 간다. 곡선은 `settled_at ASC, id ASC` 누적이다.
+- `returnPercent = confirmedTotalKrw / 시드 × 100`(소수 둘째 자리 반올림). CONFIRMED 건이 없으면 시드가 있을 때 0.00이다.
+
+### 정산 확정 알림
+
+- 정산이 확정되면(`settled`) **정산 기록과 같은 DB 트랜잭션에서** outbox 행을 넣는다. 건·seq 당 행은 하나다. 같은 seq 는 다시 기록되지 않는다.
+- 행을 넣다 실패하면 정산 기록도 롤백되고, 다음 회차가 같은 seq 로 다시 한다.
+- event key 는 `account-realized-pnl-settled-{건 id}-{seq}`다.
+- 기본 경로는 Discord `pnl` 채널·**무음**이고 **메일은 꺼져 있다.** 두 채널이 모두 꺼지도록 override 하면 행을 만들지 않지만 정산은 그대로 기록된다.
+- 전달은 기존 outbox 계약대로 **at-least-once**다. 발송 뒤 `markSent` 전에 멈추면 재발송될 수 있고, 중복은 본문 footer `건 #{id} · 정산 {seq}`로 가린다.
+- 로그에는 건 id·seq 만 남고 금액은 남지 않는다.
+
+### 증상과 확인
+
+| 증상 | 확인 |
+|---|---|
+| 로그인은 되는데 `/pnl`이 접근 불가 또는 API 404 | 주입된 `ACCOUNT_PNL_OWNER_EMAILS`(또는 폴백인 `TRADE_PREPARATION_OWNER_EMAILS`)와 `SELECT email FROM member`의 저장 표기를 대조한다 |
+| 수익률이 비어 있음 | `ACCOUNT_PNL_SEED_KRW`가 주입됐는지 확인한다 |
+| api 기동 실패 | `ACCOUNT_PNL_SEED_KRW`가 0 이하이거나 숫자가 아닌지 확인한다 |
+| 합계가 건 목록의 숫자 합과 다름 | MANUAL·PENDING 은 합계에서 빠진다. 재정산으로 값이 바뀌었을 수도 있다 |
+
 ## 끄는 법과 데이터 정리
 
 - 끄기: `ACCOUNT_PNL_MONITOR_ENABLED=false`(또는 미설정) 후 batch 재시작. `BATCH_SCHEDULING_ENABLED=false` 면 전체 스케줄러가 꺼진다.
