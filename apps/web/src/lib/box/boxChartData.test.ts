@@ -6,6 +6,8 @@ import { BOX_INTERVALS, loadBoxChart, type BoxChartDeps } from './boxChartData';
 const NOW = new Date('2026-12-02T05:37:12Z'); // KST 12-02 14:37:12
 const row = (iso: string, close = 1): AggregationRow => ({ observedAt: iso, close, fxRate: 1400 });
 const RANGE: BoxRange = { boxes: [], missingDates: ['2026-12-01'] };
+/** 과거 구간을 안 부른 스냅숏의 과거 필드(#181) — 이 파일의 기대는 모두 과거 미로딩 동작이다 */
+const NO_HISTORY = { windowFrom: '2026-11-02T05:00:00.000Z', historyLoaded: false, historyEnd: false, historyError: false };
 
 function deps(agg: AggregationRow[] | Error, range: BoxRange | Error = RANGE) {
   const fetchAggregation = vi.fn<BoxChartDeps['fetchAggregation']>(() =>
@@ -53,7 +55,7 @@ describe('loadBoxChart — 첫 조회는 창 전체', () => {
 
   it('이전 결과가 있어도 행이 비어 있으면 다시 창 전체를 받는다', async () => {
     const d = deps([]);
-    await loadBoxChart('1h', NOW, { rows: [], range: RANGE, boxError: false, aggregationError: false }, d);
+    await loadBoxChart('1h', NOW, { ...NO_HISTORY, rows: [], range: RANGE, boxError: false, aggregationError: false }, d);
     expect(d.fetchAggregation).toHaveBeenCalledWith('1h', new Date('2026-11-02T05:00:00Z'), NOW);
   });
 
@@ -64,6 +66,7 @@ describe('loadBoxChart — 첫 조회는 창 전체', () => {
 
 describe('loadBoxChart — 이후 조회는 최근 구간만 받아 합친다', () => {
   const prev = {
+    ...NO_HISTORY,
     rows: [
       row('2026-11-02T04:00:00Z'),
       row('2026-11-02T05:00:00Z'),
@@ -90,7 +93,7 @@ describe('loadBoxChart — 이후 조회는 최근 구간만 받아 합친다', 
 
   it('1분봉은 최근 10분', async () => {
     const d = deps([]);
-    await loadBoxChart('1m', NOW, { rows: [row('2026-12-02T05:30:00Z')], range: RANGE, boxError: false, aggregationError: false }, d);
+    await loadBoxChart('1m', NOW, { ...NO_HISTORY, rows: [row('2026-12-02T05:30:00Z')], range: RANGE, boxError: false, aggregationError: false }, d);
     expect(d.fetchAggregation).toHaveBeenCalledWith('1m', new Date('2026-12-02T05:27:00Z'), NOW);
   });
 
@@ -104,7 +107,7 @@ describe('loadBoxChart — 이후 조회는 최근 구간만 받아 합친다', 
 });
 
 describe('loadBoxChart — 최근 구간 갱신 실패 표시 (D20)', () => {
-  const held = { rows: [row('2026-12-02T05:00:00Z')], range: RANGE, boxError: false, aggregationError: false };
+  const held = { ...NO_HISTORY, rows: [row('2026-12-02T05:00:00Z')], range: RANGE, boxError: false, aggregationError: false };
 
   it('실패하면 이전 행을 그대로 두고 aggregationError 를 켠다', async () => {
     const result = await loadBoxChart('1h', NOW, held, deps(new Error('x')));
@@ -123,7 +126,7 @@ describe('loadBoxChart — 최근 구간 갱신 실패 표시 (D20)', () => {
 });
 
 describe('loadBoxChart — 오래 쉰 뒤 공백 재조회', () => {
-  const prevWith = (iso: string) => ({ rows: [row('2026-11-20T00:00:00Z'), row(iso)], range: RANGE, boxError: false, aggregationError: false });
+  const prevWith = (iso: string) => ({ ...NO_HISTORY, rows: [row('2026-11-20T00:00:00Z'), row(iso)], range: RANGE, boxError: false, aggregationError: false });
 
   it('1시간봉: 마지막 행이 최근 3시간보다 오래면 마지막 행 시각부터 받는다', async () => {
     const d = deps([row('2026-12-01T20:00:00Z', 3), row('2026-12-01T21:00:00Z')]);
@@ -153,7 +156,7 @@ describe('loadBoxChart — 오래 쉰 뒤 공백 재조회', () => {
 
 describe('loadBoxChart — 박스 조회 실패', () => {
   it('이전 박스를 유지하고 boxError 를 켠다', async () => {
-    const prev = { rows: [row('2026-12-02T05:00:00Z')], range: RANGE, boxError: false, aggregationError: false };
+    const prev = { ...NO_HISTORY, rows: [row('2026-12-02T05:00:00Z')], range: RANGE, boxError: false, aggregationError: false };
     const result = await loadBoxChart('1h', NOW, prev, deps([], new Error('box')));
     expect(result.range).toBe(RANGE);
     expect(result.boxError).toBe(true);
@@ -167,7 +170,7 @@ describe('loadBoxChart — 박스 조회 실패', () => {
   });
 
   it('다음 조회가 성공하면 boxError 를 끈다', async () => {
-    const prev = { rows: [row('2026-12-02T05:00:00Z')], range: RANGE, boxError: true, aggregationError: false };
+    const prev = { ...NO_HISTORY, rows: [row('2026-12-02T05:00:00Z')], range: RANGE, boxError: true, aggregationError: false };
     const result = await loadBoxChart('1h', NOW, prev, deps([]));
     expect(result.boxError).toBe(false);
   });

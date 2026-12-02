@@ -214,6 +214,10 @@ describe('boxChartView — 패널 상태·범례·안내 선택', () => {
     range: RANGE,
     boxError: false,
     aggregationError: false,
+    windowFrom: '2026-11-02T05:00:00.000Z',
+    historyLoaded: false,
+    historyEnd: false,
+    historyError: false,
     ...over,
   });
   const labels = (d: BoxChartData) => boxChartView(d, false).legend.map((i) => i.label);

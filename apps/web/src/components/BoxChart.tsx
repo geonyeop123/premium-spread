@@ -22,14 +22,10 @@ import { logicalRangeScaleOf, setSharedTimeRange, syncVisibleRange } from '@/lib
 import { boxAt, timeAnchor, toBoxOverlay, type BoxSegment } from '@/lib/chart/boxSeries';
 import { BoxZonesPrimitive } from '@/lib/chart/boxZonesPrimitive';
 import { BOX_LINE_KEYS, boxLineColor, boxLineOptions, PERCENT_FORMAT, type BoxLineKey } from '@/lib/chart/boxLineOptions';
-import { boxChartView, boxTooltipRows, type LegendItem } from '@/lib/box/boxChartStates';
-import {
-  BOX_INTERVALS,
-  boxChartApi,
-  loadBoxChart,
-  type BoxChartData,
-  type BoxInterval,
-} from '@/lib/box/boxChartData';
+import { bindHistoryTrigger, keepViewAfterPrepend, prependedCount } from '@/lib/chart/keepViewAfterPrepend';
+import { boxChartView, boxHistoryNote, boxTooltipRows, type LegendItem } from '@/lib/box/boxChartStates';
+import { BOX_INTERVALS, boxChartApi, type BoxInterval } from '@/lib/box/boxChartData';
+import { BoxChartSession } from '@/lib/box/boxChartSession';
 
 const PREMIUM_HEIGHT = 280;
 const FX_HEIGHT = 160;
@@ -76,6 +72,9 @@ function Legend({ items }: { items: LegendItem[] }) {
  * 박스 화면 메인 차트(design I3~I8). 김프 패널(김프 + P30·P50·P80 계단선 + 30일 최고·최저 점선 + 진입·정리 음영)과
  * 환율 패널을 위아래로 두고 logical range·크로스헤어를 동기화한다. 김프 패널 시간축에는 박스선만의 시각이 더 있으므로
  * 환율 패널에 같은 시각을 가진 보이지 않는 계열을 둔다 — 김프·환율 계열에는 whitespace 를 끼우지 않는다.
+ *
+ * 과거 구간(#181): 김프 패널을 왼쪽 끝 가까이 끌면 한 덩어리씩 더 받아 앞에 붙이고, 앞에 생긴 점 수만큼 두 패널을
+ * 같이 밀어 보던 자리를 지킨다. 폴링과 과거 조회는 `BoxChartSession` 이 한 줄로 직렬화한다.
  */
 export function BoxChart() {
   const premiumBoxRef = useRef<HTMLDivElement>(null);
@@ -87,11 +86,14 @@ export function BoxChart() {
   /** 박스 조회가 실패해 박스 정보가 아예 없다(툴팁이 범례와 같은 문구를 쓴다) */
   const boxUnavailableRef = useRef(false);
   const needsFitRef = useRef(true);
-  /** 현재 봉 간격의 마지막 결과(다음 폴링이 최근 구간만 받아 합칠 기준) */
-  const snapshotRef = useRef<BoxChartData | null>(null);
-  /** 봉 간격 전환마다 올린다. 전환 전 요청의 늦은 응답이 새 간격의 기준을 덮지 못하게 한다 */
-  const generationRef = useRef(0);
+  /** 지금 그려진 패널 시각 합집합(`timeAnchor`) — 다음 그리기에서 앞에 생긴 점 수를 센다 */
+  const shownTimesRef = useRef<number[]>([]);
   const [activeInterval, setActiveInterval] = useState<BoxInterval>('1h');
+  /** 스냅숏·간격 세대·과거 조회 가드를 가진 세션(H7). 화면 하나에 하나 */
+  const [session] = useState(() => new BoxChartSession(API, () => new Date(), '1h'));
+  /** 과거 조회가 끝날 때마다 올려 다시 그린다(폴링 결과는 usePolling 의 data 로 온다) */
+  const [historyVersion, setHistoryVersion] = useState(0);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const theme = useTheme();
 
   useEffect(() => {
@@ -140,7 +142,20 @@ export function BoxChart() {
     const unbindFxTip = bindTooltip(fxChart, fx, fxTipRef.current, (v) => `${formatUsd(v)} KRW`);
     const unbindCrosshair = bindCrosshairSync({ chart: premiumChart, series: premium }, { chart: fxChart, series: fx });
 
+    // 왼쪽 끝 가까이 끌면 과거 한 덩어리(H8). 두 패널이 동기화돼 있어 김프 패널만 본다
+    const unbindHistory = bindHistoryTrigger(premiumChart.timeScale(), () => {
+      const pending = session.loadHistory();
+      if (!session.historyLoading) return; // 진행 중·끝·데이터 없음 — fetch 없이 끝났다
+      setHistoryLoading(true);
+      pending
+        .then((next) => {
+          if (next) setHistoryVersion((v) => v + 1);
+        })
+        .finally(() => setHistoryLoading(session.historyLoading));
+    });
+
     return () => {
+      unbindHistory();
       unsync();
       unbindPremiumTip();
       unbindFxTip();
@@ -150,12 +165,12 @@ export function BoxChart() {
       fxChart.remove();
       chartsRef.current = null;
     };
-  }, []);
+  }, [session]);
 
   // 봉 간격 전환: 기준 데이터·맞춤 상태를 비운다. usePolling 보다 먼저 선언해 첫 조회 전에 실행되게 한다.
   useEffect(() => {
-    generationRef.current += 1;
-    snapshotRef.current = null;
+    session.switchInterval(activeInterval);
+    shownTimesRef.current = [];
     needsFitRef.current = true;
     segmentsRef.current = [];
     boxUnavailableRef.current = false;
@@ -163,24 +178,22 @@ export function BoxChart() {
     if (!charts) return;
     for (const series of [charts.premium, charts.fx, charts.anchor, ...Object.values(charts.lines)]) series.setData([]);
     charts.zones.setSegments([]);
-  }, [activeInterval]);
+  }, [activeInterval, session]);
 
-  const { data, error } = usePolling(
-    () => {
-      const generation = generationRef.current;
-      return loadBoxChart(activeInterval, new Date(), snapshotRef.current, API).then((next) => {
-        if (generationRef.current === generation) snapshotRef.current = next;
-        return next;
-      });
-    },
+  const { data: polled, error } = usePolling(
+    () => session.poll(),
     BOX_INTERVALS.find((i) => i.value === activeInterval)!.refreshMs,
     activeInterval,
   );
+  // 세션 스냅숏이 가장 최신이다(폴링 결과 + 그 뒤에 붙인 과거). 이번 간격의 첫 폴링 전에는 없다
+  const data = polled == null ? null : (session.snapshot ?? polled);
 
   useEffect(() => {
     const charts = chartsRef.current;
     if (!charts || !data) return;
 
+    // 다시 그리기 전 범위 — 앞에 과거가 붙으면 그만큼 민다(H9)
+    const before = charts.premiumChart.timeScale().getVisibleLogicalRange();
     const { premium, fx } = toPremiumSeries(data.rows);
     const times = premium.map((p) => p.time);
     const overlay = toBoxOverlay(data.range ?? EMPTY_RANGE, times);
@@ -193,7 +206,8 @@ export function BoxChart() {
       charts.lines[key].applyOptions({ lastValueVisible: !overlay.lastIsMissing });
     }
     // 김프 패널 시간축 = 김프 점 ∪ 박스선 점. 환율 패널에 같은 시각 집합을 둬 logical 인덱스를 맞춘다(I3)
-    charts.anchor.setData(timeAnchor(times, overlay));
+    const anchor = timeAnchor(times, overlay);
+    charts.anchor.setData(anchor);
     charts.zones.setSegments(overlay.segments);
     segmentsRef.current = overlay.segments;
     boxUnavailableRef.current = boxChartView(data, false).boxUnavailable;
@@ -206,7 +220,15 @@ export function BoxChart() {
         to: times[times.length - 1],
       });
     }
-  }, [data]);
+    const panelTimes = anchor.map((point) => point.time as number);
+    keepViewAfterPrepend(
+      [charts.premiumChart.timeScale(), charts.fxChart.timeScale()],
+      before,
+      prependedCount(shownTimesRef.current, panelTimes),
+    );
+    shownTimesRef.current = panelTimes;
+    // historyVersion: 과거를 붙이면 polled 는 그대로라 data 참조가 같을 수 있다 — 이 값으로 다시 그린다
+  }, [data, historyVersion]);
 
   useEffect(() => {
     // 테마 전환: 토큰을 다시 읽어 색만 바꾼다(차트를 다시 만들지 않는다)
@@ -222,6 +244,8 @@ export function BoxChart() {
   }, [theme]);
 
   const { panel: panelStatus, legend, note } = boxChartView(data, error);
+  // 간격을 바꾸면 세션이 진행 중 표시를 바로 내린다 — 이전 간격의 조회가 끝나기 전에도 문구가 남지 않게 함께 본다
+  const historyNote = boxHistoryNote(historyLoading && session.historyLoading, data?.historyError ?? false);
 
   return (
     <Card>
@@ -254,6 +278,15 @@ export function BoxChart() {
               >
                 <span aria-hidden className="inline-block size-1.5 rounded-full bg-status-warn" />
                 {note}
+              </div>
+            )}
+            {historyNote && (
+              // 과거 구간 조회 상태(H11). 절대 위치라 차트 높이가 바뀌지 않는다(D20)
+              <div
+                role="status"
+                className="pointer-events-none absolute bottom-1 left-1 z-10 rounded-sm border bg-card/90 px-1.5 py-0.5 text-xs text-muted-foreground"
+              >
+                {historyNote}
               </div>
             )}
             <ChartTooltip tooltipRef={premiumTipRef} extraRows />
