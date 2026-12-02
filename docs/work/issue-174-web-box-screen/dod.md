@@ -125,6 +125,45 @@ $ npm --prefix apps/web run test -- src/lib/box/boxChartStates.test.tsx → exit
 (4aaf1dc 진행 중 요청 건너뛰기 테스트는 가드와 함께 작성 — 재리뷰가 가드 없이는 3회 호출로 실패함을 코드로 확인)
 ```
 
+### CR2 (AC2·AC4 개정분)
+
+```
+[RED] 2026-12-02 c6bf89e 전 (개정 테스트를 이전 코드에)
+$ npm --prefix apps/web run test -- src/lib/chart/boxSeries.missing.test.ts → exit 1, Tests 10 failed | 2 passed (12)
+$ npm --prefix apps/web run test -- src/lib/chart/boxSeries.lookup.test.ts  → exit 1, Tests 1 failed | 7 passed (8)
+  (투명 점이 있어도 결손 날 → null 케이스)
+```
+
+### GREEN — AC1~AC7·AC9, R1~R3
+
+```
+[GREEN] 2026-12-02 4df74a1 (Node 24.23.0, 컨트롤러가 직접 실행)
+$ npm --prefix apps/web run test -- src/lib/chart/boxSeries.steps.test.ts   → exit 0, Tests 11 passed (11)   AC1
+$ npm --prefix apps/web run test -- src/lib/chart/boxSeries.missing.test.ts → exit 0, Tests 12 passed (12)   AC2
+$ npm --prefix apps/web run test -- src/lib/chart/boxSeries.align.test.ts   → exit 0, Tests 5 passed (5)     AC3
+$ npm --prefix apps/web run test -- src/lib/chart/boxSeries.lookup.test.ts  → exit 0, Tests 8 passed (8)     AC4
+$ npm --prefix apps/web run test -- src/lib/box/boxTiles.test.ts            → exit 0, Tests 14 passed (14)   AC5
+$ npm --prefix apps/web run test -- src/lib/box/boxApi.test.ts              → exit 0, Tests 7 passed (7)     AC6
+$ npm --prefix apps/web run test -- src/lib/box/boxTable.test.ts            → exit 0, Tests 4 passed (4)     AC7
+$ npm --prefix apps/web run test -- src/lib/box/boxChartStates.test.tsx     → exit 0, Tests 20 passed (20)   AC9
+$ npm --prefix apps/web run test   → exit 0, Test Files 22 passed (22), Tests 172 passed (172)              R1
+$ npm --prefix apps/web run lint   → exit 0                                                                  R2
+$ npm --prefix apps/web run build  → exit 0, ✓ Compiled successfully, ○ /box                                 R3
+```
+
+### AC8 (T4 — 캡처 제출, 판정은 조율 세션)
+
+```
+[T4 제출] 2026-12-02 4df74a1
+캡처: /home/yeop/.claude/jobs/ac06c528/tmp/shots/ (PNG 14장, 저장소에 커밋하지 않음)
+ (a) a-mock-1h-{dark,light}.png, a-mock-1h-{dark,light}-missing-crosshair.png, a-mock-1h-{dark,light}-box-tooltip.png
+ (b) b-real-1h-{dark,light}.png, b-real-1m-{dark,light}.png, b-real-1m-dark-panzoom.png, b-real-1h-dark-panzoom.png
+ R4  dashboard-{dark,light}.png
+pan/zoom 동기화 실측(임시 측정 훅 window.__boxCharts, 커밋 안 함):
+ 1m pan/zoom 뒤 logical 484.342→1563.733 두 패널 동일, 같은 시각 x 893.586 / 893.586
+ 1m 10초 폴링 뒤 동일 유지 / 1h pan/zoom 뒤 logical 127.317→410.314 동일, x 892.270 / 892.270
+```
+
 ## 사람 확인 (T4)
 
 > 판정 주체는 사람뿐이다. AI가 이 표를 채우지 않는다.
