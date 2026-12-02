@@ -146,8 +146,10 @@ owner 알림(실계정 순손익 4종, 계정 알림 8종, 운영 알림 4종)�
 | 청산 위험 완화(`LIQUIDATION_EASED`) | pnl | 무음 | **아니오** |
 | 헤지 풀림(`HEDGE_BROKEN`) | pnl | `@here` | **아니오** |
 | 보유 기한(`BOX_TIMEOUT`) | pnl | 소리 | **아니오** |
+| 박스 극값(`PREMIUM_BOX_EXTREME`) | market | 무음 | **아니오** |
+| 확정 손익(`REALIZED_PNL_SETTLED`) | pnl | 무음 | **아니오** |
 
-- **21종 모두 기본 메일이 없다(#157).** 메일은 메일 채널이 준비되고(`OWNER_ALERT_EMAIL_ENABLED=true`) 그 종류에 `OWNER_ALERT_{KIND}_EMAIL=true` 를 준 때만 간다. 예전의 "Discord 가 꺼져 있으면 모두 메일로 폴백" 은 없다.
+- **26종 모두 기본 메일이 없다(#157).** 메일은 메일 채널이 준비되고(`OWNER_ALERT_EMAIL_ENABLED=true`) 그 종류에 `OWNER_ALERT_{KIND}_EMAIL=true` 를 준 때만 간다. 예전의 "Discord 가 꺼져 있으면 모두 메일로 폴백" 은 없다.
 - **메일만 쓰는 구성(예외)**: `OWNER_ALERT_EMAIL_ENABLED=true` + `NOTIFICATION_EMAIL_ENABLED=true` + `ACCOUNT_PNL_ALERT_RECIPIENT` + 받을 종류마다 `OWNER_ALERT_{KIND}_EMAIL=true` 가 모두 있어야 한다. 종류별 `_EMAIL=true` 없이 메일 채널만 켜면 기동은 되지만 메일 행은 0개다.
 - **끈 3종(`PREMIUM_SWING`·`PREMIUM_NEW_EXTREME`·`NET_PERCENT_SWING`)**: 기본은 Discord 도 꺼져 있다. 판정·상태 저장(쿨다운)은 그대로 돌고 outbox 행만 0개다. `OWNER_ALERT_{KIND}_DISCORD=<대상>` 으로 다시 켠다. 이때 `_PUSH` 를 주지 않으면 SOUND 다(무음·`@here` 는 `_PUSH` 로 지정).
 - 푸시 변경(#157): 포지션 변경·수익 알림 `@here`→무음, 기준 포지션 단계 소리→무음, 청산 근접 소리→`@here`.
@@ -160,7 +162,7 @@ owner 알림(실계정 순손익 4종, 계정 알림 8종, 운영 알림 4종)�
 
 ### 종류별 override env
 
-기본 라우팅을 종류별로 바꾼다. `{KIND}` 는 `PROFIT`·`HOURLY_REPORT`·`MONITORING_OUTAGE`·`MONITORING_RECOVERED`·`POSITION_CHANGED`·`NET_PERCENT_SWING`·`UNRECOVERED_REMINDER`·`FX_INGESTION_DELAYED`·`MARKET_STREAM_DOWN`·`JOB_CONSECUTIVE_FAILURES`·`OPS_RECOVERED`·`PREMIUM_SWING`·`PREMIUM_THRESHOLD_CROSSED`·`PREMIUM_NEW_EXTREME`·`DAILY_SUMMARY`·`REFERENCE_STEP`·`LIQUIDATION_PROXIMITY`·`LIQUIDATION_EASED`·`BOX_UNAVAILABLE`·`HEDGE_BROKEN`·`BOX_TIMEOUT`·`BOX_ENTRY`·`BOX_EXIT`·`BOX_APPROACH` 24개. 값은 앞뒤 공백·대소문자를 무시하고 빈 값 = 지정 안 함.
+기본 라우팅을 종류별로 바꾼다. `{KIND}` 는 `PROFIT`·`HOURLY_REPORT`·`MONITORING_OUTAGE`·`MONITORING_RECOVERED`·`POSITION_CHANGED`·`NET_PERCENT_SWING`·`UNRECOVERED_REMINDER`·`FX_INGESTION_DELAYED`·`MARKET_STREAM_DOWN`·`JOB_CONSECUTIVE_FAILURES`·`OPS_RECOVERED`·`PREMIUM_SWING`·`PREMIUM_THRESHOLD_CROSSED`·`PREMIUM_NEW_EXTREME`·`DAILY_SUMMARY`·`REFERENCE_STEP`·`LIQUIDATION_PROXIMITY`·`LIQUIDATION_EASED`·`BOX_UNAVAILABLE`·`HEDGE_BROKEN`·`BOX_TIMEOUT`·`BOX_ENTRY`·`BOX_EXIT`·`BOX_APPROACH`·`PREMIUM_BOX_EXTREME`·`REALIZED_PNL_SETTLED` 26개. 값은 앞뒤 공백·대소문자를 무시하고 빈 값 = 지정 안 함.
 잘못된 값이면 기동이 실패한다(오류에는 key 만 찍히고 값은 찍히지 않는다).
 
 | env | 값 | 의미 |
@@ -908,7 +910,7 @@ seed 건(2026-10-28~11-08) 또는 실제 정리 건으로 로컬 batch를 띄워
 ### 접근 규칙 (fail-closed)
 
 - 토큰이 없으면 401. 허가 목록에 없는 회원·회원 행 없음·허가 목록이 빈 경우는 모두 404 `ACCOUNT_PNL_NOT_FOUND`로 같다 — 응답만으로 원인을 구분할 수 없다.
-- 허가 목록은 `ACCOUNT_PNL_OWNER_EMAILS`(쉼표 구분)다. **지정하지 않으면 `TRADE_PREPARATION_OWNER_EMAILS`를 쓴다.** 둘 다 비면 아무도 못 본다.
+- 허가 목록은 `ACCOUNT_PNL_OWNER_EMAILS`(쉼표 구분)다. **지정하지 않으면 `TRADE_PREPARATION_OWNER_EMAILS`를 쓴다.** 둘 다 비면 아무도 못 본다. **주의:** `ACCOUNT_PNL_OWNER_EMAILS=` 처럼 빈 값으로 정의하면 `${A:${B:}}` 폴백이 일어나지 않아 `TRADE_PREPARATION_OWNER_EMAILS` 를 써도 전원 404 다(정의하지 않거나 줄을 지운다).
 - 값은 `member.email`에 **저장된 표기와 정확히 일치**해야 한다. 대소문자만 달라도 404다([deployment 런북](deployment.md)의 허가 목록 절 참조).
 - 형식이 틀린 쿼리 파라미터(날짜·숫자)는 owner 판정 전에 400 `INVALID_ARGUMENT`가 나므로 400 으로 owner 여부를 판단하지 않는다.
 
@@ -947,7 +949,7 @@ seed 건(2026-10-28~11-08) 또는 실제 정리 건으로 로컬 batch를 띄워
 | 로그인은 되는데 `/pnl`이 접근 불가 또는 API 404 | 주입된 `ACCOUNT_PNL_OWNER_EMAILS`(또는 폴백인 `TRADE_PREPARATION_OWNER_EMAILS`)와 `SELECT email FROM member`의 저장 표기를 대조한다 |
 | 수익률이 비어 있음 | `ACCOUNT_PNL_SEED_KRW`가 주입됐는지 확인한다 |
 | api 기동 실패 | `ACCOUNT_PNL_SEED_KRW`가 0 이하이거나 숫자가 아닌지 확인한다 |
-| 합계가 건 목록의 숫자 합과 다름 | MANUAL·PENDING 은 합계에서 빠진다. 재정산으로 값이 바뀌었을 수도 있다 |
+| 합계가 건 목록의 숫자 합과 다름 | MANUAL·PENDING 은 합계에서 빠진다. 재정산으로 값이 바뀌었을 수도 있다. 표의 바이낸스 칸은 순손익(실현 − 수수료 + 펀딩)이고 빗썸·바이낸스 쪽 값은 최근 계산값이라 합계(정산 확정 시점 값)와 다를 수 있다 |
 
 ## 끄는 법과 데이터 정리
 

@@ -80,9 +80,9 @@ curve[{at, episodeId, totalKrw, cumulativeKrw}], seedKrw, returnPercent`.
 
 ### D6. 조회 계층
 
-`domain.accountpnl.AccountPnlLedgerReadPort { episodes(from, to, limit): List<LedgerEpisode>; settled(): List<LedgerEpisode> }`
+`domain.accountpnl.AccountPnlLedgerReadPort { page(from, to, cursor, size): LedgerPage; summaryInputs(): List<LedgerEpisode> }`
 → `infrastructure:common` `JdbcAccountPnlLedgerReader`(조회 전용, `account_position_episode` 만 읽음).
-`settled()` 는 `settled_seq IS NOT NULL ∨ PENDING 조건` 인 건만 읽는다(요약 입력). 목록 조회는 커서·size 를 받는다. 금액은 로그·예외에 넣지 않는다.
+`summaryInputs()` 는 `settled_seq IS NOT NULL ∨ PENDING 조건` 인 건만 읽는다(요약 입력). 목록 조회는 커서·size 를 받는다. 금액은 로그·예외에 넣지 않는다.
 apps:api `AccountPnlLedgerFacade`(owner 판정 → port → Policy → Result), `AccountPnlLedgerController`(Facade 1개).
 
 ### D7. 정산 확정 알림 — 정산 기록과 같은 트랜잭션, 마이그레이션 없음

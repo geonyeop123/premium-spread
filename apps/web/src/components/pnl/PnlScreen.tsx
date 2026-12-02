@@ -20,7 +20,9 @@ import { reportPnlAccess } from '@/lib/pnl/usePnlAccess';
 import {
   EMPTY_AMOUNT,
   curvePoints,
+  foreignNetPnlUsdt,
   formatKrwOrDash,
+  formatKstDateTime,
   monthRows,
   settlementBadge,
   summaryTiles,
@@ -45,10 +47,6 @@ function Notice({ children }: { children: React.ReactNode }) {
   );
 }
 
-function fmtTime(iso: string | null): string {
-  return iso ? iso.slice(0, 16).replace('T', ' ') : EMPTY_AMOUNT;
-}
-
 function num(v: number | null, digits = 2): string {
   return v == null ? EMPTY_AMOUNT : v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
@@ -67,7 +65,7 @@ function EpisodeTable({ episodes }: { episodes: PnlEpisode[] }) {
               빗썸 손익 (최근 계산값)
             </th>
             <th className="py-1.5 pr-3 text-right font-normal" title="최근 계산값 — 합계는 요약에서만 집계됩니다">
-              바이낸스 손익 USDT (최근 계산값)
+              바이낸스 순손익 USDT (최근 계산값)
             </th>
             <th className="py-1.5 pr-3 text-right font-normal">환율</th>
             <th className="py-1.5 text-right font-normal">합계</th>
@@ -79,13 +77,13 @@ function EpisodeTable({ episodes }: { episodes: PnlEpisode[] }) {
             const total = e.totalRealizedKrw;
             return (
               <tr key={e.id} className="border-b last:border-0">
-                <td className="py-1.5 pr-3">{fmtTime(e.openedAt)}</td>
-                <td className="py-1.5 pr-3">{fmtTime(e.closedAt)}</td>
+                <td className="py-1.5 pr-3">{formatKstDateTime(e.openedAt)}</td>
+                <td className="py-1.5 pr-3">{formatKstDateTime(e.closedAt)}</td>
                 <td className="py-1.5 pr-3">
                   <span className={cn('rounded-sm border px-1.5 py-0.5 text-xs', badge.className)}>{badge.label}</span>
                 </td>
                 <td className="py-1.5 pr-3 text-right">{formatKrwOrDash(e.koreaRealizedKrw)}</td>
-                <td className="py-1.5 pr-3 text-right">{num(e.foreignRealizedPnlUsdt)}</td>
+                <td className="py-1.5 pr-3 text-right">{num(foreignNetPnlUsdt(e))}</td>
                 <td className="py-1.5 pr-3 text-right">{num(e.fxRate)}</td>
                 <td
                   className={cn(

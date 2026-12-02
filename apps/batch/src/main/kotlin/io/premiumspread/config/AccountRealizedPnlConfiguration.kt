@@ -64,6 +64,10 @@ class AccountRealizedPnlConfiguration {
     )
 
     private companion object {
+        /**
+         * 같은 조건(`AccountPnlMonitorEnabledCondition` 의 anyChannelEffective)에서 [OwnerAlertRouting] 이 항상 있으므로
+         * 운영에서는 도달하지 않는다. 라우팅 bean 없이 구성하는 배선 테스트용 fallback 이다.
+         */
         val NO_CHANNEL_ROUTING = OwnerAlertRouting(OwnerAlertChannels(email = false, discord = false))
     }
 }

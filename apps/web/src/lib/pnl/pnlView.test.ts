@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { curvePoints, monthRows, settlementBadge, summaryTiles } from './pnlView';
+import { curvePoints, foreignNetPnlUsdt, formatKstDateTime, monthRows, settlementBadge, summaryTiles } from './pnlView';
 import { toKstChartTime } from '@/lib/chart/time';
 import type { PnlEpisode, PnlSummary } from './pnlApi';
 
@@ -82,5 +82,28 @@ describe('settlementBadge', () => {
     expect(settlementBadge({ ...base, ledgerState: 'MANUAL' }).label).toBe('수동(합계 제외)');
     expect(settlementBadge({ ...base, ledgerState: 'PENDING' }).label).toBe('미확정');
     expect(settlementBadge({ ...base, ledgerState: 'NONE' }).label).toBe('보유 중');
+  });
+});
+
+describe('formatKstDateTime', () => {
+  it('UTC 월 경계를 KST 로 바꿔 보인다', () => {
+    expect(formatKstDateTime('2026-01-31T15:00:00Z')).toBe('2026-02-01 00:00');
+    expect(formatKstDateTime('2026-12-01T00:00:00.900Z')).toBe('2026-12-01 09:00');
+  });
+
+  it('null 이면 대시', () => {
+    expect(formatKstDateTime(null)).toBe('—');
+  });
+});
+
+describe('foreignNetPnlUsdt', () => {
+  it('실현 - 수수료 + 펀딩', () => {
+    expect(foreignNetPnlUsdt({ foreignRealizedPnlUsdt: 10, foreignCommissionUsdt: 1.5, foreignFundingUsdt: 0.25 })).toBeCloseTo(8.75, 8);
+  });
+
+  it('셋 중 하나라도 null 이면 null', () => {
+    expect(foreignNetPnlUsdt({ foreignRealizedPnlUsdt: null, foreignCommissionUsdt: 1, foreignFundingUsdt: 1 })).toBeNull();
+    expect(foreignNetPnlUsdt({ foreignRealizedPnlUsdt: 1, foreignCommissionUsdt: null, foreignFundingUsdt: 1 })).toBeNull();
+    expect(foreignNetPnlUsdt({ foreignRealizedPnlUsdt: 1, foreignCommissionUsdt: 1, foreignFundingUsdt: null })).toBeNull();
   });
 });

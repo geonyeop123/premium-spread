@@ -118,3 +118,20 @@ const BADGES: Record<PnlEpisode['ledgerState'], Badge> = {
 export function settlementBadge(episode: Pick<PnlEpisode, 'ledgerState'>): Badge {
   return BADGES[episode.ledgerState];
 }
+
+/** 건별 표 시각. ISO(UTC) 를 KST `YYYY-MM-DD HH:mm` 로 보인다. 없으면 "—". */
+export function formatKstDateTime(iso: string | null): string {
+  if (!iso) return EMPTY_AMOUNT;
+  const d = new Date(toKstChartTime(iso) * 1000);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+}
+
+/** 바이낸스 순손익(USDT) = 실현 − 수수료 + 펀딩. Discord 알림과 같은 식이며 하나라도 null 이면 null. */
+export function foreignNetPnlUsdt(
+  e: Pick<PnlEpisode, 'foreignRealizedPnlUsdt' | 'foreignCommissionUsdt' | 'foreignFundingUsdt'>,
+): number | null {
+  const { foreignRealizedPnlUsdt: pnl, foreignCommissionUsdt: fee, foreignFundingUsdt: funding } = e;
+  if (pnl == null || fee == null || funding == null) return null;
+  return pnl - fee + funding;
+}

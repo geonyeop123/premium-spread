@@ -17,7 +17,7 @@ class AccountPnlLedgerMonthTest {
 
     @Test
     fun `UTC 월말 15시00분은 KST 다음 달로 넘어간다`() {
-        val months = monthsOf(1L to "2026-01-31T14:59:59Z", 2L to "2026-01-31T15:00:00Z")
+        val months = monthsOf(1L to "2026-01-31T14:59:59.999999Z", 2L to "2026-01-31T15:00:00Z")
         assertEquals(listOf(YearMonth.of(2026, 1), YearMonth.of(2026, 2)), months.map { it.month })
         assertEquals(listOf(1, 1), months.map { it.count })
     }
@@ -36,7 +36,7 @@ class AccountPnlLedgerMonthTest {
         try {
             val results = listOf("UTC", "America/New_York").map { tz ->
                 TimeZone.setDefault(TimeZone.getTimeZone(tz))
-                monthsOf(1L to "2026-01-31T14:59:59Z", 2L to "2026-01-31T15:00:00Z").map { it.month }
+                monthsOf(1L to "2026-01-31T14:59:59.999999Z", 2L to "2026-01-31T15:00:00Z").map { it.month }
             }
             assertEquals(results[0], results[1])
             assertEquals(listOf(YearMonth.of(2026, 1), YearMonth.of(2026, 2)), results[0])

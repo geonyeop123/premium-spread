@@ -161,7 +161,7 @@ V1은 단일 owner 시스템이며 근거는 [design.md D10](../work/private-liv
 
 `GET /api/v1/account-pnl/*`(owner 전용 확정 손익 장부, #183)도 같은 fail-closed 규칙이다. 허가 목록은
 `ACCOUNT_PNL_OWNER_EMAILS`이고 **지정하지 않으면 `TRADE_PREPARATION_OWNER_EMAILS`를 그대로 쓴다.** 저장된 표기와 정확히
-일치해야 하며, 허가 밖·비어 있음은 404 `ACCOUNT_PNL_NOT_FOUND`, 토큰 없음은 401이다.
+일치해야 한다. `ACCOUNT_PNL_OWNER_EMAILS=` 처럼 빈 값으로 정의하면 `${A:${B:}}` 가 폴백하지 않아 전원 404 이므로 쓰지 않을 때는 줄을 지운다. 그리고 허가 밖·비어 있음은 404 `ACCOUNT_PNL_NOT_FOUND`, 토큰 없음은 401이다.
 
 `ACCOUNT_PNL_SEED_KRW`는 수익률 계산용 시드(원)다. 비우면 수익률을 내지 않고, 0 이하이거나 숫자가 아니면 api 가
 기동하지 않는다. 절차와 합계 정의는 [account-pnl-alert 런북](account-pnl-alert.md)의 "확정 손익 장부"를 따른다.

@@ -74,9 +74,15 @@ value class SeedKrw(val value: BigDecimal) {
     override fun toString(): String = "SeedKrw"
 }
 
-data class LedgerMonth(val month: YearMonth, val totalKrw: BigDecimal, val count: Int)
+/** 월 합계. 금액은 실계정 값이므로 toString 에 넣지 않는다. */
+data class LedgerMonth(val month: YearMonth, val totalKrw: BigDecimal, val count: Int) {
+    override fun toString(): String = "LedgerMonth(month=$month, count=$count)"
+}
 
-data class LedgerCurvePoint(val at: Instant, val episodeId: Long, val totalKrw: BigDecimal, val cumulativeKrw: BigDecimal)
+/** 누적 곡선 점. 금액은 실계정 값이므로 toString 에 넣지 않는다. */
+data class LedgerCurvePoint(val at: Instant, val episodeId: Long, val totalKrw: BigDecimal, val cumulativeKrw: BigDecimal) {
+    override fun toString(): String = "LedgerCurvePoint(at=$at, episodeId=$episodeId)"
+}
 
 data class LedgerSummary(
     val confirmedTotalKrw: BigDecimal,
