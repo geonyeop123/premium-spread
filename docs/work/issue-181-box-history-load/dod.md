@@ -2,6 +2,7 @@
 feature: 박스 화면 과거 구간 불러오기 — 왼쪽 끝으로 끌면 30일씩
 slug: issue-181-box-history-load
 status: FROZEN
+verdict_commit: 1a0aa9e
 frozen_at: 2026-12-02 (승인: 조율 세션 회신 — O1=A 첫 화면 한 덩어리 선조회, 연쇄 방지 단정·간격 전환 초기화 단정 추가 조건)
 source: https://github.com/geonyeop123/premium-spread/issues/181 · 상위 설계 docs/work/kimp-box-chart-ui/design.md D15·D17·D20 · #174 I3·CR2 · 이 디렉터리 design.md H1~H11
 ---
@@ -92,9 +93,46 @@ AC6 boxHistoryNote.test.ts       Tests 3 failed | 1 passed (4)
 연쇄 방지 단정의 판별력(변이 검사): `prependedCount` 가 항상 0 을 내게 바꾸면(위치 유지 실패) 연쇄 방지 테스트가
 `expected { from: +0, to: 719 } to deeply equal { from: 720, to: 1439 }` 로 실패했다. 되돌린 뒤 통과.
 
+### GREEN (1a0aa9e, Node 24.23.0)
+
+```
+AC1 npm --prefix apps/web run test -- src/lib/box/boxChartData.merge.test.ts     exit 0  Tests 6 passed (6)
+AC2 npm --prefix apps/web run test -- src/lib/box/boxChartData.poll.test.ts      exit 0  Tests 5 passed (5)
+AC3 npm --prefix apps/web run test -- src/lib/box/boxChartData.history.test.ts   exit 0  Tests 12 passed (12)
+AC4 npm --prefix apps/web run test -- src/lib/box/boxChartSession.test.ts        exit 0  Tests 7 passed (7)
+AC5 npm --prefix apps/web run test -- src/lib/chart/keepViewAfterPrepend.test.ts exit 0  Tests 9 passed (9)
+AC6 npm --prefix apps/web run test -- src/lib/box/boxHistoryNote.test.ts         exit 0  Tests 4 passed (4)
+(라벨) npm --prefix apps/web run test -- src/lib/chart/boxSeries.labels.test.ts  exit 0  Tests 5 passed (5)
+회귀 lint exit 0 / test exit 0 (Test Files 30 passed, Tests 223 passed) / build exit 0 (/box 라우트 생성)
+```
+
+AC7 캡처(로컬 api 18080 실데이터, 1a0aa9e, 다크·라이트): `$CLAUDE_JOB_DIR/tmp/cap/` — 조율 세션 확인 대기.
+
+### 리뷰 반영 (codex 표준 0건 + Claude 최종 리뷰 수정 6건·보류 1건, 기준 변경 없음)
+
+- 간격 전환 직후 usePolling 이 이전 key 값을 돌려주면 그 데이터로 첫 화면을 맞추고 과거 조회가 연쇄될 수 있었다 → 화면은 세션 스냅숏만 그린다
+- 세션이 간격 전환 뒤에도 이전 세대 대기 작업을 fetch 했다 → 줄을 새로 시작, 이전 세대 폴링은 fetch 없이 거부 (`boxChartSession.test.ts` 추가 1건)
+- 박스 구간이 없을 때(박스 조회 실패 상태) 과거 박스만 붙어 마지막 과거 날 박스가 최근까지 늘어났다 → 붙이지 않고 historyError
+- 서버가 `to` 버킷 경계 행을 함께 돌려줘 0행 끝 판정이 한 덩어리 늦었다 → "기존 첫 행보다 이른 행 0개"로 끝 판정
+- 상한 도달 경로가 실패 표시를 끄지 않았다 → 끈다
+- 과거를 불렀는데 창보다 오래 잠들었다 깨면 중간이 영구히 빈다 → 과거를 버리고 처음부터 다시 받는다
+- 보류: 크게 축소해 한 덩어리로 왼쪽 빈 곳이 다 차지 않으면 300ms 간격으로 이어서 받는다(상한에서 멈춤). 대시보드와 같은 의미라 결함으로 보지 않는다
+
 ### 구현 중 발견 — 캡처 실측 (계약 범위 안, 기준 변경 없음)
 
 9월(전부 결손 날)만 보이게 끌면 박스선 축 라벨이 투명 점에 넣어 둔 10-01 박스 값(`P30 -0.04%` 등)을 보였다.
 lightweight-charts 는 보이는 마지막 점 값을 라벨로 쓰고 `lastValueVisible: false` 여도 `title` 을 그린다. 이슈 요구
 "직접 라벨이 과거 구간에서도 그 날짜 박스로"에 어긋나 `missingAt`(보이는 오른쪽 끝 날 결손 판정, CR2 `lastIsMissing`
 확장)으로 값·제목을 함께 끈다. 테스트 `src/lib/chart/boxSeries.labels.test.ts`(RED 4 failed → GREEN 5 passed). 커밋 0b5a54b.
+
+## 판정
+
+```
+DoD VERDICT: issue-181-box-history-load @ 1a0aa9e
+  수용기준 표:     7개  (T1 6 · T2 0 · T3 0 · T4 1)
+  T1/T2 자동:      6개 중 6개 PASS
+  T3 기록 제출:    0개 중 0건
+  T4 사람 확인:    1개 중 0건 완료, 1건 대기
+  변경 요청:       0건
+  => AWAITING_HUMAN
+```
