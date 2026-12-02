@@ -27,6 +27,11 @@ const SPECS: Record<BoxLineKey, BoxLineSpec> = {
   low: { title: '최저', color: (t) => t.crosshair, style: LineStyle.Dotted, autoscale: false },
 };
 
+/** 축 라벨 제목(`P30`·`최고`). 보이는 끝 날이 결손이면 차트가 값과 함께 제목도 비운다(#181) */
+export function boxLineTitle(key: BoxLineKey): string {
+  return SPECS[key].title;
+}
+
 export function boxLineColor(key: BoxLineKey, theme: ChartTheme): string {
   return SPECS[key].color(theme);
 }

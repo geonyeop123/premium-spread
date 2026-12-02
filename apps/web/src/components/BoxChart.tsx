@@ -19,9 +19,16 @@ import { usePolling } from '@/lib/usePolling';
 import { baseChartOptions, readChartTheme } from '@/lib/chart/chartTheme';
 import { toPremiumSeries } from '@/lib/chart/premiumSeries';
 import { logicalRangeScaleOf, setSharedTimeRange, syncVisibleRange } from '@/lib/chart/syncVisibleRange';
-import { boxAt, timeAnchor, toBoxOverlay, type BoxSegment } from '@/lib/chart/boxSeries';
+import { boxAt, missingAt, timeAnchor, toBoxOverlay, type BoxLine, type BoxSegment } from '@/lib/chart/boxSeries';
 import { BoxZonesPrimitive } from '@/lib/chart/boxZonesPrimitive';
-import { BOX_LINE_KEYS, boxLineColor, boxLineOptions, PERCENT_FORMAT, type BoxLineKey } from '@/lib/chart/boxLineOptions';
+import {
+  BOX_LINE_KEYS,
+  boxLineColor,
+  boxLineOptions,
+  boxLineTitle,
+  PERCENT_FORMAT,
+  type BoxLineKey,
+} from '@/lib/chart/boxLineOptions';
 import { bindHistoryTrigger, keepViewAfterPrepend, prependedCount } from '@/lib/chart/keepViewAfterPrepend';
 import { boxChartView, boxHistoryNote, boxTooltipRows, type LegendItem } from '@/lib/box/boxChartStates';
 import { BOX_INTERVALS, boxChartApi, type BoxInterval } from '@/lib/box/boxChartData';
@@ -54,6 +61,22 @@ interface Charts {
   zones: BoxZonesPrimitive;
 }
 
+/**
+ * 박스선 축 라벨(`P30 0.99%`)은 보이는 마지막 점 값을 쓴다. 보이는 오른쪽 끝 날이 결손이면 그 값은 투명 점에 넣어 둔
+ * 다른 날 박스 값이므로 다섯 줄 라벨을 끈다(CR2 확장, #181 — 과거 결손 구간만 보일 때). lightweight-charts 는
+ * `lastValueVisible: false` 여도 `title` 을 그리므로 제목도 비운다. 바뀔 때만 옵션을 넣는다.
+ */
+function syncBoxLabels(charts: Charts, entryLine: BoxLine, shown: { current: boolean | null }) {
+  const visible = charts.premiumChart.timeScale().getVisibleRange();
+  const right = visible ? (visible.to as number) : (entryLine[entryLine.length - 1]?.time ?? 0);
+  const show = !missingAt(entryLine, right);
+  if (shown.current === show) return;
+  shown.current = show;
+  for (const key of LINE_KEYS) {
+    charts.lines[key].applyOptions({ lastValueVisible: show, title: show ? boxLineTitle(key) : '' });
+  }
+}
+
 function Legend({ items }: { items: LegendItem[] }) {
   return (
     <ul aria-label="범례" className="flex min-h-5 flex-wrap items-center gap-x-3 gap-y-1 px-1 pb-1 text-xs">
@@ -83,6 +106,9 @@ export function BoxChart() {
   const fxTipRef = useRef<HTMLDivElement>(null);
   const chartsRef = useRef<Charts | null>(null);
   const segmentsRef = useRef<BoxSegment[]>([]);
+  /** 박스선 라벨 판정용 P30 줄(다섯 줄의 결손 날은 같다)과 지금 라벨 표시 상태 */
+  const entryLineRef = useRef<BoxLine>([]);
+  const labelsShownRef = useRef<boolean | null>(null);
   /** 박스 조회가 실패해 박스 정보가 아예 없다(툴팁이 범례와 같은 문구를 쓴다) */
   const boxUnavailableRef = useRef(false);
   const needsFitRef = useRef(true);
@@ -142,6 +168,11 @@ export function BoxChart() {
     const unbindFxTip = bindTooltip(fxChart, fx, fxTipRef.current, (v) => `${formatUsd(v)} KRW`);
     const unbindCrosshair = bindCrosshairSync({ chart: premiumChart, series: premium }, { chart: fxChart, series: fx });
 
+    const onTimeRange = () => {
+      if (chartsRef.current) syncBoxLabels(chartsRef.current, entryLineRef.current, labelsShownRef);
+    };
+    premiumChart.timeScale().subscribeVisibleTimeRangeChange(onTimeRange);
+
     // 왼쪽 끝 가까이 끌면 과거 한 덩어리(H8). 두 패널이 동기화돼 있어 김프 패널만 본다
     const unbindHistory = bindHistoryTrigger(premiumChart.timeScale(), () => {
       const pending = session.loadHistory();
@@ -155,6 +186,7 @@ export function BoxChart() {
     });
 
     return () => {
+      premiumChart.timeScale().unsubscribeVisibleTimeRangeChange(onTimeRange);
       unbindHistory();
       unsync();
       unbindPremiumTip();
@@ -173,6 +205,7 @@ export function BoxChart() {
     shownTimesRef.current = [];
     needsFitRef.current = true;
     segmentsRef.current = [];
+    entryLineRef.current = [];
     boxUnavailableRef.current = false;
     const charts = chartsRef.current;
     if (!charts) return;
@@ -200,11 +233,10 @@ export function BoxChart() {
 
     charts.premium.setData(premium);
     charts.fx.setData(fx);
-    for (const key of LINE_KEYS) {
-      charts.lines[key].setData(overlay.lines[key]);
-      // 마지막 날이 결손이면 마지막 점은 투명 점 — 그 값이 가격 축 라벨로 나오지 않게 한다(CR2)
-      charts.lines[key].applyOptions({ lastValueVisible: !overlay.lastIsMissing });
-    }
+    for (const key of LINE_KEYS) charts.lines[key].setData(overlay.lines[key]);
+    // 보이는 오른쪽 끝 날이 결손이면 투명 점 값이 가격 축 라벨로 나오지 않게 한다(CR2, 범위가 바뀌면 다시 본다)
+    entryLineRef.current = overlay.lines.entry;
+    syncBoxLabels(charts, overlay.lines.entry, labelsShownRef);
     // 김프 패널 시간축 = 김프 점 ∪ 박스선 점. 환율 패널에 같은 시각 집합을 둬 logical 인덱스를 맞춘다(I3)
     const anchor = timeAnchor(times, overlay);
     charts.anchor.setData(anchor);
