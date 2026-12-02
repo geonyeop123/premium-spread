@@ -4,11 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import {
   createChart,
   LineSeries,
-  LineStyle,
   LineType,
   type IChartApi,
   type ISeriesApi,
-  type LineSeriesPartialOptions,
 } from 'lightweight-charts';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -18,11 +16,12 @@ import { formatPercent, formatUsd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useTheme } from '@/lib/useTheme';
 import { usePolling } from '@/lib/usePolling';
-import { baseChartOptions, readChartTheme, type ChartTheme } from '@/lib/chart/chartTheme';
+import { baseChartOptions, readChartTheme } from '@/lib/chart/chartTheme';
 import { toPremiumSeries } from '@/lib/chart/premiumSeries';
 import { logicalRangeScaleOf, setSharedTimeRange, syncVisibleRange } from '@/lib/chart/syncVisibleRange';
 import { boxAt, timeAnchor, toBoxOverlay, type BoxSegment } from '@/lib/chart/boxSeries';
 import { BoxZonesPrimitive } from '@/lib/chart/boxZonesPrimitive';
+import { BOX_LINE_KEYS, boxLineColor, boxLineOptions, PERCENT_FORMAT, type BoxLineKey } from '@/lib/chart/boxLineOptions';
 import { boxChartView, boxTooltipRows, type LegendItem } from '@/lib/box/boxChartStates';
 import {
   BOX_INTERVALS,
@@ -37,19 +36,8 @@ const FX_HEIGHT = 160;
 const API = boxChartApi('BTC');
 const EMPTY_RANGE = { boxes: [], missingDates: [] };
 
-const LINE_KEYS = ['entry', 'mid', 'exit', 'high', 'low'] as const;
-type LineKey = (typeof LINE_KEYS)[number];
-
-const percentFormat = { type: 'custom', minMove: 0.01, formatter: (v: number) => formatPercent(v) } as const;
-
-/** 박스선 다섯 줄의 모양(design I6). 선 끝 직접 라벨 = title + 마지막 값 축 라벨(`P30 0.99%`). */
-const LINE_SPECS: Record<LineKey, { title: string; color: (t: ChartTheme) => string; style: LineStyle }> = {
-  entry: { title: 'P30', color: (t) => t.entry, style: LineStyle.Solid },
-  mid: { title: 'P50', color: (t) => t.text, style: LineStyle.Solid },
-  exit: { title: 'P80', color: (t) => t.exit, style: LineStyle.Solid },
-  high: { title: '최고', color: (t) => t.crosshair, style: LineStyle.Dotted },
-  low: { title: '최저', color: (t) => t.crosshair, style: LineStyle.Dotted },
-};
+const LINE_KEYS = BOX_LINE_KEYS;
+type LineKey = BoxLineKey;
 
 const SWATCH_CLASS: Record<NonNullable<LegendItem['swatch']>, string> = {
   premium: 'h-0.5 rounded-full bg-chart-premium',
@@ -117,22 +105,10 @@ export function BoxChart() {
       color: colors.premium,
       lineWidth: 2,
       lineType: LineType.Simple, // 시세는 보간하지 않는다
-      priceFormat: percentFormat,
+      priceFormat: PERCENT_FORMAT,
     });
     const boxLine = (key: LineKey): ISeriesApi<'Line'> => {
-      const spec = LINE_SPECS[key];
-      const options: LineSeriesPartialOptions = {
-        color: spec.color(colors),
-        lineWidth: 1,
-        lineStyle: spec.style,
-        lineType: LineType.WithSteps,
-        title: spec.title,
-        lastValueVisible: true,
-        priceLineVisible: false,
-        crosshairMarkerVisible: false,
-        priceFormat: percentFormat,
-      };
-      return premiumChart.addSeries(LineSeries, options);
+      return premiumChart.addSeries(LineSeries, boxLineOptions(key, colors));
     };
     const lines = Object.fromEntries(LINE_KEYS.map((key) => [key, boxLine(key)])) as Record<LineKey, ISeriesApi<'Line'>>;
     const zones = new BoxZonesPrimitive();
@@ -241,7 +217,7 @@ export function BoxChart() {
     charts.fxChart.applyOptions(baseChartOptions(colors));
     charts.premium.applyOptions({ color: colors.premium });
     charts.fx.applyOptions({ color: colors.fx });
-    for (const key of LINE_KEYS) charts.lines[key].applyOptions({ color: LINE_SPECS[key].color(colors) });
+    for (const key of LINE_KEYS) charts.lines[key].applyOptions({ color: boxLineColor(key, colors) });
     charts.zones.setColors(colors.entry, colors.exit);
   }, [theme]);
 
