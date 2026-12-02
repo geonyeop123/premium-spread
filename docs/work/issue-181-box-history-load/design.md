@@ -16,7 +16,7 @@
 | H6 | 행 합치기 `prependRows(existing, incoming)`: `incoming` 중 기존 첫 행 시각보다 이른 행만 앞에 붙인다(경계 행 중복 제거, 오름차순 유지) | 요청 `to` 가 기존 첫 행 시각과 같아 API 가 그 행을 같이 돌려줄 수 있다 |
 | H7 | `BoxChartSession`(lib/box, React 없음)이 스냅숏·세대·진행 중 표시를 들고 폴링과 과거 조회를 **한 줄로 직렬화**한다. `poll()` 과 `loadHistory()` 는 앞 작업이 끝난 뒤의 최신 스냅숏으로 시작한다. `loadHistory()` 는 과거 조회가 진행 중이거나 끝에 닿았거나 데이터가 없으면 fetch 없이 `null`. `switchInterval()` 은 세대를 올리고 스냅숏을 비운다. 세대가 바뀐 뒤 끝난 응답은 버린다 | 직렬화하지 않으면 폴링이 과거를 붙이기 전 스냅숏으로 계산한 결과로 과거를 덮는다(같은 위험의 경쟁 조건판). 가드를 가짜 deps 로 테스트하려면 React 밖에 있어야 한다 |
 | H8 | 트리거는 대시보드와 같다: 김프 패널 visible logical range `from < 10` 이면 300ms debounce 뒤 `loadHistory()`. 첫 화면을 데이터 전체로 맞추면 `from ≈ 0` 이라 열자마자 한 덩어리를 미리 받는다(대시보드도 같다) | 이슈 요구 "대시보드와 같은 기준" |
-| H9 | 화면 위치 유지: 다시 그리기 전에 김프 패널 visible logical range 를 읽어 두고, 패널 시각 합집합(`timeAnchor` 결과)에서 이전 첫 시각보다 앞에 생긴 점 수 N 을 센다. N > 0 이면 두 패널 모두 `{from + N, to + N}` 으로 둔다. 순수 함수 `prependedCount(prevTimes, nextTimes)`·`keepViewAfterPrepend(scales, before, n)` | 라이브러리의 rightOffset 유지에 기대지 않고 결정적으로 맞춘다. 두 패널 시각 합집합이 같다는 #174 I3 전제를 과거 구간에서도 그대로 쓴다(김프·박스선·환율·앵커를 전체 데이터로 다시 그린다) |
+| H9 | 화면 위치 유지: 다시 그리기 전에 김프 패널 visible logical range 를 읽어 두고, 패널 시각 합집합(`timeAnchor` 결과)에서 이전 첫 시각보다 앞에 생긴 점 수 N 을 센다. N > 0 이면 두 패널 모두 `{from + N, to + N}` 으로 둔다. 순수 함수 `prependedCount(prevTimes, nextTimes)`·`keepViewAfterPrepend(scales, before, n)`. 트리거 구독·debounce 는 `bindHistoryTrigger(scale, onTrigger)` 로 빼서 연쇄(위치 유지 실패 → 365일까지 연달아 조회)가 없음을 가짜 timeScale 로 단정한다 | 라이브러리의 rightOffset 유지에 기대지 않고 결정적으로 맞춘다. 두 패널 시각 합집합이 같다는 #174 I3 전제를 과거 구간에서도 그대로 쓴다(김프·박스선·환율·앵커를 전체 데이터로 다시 그린다) |
 | H10 | 과거 구간도 `toBoxOverlay`·`timeAnchor`·`boxAt` 을 전체 데이터에 그대로 쓴다. 과거 날짜에 박스가 없으면 박스 API 가 그 날을 `missingDates` 로 주므로 기존 결손 규칙(CR2 투명 점, 음영 없음, 툴팁 "박스 없음")이 적용된다 | 새 그리기 규칙을 만들지 않는다 |
 | H11 | 상태 표시: 과거 조회 중이면 김프 패널 안 왼쪽 아래에 `과거 구간 불러오는 중`, 실패면 `과거 구간 불러오기 실패 — 왼쪽으로 다시 끌면 다시 시도합니다`. 절대 위치 오버레이라 차트 높이가 바뀌지 않는다. 문구 선택은 순수 함수 `boxHistoryNote(loading, error)` | D20 |
 
@@ -27,6 +27,10 @@
 - `apps/web/src/lib/chart/keepViewAfterPrepend.ts` (새) — H9
 - `apps/web/src/lib/box/boxChartStates.ts` — `boxHistoryNote`
 - `apps/web/src/components/BoxChart.tsx` — 세션 사용, 트리거, 위치 유지, 상태 표시
+
+## 알려진 한계
+
+- 30일(1분봉 24시간) 덩어리가 데이터 공백 때문에 0행이면 실제 끝이 아니어도 `historyEnd` 가 되어 그보다 과거를 더 받지 않는다. 지금 로컬·운영 데이터에는 그런 공백이 없어 그대로 둔다(조율 세션 승인 참고 사항).
 
 ## 위험
 
