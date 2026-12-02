@@ -12,7 +12,7 @@ import java.math.RoundingMode
 import java.time.ZoneId
 
 /**
- * 확정 손익 정산 알림(#183)의 메일·Discord 문구. 문구 정본 message-spec.md "계정 알림 — 확정 손익".
+ * 확정 손익 정산 알림(#183)의 메일·Discord 문구. 문구 정본 message-spec.md "확정 손익".
  * 금액은 owner 전용 채널로만 가고, 로그에는 건 id·seq 만 남긴다.
  */
 object RealizedPnlSettledContent {
