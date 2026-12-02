@@ -4,7 +4,8 @@ import type { UTCTimestamp } from 'lightweight-charts';
 import { ChartPanelState } from '@/components/chart/ChartPanelState';
 import { toBoxOverlay } from '@/lib/chart/boxSeries';
 import { usePolling } from '@/lib/usePolling';
-import { boxLegend } from './boxChartStates';
+import { boxChartView, boxLegend } from './boxChartStates';
+import type { BoxChartData } from './boxChartData';
 
 const TIMES = [1_700_000_000, 1_700_086_400] as UTCTimestamp[];
 
@@ -177,5 +178,79 @@ describe('ChartPanelState', () => {
     expect(box.style.height).toBe('280px');
     expect(box.getAttribute('role')).toBe('status');
     expect(box.contains(text)).toBe(true);
+  });
+
+  it('빈 데이터면 같은 높이 박스에 데이터 없음', () => {
+    render(<ChartPanelState status="empty" height={160} />);
+    const box = screen.getByTestId('chart-panel-empty');
+    expect(box.style.height).toBe('160px');
+    expect(box.getAttribute('role')).toBe('status');
+    expect(box).toHaveTextContent('데이터 없음');
+  });
+});
+
+describe('boxChartView — 패널 상태·범례·안내 선택', () => {
+  const RANGE = {
+    boxes: [
+      {
+        boxDate: '2026-12-02',
+        windowFrom: '2026-11-01T15:00:00Z',
+        windowTo: '2026-12-01T15:00:00Z',
+        entry: { percentile: 0.3, value: 1 },
+        mid: { percentile: 0.5, value: 1.5 },
+        exit: { percentile: 0.8, value: 2 },
+        high: 3,
+        low: 0,
+        sampleCount: 1,
+        expectedCount: 1,
+        computedAt: '2026-12-01T15:05:00Z',
+      },
+    ],
+    missingDates: [],
+  };
+  const ROW = { observedAt: '2026-12-02T05:00:00Z', close: 1, fxRate: 1400 };
+  const data = (over: Partial<BoxChartData> = {}): BoxChartData => ({
+    rows: [ROW],
+    range: RANGE,
+    boxError: false,
+    aggregationError: false,
+    ...over,
+  });
+  const labels = (d: BoxChartData) => boxChartView(d, false).legend.map((i) => i.label);
+
+  it('첫 데이터 전: 로딩, 첫 조회 실패: 오류, 범례 없음', () => {
+    expect(boxChartView(null, false)).toEqual({ panel: 'loading', legend: [], boxUnavailable: false, note: null });
+    expect(boxChartView(null, true)).toEqual({ panel: 'error', legend: [], boxUnavailable: false, note: null });
+  });
+
+  it('집계가 0행이면 패널에 데이터 없음', () => {
+    expect(boxChartView(data({ rows: [] }), false).panel).toBe('empty');
+    expect(boxChartView(data(), false).panel).toBeNull();
+  });
+
+  it('박스 조회가 일시 실패해도 이전 박스를 들고 있으면 평소 범례 + 박스 갱신 실패 안내', () => {
+    const view = boxChartView(data({ boxError: true }), false);
+    expect(view.legend.map((i) => i.label)).toEqual(['김프', 'P30', 'P50', 'P80', '최고/최저']);
+    expect(view.boxUnavailable).toBe(false);
+    expect(view.note).toBe('박스 갱신 실패 — 다음 갱신 때 다시 시도합니다');
+  });
+
+  it('들고 있는 박스가 없을 때만 박스 불러올 수 없음', () => {
+    const view = boxChartView(data({ boxError: true, range: null }), false);
+    expect(view.legend.map((i) => i.label)).toEqual(['김프', '박스 불러올 수 없음']);
+    expect(view.boxUnavailable).toBe(true);
+    expect(view.note).toBeNull();
+  });
+
+  it('박스 0건이면 박스 없음, 정상이면 안내 없음', () => {
+    expect(labels(data({ range: { boxes: [], missingDates: ['2026-12-02'] } }))).toEqual(['김프', '박스 없음']);
+    expect(boxChartView(data(), false).note).toBeNull();
+  });
+
+  it('집계 갱신 실패 안내가 박스 갱신 실패보다 우선한다', () => {
+    expect(boxChartView(data({ aggregationError: true }), false).note).toBe('갱신 실패 — 다음 갱신 때 다시 시도합니다');
+    expect(boxChartView(data({ aggregationError: true, boxError: true }), false).note).toBe(
+      '갱신 실패 — 다음 갱신 때 다시 시도합니다',
+    );
   });
 });

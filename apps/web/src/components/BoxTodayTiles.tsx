@@ -31,7 +31,7 @@ export function BoxTodayTiles() {
 
   return (
     <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-      {boxTodayTiles(data, SYMBOL).map((tile) => (
+      {boxTodayTiles(data, SYMBOL, error).map((tile) => (
         <StatTile key={tile.label} {...tile} />
       ))}
     </div>

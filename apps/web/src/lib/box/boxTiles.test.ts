@@ -88,6 +88,21 @@ describe('boxTodayTiles', () => {
     expect(tiles[1].value).toBe('—');
     expect(tiles[1].sub).toBe('시세 지연');
   });
+
+  it('데이터가 있는데 갱신이 실패하면 값은 그대로, 현재 김프 상태는 갱신 실패(대시보드 관례)', () => {
+    const ok = boxTodayTiles(today(), 'BTC', false);
+    const failed = boxTodayTiles(today(), 'BTC', true);
+    expect(failed[0].status).toEqual({ kind: 'crit', label: '갱신 실패' });
+    expect(failed.map((t) => t.value)).toEqual(ok.map((t) => t.value));
+    expect(failed.slice(1)).toEqual(ok.slice(1));
+    expect(ok[0].status).toEqual({ kind: 'ok', label: '실시간' });
+  });
+
+  it('박스가 없을 때도 갱신 실패를 현재 김프 상태로 낸다', () => {
+    const tiles = boxTodayTiles(today({ box: null, position: null }), 'BTC', true);
+    expect(tiles).toHaveLength(2);
+    expect(tiles[0].status).toEqual({ kind: 'crit', label: '갱신 실패' });
+  });
 });
 
 describe('dashboardBoxTile', () => {
@@ -111,10 +126,30 @@ describe('dashboardBoxTile', () => {
       value: '오늘 박스 없음',
       href: '/box',
     });
-    expect(dashboardBoxTile(null, true)).toMatchObject({ value: '—', href: '/box' });
+    expect(dashboardBoxTile(null, true)).toMatchObject({ value: '—', sub: '불러오지 못함', href: '/box' });
     expect(dashboardBoxTile(today({ current: null, position: null }), false)).toMatchObject({
       value: '—',
       sub: '시세 없음',
+    });
+  });
+});
+
+describe('dashboardBoxTile — 로딩·갱신 실패', () => {
+  it('아직 데이터가 없고 오류도 없으면(로딩) 값 —, 보조 문구 없음', () => {
+    const tile = dashboardBoxTile(null, false);
+    expect(tile).toMatchObject({ value: '—', href: '/box' });
+    expect(tile.sub).toBeUndefined();
+  });
+
+  it('데이터가 있는데 갱신이 실패하면 마지막 값을 두고 보조 문구로 갱신 실패', () => {
+    expect(dashboardBoxTile(today(), true)).toMatchObject({ value: '약 P38', sub: '갱신 실패', href: '/box' });
+    expect(dashboardBoxTile(today({ box: null, position: null }), true)).toMatchObject({
+      value: '오늘 박스 없음',
+      sub: '갱신 실패',
+    });
+    expect(dashboardBoxTile(today({ current: null, position: null }), true)).toMatchObject({
+      value: '—',
+      sub: '갱신 실패',
     });
   });
 });

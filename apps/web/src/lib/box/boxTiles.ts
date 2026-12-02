@@ -26,8 +26,16 @@ function unavailableReason(current: BoxCurrent | null): string | undefined {
   return undefined;
 }
 
-function currentTile(current: BoxCurrent | null, symbol: string): TileSpec {
+const REFRESH_FAILED = '갱신 실패';
+
+function currentTile(current: BoxCurrent | null, symbol: string, error: boolean): TileSpec {
   const label = `${symbol} 현재 김프`;
+  // 대시보드 PremiumDisplay 와 같은 관례: 갱신이 실패하면 값은 두고 상태 점만 바꾼다
+  if (error) {
+    return current == null
+      ? { label, value: NONE, status: { kind: 'crit', label: REFRESH_FAILED } }
+      : { label, value: formatSignedPercent(current.rate), tone: toneOf(current.rate), status: { kind: 'crit', label: REFRESH_FAILED } };
+  }
   if (current == null) {
     return { label, value: NONE, status: { kind: 'crit', label: '시세 없음' } };
   }
@@ -39,8 +47,9 @@ function currentTile(current: BoxCurrent | null, symbol: string): TileSpec {
   };
 }
 
-export function boxTodayTiles(today: BoxToday, symbol = 'BTC'): TileSpec[] {
-  const current = currentTile(today.current, symbol);
+/** `error` 는 마지막 폴링이 실패했다는 뜻이다 — `today` 는 마지막으로 받은 값이다. */
+export function boxTodayTiles(today: BoxToday, symbol = 'BTC', error = false): TileSpec[] {
+  const current = currentTile(today.current, symbol, error);
   const { box, position } = today;
   if (box == null) {
     return [current, { label: '박스', value: NO_BOX_VALUE, sub: NO_BOX_SUB }];
@@ -65,10 +74,18 @@ export function boxTodayTiles(today: BoxToday, symbol = 'BTC'): TileSpec[] {
   ];
 }
 
+/**
+ * 대시보드 박스 위치 타일. 데이터가 없으면 `—`(오류면 보조 `불러오지 못함`), 데이터가 있는데 마지막 갱신이 실패했으면
+ * 마지막 값을 두고 보조 문구를 `갱신 실패` 로 바꾼다.
+ */
 export function dashboardBoxTile(today: BoxToday | null, error: boolean): TileSpec {
   const base = { label: '박스 안 위치', href: '/box' };
-  if (error || today == null) return { ...base, value: NONE, sub: error ? '불러오지 못함' : undefined };
-  if (today.box == null) return { ...base, value: NO_BOX_VALUE, sub: NO_BOX_SUB };
-  if (today.position == null) return { ...base, value: NONE, sub: unavailableReason(today.current) };
-  return { ...base, value: positionText(today.position) };
+  if (today == null) return { ...base, value: NONE, sub: error ? '불러오지 못함' : undefined };
+  const tile: TileSpec =
+    today.box == null
+      ? { ...base, value: NO_BOX_VALUE, sub: NO_BOX_SUB }
+      : today.position == null
+        ? { ...base, value: NONE, sub: unavailableReason(today.current) }
+        : { ...base, value: positionText(today.position) };
+  return error ? { ...tile, sub: REFRESH_FAILED } : tile;
 }

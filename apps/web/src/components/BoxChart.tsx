@@ -23,7 +23,7 @@ import { toPremiumSeries } from '@/lib/chart/premiumSeries';
 import { logicalRangeScaleOf, setSharedTimeRange, syncVisibleRange } from '@/lib/chart/syncVisibleRange';
 import { boxAt, timeAnchor, toBoxOverlay, type BoxSegment } from '@/lib/chart/boxSeries';
 import { BoxZonesPrimitive } from '@/lib/chart/boxZonesPrimitive';
-import { boxLegend, boxTooltipRows, type LegendItem } from '@/lib/box/boxChartStates';
+import { boxChartView, boxTooltipRows, type LegendItem } from '@/lib/box/boxChartStates';
 import {
   BOX_INTERVALS,
   boxChartApi,
@@ -220,7 +220,7 @@ export function BoxChart() {
     charts.anchor.setData(timeAnchor(times, overlay));
     charts.zones.setSegments(overlay.segments);
     segmentsRef.current = overlay.segments;
-    boxUnavailableRef.current = data.range == null && data.boxError;
+    boxUnavailableRef.current = boxChartView(data, false).boxUnavailable;
 
     // 첫 데이터: 두 패널을 같은 [from, to] 로 맞춘다
     if (needsFitRef.current && times.length > 0) {
@@ -245,8 +245,7 @@ export function BoxChart() {
     charts.zones.setColors(colors.entry, colors.exit);
   }, [theme]);
 
-  const panelStatus = data == null ? (error ? 'error' : 'loading') : null;
-  const legend = data == null ? [] : boxLegend(data.range?.boxes.length ?? 0, data.boxError);
+  const { panel: panelStatus, legend, note } = boxChartView(data, error);
 
   return (
     <Card>
@@ -271,14 +270,14 @@ export function BoxChart() {
           <Legend items={legend} />
           <div className="relative" style={{ height: PREMIUM_HEIGHT }}>
             <div ref={premiumBoxRef} className="absolute inset-0" />
-            {data?.aggregationError && (
+            {note && (
               // 이전 데이터를 계속 그리되 갱신이 멈췄음을 알린다(D20). 다음 조회가 성공하면 사라진다
               <div
                 role="status"
                 className="pointer-events-none absolute top-1 left-1 z-10 flex items-center gap-1.5 rounded-sm border bg-card/90 px-1.5 py-0.5 text-xs text-muted-foreground"
               >
                 <span aria-hidden className="inline-block size-1.5 rounded-full bg-status-warn" />
-                갱신 실패 — 다음 갱신 때 다시 시도합니다
+                {note}
               </div>
             )}
             <ChartTooltip tooltipRef={premiumTipRef} extraRows />
