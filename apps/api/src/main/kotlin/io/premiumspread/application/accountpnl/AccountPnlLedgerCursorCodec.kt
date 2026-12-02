@@ -24,12 +24,15 @@ internal object AccountPnlLedgerCursorCodec {
     }
 
     /** 디코딩할 수 없으면 null. */
-    fun decode(value: String): LedgerCursor? {
-        val raw = try {
-            String(Base64.getUrlDecoder().decode(value), StandardCharsets.UTF_8)
-        } catch (_: IllegalArgumentException) {
-            return null
-        }
+    fun decode(value: String): LedgerCursor? = base64UrlDecode(value)?.let(::parse)
+
+    private fun base64UrlDecode(value: String): String? = try {
+        String(Base64.getUrlDecoder().decode(value), StandardCharsets.UTF_8)
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
+    private fun parse(raw: String): LedgerCursor? {
         val parts = raw.split(':')
         if (parts.size != 2) return null
         val micros = parts[0].toLongOrNull() ?: return null
