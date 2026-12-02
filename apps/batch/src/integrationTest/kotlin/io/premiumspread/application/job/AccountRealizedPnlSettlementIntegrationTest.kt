@@ -12,6 +12,8 @@ import io.premiumspread.domain.job.JobRunOutcome
 import io.premiumspread.domain.job.JobRunRecorder
 import io.premiumspread.domain.job.OperatorAlert
 import io.premiumspread.domain.market.FxRateReadPort
+import io.premiumspread.domain.owneralert.OwnerAlertChannels
+import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.domain.ticker.Currency
 import io.premiumspread.infrastructure.batch.exchange.binance.BinanceFillHistoryPrivateAccountAdapter
 import io.premiumspread.infrastructure.batch.exchange.bithumb.BithumbFillHistoryPrivateAccountAdapter
@@ -461,6 +463,8 @@ class AccountRealizedPnlSettlementIntegrationTest : BatchIntegrationTestBase() {
             lastSuccess = JobLastSuccessReadPort { clock.instant() },
             executor = executor,
             clock = clock,
+            // 이 테스트는 정산 값만 본다 — 정산 확정 알림은 AccountRealizedPnlSettledAlertIntegrationTest 가 본다
+            routing = OwnerAlertRouting(OwnerAlertChannels(email = false, discord = false)),
         )
     }
 

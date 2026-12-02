@@ -4,6 +4,8 @@ import io.mockk.every
 import io.mockk.mockk
 import io.premiumspread.application.common.JobExecutor
 import io.premiumspread.application.common.JobResult
+import io.premiumspread.domain.accountpnl.AccountPnlLedgerPolicy
+import io.premiumspread.domain.accountpnl.AccountPnlMail
 import io.premiumspread.domain.accountpnl.AccountReadException
 import io.premiumspread.domain.accountpnl.AccountReadFailureCategory
 import io.premiumspread.domain.accountpnl.AccountRealizedPnlStore
@@ -18,8 +20,10 @@ import io.premiumspread.domain.accountpnl.ForeignPerpPositionSource
 import io.premiumspread.domain.accountpnl.KoreaLeg
 import io.premiumspread.domain.accountpnl.KoreaSpotFill
 import io.premiumspread.domain.accountpnl.KoreaSpotFillReadPort
+import io.premiumspread.domain.accountpnl.OwnerAlertRows
 import io.premiumspread.domain.accountpnl.PositionLegs
 import io.premiumspread.domain.accountpnl.RealizedPnlPolicy
+import io.premiumspread.domain.accountpnl.RealizedPnlSettledContent
 import io.premiumspread.domain.accountpnl.SettlementFailure
 import io.premiumspread.domain.accountpnl.SettlementOutcome
 import io.premiumspread.domain.accountpnl.SettlementStatus
@@ -28,6 +32,13 @@ import io.premiumspread.domain.exchangerate.ExchangeRateSnapshot
 import io.premiumspread.domain.job.JobId
 import io.premiumspread.domain.job.JobLastSuccessReadPort
 import io.premiumspread.domain.market.FxRateReadPort
+import io.premiumspread.domain.owneralert.DiscordPush
+import io.premiumspread.domain.owneralert.DiscordRoute
+import io.premiumspread.domain.owneralert.DiscordTarget
+import io.premiumspread.domain.owneralert.OwnerAlertChannel
+import io.premiumspread.domain.owneralert.OwnerAlertChannels
+import io.premiumspread.domain.owneralert.OwnerAlertKind
+import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.domain.ticker.Currency
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -57,7 +68,10 @@ class AccountRealizedPnlJobTest {
     private val fx = FakeFx()
     private val lastSuccess = FakeLastSuccess()
 
-    private fun job(foreignPort: ForeignPerpFillReadPort? = foreign) = AccountRealizedPnlJob(
+    private fun job(
+        foreignPort: ForeignPerpFillReadPort? = foreign,
+        routing: OwnerAlertRouting = ALL_CHANNELS,
+    ) = AccountRealizedPnlJob(
         korea = korea,
         foreign = foreignPort,
         store = store,
@@ -65,6 +79,7 @@ class AccountRealizedPnlJobTest {
         lastSuccess = lastSuccess,
         executor = passThroughExecutor(),
         clock = clock,
+        routing = routing,
         settings = SETTINGS,
     )
 
@@ -126,7 +141,7 @@ class AccountRealizedPnlJobTest {
             jobId = firstArg<io.premiumspread.application.common.JobConfig>().jobId
             JobResult.Skipped("locked")
         }
-        val job = AccountRealizedPnlJob(korea, foreign, store, fx, lastSuccess, executor, clock, SETTINGS)
+        val job = AccountRealizedPnlJob(korea, foreign, store, fx, lastSuccess, executor, clock, ALL_CHANNELS, SETTINGS)
 
         assertThat(job.run()).isEqualTo(JobResult.Skipped("locked"))
         assertThat(jobId).isEqualTo(JobId.ACCOUNT_REALIZED_PNL)
@@ -524,6 +539,63 @@ class AccountRealizedPnlJobTest {
         assertThat(store.records).isEmpty()
     }
 
+    // ---- 정산 확정 알림 (#183 design D7) ----
+
+    @Test
+    fun `확정이면 정산 확정 알림의 Discord 행 하나를 기록과 함께 넘긴다`() {
+        assertThat(job().run()).isEqualTo(JobResult.Success)
+
+        val (outcome, _) = store.records.single()
+        val rows = store.alerts.single()
+        assertThat(rows).isEqualTo(
+            OwnerAlertRows.expand(
+                RealizedPnlSettledContent.message(outcome, AccountPnlLedgerPolicy.ZONE),
+                ALL_CHANNELS.resolve(OwnerAlertKind.REALIZED_PNL_SETTLED),
+            ),
+        )
+        val row = rows.single()
+        assertThat(row.channel).isEqualTo(OwnerAlertChannel.DISCORD)
+        assertThat(row.discordRoute).isEqualTo(DiscordRoute(DiscordTarget.PNL, DiscordPush.SILENT))
+        assertThat(row.eventKey).isEqualTo("account-realized-pnl-settled-${TARGET.episodeId}-${TARGET.seq}")
+    }
+
+    @Test
+    fun `바이낸스 MANUAL 확정도 알림 행을 넘긴다`() {
+        assertThat(job(foreignPort = null).run()).isEqualTo(JobResult.Success)
+
+        val (outcome, _) = store.records.single()
+        assertThat(outcome.foreignStatus).isEqualTo(SettlementStatus.MANUAL)
+        assertThat(store.alerts.single().single().subject).contains("확정 손익(빗썸)")
+    }
+
+    @Test
+    fun `미확정 기록에는 알림 행이 없다`() {
+        korea.failure = AccountReadException(AccountReadFailureCategory.NETWORK, "down")
+
+        assertThat(job().run()).isEqualTo(JobResult.Success)
+
+        assertThat(store.records.single().first.settled).isFalse()
+        assertThat(store.alerts.single()).isEmpty()
+    }
+
+    @Test
+    fun `경로에 채널이 없으면 알림 행 없이 확정을 기록한다`() {
+        assertThat(job(routing = OwnerAlertRouting(OwnerAlertChannels(email = false, discord = false))).run())
+            .isEqualTo(JobResult.Success)
+
+        assertThat(store.records.single().first.settled).isTrue()
+        assertThat(store.alerts.single()).isEmpty()
+    }
+
+    @Test
+    fun `알림 행과 함께한 확정 기록이 예외면 JobResult Failure 이고 interrupt 를 남기지 않는다`() {
+        store.recordFailure = IllegalStateException("outbox insert failed")
+
+        assertThat(job().run()).isInstanceOf(JobResult.Failure::class.java)
+        assertThat(Thread.currentThread().isInterrupted).isFalse()
+        assertThat(store.settledSeq).isNull()
+    }
+
     // ---- store ----
 
     @Test
@@ -646,6 +718,9 @@ class AccountRealizedPnlJobTest {
         var fxAtFailure: Exception? = null
         var recordFailure: Exception? = null
         val records = mutableListOf<Pair<SettlementOutcome, Instant?>>()
+
+        /** [records] 와 같은 순서로 각 기록 호출의 알림 행. */
+        val alerts = mutableListOf<List<AccountPnlMail>>()
         val targetQueries = mutableListOf<List<Any>>()
         val fxQueries = mutableListOf<Pair<Instant, Duration>>()
 
@@ -672,9 +747,11 @@ class AccountRealizedPnlJobTest {
             return fxAt
         }
 
-        override fun record(outcome: SettlementOutcome, nextAttemptAt: Instant?): Boolean {
+        override fun record(outcome: SettlementOutcome, nextAttemptAt: Instant?, alerts: List<AccountPnlMail>): Boolean {
+            require(outcome.settled || alerts.isEmpty()) { "alerts must be empty when not settled." }
             recordFailure?.let { throw it }
             records += outcome to nextAttemptAt
+            this.alerts += alerts
             if (!recordReturns) return false
             if (outcome.settled) {
                 settledSeq = outcome.target.seq
@@ -714,6 +791,9 @@ class AccountRealizedPnlJobTest {
         val OCCURRED_AT: Instant = Instant.parse("2026-10-20T03:00:00Z")
         val NOW: Instant = OCCURRED_AT.plus(Duration.ofMinutes(10))
         val FIRST_BACKOFF: Duration = Duration.ofMinutes(5)
+
+        /** 메일·Discord 채널이 모두 있다 — 정산 확정 알림의 기본 경로(email=false, Discord PNL SILENT)가 그대로 쓰인다. */
+        val ALL_CHANNELS = OwnerAlertRouting(OwnerAlertChannels(email = true, discord = true))
         val SETTINGS = AccountRealizedPnlJob.Settings(
             settleDelay = Duration.ofMinutes(2),
             firstEpisodeLookback = Duration.ofHours(1),

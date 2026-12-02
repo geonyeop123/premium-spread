@@ -1,5 +1,6 @@
 package io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl
 
+import io.premiumspread.domain.accountpnl.AccountPnlMail
 import io.premiumspread.domain.accountpnl.AccountRealizedPnlStore
 import io.premiumspread.domain.accountpnl.AppliedFx
 import io.premiumspread.domain.accountpnl.ForeignLeg
@@ -10,9 +11,12 @@ import io.premiumspread.domain.accountpnl.SettlementOutcome
 import io.premiumspread.domain.accountpnl.SettlementTarget
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import java.math.BigDecimal
 import java.sql.ResultSet
 import java.sql.Timestamp
+import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 
@@ -25,11 +29,18 @@ import java.time.Instant
  * - [findFxAt]: 사건 시각의 관측 행, 없으면 `[at − tolerance, at]` 의 최신 관측 행.
  * - [beginAttempt]: 거래소를 읽기 전에 시도 횟수·next_at·목표 seq 를 쓴다(같은 단조 조건).
  * - [record]: `settled_seq` 가 뒤로 가지 않는 조건부 UPDATE 한 문장이다. 미확정 기록은 합계·환율(settled_seq 의 값)을
- *   건드리지 않고, 쪽 값은 결과에 값이 있을 때(그 쪽 계산 성공)만 바꾼다.
+ *   건드리지 않고, 쪽 값은 결과에 값이 있을 때(그 쪽 계산 성공)만 바꾼다. settled 기록은 정산 확정 알림 outbox 행과
+ *   한 트랜잭션이다(#183 design D7 — 이 클래스가 그 트랜잭션의 유일한 소유자다).
  * - 금액·수량은 로그·예외 메시지에 넣지 않는다.
  */
 @Repository
-class JdbcAccountRealizedPnlStore(private val jdbcTemplate: JdbcTemplate) : AccountRealizedPnlStore {
+class JdbcAccountRealizedPnlStore(
+    private val jdbcTemplate: JdbcTemplate,
+    transactionManager: PlatformTransactionManager,
+    private val clock: Clock,
+) : AccountRealizedPnlStore {
+
+    private val transaction = TransactionTemplate(transactionManager)
 
     override fun findTarget(now: Instant, settleDelay: Duration, maxAge: Duration, firstLookback: Duration): SettlementTarget? {
         val candidate = jdbcTemplate.query(
@@ -81,10 +92,21 @@ class JdbcAccountRealizedPnlStore(private val jdbcTemplate: JdbcTemplate) : Acco
             target.seq,
         ) == 1
 
-    override fun record(outcome: SettlementOutcome, nextAttemptAt: Instant?): Boolean {
+    override fun record(outcome: SettlementOutcome, nextAttemptAt: Instant?, alerts: List<AccountPnlMail>): Boolean {
+        require(outcome.settled || alerts.isEmpty()) { "alerts must be empty when the outcome is not settled." }
+        return if (outcome.settled) recordSettled(outcome, alerts) else recordUnsettled(outcome, nextAttemptAt)
+    }
+
+    /**
+     * 조건부 UPDATE 와 알림 INSERT 를 같은 트랜잭션·같은 연결에서 한다(#183 design D7). UPDATE 가 단조 조건에 막히면(0행)
+     * 알림을 넣지 않는다. INSERT 예외는 UPDATE 까지 롤백하고 그대로 던진다. 자체 트랜잭션을 여는
+     * `OwnerAlertOutbox.enqueue` 는 부르지 않는다. 행 검증은 트랜잭션을 열기 전에 한다.
+     */
+    private fun recordSettled(outcome: SettlementOutcome, alerts: List<AccountPnlMail>): Boolean {
+        alerts.forEach(OwnerAlertOutboxRows::validate)
         val target = outcome.target
-        val affected = if (outcome.settled) {
-            jdbcTemplate.update(
+        return transaction.execute {
+            val affected = jdbcTemplate.update(
                 RECORD_SETTLED_SQL,
                 outcome.koreaStatus.name,
                 outcome.foreignStatus.name,
@@ -101,27 +123,36 @@ class JdbcAccountRealizedPnlStore(private val jdbcTemplate: JdbcTemplate) : Acco
                 target.episodeId,
                 target.seq,
             )
-        } else {
-            // 합계·환율은 settled_seq 의 것이다 — 미확정 기록은 건드리지 않는다.
-            // 쪽 값은 Job 이 계산에 성공한 쪽만 채운다(환율 실패로 PENDING 인 바이낸스 포함). null 이면 이전 값을 둔다.
-            val korea = outcome.korea
-            val foreign = outcome.foreign
-            jdbcTemplate.update(
-                RECORD_UNSETTLED_SQL,
-                outcome.koreaStatus.name,
-                outcome.foreignStatus.name,
-                korea?.realizedKrw,
-                foreign?.realizedPnlUsdt,
-                foreign?.commissionUsdt,
-                foreign?.fundingUsdt,
-                target.seq,
-                nextAttemptAt?.toSqlTimestamp(),
-                outcome.failure?.name,
-                target.episodeId,
-                target.seq,
-            )
-        }
-        return affected == 1
+            if (affected == 1) {
+                val now = clock.instant()
+                alerts.forEach { OwnerAlertOutboxRows.insert(jdbcTemplate, it, now) }
+            }
+            affected == 1
+        } == true
+    }
+
+    /**
+     * 합계·환율은 settled_seq 의 것이다 — 미확정 기록은 건드리지 않는다.
+     * 쪽 값은 Job 이 계산에 성공한 쪽만 채운다(환율 실패로 PENDING 인 바이낸스 포함). null 이면 이전 값을 둔다.
+     */
+    private fun recordUnsettled(outcome: SettlementOutcome, nextAttemptAt: Instant?): Boolean {
+        val target = outcome.target
+        val korea = outcome.korea
+        val foreign = outcome.foreign
+        return jdbcTemplate.update(
+            RECORD_UNSETTLED_SQL,
+            outcome.koreaStatus.name,
+            outcome.foreignStatus.name,
+            korea?.realizedKrw,
+            foreign?.realizedPnlUsdt,
+            foreign?.commissionUsdt,
+            foreign?.fundingUsdt,
+            target.seq,
+            nextAttemptAt?.toSqlTimestamp(),
+            outcome.failure?.name,
+            target.episodeId,
+            target.seq,
+        ) == 1
     }
 
     private fun ResultSet.toTarget(candidate: Candidate): SettlementTarget = SettlementTarget(

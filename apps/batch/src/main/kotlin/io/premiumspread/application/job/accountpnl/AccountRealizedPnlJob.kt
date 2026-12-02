@@ -4,6 +4,8 @@ import io.premiumspread.application.common.DefaultJobConfigProvider
 import io.premiumspread.application.common.JobConfigProvider
 import io.premiumspread.application.common.JobExecutor
 import io.premiumspread.application.common.JobResult
+import io.premiumspread.domain.accountpnl.AccountPnlLedgerPolicy
+import io.premiumspread.domain.accountpnl.AccountPnlMail
 import io.premiumspread.domain.accountpnl.AccountRealizedPnlStore
 import io.premiumspread.domain.accountpnl.AppliedFx
 import io.premiumspread.domain.accountpnl.FillHistoryWindowLimitException
@@ -12,7 +14,9 @@ import io.premiumspread.domain.accountpnl.ForeignPerpPositionSource
 import io.premiumspread.domain.accountpnl.ForeignRealized
 import io.premiumspread.domain.accountpnl.KoreaRealized
 import io.premiumspread.domain.accountpnl.KoreaSpotFillReadPort
+import io.premiumspread.domain.accountpnl.OwnerAlertRows
 import io.premiumspread.domain.accountpnl.RealizedPnlPolicy
+import io.premiumspread.domain.accountpnl.RealizedPnlSettledContent
 import io.premiumspread.domain.accountpnl.SettlementFailure
 import io.premiumspread.domain.accountpnl.SettlementOutcome
 import io.premiumspread.domain.accountpnl.SettlementStatus
@@ -21,6 +25,8 @@ import io.premiumspread.domain.exchangerate.FxIngestionFreshness
 import io.premiumspread.domain.job.JobId
 import io.premiumspread.domain.job.JobLastSuccessReadPort
 import io.premiumspread.domain.market.FxRateReadPort
+import io.premiumspread.domain.owneralert.OwnerAlertKind
+import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.domain.ticker.Currency
 import org.slf4j.LoggerFactory
 import java.time.Clock
@@ -36,6 +42,8 @@ import java.util.concurrent.atomic.AtomicReference
  * - 조회 범위는 `(lowerExclusive, occurredAt]` 이다. 매 회차 두 쪽을 처음부터 다시 계산한다.
  * - 조회·수량·환율 실패는 그 쪽(환율은 바이낸스 쪽)을 PENDING 으로 두고 사유 하나(빗썸 → 바이낸스 → FX 순 첫 실패)를 남긴다.
  *   확정된 쪽 값은 그대로 저장한다. Job 결과는 Success 다 — 재시도는 store 의 backoff(`nextAttemptAt`)가 맡는다.
+ * - 확정이면 정산 확정 알림(`REALIZED_PNL_SETTLED`) 행을 기록과 함께 store 에 넘긴다 — store 가 같은 트랜잭션에서 넣는다
+ *   (#183 design D7). 알림 INSERT 실패도 store 예외다.
  * - store 예외만 [JobResult.Failure] 다.
  * - 취소(`InterruptedException`·`CancellationException`, cause 체인 포함)는 interrupt 를 되살리고 다시 던진다.
  * - 로그에는 건 id·seq·상태·사유·예외 클래스명만 남긴다. 금액·수량·환율은 남기지 않는다.
@@ -50,6 +58,8 @@ class AccountRealizedPnlJob(
     private val lastSuccess: JobLastSuccessReadPort,
     private val executor: JobExecutor,
     private val clock: Clock,
+    /** 정산 확정 알림(`REALIZED_PNL_SETTLED`) 경로. 채널이 없으면 알림 행 없이 정산만 기록한다. */
+    private val routing: OwnerAlertRouting,
     private val settings: Settings = Settings(),
     private val jobConfigs: JobConfigProvider = DefaultJobConfigProvider,
 ) {
@@ -173,11 +183,12 @@ class AccountRealizedPnlJob(
             log.warn("Account realized PnL settlement was cancelled before recording")
             return JobResult.Skipped(CANCELLED)
         }
-        val recorded = storeCall("record") { store.record(outcome, nextAttemptAt.takeUnless { outcome.settled }) }
+        val alerts = settledAlerts(outcome)
+        val recorded = storeCall("record") { store.record(outcome, nextAttemptAt.takeUnless { outcome.settled }, alerts) }
         val target = outcome.target
         log.info(
             "Account realized PnL settlement: episodeId={}, seq={}, korea={}, foreign={}, failure={}, settled={}, " +
-                "recorded={}, attempts={}",
+                "recorded={}, attempts={}, alertRows={}",
             target.episodeId,
             target.seq,
             outcome.koreaStatus,
@@ -186,8 +197,18 @@ class AccountRealizedPnlJob(
             outcome.settled,
             recorded,
             if (outcome.settled) 0 else target.attempts + 1,
+            if (recorded) alerts.size else 0,
         )
         return JobResult.Success
+    }
+
+    /** 확정 결과의 알림 행(경로에 채널이 없으면 0개). 미확정이면 없다. */
+    private fun settledAlerts(outcome: SettlementOutcome): List<AccountPnlMail> {
+        if (!outcome.settled) return emptyList()
+        return OwnerAlertRows.expand(
+            RealizedPnlSettledContent.message(outcome, AccountPnlLedgerPolicy.ZONE),
+            routing.resolve(OwnerAlertKind.REALIZED_PNL_SETTLED),
+        )
     }
 
     private fun <T> storeCall(operation: String, call: () -> T): T = try {

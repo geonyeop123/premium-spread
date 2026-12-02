@@ -19,6 +19,9 @@ import io.premiumspread.domain.accountpnl.KoreaSpotFillReadPort
 import io.premiumspread.domain.accountpnl.SettlementStatus
 import io.premiumspread.domain.job.JobLastSuccessReadPort
 import io.premiumspread.domain.market.FxRateReadPort
+import io.premiumspread.domain.owneralert.OwnerAlertChannel
+import io.premiumspread.domain.owneralert.OwnerAlertChannels
+import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.email.EmailSender
 import io.premiumspread.infrastructure.batch.accountpnl.AccountPnlMonitorAdapterConfiguration
 import io.premiumspread.infrastructure.batch.exchange.binance.BinanceFillHistoryPrivateAccountAdapter
@@ -169,8 +172,39 @@ class AccountRealizedPnlWiringTest {
         }
     }
 
+    @Test
+    fun `owner 알림 경로 bean 이 있으면 Job 이 그 경로로 정산 확정 알림 행을 넘긴다`() {
+        appRunner.withPropertyValues(*apiProps, "test.routing=true").run { ctx ->
+            assertThat(ctx).hasNotFailed()
+
+            ctx.getBean(AccountRealizedPnlJob::class.java).run()
+
+            val store = ctx.getBean(FakeStore::class.java)
+            assertThat(store.records.single().first.settled).isTrue()
+            assertThat(store.alerts.single().map { it.channel }).containsExactly(OwnerAlertChannel.DISCORD)
+        }
+    }
+
+    @Test
+    fun `owner 알림 경로 bean 이 없으면 알림 행 없이 정산을 기록한다`() {
+        appRunner.withPropertyValues(*apiProps).run { ctx ->
+            assertThat(ctx).hasNotFailed()
+            assertThat(ctx).doesNotHaveBean(OwnerAlertRouting::class.java)
+
+            ctx.getBean(AccountRealizedPnlJob::class.java).run()
+
+            val store = ctx.getBean(FakeStore::class.java)
+            assertThat(store.records.single().first.settled).isTrue()
+            assertThat(store.alerts.single()).isEmpty()
+        }
+    }
+
     @Configuration(proxyBeanMethods = false)
     class FakePorts {
+        @ConditionalOnProperty("test.routing")
+        @Bean
+        fun routing(): OwnerAlertRouting = OwnerAlertRouting(OwnerAlertChannels(email = true, discord = true))
+
         @Bean fun koreaFills(): KoreaSpotFillReadPort = FakeKoreaFills()
 
         @ConditionalOnProperty("test.foreign-fills", matchIfMissing = true)
