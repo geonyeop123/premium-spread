@@ -33,6 +33,7 @@
   5. 마지막 남은 날이 박스이고 `end > t` 이면 `(end, value)` 를 더한다.
   6. segments: 박스 날마다 `[t, 다음 날 t 또는 end)`, 폭 0 이면 생략.
   - 같은 시각 점이 두 번 생기지 않게 한다(lightweight-charts 는 시각 오름차순·중복 금지).
+- (CR2 이후) 3·4 단계는 대체됐다: 결손 날은 whitespace 가 아니라 다섯 줄 모두 `color: 'transparent'` 값 점이고 닫기 점은 없다(design I2a). 구현에는 `BoxSegment.toInclusive`(창 마지막 구간만 `time ≤ to`)와 `BoxOverlay.lastIsMissing`(마지막 날이 결손이면 차트가 박스선 축 라벨을 끈다)가 더 있다
 - 테스트가 단정하는 것: AC1(경계 시각 = `toPremiumSeries` 시각, 다섯 줄 값, 창 시작 당김·창 끝 점, 창 뒤 날 없음), AC2(결손 날 다섯 줄 whitespace, 결손 없는 입력과 다름, segments 제외, 결손 앞 날 닫기 점), AC3(CR1: 김프·박스 점 시각 포함·정렬·중복 없음·전부 whitespace), AC4(박스 날 → 박스, 결손 날·첫 구간 전 → null)
 
 ## T3 타일 문구·표 (AC5·AC7)
@@ -57,7 +58,7 @@
 
 ## T5 차트 (AC8 — 사람 확인)
 
-- 파일: `src/components/chart/ChartParts.tsx`(PremiumChart 에서 `bindCrosshairSync`·`ChartTooltip`·`PanelLabel` 이동, 동작 불변), `src/components/PremiumChart.tsx`(import 만), `src/lib/chart/boxZonesPrimitive.ts`, `src/components/BoxChart.tsx`
+- 파일: `src/components/chart/ChartParts.tsx`(PremiumChart 에서 `bindTooltip`·`bindCrosshairSync`·`ChartTooltip`·`PanelLabel` 이동, 동작 불변 — `bindTooltip`·`ChartTooltip` 은 선택 `extraRows` 만 더함), `src/components/PremiumChart.tsx`(import 만), `src/lib/chart/boxZonesPrimitive.ts`, `src/components/BoxChart.tsx`
 - `BoxZonesPrimitive implements ISeriesPrimitive<Time>`: `setSegments(segments)`, `setColors(entry, exit)`; `paneViews()` 하나, zOrder `bottom`, renderer 는 `useBitmapCoordinateSpace` 로 구간마다 두 직사각형(12% 불투명). 토큰 hex → rgba 변환 함수는 문자열 리터럴 hex 를 쓰지 않는다
 - `BoxChart`: I6~I8 대로. 데이터 흐름: 집계 행(`mergeAggregationRows`) + 박스 구간 → `toPremiumSeries` → `toBoxOverlay(range, premium times)` → 김프 패널(김프 + 다섯 줄 + primitive), 환율 패널(환율 + `timeAnchor` 보이지 않는 계열). 첫 데이터 뒤 `setSharedTimeRange`. 툴팁은 `boxAt` 으로 P30·P50·P80 줄 추가
 - 검증: lint·build, 캡처 (a)(b)
