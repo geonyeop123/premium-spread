@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -126,8 +126,32 @@ function PnlLedger({ userId }: { userId: number }) {
   const [view, setView] = useState<View>({ kind: 'loading' });
   const [episodes, setEpisodes] = useState<PnlEpisode[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [moreBusy, setMoreBusy] = useState(false);
-  const [moreError, setMoreError] = useState(false);
+  const [episodesBusy, setEpisodesBusy] = useState(false);
+  /** 건 목록 요청이 실패했다. 다시 시도할 때 같은 페이지(cursor)를 다시 요청한다 */
+  const [episodesFailure, setEpisodesFailure] = useState<{ cursor: string | null } | null>(null);
+  const alive = useRef(true);
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
+  const loadEpisodes = useCallback(async (cursor: string | null) => {
+    setEpisodesBusy(true);
+    setEpisodesFailure(null);
+    try {
+      const page = await fetchPnlEpisodes(cursor);
+      if (!alive.current) return;
+      setEpisodes((prev) => (cursor === null ? page.episodes : [...prev, ...page.episodes]));
+      setNextCursor(page.nextCursor);
+    } catch {
+      if (alive.current) setEpisodesFailure({ cursor });
+    } finally {
+      if (alive.current) setEpisodesBusy(false);
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -137,40 +161,21 @@ function PnlLedger({ userId }: { userId: number }) {
         if (cancelled) return;
         reportPnlAccess(userId, 'owner');
         setView({ kind: 'ready', summary });
-        const page = await fetchPnlEpisodes();
-        if (cancelled) return;
-        setEpisodes(page.episodes);
-        setNextCursor(page.nextCursor);
+        void loadEpisodes(null);
       } catch (error) {
         if (cancelled) return;
         if (error instanceof ApiError && error.status === 404) {
           reportPnlAccess(userId, 'denied');
           setView({ kind: 'denied' });
         } else {
-          setView((v) => (v.kind === 'ready' ? v : { kind: 'error' }));
-          setMoreError(true);
+          setView({ kind: 'error' });
         }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [userId]);
-
-  const loadMore = useCallback(async () => {
-    if (!nextCursor || moreBusy) return;
-    setMoreBusy(true);
-    setMoreError(false);
-    try {
-      const page = await fetchPnlEpisodes(nextCursor);
-      setEpisodes((prev) => [...prev, ...page.episodes]);
-      setNextCursor(page.nextCursor);
-    } catch {
-      setMoreError(true);
-    } finally {
-      setMoreBusy(false);
-    }
-  }, [nextCursor, moreBusy]);
+  }, [userId, loadEpisodes]);
 
   const summary = view.kind === 'ready' ? view.summary : null;
   const tiles = useMemo(() => (summary ? summaryTiles(summary, new Date()) : []), [summary]);
@@ -236,10 +241,17 @@ function PnlLedger({ userId }: { userId: number }) {
         </CardHeader>
         <CardContent>
           <EpisodeTable episodes={episodes} />
-          {moreError && <p className="pt-2 text-center text-xs text-muted-foreground">불러오지 못했습니다. 다시 시도해 주세요.</p>}
-          {nextCursor && (
+          {episodesFailure && (
             <div className="pt-3 text-center">
-              <Button variant="outline" size="sm" disabled={moreBusy} onClick={() => void loadMore()}>
+              <p className="pb-2 text-xs text-muted-foreground">건별 내역을 불러오지 못했습니다.</p>
+              <Button variant="outline" size="sm" disabled={episodesBusy} onClick={() => void loadEpisodes(episodesFailure.cursor)}>
+                다시 시도
+              </Button>
+            </div>
+          )}
+          {nextCursor && !episodesFailure && (
+            <div className="pt-3 text-center">
+              <Button variant="outline" size="sm" disabled={episodesBusy} onClick={() => void loadEpisodes(nextCursor)}>
                 더 보기
               </Button>
             </div>

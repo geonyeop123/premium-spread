@@ -57,7 +57,6 @@ export function summaryTiles(summary: PnlSummary, now: Date): Tile[] {
   const month = kstMonthOf(now);
   const thisMonth = summary.months.find((m) => m.month === month)?.totalKrw ?? 0;
   const { manual, pending } = summary.counts;
-  const unsettled = pending;
 
   const seedTile: Tile =
     summary.returnPercent == null
@@ -78,8 +77,8 @@ export function summaryTiles(summary: PnlSummary, now: Date): Tile[] {
     { label: '이번 달', value: formatSignedKrw(thisMonth), tone: krwTone(thisMonth) },
     {
       label: '미확정',
-      value: `${unsettled}건`,
-      ...(manual > 0 ? { sub: `수동 ${manual}건 포함, 합계 제외` } : {}),
+      value: `${pending}건`,
+      ...(manual > 0 ? { sub: `별도: 수동 ${manual}건(합계 제외)` } : {}),
       tone: 'neutral',
     },
   ];

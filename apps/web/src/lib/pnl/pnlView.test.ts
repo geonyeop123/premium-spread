@@ -32,7 +32,7 @@ describe('summaryTiles', () => {
     expect(tiles[1].tone).toBe('up');
     expect(tiles[2].value).toBe('+300,000원');
     expect(tiles[3].value).toBe('2건');
-    expect(tiles[3].sub).toBe('수동 1건 포함, 합계 제외');
+    expect(tiles[3].sub).toBe('별도: 수동 1건(합계 제외)');
   });
 
   it('시드가 없으면 "시드 미설정"', () => {

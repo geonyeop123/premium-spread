@@ -54,10 +54,11 @@ export function usePnlAccess(): PnlAccess {
 
   useEffect(() => {
     if (userId === null) {
-      if (cachedUserId !== null) resetPnlAccess();
+      if (cachedUserId !== null || inFlightUserId !== null) resetPnlAccess();
       return;
     }
     if (cachedUserId !== null && cachedUserId !== userId) resetPnlAccess();
+    if (inFlightUserId !== null && inFlightUserId !== userId) inFlightUserId = null;
     if (cachedUserId === userId || inFlightUserId === userId) return;
 
     inFlightUserId = userId;

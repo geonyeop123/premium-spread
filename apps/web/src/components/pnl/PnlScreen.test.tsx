@@ -110,4 +110,21 @@ describe('PnlScreen 상태 (AC11)', () => {
       expect(api.apiClient.mock.calls.some((c) => String(c[0]).includes('cursor=c1'))).toBe(true),
     );
   });
+
+  it('건 목록만 실패하면 다시 시도로 같은 페이지를 재요청한다', async () => {
+    auth.user = { id: 1, email: 'a@b.c', nickname: 'a' };
+    let episodeCalls = 0;
+    api.apiClient.mockImplementation(async (path: string) => {
+      if (path.startsWith('/account-pnl/summary')) return SUMMARY;
+      episodeCalls += 1;
+      if (episodeCalls === 1) throw new Error('network');
+      return PAGE;
+    });
+    render(<PnlScreen />);
+    expect(await screen.findByText('누적 확정 손익')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: '다시 시도' }));
+    expect(await screen.findByText('확정')).toBeTruthy();
+    expect(episodeCalls).toBe(2);
+    expect(screen.queryByRole('button', { name: '다시 시도' })).toBeNull();
+  });
 });
