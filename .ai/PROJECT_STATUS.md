@@ -8,7 +8,7 @@
 |---|---|---|
 | `apps:api` | Active | REST interfaces, Application Facade, API 조립 루트(8080/management 9080) |
 | `apps:batch` | Active | thin scheduler, Application Job, Batch 조립 루트(8081/management 9081) |
-| `apps:web` | Active | Next.js 대시보드, 인증, position UI |
+| `apps:web` | Active | Next.js 대시보드, 박스 화면, 인증, position UI |
 | `domain` | Stable | Entity/Value/Policy/Service/Port, MarketPair와 계산 정본 |
 | `infrastructure:common` | Active | JPA/JDBC, Redis business cache, Flyway V1~V28 |
 | `infrastructure:api` | Active | JWT/cookie/refresh-session Security, cache warmup |
@@ -170,6 +170,12 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   총 손익 부호(이익 `--up`, 손실 `--down`)로 칠하고 프리미엄 차이·현재 프리미엄은 중립이다. Tailwind 기본 팔레트 색 클래스 직기입은
   vitest `src/lib/noPaletteColors.test.ts` 가 막는다(웹 vitest 10파일 60개). 동작·API 변경은 없다.
   [정본 설계](../docs/work/kimp-box-chart-ui/design.md) D21·D22 를 따른다.
+- apps/web 박스 화면(#174, 구현 완료, PR 대기): `/box` 라우트를 추가했다. 오늘 타일(현재 김프·박스 안 위치·P30/P80 까지 %p),
+  박스 차트(김프 패널에 P30·P50·P80 계단선, 30일 고저 점선, 진입/정리 구간 음영 primitive, 결손 날은 투명 점으로 숨김)와 환율 패널을
+  논리 범위로 동기화하고, 1시간(30일)·1분(24시간, 10초 폴링)을 전환하며 로딩·오류·빈 상태를 보인다. "오늘 박스 · 최근 7일" 표도 둔다.
+  대시보드에 다섯째 타일 "박스 안 위치"(`/box` 링크)와 헤더 "박스" 메뉴를 더했다. #172 의 `GET /api/v1/premiums/box/{symbol}`·
+  `/today` 를 소비하며 API·DB·배치 변경은 없다. lightweight-charts 5.3 은 whitespace 지점에서 선을 끊지 않아 정본 설계 D15 를
+  투명 점 방식으로 고쳤다(CR2). [설계](../docs/work/issue-174-web-box-screen/design.md)를 따른다.
 - 실계정 포지션 기록과 매분 관측 이력(#129, 구현·검증 완료, PR 예정, owner 로컬 실계정 확인 AC8 대기): 모니터 회차가 상태를
   저장한 뒤 포지션 건(0→0)·사건(OPENED/INCREASED/REDUCED/ADJUSTED/CLOSED)·매분 관측(HOLDING/FLAT)을 `account_position_episode`·
   `account_position_event`·`account_pnl_observation`(V24)에 남긴다. 기록 실패·취소는 회차 결과에 영향이 없고

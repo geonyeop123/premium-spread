@@ -6,9 +6,10 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
-/** 상단 내비 항목. `auth: true` 는 로그인했을 때만 보인다. 박스 화면(`/box`)은 #174 가 한 줄 추가한다. */
+/** 상단 내비 항목. `auth: true` 는 로그인했을 때만 보인다. 박스 화면(`/box`)은 공개다(#174 I13). */
 export const NAV_ITEMS: ReadonlyArray<{ href: string; label: string; auth?: boolean }> = [
   { href: '/', label: '대시보드' },
+  { href: '/box', label: '박스' },
   { href: '/trackings', label: '포지션', auth: true },
 ];
 
