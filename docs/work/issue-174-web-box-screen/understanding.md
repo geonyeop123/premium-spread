@@ -1,6 +1,6 @@
 # 개발자 이해문서 — feat: #174 웹 박스 화면 — 30일 박스 계단선·구역 음영·1분봉 전환·지표 타일
 
-- PR: (생성 전)
+- PR: https://github.com/geonyeop123/premium-spread/pull/180
 - 브랜치: feat/issue-174-web-box-screen ← dev
 - 작성: 2026-12-02 · 문맥: warm
 
