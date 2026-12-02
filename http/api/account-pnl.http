@@ -1,0 +1,53 @@
+### 확정 손익 장부 — 실계정 손익이라 owner 만 본다.
+### account-pnl.owner.allowed-emails(ACCOUNT_PNL_OWNER_EMAILS, 비면 TRADE_PREPARATION_OWNER_EMAILS)에 있는 회원만
+### 200을 받고, 그 밖의 회원은 404 ACCOUNT_PNL_NOT_FOUND, 토큰이 없으면 401이다. 목록이 비면 아무도 못 본다.
+
+### 로그인 (JWT 토큰 획득)
+POST {{premium-api}}/api/v1/members/login
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "password123"
+}
+
+> {%
+    client.global.set("accessToken", response.body.accessToken);
+%}
+
+### 건 목록 (opened_at DESC, id DESC). from·to 는 opened_at 의 [from, to), 둘 다 선택.
+### size 기본 100, 1~500. 다음 페이지는 응답 nextCursor 를 cursor 로 넘긴다(마지막 페이지면 null).
+### to <= from · size 범위 밖 · 잘못된 cursor 는 400 INVALID_ARGUMENT.
+GET {{premium-api}}/api/v1/account-pnl/episodes?from=2026-01-01T00:00:00Z&to=2027-01-01T00:00:00Z&size=100
+Authorization: Bearer {{accessToken}}
+
+# 200 응답 예시 (값은 예시):
+# {
+#   "episodes": [
+#     {
+#       "id": 12, "status": "CLOSED",
+#       "openedAt": "2026-11-01T00:00:00Z", "closedAt": "2026-11-03T00:00:00Z",
+#       "koreaSettlement": "CONFIRMED", "foreignSettlement": "CONFIRMED", "settlementFailure": null,
+#       "settledSeq": 1, "settledAt": "2026-11-03T00:10:00Z",
+#       "koreaRealizedKrw": 30000.5000, "foreignRealizedPnlUsdt": -4.5, "foreignCommissionUsdt": 0.1,
+#       "foreignFundingUsdt": 0.5, "fxRate": 1400.1, "fxObservedAt": "2026-11-03T00:09:00Z",
+#       "totalRealizedKrw": 23456, "ledgerState": "CONFIRMED"
+#     }
+#   ],
+#   "nextCursor": null
+# }
+
+### 전체 기간 요약. 합계·월별·곡선은 CONFIRMED 건의 totalRealizedKrw 만 쓴다(MANUAL·PENDING 은 건수만).
+### month 는 Asia/Seoul 기준 "YYYY-MM". 시드(ACCOUNT_PNL_SEED_KRW)가 없으면 seedKrw·returnPercent 가 null.
+GET {{premium-api}}/api/v1/account-pnl/summary
+Authorization: Bearer {{accessToken}}
+
+# 200 응답 예시 (값은 예시):
+# {
+#   "confirmedTotalKrw": 123456,
+#   "counts": { "confirmed": 2, "manual": 1, "pending": 1 },
+#   "months": [ { "month": "2026-11", "totalKrw": 123456, "count": 2 } ],
+#   "curve": [ { "at": "2026-11-03T00:10:00Z", "episodeId": 12, "totalKrw": 23456, "cumulativeKrw": 23456 } ],
+#   "seedKrw": null,
+#   "returnPercent": null
+# }

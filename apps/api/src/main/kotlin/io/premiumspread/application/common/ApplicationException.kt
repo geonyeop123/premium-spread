@@ -46,6 +46,17 @@ enum class ApplicationError {
      * `code` 를 비우면 클라이언트가 이 422 를 파싱 실패와 구별하지 못한다.
      */
     NOT_PLANNABLE,
+
+    // 확정 손익 장부 (#183 design D2·D3)
+
+    /** owner 아님·회원 행 없음·허가 목록 비어 있음을 하나로 모은다 — 장부의 존재를 노출하지 않는다 (D2). */
+    ACCOUNT_PNL_NOT_FOUND,
+
+    /**
+     * 조회 입력이 계약 밖이다(`to <= from`, size 범위 밖, 디코딩할 수 없는 cursor). 응답 code 는 기존
+     * 바인딩·본문 검증 실패와 같은 `INVALID_ARGUMENT`(400)다 — 새 400 코드를 만들지 않는다.
+     */
+    INVALID_ARGUMENT,
 }
 
 class ApplicationException(val error: ApplicationError, cause: Throwable? = null) : RuntimeException(error.name, cause)

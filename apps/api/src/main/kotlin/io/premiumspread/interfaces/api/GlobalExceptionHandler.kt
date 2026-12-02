@@ -78,7 +78,10 @@ class GlobalExceptionHandler(private val clock: Clock = Clock.systemUTC()) {
         ApplicationError.PREMIUM_NOT_FOUND,
         ApplicationError.NOTIFICATION_SUBSCRIPTION_NOT_FOUND,
         ApplicationError.TRADE_PREPARATION_NOT_FOUND,
+        ApplicationError.ACCOUNT_PNL_NOT_FOUND,
         -> HttpStatus.NOT_FOUND
+
+        ApplicationError.INVALID_ARGUMENT -> HttpStatus.BAD_REQUEST
 
         ApplicationError.DUPLICATE_EMAIL,
         ApplicationError.PREMIUM_SNAPSHOT_NOT_AVAILABLE,
@@ -133,6 +136,7 @@ class GlobalExceptionHandler(private val clock: Clock = Clock.systemUTC()) {
             "STALE_BALANCE_FOR_EXPOSURE" to "판정용 잔고가 오래되어 사용할 수 없습니다. 잠시 후 다시 시도해주세요.",
             "CAP_VIOLATED" to "레버리지·자본 효율 캡을 위반해 계획을 만들 수 없습니다.",
             "NOT_PLANNABLE" to "최소 주문 수량에 못 미쳐 계획을 만들 수 없습니다.",
+            "ACCOUNT_PNL_NOT_FOUND" to "손익 장부를 찾을 수 없습니다.",
             "UNAUTHORIZED" to "로그인이 필요합니다.",
             "INVALID_ARGUMENT" to "잘못된 요청 값입니다.",
             "METHOD_NOT_ALLOWED" to "해당 경로에서 지원하지 않는 메서드입니다.",
