@@ -176,6 +176,10 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   대시보드에 다섯째 타일 "박스 안 위치"(`/box` 링크)와 헤더 "박스" 메뉴를 더했다. #172 의 `GET /api/v1/premiums/box/{symbol}`·
   `/today` 를 소비하며 API·DB·배치 변경은 없다. lightweight-charts 5.3 은 whitespace 지점에서 선을 끊지 않아 정본 설계 D15 를
   투명 점 방식으로 고쳤다(CR2). [설계](../docs/work/issue-174-web-box-screen/design.md)를 따른다.
+- apps/web 박스 차트 과거 구간 불러오기(#181, 구현·검증 완료): 김프 패널을 왼쪽 끝으로 끌면 과거를 한 덩어리씩
+  앞에 붙인다(1시간봉 30일·1분봉 24시간 단위, 상한 1시간봉 365일·1분봉 7일). 덩어리마다 `/premiums/aggregation`·`/premiums/box` 를
+  함께 받고 `BoxChartSession` 이 폴링과 과거 조회를 직렬화한다. API·DB·Redis 변경은 없다.
+  [설계](../docs/work/issue-181-box-history-load/design.md)를 따른다.
 - 실계정 포지션 기록과 매분 관측 이력(#129, 구현·검증 완료, PR 예정, owner 로컬 실계정 확인 AC8 대기): 모니터 회차가 상태를
   저장한 뒤 포지션 건(0→0)·사건(OPENED/INCREASED/REDUCED/ADJUSTED/CLOSED)·매분 관측(HOLDING/FLAT)을 `account_position_episode`·
   `account_position_event`·`account_pnl_observation`(V24)에 남긴다. 기록 실패·취소는 회차 결과에 영향이 없고

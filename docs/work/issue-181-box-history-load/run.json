@@ -1,0 +1,31 @@
+{
+ "workflow": "feature-track",
+ "version": 1,
+ "track": "M",
+ "track_reason": "apps/web 한 모듈 안의 과거 구간 불러오기(합치기·세션·위치 유지·컴포넌트), L 조건 없음, 예상 diff 150줄 초과",
+ "upgraded_from": null,
+ "user_override": false,
+ "implementation": "메인 세션 TDD(subagent-driven-development 미사용)",
+ "codex": {
+  "mode": "standard",
+  "spec_rounds": 0,
+  "findings": 0,
+  "fixed": 0,
+  "held": 0,
+  "timeout": false
+ },
+ "claude_review": {
+  "findings": 8,
+  "fixed": 7,
+  "held": 1
+ },
+ "contract_changes": [],
+ "approval_conditions": [
+  "AC5 연쇄 방지 단정",
+  "AC4 (f) 간격 전환 초기화 단정"
+ ],
+ "found_in_capture": "과거 결손 구간만 보일 때 박스선 축 라벨 값·제목이 다른 날 박스 값을 보임 → missingAt 으로 끔",
+ "human_check": "AC7 조율 세션 통과",
+ "dod_verdict": "PASS",
+ "mr_url": "https://github.com/geonyeop123/premium-spread/pull/182"
+}

@@ -135,3 +135,27 @@ export function boxAt(segments: BoxSegment[], time: number): Box | null {
   }
   return null;
 }
+
+/**
+ * 박스선 축 라벨용(#181, CR2 확장): `time` 이 속한 날이 결손인가. `time` 이하의 마지막 점이 투명 점·whitespace 이거나
+ * 그런 점이 없으면 true. lightweight-charts 는 축 라벨에 **보이는 마지막 점** 값을 쓰므로 과거 결손 구간(9월 등)만
+ * 보이면 투명 점에 넣어 둔 다음 박스 날 값이 라벨로 나온다 — 차트는 보이는 오른쪽 끝 시각으로 이 값을 보고 라벨을 끈다.
+ * 창 끝 시각에서는 `BoxOverlay.lastIsMissing` 과 같다.
+ */
+export function missingAt(line: BoxLine, time: number): boolean {
+  let lo = 0;
+  let hi = line.length - 1;
+  let found = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (line[mid].time <= time) {
+      found = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  if (found < 0) return true;
+  const point = line[found];
+  return !('value' in point) || ('color' in point && point.color === MISSING_COLOR);
+}

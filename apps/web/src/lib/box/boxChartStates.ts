@@ -63,3 +63,13 @@ export function boxChartView(data: BoxChartData | null, error: boolean): BoxChar
     note,
   };
 }
+
+/**
+ * 과거 구간 조회 상태 문구(#181 H11, D20). 김프 패널 안 작은 오버레이로 띄워 차트 높이를 바꾸지 않는다.
+ * 다시 시도 중이면 실패보다 진행 중을 보인다.
+ */
+export function boxHistoryNote(loading: boolean, error: boolean): string | null {
+  if (loading) return '과거 구간 불러오는 중';
+  if (error) return '과거 구간 불러오기 실패 — 왼쪽으로 다시 끌면 다시 시도합니다';
+  return null;
+}
