@@ -67,6 +67,13 @@ trade-preparation:
   owner:
     allowed-emails: ${TRADE_PREPARATION_OWNER_EMAILS:}
 
+# 확정 손익 장부 (#183 design D1·D5). 실계정 손익이라 허가 목록 회원만 본다 — 비면 아무도 못 본다(fail-closed).
+# 허가 목록 기본값은 거래 준비 목록이다. 시드가 비면 수익률을 내지 않고, 0 이하·숫자 아님이면 기동하지 않는다.
+account-pnl:
+  owner:
+    allowed-emails: ${ACCOUNT_PNL_OWNER_EMAILS:${TRADE_PREPARATION_OWNER_EMAILS:}}
+  seed-krw: ${ACCOUNT_PNL_SEED_KRW:}
+
 management:
   prometheus:
     metrics:

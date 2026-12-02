@@ -197,6 +197,15 @@ docker compose -f docker/web-compose.yml up -d --build
 | PATCH | `/api/v1/notifications/subscriptions/{id}` | status/direction/threshold 수정 |
 | DELETE | `/api/v1/notifications/subscriptions/{id}` | 구독 삭제 (soft delete) |
 
+### 확정 손익 장부 (owner 전용)
+
+허가 목록(`ACCOUNT_PNL_OWNER_EMAILS`)에 든 회원만 조회한다. 비로그인 401, 그 밖은 404이고 목록이 비면 아무도 허가하지 않는다.
+
+| Method | Path | 설명 |
+|--------|------|------|
+| GET | `/api/v1/account-pnl/episodes` | 확정 손익 건 목록 (`[from,to)`, keyset 커서) |
+| GET | `/api/v1/account-pnl/summary` | 누적·월별(KST)·곡선·시드 대비 수익률 요약 |
+
 ## 손익 구조
 
 - **프리미엄 하락** → 이익

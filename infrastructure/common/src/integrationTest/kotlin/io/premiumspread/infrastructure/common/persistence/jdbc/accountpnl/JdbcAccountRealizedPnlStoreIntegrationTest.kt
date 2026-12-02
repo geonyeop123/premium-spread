@@ -19,11 +19,14 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.datasource.DataSourceTransactionManager
 import org.springframework.jdbc.datasource.DriverManagerDataSource
 import java.math.BigDecimal
 import java.sql.Timestamp
+import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneOffset
 
 /** design D2·D3·D5·D7, dod AC3 — 정산 대상 선정, 단조 기록, 환율 관측 행 선택. */
 @Tag("integration")
@@ -35,8 +38,13 @@ class JdbcAccountRealizedPnlStoreIntegrationTest {
     @BeforeEach
     fun setUp() {
         latestSchema.reset()
-        jdbcTemplate = JdbcTemplate(DriverManagerDataSource(mysql.utcJdbcUrl, mysql.username, mysql.password))
-        store = JdbcAccountRealizedPnlStore(jdbcTemplate)
+        val dataSource = DriverManagerDataSource(mysql.utcJdbcUrl, mysql.username, mysql.password)
+        jdbcTemplate = JdbcTemplate(dataSource)
+        store = JdbcAccountRealizedPnlStore(
+            jdbcTemplate,
+            DataSourceTransactionManager(dataSource),
+            Clock.fixed(NOW, ZoneOffset.UTC),
+        )
     }
 
     @Test

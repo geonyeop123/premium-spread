@@ -8,6 +8,8 @@ import io.premiumspread.domain.accountpnl.ForeignPerpFillReadPort
 import io.premiumspread.domain.accountpnl.KoreaSpotFillReadPort
 import io.premiumspread.domain.job.JobLastSuccessReadPort
 import io.premiumspread.domain.market.FxRateReadPort
+import io.premiumspread.domain.owneralert.OwnerAlertChannels
+import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.interfaces.scheduling.ConditionalOnBatchScheduling
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
@@ -26,6 +28,8 @@ import java.time.Duration
  * 확정 손익 정산 Job (#130 design D1·D8). 배선 조건은 모니터와 같고(`AccountPnlMonitorEnabledCondition`)
  * `account-pnl-monitor.realized-pnl.enabled`(기본 true)가 더해진다.
  * 바이낸스 체결 port 는 api 모드에서만 있다 — 수동 모드면 없이 만들고 Job 이 바이낸스 쪽을 MANUAL 로 다룬다.
+ * 정산 확정 알림 경로(`OwnerAlertRouting`)는 owner 알림 채널 구성이 만든다. 그 bean 이 없으면 채널 없는 경로를 써서
+ * 알림 행 없이 정산만 기록한다(#183 design D7 "경로가 비면 행 0개").
  */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnBatchScheduling
@@ -45,6 +49,7 @@ class AccountRealizedPnlConfiguration {
         clock: Clock,
         jobConfigs: JobConfigProvider,
         properties: AccountRealizedPnlProperties,
+        routing: ObjectProvider<OwnerAlertRouting>,
     ): AccountRealizedPnlJob = AccountRealizedPnlJob(
         korea = korea,
         foreign = foreign.ifAvailable,
@@ -53,9 +58,18 @@ class AccountRealizedPnlConfiguration {
         lastSuccess = lastSuccess,
         executor = executor,
         clock = clock,
+        routing = routing.ifAvailable ?: NO_CHANNEL_ROUTING,
         settings = AccountRealizedPnlJob.Settings(properties.settleDelay, properties.firstEpisodeLookback, properties.maxAge),
         jobConfigs = jobConfigs,
     )
+
+    private companion object {
+        /**
+         * 같은 조건(`AccountPnlMonitorEnabledCondition` 의 anyChannelEffective)에서 [OwnerAlertRouting] 이 항상 있으므로
+         * 운영에서는 도달하지 않는다. 라우팅 bean 없이 구성하는 배선 테스트용 fallback 이다.
+         */
+        val NO_CHANNEL_ROUTING = OwnerAlertRouting(OwnerAlertChannels(email = false, discord = false))
+    }
 }
 
 /** `account-pnl-monitor.realized-pnl.*`. [enabled] 는 [RealizedPnlEnabledCondition] 이 읽는다(바인딩은 기록용). */

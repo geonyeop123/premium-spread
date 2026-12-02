@@ -6,6 +6,7 @@
 http/
 ├── http-client.env.json   # 환경 변수 정의
 └── api/
+    ├── account-pnl.http          # 확정 손익 장부 API (owner 전용)
     ├── auth.http                 # 인증(refresh/logout) API
     ├── members.http              # 회원 API
     ├── notification.http         # 알림 구독 API

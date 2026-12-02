@@ -119,6 +119,10 @@ interface AccountRealizedPnlStore {
     /**
      * settled 면 settled_seq·settled_at 을 쓰고 attempts·next_at 을 비운다. 아니면 attempts 는 그대로 두고(이미 [beginAttempt] 가
      * 셌다) next_at = [nextAttemptAt] 를 쓴다. 단조 조건에 막히면 false.
+     *
+     * settled 이고 UPDATE 가 1행이면 같은 트랜잭션에서 [alerts] 를 owner 알림 outbox 에 넣는다(#183 design D7).
+     * INSERT 가 실패하면 정산 기록도 롤백되고 예외를 그대로 던진다. 단조 조건에 막히면(0행) [alerts] 도 넣지 않는다.
+     * 미확정이면 [alerts] 는 비어 있어야 한다.
      */
-    fun record(outcome: SettlementOutcome, nextAttemptAt: Instant?): Boolean
+    fun record(outcome: SettlementOutcome, nextAttemptAt: Instant?, alerts: List<AccountPnlMail> = emptyList()): Boolean
 }

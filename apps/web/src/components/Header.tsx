@@ -5,12 +5,14 @@ import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { usePnlAccess } from '@/lib/pnl/usePnlAccess';
 
-/** 상단 내비 항목. `auth: true` 는 로그인했을 때만 보인다. 박스 화면(`/box`)은 공개다(#174 I13). */
-export const NAV_ITEMS: ReadonlyArray<{ href: string; label: string; auth?: boolean }> = [
+/** 상단 내비 항목. `auth: true` 는 로그인했을 때만, `owner: true` 는 손익 장부 owner 로 판별됐을 때만 보인다(#183). 박스 화면(`/box`)은 공개다(#174 I13). */
+export const NAV_ITEMS: ReadonlyArray<{ href: string; label: string; auth?: boolean; owner?: boolean }> = [
   { href: '/', label: '대시보드' },
   { href: '/box', label: '박스' },
   { href: '/trackings', label: '포지션', auth: true },
+  { href: '/pnl', label: '손익', auth: true, owner: true },
 ];
 
 function isActive(pathname: string, href: string) {
@@ -20,6 +22,7 @@ function isActive(pathname: string, href: string) {
 export function Header() {
   const { user, loading, logout } = useAuth();
   const pathname = usePathname() ?? '/';
+  const pnlAccess = usePnlAccess();
 
   return (
     <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur">
@@ -29,7 +32,7 @@ export function Header() {
             PREMIUM<span className="text-muted-foreground">/</span>SPREAD
           </Link>
           <nav className="flex items-center gap-1 text-sm">
-            {NAV_ITEMS.filter((item) => !item.auth || user).map((item) => {
+            {NAV_ITEMS.filter((item) => (!item.auth || user) && (!item.owner || (user && pnlAccess === 'owner'))).map((item) => {
               const active = isActive(pathname, item.href);
               return (
                 <Link
