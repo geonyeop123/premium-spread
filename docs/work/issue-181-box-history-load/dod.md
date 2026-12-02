@@ -106,7 +106,7 @@ AC6 npm --prefix apps/web run test -- src/lib/box/boxHistoryNote.test.ts        
 회귀 lint exit 0 / test exit 0 (Test Files 30 passed, Tests 223 passed) / build exit 0 (/box 라우트 생성)
 ```
 
-AC7 캡처(로컬 api 18080 실데이터, 1a0aa9e, 다크·라이트): `$CLAUDE_JOB_DIR/tmp/cap/` — 조율 세션 확인 대기.
+AC7 캡처(로컬 api 18080 실데이터, 1a0aa9e, 다크·라이트): `$CLAUDE_JOB_DIR/tmp/cap/` — 조율 세션 확인 통과(2026-12-02 회신: 첫 화면 위치, 10월 박스선·음영과 9월 박스 없음, 10-01 04:00 툴팁 값 일치, 09-25 박스 없음, 두 패널 같은 x, 65초 폴링 뒤 과거 유지, 끝 판정, 결손 끝 라벨 숨김). PNG 는 저장소에 두지 않는다.
 
 ### 리뷰 반영 (codex 표준 0건 + Claude 최종 리뷰 수정 6건·보류 1건, 기준 변경 없음)
 
@@ -132,7 +132,7 @@ DoD VERDICT: issue-181-box-history-load @ 1a0aa9e
   수용기준 표:     7개  (T1 6 · T2 0 · T3 0 · T4 1)
   T1/T2 자동:      6개 중 6개 PASS
   T3 기록 제출:    0개 중 0건
-  T4 사람 확인:    1개 중 0건 완료, 1건 대기
+  T4 사람 확인:    1개 중 1건 완료, 0건 대기
   변경 요청:       0건
-  => AWAITING_HUMAN
+  => VERIFIED
 ```
