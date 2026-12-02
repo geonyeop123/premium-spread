@@ -37,6 +37,10 @@ describe('loadBoxChart — 첫 조회는 창 전체', () => {
       range: RANGE,
       boxError: false,
       aggregationError: false,
+      windowFrom: '2026-11-02T05:00:00.000Z',
+      historyLoaded: false,
+      historyEnd: false,
+      historyError: false,
     });
   });
 
@@ -94,7 +98,7 @@ describe('loadBoxChart — 이후 조회는 최근 구간만 받아 합친다', 
     const fresh: BoxRange = { boxes: [], missingDates: [] };
     const result = await loadBoxChart('1h', NOW, prev, deps(new Error('x'), fresh));
     expect(result.rows).toEqual(prev.rows.slice(1));
-    expect(result.range).toBe(fresh);
+    expect(result.range).toEqual(fresh); // 요청 구간 안 날짜(12-01 결손)는 새 응답으로 갈아 끼운다
     expect(result.boxError).toBe(false);
   });
 });
