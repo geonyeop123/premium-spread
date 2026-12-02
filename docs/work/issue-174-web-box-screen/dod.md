@@ -3,7 +3,7 @@ feature: 웹 박스 화면 — 30일 박스 계단선·구역 음영·1분봉 �
 slug: issue-174-web-box-screen
 status: FROZEN
 frozen_at: 2026-12-02 (승인: 조율 세션 위임 회신 — D20 AC9 추가·AC8 캡처 두 벌 분리 조건부 승인 반영)
-verdict_commit:
+verdict_commit: 8f59263
 source: https://github.com/geonyeop123/premium-spread/issues/174 · 상위 설계 docs/work/kimp-box-chart-ui/design.md D13~D20 · 이 디렉터리 design.md I1~I13
 ---
 
@@ -170,8 +170,8 @@ pan/zoom 동기화 실측(임시 측정 훅 window.__boxCharts, 커밋 안 함):
 
 | # | 확인 사항 | 확인자 | 날짜 | 앵커 |
 |---|---|---|---|---|
-| AC8 (a) 목 API 1시간봉 | | | | |
-| AC8 (b) 실데이터·대시보드·동기화 | | | | |
+| AC8 (a) 목 API 1시간봉 | 조율 세션(사용자 위임) | 2026-12-02 | cross-session 회신 "[#174 AC8 확인] 통과 — 단 1건 고친 뒤 진행하세요" (확인 항목: 여러 날 계단선·결손 날 11-17 선·음영 끊김과 크로스헤어 '박스 없음', 박스 날 툴팁, 직접 라벨, 범례) · PR 본문 "캡처: 조율 세션 확인 완료" |
+| AC8 (b) 실데이터·대시보드·동기화 | 조율 세션(사용자 위임) | 2026-12-02 | 같은 회신(확인 항목: 오늘 박스 표, 두 패널 pan/zoom·폴링 뒤 x 일치 실측, 대시보드 타일·내비 '박스', 다크·라이트 대비). 조건 "30일 최고·최저 점선을 가격 축 자동 범위에서 제외" → 커밋 8f59263 반영, 재캡처 /home/yeop/.claude/jobs/ac06c528/tmp/shots-final/b-real-1m-dark.png(축 약 0.8%~2.2%) |
 
 ## 변경 요청
 
@@ -183,11 +183,15 @@ pan/zoom 동기화 실측(임시 측정 훅 window.__boxCharts, 커밋 안 함):
 ## 최종 판정
 
 ```
-DoD VERDICT: issue-174-web-box-screen @ <commit SHA>
+DoD VERDICT: issue-174-web-box-screen @ 8f59263
   수용기준 표:     9개  (T1 8 · T2 0 · T3 0 · T4 1)
-  T1/T2 자동:      8개 중 <p>개 PASS
+  T1/T2 자동:      8개 중 8개 PASS
   T3 기록 제출:    0개 중 0건
-  T4 사람 확인:    1개 중 <r>건 완료, <1-r>건 대기
-  변경 요청:       <k>건
-  =>
+  T4 사람 확인:    1개 중 1건 완료, 0건 대기
+  변경 요청:       2건
+  => VERIFIED
 ```
+
+GREEN 재실행 @ 8f59263 (Node 24.23.0): AC1~AC7·AC9 단일 명령 8개 exit 0(11·12·5·8·14·7·4·20 tests),
+`npm --prefix apps/web run test` exit 0 — Test Files 23 passed (23), Tests 175 passed (175), lint exit 0, build exit 0(○ /box).
+이후 커밋은 문서(understanding·README·run.json·이 판정)뿐이라 gate 결과를 바꾸지 않는다.

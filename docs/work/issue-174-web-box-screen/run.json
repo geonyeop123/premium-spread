@@ -1,0 +1,7 @@
+{"workflow": "feature-track", "version": 1, "track": "M", "track_reason": "apps/web 한 모듈 안의 신규 화면(/box)·차트·타일·표·API 클라이언트, L 조건 없음, 예상 diff 150줄 초과",
+ "upgraded_from": null, "user_override": false,
+ "codex": {"mode": "standard", "spec_rounds": 0, "findings": 0, "fixed": 0, "held": 0, "timeout": false},
+ "claude_review": {"findings": null, "fixed": 13, "held": null},
+ "contract_changes": ["CR1 두 패널 시간축 맞춤을 계열 whitespace 채우기 대신 환율 패널의 보이지 않는 앵커 계열로", "CR2 결손 날 끊기를 whitespace 대신 투명 색 값 점으로(lightweight-charts 5.3 은 whitespace 에서 선을 끊지 않음 — 캡처 실측)"],
+ "human_check": "AC8 조율 세션 통과(조건: 30일 최고·최저 점선 가격 축 자동 범위 제외 — 반영)",
+ "dod_verdict": "PASS", "mr_url": null}
