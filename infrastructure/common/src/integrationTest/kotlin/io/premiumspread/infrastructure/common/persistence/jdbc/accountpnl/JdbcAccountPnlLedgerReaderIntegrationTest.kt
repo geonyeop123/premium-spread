@@ -60,6 +60,25 @@ class JdbcAccountPnlLedgerReaderIntegrationTest {
     }
 
     @Test
+    fun `마이크로초 정밀도 커서로 읽어도 누락과 중복이 없고 커서 시각이 마이크로초까지 보존된다`() {
+        val micro = Instant.parse("2026-11-10T00:00:00.123456Z")
+        val neighbour = Instant.parse("2026-11-10T00:00:00.123457Z")
+        val a = closed(opened = micro)
+        val b = closed(opened = micro)
+        val c = closed(opened = neighbour)
+        val d = closed(opened = Instant.parse("2026-11-10T00:00:00.123455Z"))
+
+        val first = reader.page(null, null, null, 2)
+        assertThat(first.episodes.map { it.id }).containsExactly(c, b)
+        assertThat(first.next).isEqualTo(LedgerCursor(micro, b))
+
+        val second = reader.page(null, null, first.next, 2)
+        assertThat(second.episodes.map { it.id }).containsExactly(a, d)
+        assertThat(second.next).isNull()
+        assertThat(first.episodes.map { it.openedAt }).containsExactly(neighbour, micro)
+    }
+
+    @Test
     fun `size 와 같은 개수만 남으면 next 는 null 이다`() {
         closed(opened = at(10))
         closed(opened = at(11))
