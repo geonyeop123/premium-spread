@@ -15,7 +15,14 @@ import io.premiumspread.domain.accountpnl.ManualFundingStaleness
 import io.premiumspread.domain.accountpnl.OutageNotice
 import io.premiumspread.domain.accountpnl.PositionLegs
 import io.premiumspread.domain.accountpnl.PriceLevel
+import io.premiumspread.domain.accountpnl.AppliedFx
+import io.premiumspread.domain.accountpnl.ForeignRealized
+import io.premiumspread.domain.accountpnl.KoreaRealized
+import io.premiumspread.domain.accountpnl.RealizedPnlSettledContent
 import io.premiumspread.domain.accountpnl.ReminderItem
+import io.premiumspread.domain.accountpnl.SettlementOutcome
+import io.premiumspread.domain.accountpnl.SettlementStatus
+import io.premiumspread.domain.accountpnl.SettlementTarget
 import io.premiumspread.domain.accountpnl.SwingDirection
 import io.premiumspread.domain.exchangerate.ExchangeRateSnapshot
 import io.premiumspread.domain.job.JobId
@@ -186,6 +193,30 @@ class AlertMessageSpecConformanceTest {
     private fun market(notice: MarketNotice) = OwnerMarketAlertContent.message(notice, marketSettings, zone)
     private fun ops(notice: OpsNotice) = OwnerOpsAlertContent.message(notice, opsSettings, zone)
 
+    private fun settled(foreignStatus: SettlementStatus): SettlementOutcome {
+        val decidedAt = Instant.parse("2026-10-20T03:00:00Z")
+        val confirmed = foreignStatus == SettlementStatus.CONFIRMED
+        return SettlementOutcome(
+            target = SettlementTarget(
+                7,
+                3,
+                Instant.parse("2026-10-20T00:00:00Z"),
+                PositionLegs(KoreaLeg.EMPTY, ForeignLeg.FLAT),
+                ForeignPerpPositionSource.EXCHANGE_API,
+                Instant.parse("2026-10-19T00:00:00Z"),
+                1,
+            ),
+            koreaStatus = SettlementStatus.CONFIRMED,
+            korea = KoreaRealized(bd("1500000")),
+            foreignStatus = foreignStatus,
+            foreign = if (confirmed) ForeignRealized(bd("-851.2"), bd("0"), bd("0")) else null,
+            fx = AppliedFx(bd("1400"), decidedAt),
+            totalKrw = if (confirmed) bd("308320") else null,
+            failure = null,
+            decidedAt = decidedAt,
+        )
+    }
+
     private fun scenarios(): List<Scenario> {
         val hourlyAt = Instant.parse("2026-10-20T00:00:30Z")
         val recoveredAt = Instant.parse("2026-10-20T03:15:00Z")
@@ -317,6 +348,14 @@ class AlertMessageSpecConformanceTest {
                         Instant.parse("2026-10-17T03:00:00Z"),
                     ),
                 ),
+            ),
+            Scenario(
+                23, "확정 손익(확정)", real, true, realAuthor, true, listOf(3), Instant.parse("2026-10-20T03:00:00Z"),
+                RealizedPnlSettledContent.message(settled(SettlementStatus.CONFIRMED), zone),
+            ),
+            Scenario(
+                24, "확정 손익(수동)", real, true, realAuthor, true, listOf(2), Instant.parse("2026-10-20T03:00:00Z"),
+                RealizedPnlSettledContent.message(settled(SettlementStatus.MANUAL), zone),
             ),
         )
     }

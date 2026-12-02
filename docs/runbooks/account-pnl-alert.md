@@ -176,6 +176,8 @@ owner 알림(실계정 순손익 4종, 계정 알림 8종, 운영 알림 4종)�
 헤지 풀림(`hedge-broken`)·보유 기한(`box-timeout`)도 같다: `OWNER_ALERT_HEDGE_BROKEN_{EMAIL,DISCORD,PUSH}`·`OWNER_ALERT_BOX_TIMEOUT_{EMAIL,DISCORD,PUSH}`.
 박스 극값(`premium-box-extreme`, 시장 알림 #162)도 같다: `OWNER_ALERT_PREMIUM_BOX_EXTREME_{EMAIL,DISCORD,PUSH}`. 기본 market·무음·메일 없음이며 절차는 [owner-market-alert](owner-market-alert.md)를 따른다.
 
+확정 손익(`realized-pnl-settled`, #183)도 같다: `OWNER_ALERT_REALIZED_PNL_SETTLED_{EMAIL,DISCORD,PUSH}`. 기본 pnl·무음·메일 없음이다.
+
 두 채널이 모두 꺼지도록 override 한 알림은 행을 만들지 않는다. `ACCOUNT_PNL_HOURLY_REPORT_ENABLED` 는 정시 보고 **생성** on/off 이고 라우팅과 별개다.
 
 ### 알림 메시지 예
