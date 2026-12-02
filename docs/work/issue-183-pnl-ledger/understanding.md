@@ -1,6 +1,6 @@
 # 개발자 이해문서 — feat: 확정 손익 장부 — owner 전용 조회 API·웹 /pnl·정산 확정 알림 (#183)
 
-- PR/MR: (생성 전)
+- PR/MR: https://github.com/geonyeop123/premium-spread/pull/184
 - 브랜치: feat/issue-183-pnl-ledger ← dev
 - 작성: 2026-12-02 · 문맥: warm
 

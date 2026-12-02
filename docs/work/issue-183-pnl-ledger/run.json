@@ -2,4 +2,4 @@
  "upgraded_from": null, "user_override": false,
  "codex": {"mode": "standard+focused", "spec_rounds": 1, "spec_findings": 4, "spec_accepted": 4, "findings": 1, "fixed": 0, "held": 0, "rebutted_accepted": 1, "timeout": false},
  "claude_review": {"findings": 8, "fixed": 8},
- "dod_verdict": "AWAITING_HUMAN", "mr_url": null}
+ "dod_verdict": "AWAITING_HUMAN", "mr_url": "https://github.com/geonyeop123/premium-spread/pull/184"}
