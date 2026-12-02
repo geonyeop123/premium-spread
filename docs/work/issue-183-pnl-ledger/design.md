@@ -34,6 +34,8 @@ Domain `accountpnl.AccountPnlOwnerPolicy`(trim·빈 항목 제거, 정확 일치
 
 401 은 Security 필터(공개 목록에 없음)가 낸다. owner 아님·회원 행 없음·허가 목록 비어 있음은 모두 404 하나로 모은다.
 근거: 거래 준비와 같은 "존재 비노출" 규칙. 판정은 Facade 한 곳(`rejectWhenNotOwner`)에서 한다.
+쿼리 파라미터 형식 오류(Instant·숫자 바인딩 실패)는 Spring 이 owner 판정 전에 고정 400 `INVALID_ARGUMENT` 로 답한다 —
+본문이 owner 여부와 무관해 owner 상태·장부 내용을 드러내지 않으므로 허용한다(Task 5 리뷰 판단). 값 범위 검증(`to <= from`·size·cursor)은 owner 판정 뒤다.
 
 ### D3. API
 
