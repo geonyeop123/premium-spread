@@ -18,6 +18,7 @@ import io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl.JdbcAc
 import io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl.JdbcAccountPnlAlertStore
 import io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl.JdbcAccountPnlLatestStore
 import io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl.JdbcAccountPositionHistoryStore
+import io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl.JdbcAccountPnlLedgerReader
 import io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl.JdbcAccountRealizedPnlStore
 import io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl.JdbcOwnerAlertOutbox
 import io.premiumspread.infrastructure.common.persistence.jdbc.exchangerate.ExchangeRateQueryRepository
@@ -85,6 +86,7 @@ class CommonInfrastructureAutoConfiguration
     JdbcAccountPnlLatestStore::class,
     JdbcAccountPositionHistoryStore::class,
     JdbcAccountRealizedPnlStore::class,
+    JdbcAccountPnlLedgerReader::class,
     JdbcAccountObservationRetentionStore::class,
     JdbcNotificationDeliveryRepository::class,
     PremiumAggregationQueryRepository::class,
