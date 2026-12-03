@@ -18,6 +18,8 @@ import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.owneralert.OwnerAlertKind
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.domain.ownermarket.BoxExtremeInput
+import io.premiumspread.domain.ownermarket.BoxHourlyInput
+import io.premiumspread.domain.ownermarket.BoxHourlyPolicy
 import io.premiumspread.domain.ownermarket.BoxExtremePolicy
 import io.premiumspread.domain.ownermarket.BoxExtremeStates
 import io.premiumspread.domain.ownermarket.BoxSignalInput
@@ -110,6 +112,7 @@ class OwnerMarketSignalJob(
                 add(MarketKeys.boxEntry(pairKey))
                 add(MarketKeys.boxExit(pairKey))
                 add(MarketKeys.boxApproach(pairKey))
+                add(MarketKeys.boxHourly(pairKey))
                 MarketDirection.entries.forEach { add(MarketKeys.boxExtreme(pairKey, it)) }
             }
         }
@@ -174,6 +177,11 @@ class OwnerMarketSignalJob(
             }
         }
 
+        if (boxSignal != null) {
+            hourlyDecision(state(MarketKeys.boxHourly(pairKey), OwnerAlertKind.BOX_HOURLY), pair, boxRead, observation, now)
+                ?.let { decisions += it }
+        }
+
         boxInput?.let { (source, box, latest) ->
             decisions += boxDecision(source, pair, pairKey, observation, box, latest, loaded, now)
             decisions += extremeDecision(source, pair, pairKey, observation, box, loaded, now)
@@ -204,6 +212,31 @@ class OwnerMarketSignalJob(
             log.info("Owner market alert decided: kind={}, eventKey={}", it.kind, OwnerMarketAlertContent.eventKey(it))
         }
         return JobResult.Success
+    }
+
+    /**
+     * 박스 정시 보고(#185 design D2·D5·D10). 이번 시간에 아직 안 보냈고 직전 마지막 분봉이 준비됐을 때만 입력을 읽는다.
+     * 박스([boxRead])·손익·열린 에피소드 중 하나라도 읽기 예외면 null - 상태를 쓰지 않고 다음 회차에 다시 시도한다.
+     */
+    private fun hourlyDecision(
+        state: MarketAlertState,
+        pair: MarketPair,
+        boxRead: Result<PremiumBox?>,
+        observation: MarketObservation,
+        now: Instant,
+    ): MarketDecision? {
+        if (!BoxHourlyPolicy.due(state, now, zone) || !BoxHourlyPolicy.ready(observation.minutes, now, zone)) return null
+        val pnl = attempt("pnl") { pnlLatest.find() }
+        val episode = attempt("episode") { openEpisodes?.findOpenEpisode() }
+        if (listOf(boxRead, pnl, episode).any { it.isFailure }) return null
+        val input = BoxHourlyInput(
+            boxRead.getOrNull(),
+            observation.current?.premiumRate,
+            BoxHourlyPolicy.lastHour(observation.minutes, now, zone),
+            pnl.getOrNull(),
+            episode.getOrNull()?.openedAt,
+        )
+        return BoxHourlyPolicy.decide(state, pair, input, settings, now, zone)
     }
 
     /**
