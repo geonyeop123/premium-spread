@@ -3,7 +3,7 @@
 design.md D1~D12, dod.md AC1~AC5(FROZEN). 순서: Domain 불변식 → 정책 → 본문 → Job → 통합.
 `apps/batch` Kotlin을 고치는 태스크는 시작 전에 `.ai/rules/batch.md`를 끝까지 읽는다.
 
-## T1. 알림 종류·key·라우팅 env (AC5, R2)
+## Task 1: 알림 종류·key·라우팅 env (AC5, R2)
 
 - 파일
   - `domain/.../owneralert/OwnerAlertRouting.kt` — `BOX_HOURLY(OwnerAlertRoute(email = false, discord = DiscordRoute(DiscordTarget.MARKET, DiscordPush.SILENT)))`를 `PREMIUM_BOX_EXTREME` 다음에 추가한다
@@ -14,7 +14,7 @@ design.md D1~D12, dod.md AC1~AC5(FROZEN). 순서: Domain 불변식 → 정책 �
   - 기존 테스트 중 "종류 수"나 "전체 종류 목록"을 단언하는 것(`OwnerMarketAlertKindTest`, `OwnerAlertYamlContractTest` 등)이 깨지면 새 종류를 반영해 갱신한다
 - 검증: `./gradlew :domain:test --tests io.premiumspread.domain.owneralert.OwnerAlertRoutingTest --offline` (RED/GREEN), 커밋 전 `./gradlew :domain:test :apps:batch:test --offline`
 
-## T2. 시간당 판정 정책 (AC1)
+## Task 2: 시간당 판정 정책 (AC1)
 
 - 파일: `domain/.../ownermarket/BoxHourlyPolicy.kt` (신규), `MarketNotice.kt`에 `BoxHourly` 추가
 - 공개 시그니처
@@ -48,7 +48,7 @@ object BoxHourlyPolicy {
 - 테스트 `BoxHourlyPolicyTest` (신규, AC1의 경계값을 모두 단언): due 4케이스, ready 4케이스, lastHour(60개 OHLC, 범위 밖 12:59·14:00 제외, 48개 → 값, 47개 → null), decide(notice 1건, hour = 14:00 KST, lastNotifiedAt = now, key가 다르면 IllegalArgumentException)
 - 검증: `./gradlew :domain:test --tests io.premiumspread.domain.ownermarket.BoxHourlyPolicyTest --offline`, 커밋 전 `./gradlew :domain:test --offline`
 
-## T3. 본문과 eventKey (AC2)
+## Task 3: 본문과 eventKey (AC2)
 
 - 파일: `domain/.../ownermarket/OwnerMarketAlertContent.kt`
 - 결정
@@ -67,7 +67,7 @@ object BoxHourlyPolicy {
 - 테스트 `OwnerMarketAlertContentTest`에 추가: 제목·footer·eventKey 정확 문자열, 위치·거리 5개 값(표본 박스·현재 1.25), OHLC 셀, 보유 중 보유 기간, 결측 5종(박스 null / 현재 null / lastHour null / Unavailable / NoPosition에는 보유 기간 셀 없음)
 - 검증: `./gradlew :domain:test --tests io.premiumspread.domain.ownermarket.OwnerMarketAlertContentTest --offline`, 커밋 전 `./gradlew :domain:test --offline`
 
-## T4. Job 배선 (AC3)
+## Task 4: Job 배선 (AC3)
 
 - 파일: `apps/batch/.../job/ownermarket/OwnerMarketSignalJob.kt`
 - 결정
@@ -78,7 +78,7 @@ object BoxHourlyPolicy {
 - 테스트 `OwnerMarketSignalJobTest`에 추가(기존 `OwnerMarketTestFakes` 사용): 14:00:30 1건 + 상태 저장 + notice 필드, 14:01:00 재실행 0건, 박스·pnl·에피소드 예외 각각 0건 + `box-hourly` 상태 미기록 후 다음 회차 1건, `boxSignal` null이면 0건이고 load key에 `box-hourly`가 없다
 - 검증: `./gradlew :apps:batch:test --tests io.premiumspread.application.job.ownermarket.OwnerMarketSignalJobTest --offline`, 커밋 전 `./gradlew :apps:batch:test --offline`
 
-## T5. 실제 MySQL 통합 (AC4)
+## Task 5: 실제 MySQL 통합 (AC4)
 
 - 파일: `apps/batch/src/integrationTest/.../application/job/OwnerMarketBoxHourlyIntegrationTest.kt` (신규). `OwnerMarketBoxSignalIntegrationTest`의 base·fixture(박스 행, 분봉, 현재 김프, 고정 Clock)를 그대로 쓴다
 - 테스트: 14:00:30 회차 → `BOX_HOURLY` outbox 행이 DISCORD·MARKET·SILENT로 1개, EMAIL 0개. 14:30:00 회차 → 1개 유지. 15:00:30 회차(14:59 분봉 준비) → 2개
