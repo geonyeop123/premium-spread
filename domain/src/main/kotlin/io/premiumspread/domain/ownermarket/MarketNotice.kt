@@ -89,6 +89,23 @@ sealed interface MarketNotice {
         override val kind: OwnerAlertKind get() = OwnerAlertKind.DAILY_SUMMARY
     }
 
+    /**
+     * 매시 정각 박스 정시 보고(#185). [hour] = 보고 정시(zone 기준 floorHour(at)), [box] null = 박스 없음,
+     * [currentRate] null = 현재 김프 모름, [lastHour] null = 직전 1시간 집계 부족, [openedAt] null = 열린 에피소드 모름.
+     */
+    data class BoxHourly(
+        override val pair: MarketPair,
+        override val at: Instant,
+        val hour: Instant,
+        val box: PremiumBox?,
+        val currentRate: BigDecimal?,
+        val lastHour: HourBar?,
+        val pnl: SummaryPnl,
+        val openedAt: Instant?,
+    ) : MarketNotice {
+        override val kind: OwnerAlertKind get() = OwnerAlertKind.BOX_HOURLY
+    }
+
     /** 박스 진입 신호(#161). [close] = 판정한 직전 완성 분봉 종가, [barAt] = 그 분봉 시각, [current] = 1초 현재값(표시용). */
     data class BoxEntry(
         override val pair: MarketPair,

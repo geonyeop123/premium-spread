@@ -19,6 +19,8 @@ object OwnerMarketAlertContent {
     const val DOWN_COLOR = 0x3498DB
     const val SUMMARY_COLOR = 0x95A5A6
     private const val NO_BOX = "박스 없음"
+    private const val NO_HOUR_BAR = "직전 1시간 집계 부족"
+    private const val UNKNOWN = "확인 불가"
 
     /** design §8.1. 무변경. */
     fun eventKey(notice: MarketNotice): String {
@@ -37,6 +39,8 @@ object OwnerMarketAlertContent {
             }
 
             is MarketNotice.DailySummary -> "$base.daily-summary.${notice.date}"
+
+            is MarketNotice.BoxHourly -> "$base.box-hourly.${notice.hour.epochSecond}"
 
             is MarketNotice.BoxEntry -> "$base.box-entry.${notice.barAt.epochSecond}"
 
@@ -69,6 +73,8 @@ object OwnerMarketAlertContent {
             is MarketNotice.NewExtreme -> extreme(notice, settings, zone)
 
             is MarketNotice.DailySummary -> summary(notice, zone)
+
+            is MarketNotice.BoxHourly -> hourly(notice, zone)
 
             is MarketNotice.BoxEntry, is MarketNotice.BoxExit, is MarketNotice.BoxApproach, is MarketNotice.BoxExtreme ->
                 throw IllegalStateException("box notices are handled above.")
@@ -109,6 +115,7 @@ object OwnerMarketAlertContent {
     private const val ARROW_UP = "⬆️"
     private const val ARROW_DOWN = "⬇️"
     private const val CALENDAR = "🗓️"
+    private const val PACKAGE = "📦"
 
     private fun directionColor(direction: MarketDirection): Int =
         if (direction == MarketDirection.UP) UP_COLOR else DOWN_COLOR
@@ -228,15 +235,7 @@ object OwnerMarketAlertContent {
         val day = notice.day
         val previousFx = day?.fxRate
         val currentFx = notice.fx?.rate
-        val pnlValue = when (val pnl = notice.pnl) {
-            is SummaryPnl.Value -> "${AlertFormat.percent(pnl.netPercent)} (${AlertFormat.krw(pnl.netKrw)})"
-            is SummaryPnl.NoPosition -> "포지션 없음"
-            SummaryPnl.Unavailable -> "없음"
-        }
-        // 보유 기간은 보유 중(Value)일 때만 둔다 (#162 design C9)
-        val holding = if (notice.pnl is SummaryPnl.Value) holdingText(notice.openedAt, notice.at, zone) else null
-        val pnlPairs = listOfNotNull(MailPair("순수익률", pnlValue), holding?.let { MailPair("보유 기간", it) })
-        val pnlCells = listOfNotNull(EmbedCell("실계정 순수익률", pnlValue), holding?.let { EmbedCell("보유 기간", it) })
+        val account = accountPnl(notice.pnl, notice.openedAt, notice.at, zone)
         val premiumLines = if (day == null) {
             listOf("전일 집계 없음")
         } else {
@@ -284,16 +283,108 @@ object OwnerMarketAlertContent {
                         ),
                     ),
                 ),
-                MailBlock.Section("실계정", listOf(MailBlock.Pairs(pnlPairs))),
+                MailBlock.Section("실계정", listOf(MailBlock.Pairs(account.pairs))),
             ),
             rows = premiumRows + boxRows(notice.box, notice.currentRate) + listOf(
                 listOf(
                     EmbedCell("환율 전일 마감", fxEmbed(previousFx, krwQuote, base, quote)),
                     EmbedCell("환율 현재", fxEmbed(currentFx, krwQuote, base, quote)),
                 ),
-                pnlCells,
+                account.cells,
             ),
             footer = "대상 $footerDay 00:00 ~ 24:00 $abbreviation",
+        )
+    }
+
+    private class AccountPnlParts(val pairs: List<MailPair>, val cells: List<EmbedCell>)
+
+    /** 실계정 순수익률 표기. 보유 기간은 보유 중(Value)일 때만 둔다 (#162 design C9). */
+    private fun accountPnl(pnl: SummaryPnl, openedAt: Instant?, at: Instant, zone: ZoneId): AccountPnlParts {
+        val value = when (pnl) {
+            is SummaryPnl.Value -> "${AlertFormat.percent(pnl.netPercent)} (${AlertFormat.krw(pnl.netKrw)})"
+            is SummaryPnl.NoPosition -> "포지션 없음"
+            SummaryPnl.Unavailable -> "없음"
+        }
+        val holding = if (pnl is SummaryPnl.Value) holdingText(openedAt, at, zone) else null
+        return AccountPnlParts(
+            listOfNotNull(MailPair("순수익률", value), holding?.let { MailPair("보유 기간", it) }),
+            listOfNotNull(EmbedCell("실계정 순수익률", value), holding?.let { EmbedCell("보유 기간", it) }),
+        )
+    }
+
+    private fun hourly(notice: MarketNotice.BoxHourly, zone: ZoneId): Parts {
+        val box = notice.box
+        val rate = notice.currentRate
+        val hour = notice.hour.atZone(zone)
+        val abbreviation = AlertFormat.zoneAbbreviation(notice.at, zone)
+        val toText = "%02d:00".format(Locale.ROOT, hour.hour)
+        val fromText = "%02d:00".format(Locale.ROOT, hour.minusHours(1).hour)
+        val currentText = rate?.let { AlertFormat.percent(it) } ?: UNKNOWN
+        val position = if (box == null) NO_BOX else positionText(box, rate)
+        // 박스가 있으면 기준선 5개와 현재 김프의 거리. 현재 김프를 모르면 거리도 모른다
+        val distances = box?.let {
+            listOf(
+                "P30" to it.entry.value,
+                "P50" to it.mid.value,
+                "P80" to it.exit.value,
+                "30일 최고" to it.high,
+                "30일 최저" to it.low,
+            ).map { (name, level) ->
+                MailPair("$name ${AlertFormat.percent(level)}", rate?.let { r -> AlertFormat.percentPoint(r - level) } ?: UNKNOWN)
+            }
+        }
+        val bar = notice.lastHour
+        val barPairs = bar?.let {
+            listOf(
+                MailPair("시가", AlertFormat.percent(it.open)),
+                MailPair("고가", AlertFormat.percent(it.high)),
+                MailPair("저가", AlertFormat.percent(it.low)),
+                MailPair("종가", AlertFormat.percent(it.close)),
+            )
+        }
+        val account = accountPnl(notice.pnl, notice.openedAt, notice.at, zone)
+        fun List<MailPair>.cells() = map { EmbedCell(it.label, it.value) }
+        // 셀은 한 행에 최대 3개 - 시가·고가·저가 / 종가 (일일 요약과 같은 배치)
+        val barRows = barPairs?.let { listOf(it.take(3).cells(), it.drop(3).cells()) }
+            ?: listOf(listOf(EmbedCell("직전 1시간", "집계 부족")))
+        val core = "박스 정시 보고 $toText"
+        return Parts(
+            emoji = PACKAGE,
+            core = core,
+            color = SUMMARY_COLOR,
+            blocks = listOf(
+                MailBlock.Text(
+                    listOf(
+                        "${notice.pair.symbol.code} 박스 정시 보고입니다. " +
+                            "(${pairText(notice)}, $fromText ~ $toText $abbreviation)",
+                    ),
+                ),
+                MailBlock.Section(
+                    "박스",
+                    listOf(
+                        if (distances == null) {
+                            MailBlock.Text(listOf(NO_BOX))
+                        } else {
+                            MailBlock.Pairs(
+                                listOf(MailPair("현재 김프", currentText), MailPair("박스 내 위치", position)) + distances,
+                            )
+                        },
+                    ),
+                ),
+                MailBlock.Section(
+                    "직전 1시간",
+                    listOf(if (barPairs == null) MailBlock.Text(listOf(NO_HOUR_BAR)) else MailBlock.Pairs(barPairs)),
+                ),
+                MailBlock.Section("실계정", listOf(MailBlock.Pairs(account.pairs))),
+            ),
+            rows = listOf(listOf(EmbedCell("현재 김프", currentText), EmbedCell("박스 내 위치", position))) +
+                (
+                    distances?.let { listOf(it.take(3).cells(), it.drop(3).cells()) }
+                        ?: listOf(listOf(EmbedCell("박스", NO_BOX)))
+                    ) +
+                barRows +
+                listOf(account.cells),
+            footer = "매시 정각 발송 · 대상 $fromText ~ $toText $abbreviation",
         )
     }
 
