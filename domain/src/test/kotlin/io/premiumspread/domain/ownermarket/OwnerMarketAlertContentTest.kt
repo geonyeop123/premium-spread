@@ -469,7 +469,11 @@ class OwnerMarketAlertContentTest {
     private val hourlyAt = Instant.parse("2026-10-29T05:00:30Z")
     private val hourlyHour = Instant.parse("2026-10-29T05:00:00Z")
     private val hourBar = HourBar(
-        Instant.parse("2026-10-29T04:00:00Z"), bd("1.10"), bd("1.90"), bd("0.90"), bd("1.20"),
+        Instant.parse("2026-10-29T04:00:00Z"),
+        bd("1.10"),
+        bd("1.90"),
+        bd("0.90"),
+        bd("1.20"),
     )
 
     private fun hourly(

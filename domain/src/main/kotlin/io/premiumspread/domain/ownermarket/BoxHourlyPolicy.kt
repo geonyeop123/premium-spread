@@ -10,13 +10,7 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 /** 직전 1시간 `[from, from+1h)` 의 분봉 OHLC. */
-data class HourBar(
-    val from: Instant,
-    val open: BigDecimal,
-    val high: BigDecimal,
-    val low: BigDecimal,
-    val close: BigDecimal,
-)
+data class HourBar(val from: Instant, val open: BigDecimal, val high: BigDecimal, val low: BigDecimal, val close: BigDecimal)
 
 /**
  * 읽기에 성공한 정시 보고 입력. box null = 박스 없음, currentRate null = 현재 김프 모름, lastHour null = 집계 부족,
