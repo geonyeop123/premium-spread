@@ -84,6 +84,9 @@ object BoxHourlyPolicy {
         return MarketDecision(listOf(state.copy(lastNotifiedAt = now)), listOf(notice))
     }
 
-    /** 설정 zone 기준으로 정시를 내리지만 분 창(`MarketWindows`)은 UTC 정시에서 시작한다. 오프셋이 정수 시간인 zone(예: Asia/Seoul)을 전제하며, 30분 오프셋 zone 은 마지막 1시간 분봉이 잘릴 수 있다. */
+    /**
+     * 설정 zone 기준으로 정시를 내리지만 분 창(`MarketWindows`)은 UTC 정시에서 시작한다.
+     * 오프셋이 정수 시간인 zone(예: Asia/Seoul)을 전제하며, 30분 오프셋 zone 은 마지막 1시간 분봉이 잘릴 수 있다.
+     */
     private fun floorHour(at: Instant, zone: ZoneId): Instant = at.atZone(zone).truncatedTo(ChronoUnit.HOURS).toInstant()
 }
