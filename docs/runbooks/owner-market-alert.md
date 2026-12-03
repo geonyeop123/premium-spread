@@ -357,6 +357,7 @@ WHERE signal_key LIKE 'market.%.box-%';
 
 - 00시 보고는 오늘 박스가 00:05 이후 계산되므로 대개 `박스 없음` 이다.
 - market 채널에 하루 24건이 쌓인다.
+- 분 집계 읽기 실패는 5분 유예 뒤 `직전 1시간 집계 부족`으로, 현재 김프 읽기 실패는 `확인 불가`로 보인다. 그래서 본문만으로는 수집 공백과 DB 읽기 실패를 구분할 수 없다(batch 로그 `Owner market observation failed: source=minutes|current` 를 확인한다).
 
 | env | property | 기본 | 의미 |
 |---|---|---|---|

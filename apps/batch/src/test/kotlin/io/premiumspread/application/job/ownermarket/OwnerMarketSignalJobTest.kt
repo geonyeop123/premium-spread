@@ -880,6 +880,25 @@ class OwnerMarketSignalJobTest {
         assertThat(hourlyRows().filter { it.channel == OwnerAlertChannel.DISCORD }).hasSize(1)
     }
 
+    @Test
+    fun `시간당 - 13시 59분 분봉이 없으면 14시 0분 10초는 보류하고 유예 5분 뒤 1건이다`() {
+        atHourly()
+        clock.advance(Duration.ofSeconds(-20))
+        val lastBarAt = Instant.parse("2026-10-29T04:59:00Z")
+        val full = aggregations.minutes
+        aggregations.minutes = { full().filter { it.observedAt != lastBarAt } }
+        val job = summaryBoxJob()
+
+        assertThat(job.run()).isEqualTo(JobResult.Success)
+        assertThat(hourlyRows()).isEmpty()
+        assertThat(store.states.keys).doesNotContain(key("box-hourly"))
+
+        clock.advance(Duration.ofSeconds(290))
+        assertThat(job.run()).isEqualTo(JobResult.Success)
+        assertThat(hourlyRows().filter { it.channel == OwnerAlertChannel.DISCORD }).hasSize(1)
+        assertThat(store.states.keys).contains(key("box-hourly"))
+    }
+
     private fun hourlyHeldRun(breakSource: () -> Unit, source: String, output: CapturedOutput, restore: () -> Unit) {
         atHourly()
         breakSource()
