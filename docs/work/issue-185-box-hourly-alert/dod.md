@@ -3,7 +3,7 @@ feature: 박스권 시간당 알람 — 매 정시 김프 박스 위치·기준�
 slug: issue-185-box-hourly-alert
 status: FROZEN
 frozen_at: 2026-12-03 (승인: 사용자 계약 승인 회신 "이대로 승인" — 00시 회차 '박스 없음' 확정)
-verdict_commit:
+verdict_commit: 70327db
 source: https://github.com/geonyeop123/premium-spread/issues/185 · 이 디렉터리 design.md D1~D12
 ---
 
@@ -75,6 +75,83 @@ exit 0
 (BoxHourlyPolicyTest·OwnerMarketBoxHourlyIntegrationTest 는 아직 없다 — RED 는 테스트 작성 직후 기록)
 ```
 
+> RED 방식 메모: Task 2-3(AC1·AC2)과 Task 1(AC5)은 테스트를 먼저 썼지만 첫 실패가 컴파일 실패(심볼 없음)여서 RED 로 인정하지 않는다.
+> 대신 구현 완료 뒤 **프로덕션 코드를 한 곳 변형**해 기대한 단언으로 실패하는지 확인하고 원복했다(변형 RED). AC4 의 Task 5 보고서에 있던
+> "테스트 기대값 변형"은 구현 결함 검출을 보이지 못하므로 프로덕션 변형으로 다시 받았다.
+
+### AC1
+
+```
+[RED·변형] 2026-12-03 70327db + BoxHourlyPolicy.due 의 `<` 를 `<=` 로 변형
+$ ./gradlew :domain:test --tests io.premiumspread.domain.ownermarket.BoxHourlyPolicyTest --offline
+BoxHourlyPolicyTest > due 는 같은 시간 안이면 거짓이고 정시가 되면 참이다() FAILED
+    org.opentest4j.AssertionFailedError at BoxHourlyPolicyTest.kt:42   (13:00:30 발송·now 13:59:59 → 기대 false, 실제 true)
+9 tests completed, 1 failed — BUILD FAILED (변형 원복)
+
+[GREEN] 2026-12-03 70327db
+$ ./gradlew test architectureTest :apps:batch:integrationTest --parallel --continue --offline --no-daemon   (R1 에 포함)
+BUILD SUCCESSFUL in 2m 10s — BoxHourlyPolicyTest 9/9
+```
+
+### AC2
+
+```
+[RED·변형] 2026-12-03 70327db + 본문 core "박스 정시 보고" → "박스 보고" 변형
+$ ./gradlew :domain:test --tests io.premiumspread.domain.ownermarket.OwnerMarketAlertContentTest --offline
+OwnerMarketAlertContentTest > 박스 정시 보고 golden() FAILED
+    expected: "[시장] 박스 정시 보고 14:00 (BTC)"  but was: "[시장] 박스 보고 14:00 (BTC)"
+21 tests completed, 1 failed — BUILD FAILED (변형 원복)
+
+[GREEN] 2026-12-03 70327db — R1 전체 gate BUILD SUCCESSFUL
+```
+
+### AC3
+
+```
+[RED] 2026-12-03 2478868 (Task 4, 구현 전 테스트 선작성)
+$ ./gradlew :apps:batch:test --tests io.premiumspread.application.job.ownermarket.OwnerMarketSignalJobTest --offline
+새 테스트 4건 FAILED — AssertionError: 시간당 행 0건 / 재시도 뒤 1건 아님. (boxSignal null 테스트는 원래 통과 — 동작 부재 확인용)
+[RED·변형] 2026-12-03 5a576f2 — Job 의 `ready` 조건 제거 시 ready 가드 테스트 1건 FAILED (50 tests, 1 failed), 원복
+
+[GREEN] 2026-12-03 70327db — R1 전체 gate BUILD SUCCESSFUL (OwnerMarketSignalJobTest 50/50)
+```
+
+### AC4
+
+```
+[RED·변형] 2026-12-03 70327db + OwnerAlertKind.BOX_HOURLY 기본 push SILENT → SOUND 변형
+$ ./gradlew :apps:batch:integrationTest --tests io.premiumspread.application.job.OwnerMarketBoxHourlyIntegrationTest --offline
+OwnerMarketBoxHourlyIntegrationTest > AC4 ... FAILED
+    expected: "SILENT"  but was: "SOUND"   (실제 MySQL outbox 행 discord_push)
+BUILD FAILED (변형 원복)
+
+[GREEN] 2026-12-03 70327db — R1 전체 gate(:apps:batch:integrationTest 포함) BUILD SUCCESSFUL
+```
+
+### AC5
+
+```
+[RED·변형] 2026-12-03 70327db + 같은 변형(SILENT → SOUND)
+$ ./gradlew :domain:test --tests io.premiumspread.domain.owneralert.OwnerAlertRoutingTest --offline
+OwnerAlertRoutingTest > BOX_HOURLY 기본 경로는 메일 없이 market 무음이고 box-hourly key 로 되돌아온다() FAILED
+OwnerAlertRoutingTest > 종류 목록과 기본 경로는 설계 표와 같다() FAILED
+17 tests completed, 2 failed — BUILD FAILED (변형 원복)
+
+[GREEN] 2026-12-03 70327db — R1 전체 gate BUILD SUCCESSFUL
+```
+
+### 회귀 방어선
+
+```
+[R1] 2026-12-03 70327db
+$ ./gradlew test architectureTest :apps:batch:integrationTest --parallel --continue --offline --no-daemon
+BUILD SUCCESSFUL in 2m 10s · 71 actionable tasks · exit 0 · 결과 XML 합계 tests=2205 failures=0 errors=0 skipped=0
+[R2] OwnerAlertYamlContractTest — R1 의 :apps:batch:test 에 포함, 통과
+[R3] 2026-12-03 70327db
+$ bash docs/check-documentation.sh
+documentation check passed (20 files, 15 required paths) · exit 0
+```
+
 ## 사람 확인 (T4)
 
 | # | 확인 사항 | 확인자 | 날짜 | 앵커 |
@@ -88,11 +165,15 @@ exit 0
 ## 최종 판정
 
 ```
-DoD VERDICT: issue-185-box-hourly-alert @ <commit SHA>
+DoD VERDICT: issue-185-box-hourly-alert @ 70327db
   수용기준 표:     5개  (T1 5 · T2 0 · T3 0 · T4 0)
-  T1/T2 자동:      5개 중 <p>개 PASS
+  T1/T2 자동:      5개 중 5개 PASS
   T3 기록 제출:    0개 중 0건
   T4 사람 확인:    0개 중 0건 완료, 0건 대기
   변경 요청:       0건
-  =>
+  => VERIFIED
 ```
+
+**사람 확인이 필요한 항목**
+
+- 없음. (운영 배포 후 market 채널에 정시 보고가 실제로 오는지는 DoD 밖의 배포 확인이다.)
