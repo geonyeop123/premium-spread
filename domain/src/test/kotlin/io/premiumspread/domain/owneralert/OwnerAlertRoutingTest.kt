@@ -21,7 +21,7 @@ class OwnerAlertRoutingTest {
     @Test
     fun `종류 목록과 기본 경로는 설계 표와 같다`() {
         assertThat(OwnerAlertKind.entries.map { it.name })
-            .containsExactly("PROFIT", "HOURLY_REPORT", "MONITORING_OUTAGE", "MONITORING_RECOVERED", "POSITION_CHANGED", "NET_PERCENT_SWING", "UNRECOVERED_REMINDER", "REFERENCE_STEP", "LIQUIDATION_PROXIMITY", "LIQUIDATION_EASED", "FX_INGESTION_DELAYED", "MARKET_STREAM_DOWN", "JOB_CONSECUTIVE_FAILURES", "OPS_RECOVERED", "PREMIUM_SWING", "PREMIUM_THRESHOLD_CROSSED", "PREMIUM_NEW_EXTREME", "DAILY_SUMMARY", "BOX_UNAVAILABLE", "HEDGE_BROKEN", "BOX_TIMEOUT", "BOX_ENTRY", "BOX_EXIT", "BOX_APPROACH", "PREMIUM_BOX_EXTREME", "REALIZED_PNL_SETTLED")
+            .containsExactly("PROFIT", "HOURLY_REPORT", "MONITORING_OUTAGE", "MONITORING_RECOVERED", "POSITION_CHANGED", "NET_PERCENT_SWING", "UNRECOVERED_REMINDER", "REFERENCE_STEP", "LIQUIDATION_PROXIMITY", "LIQUIDATION_EASED", "FX_INGESTION_DELAYED", "MARKET_STREAM_DOWN", "JOB_CONSECUTIVE_FAILURES", "OPS_RECOVERED", "PREMIUM_SWING", "PREMIUM_THRESHOLD_CROSSED", "PREMIUM_NEW_EXTREME", "DAILY_SUMMARY", "BOX_UNAVAILABLE", "HEDGE_BROKEN", "BOX_TIMEOUT", "BOX_ENTRY", "BOX_EXIT", "BOX_APPROACH", "PREMIUM_BOX_EXTREME", "BOX_HOURLY", "REALIZED_PNL_SETTLED")
         val expected = mapOf(
             "PROFIT" to DiscordRoute(PNL, SILENT),
             "HOURLY_REPORT" to DiscordRoute(PNL, SILENT),
@@ -48,6 +48,7 @@ class OwnerAlertRoutingTest {
             "BOX_EXIT" to DiscordRoute(PNL, HERE),
             "BOX_APPROACH" to DiscordRoute(DiscordTarget.MARKET, SILENT),
             "PREMIUM_BOX_EXTREME" to DiscordRoute(DiscordTarget.MARKET, SILENT),
+            "BOX_HOURLY" to DiscordRoute(DiscordTarget.MARKET, SILENT),
             "REALIZED_PNL_SETTLED" to DiscordRoute(PNL, SILENT),
         )
         assertThat(OwnerAlertKind.entries.associate { it.name to it.defaultRoute })
@@ -75,6 +76,13 @@ class OwnerAlertRoutingTest {
     }
 
     @Test
+    fun `BOX_HOURLY 기본 경로는 메일 없이 market 무음이고 box-hourly key 로 되돌아온다`() {
+        assertThat(OwnerAlertKind.BOX_HOURLY.defaultRoute)
+            .isEqualTo(OwnerAlertRoute(false, DiscordRoute(DiscordTarget.MARKET, SILENT)))
+        assertThat(OwnerAlertKind.fromKey("box-hourly")).isEqualTo(OwnerAlertKind.BOX_HOURLY)
+    }
+
+    @Test
     fun `모든 종류의 기본 경로는 메일을 쓰지 않는다`() {
         OwnerAlertKind.entries.forEach { assertThat(it.defaultRoute.email).isFalse() }
     }
@@ -82,7 +90,7 @@ class OwnerAlertRoutingTest {
     @Test
     fun `key 는 소문자 kebab 이고 fromKey 로 되돌아온다`() {
         assertThat(OwnerAlertKind.entries.map { it.key })
-            .containsExactly("profit", "hourly-report", "monitoring-outage", "monitoring-recovered", "position-changed", "net-percent-swing", "unrecovered-reminder", "reference-step", "liquidation-proximity", "liquidation-eased", "fx-ingestion-delayed", "market-stream-down", "job-consecutive-failures", "ops-recovered", "premium-swing", "premium-threshold-crossed", "premium-new-extreme", "daily-summary", "box-unavailable", "hedge-broken", "box-timeout", "box-entry", "box-exit", "box-approach", "premium-box-extreme", "realized-pnl-settled")
+            .containsExactly("profit", "hourly-report", "monitoring-outage", "monitoring-recovered", "position-changed", "net-percent-swing", "unrecovered-reminder", "reference-step", "liquidation-proximity", "liquidation-eased", "fx-ingestion-delayed", "market-stream-down", "job-consecutive-failures", "ops-recovered", "premium-swing", "premium-threshold-crossed", "premium-new-extreme", "daily-summary", "box-unavailable", "hedge-broken", "box-timeout", "box-entry", "box-exit", "box-approach", "premium-box-extreme", "box-hourly", "realized-pnl-settled")
         OwnerAlertKind.entries.forEach { assertThat(OwnerAlertKind.fromKey(it.key)).isEqualTo(it) }
         assertThat(OwnerAlertKind.fromKey(" Hourly-Report ")).isEqualTo(HOURLY_REPORT)
         assertThat(OwnerAlertKind.fromKey("nope")).isNull()
