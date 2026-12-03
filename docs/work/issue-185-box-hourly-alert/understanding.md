@@ -1,6 +1,6 @@
 # 개발자 이해문서 — [feat] 박스권 시간당 알람 (#185)
 
-- PR/MR: (생성 전) · 이슈 https://github.com/geonyeop123/premium-spread/issues/185
+- PR/MR: https://github.com/geonyeop123/premium-spread/pull/186 · 이슈 https://github.com/geonyeop123/premium-spread/issues/185
 - 브랜치: feat/issue-185-box-hourly-alert ← dev
 - 작성: 2026-12-03 · 문맥: warm
 
