@@ -176,6 +176,10 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   대시보드에 다섯째 타일 "박스 안 위치"(`/box` 링크)와 헤더 "박스" 메뉴를 더했다. #172 의 `GET /api/v1/premiums/box/{symbol}`·
   `/today` 를 소비하며 API·DB·배치 변경은 없다. lightweight-charts 5.3 은 whitespace 지점에서 선을 끊지 않아 정본 설계 D15 를
   투명 점 방식으로 고쳤다(CR2). [설계](../docs/work/issue-174-web-box-screen/design.md)를 따른다.
+- 박스권 시간당 알람(#185, 구현 완료): 새 owner 알림 `BOX_HOURLY`(MARKET·SILENT·메일 없음)를 `OwnerMarketSignalJob` 이 박스 기능이 켜졌을 때
+  정시마다 1회 보낸다(직전 시간 59분 분봉 도착 또는 정시+5분 grace). 상태는 `owner_market_alert_state`(`market.{pairKey}.box-hourly`)이며
+  migration·API 변경은 없다. 실계정 금액이 매시간 market 채널에 나가므로 공유 시 `OWNER_ALERT_BOX_HOURLY_DISCORD=none`.
+  [설계](../docs/work/issue-185-box-hourly-alert/design.md)와 [runbook](../docs/runbooks/owner-market-alert.md#박스-시간당-보고)
 - apps/web 박스 차트 과거 구간 불러오기(#181, 구현·검증 완료): 김프 패널을 왼쪽 끝으로 끌면 과거를 한 덩어리씩
   앞에 붙인다(1시간봉 30일·1분봉 24시간 단위, 상한 1시간봉 365일·1분봉 7일). 덩어리마다 `/premiums/aggregation`·`/premiums/box` 를
   함께 받고 `BoxChartSession` 이 폴링과 과거 조회를 직렬화한다. API·DB·Redis 변경은 없다.

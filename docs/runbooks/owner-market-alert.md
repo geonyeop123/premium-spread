@@ -30,6 +30,7 @@ batch 가 이미 수집·집계하는 김프 데이터만 쓰고 거래소 API �
 | 시간 집계 | 읽기 예외, pair 불일치 | 24시간만 쉼(1시간은 판정) |
 | 창별 bucket 수 | 기대 수의 **80% 미만**(급변 10분 → 8개, 1시간 → 48개, 24시간 시간 집계 23개 → 19개) | 그 창만 쉼 |
 | 요약 입력(일 집계·환율·실계정·오늘 박스·열린 포지션 에피소드) | 읽기 **예외** | 그 회차 요약 보류, 다음 회차 재시도 |
+| 시간당 보고 입력(박스·실계정·열린 에피소드) | 읽기 **예외** | 그 회차 보고 보류, 다음 회차 재시도([박스 시간당 보고](#박스-시간당-보고)) |
 
 - 요약 입력의 값이 **없음**(전일 집계 없음·환율 없음·실계정 없음)은 쉬는 조건이 아니다. 해당 줄을 "없음"으로 표시하고 보낸다. 오늘 박스가 없거나 박스 기능이 꺼져 있으면 "박스 없음", 열린 에피소드가 없으면 보유 기간 "확인 불가"다.
 - 80% 는 상수라 env 로 바꿀 수 없다. 수집이 몇 분 끊긴 정도는 판정을 계속하고, 24시간 중 약 4시간 40분을 넘게 비면 쉰다.
@@ -54,7 +55,7 @@ batch 가 이미 수집·집계하는 김프 데이터만 쓰고 거래소 API �
 | 실계정 순수익률 %와 순손익 원 | 포지션 없음이면 `포지션 없음`, PnL 모니터 꺼짐·기록 없음·최근 10분(`OWNER_ALERT_MARKET_SUMMARY_PNL_MAX_AGE`) 안에 계산 없음이면 `없음` |
 
 - 실계정 값은 PnL 모니터가 매 회차 `account_pnl_latest`(단일 행)에 남긴 순수익률(%)과 순손익(원) **두 값만** 쓴다. 거래소 API 를 추가로 부르지 않는다. 수량·평균가·청산가·수수료·포지션 방향은 담지 않는다.
-- **노출 범위:** 실계정 금액은 일일 요약에만, market 채널(또는 fallback 채널)과(메일을 켠 경우) 메일에 나간다. 이미 PNL 채널 정시 보고에 나가는 값이다. **market 채널을 다른 사람과 공유한다면 금액이 노출되므로** 채널을 분리하거나 `OWNER_ALERT_DAILY_SUMMARY_DISCORD=none` 으로 요약의 Discord 를 끈다.
+- **노출 범위:** 실계정 금액은 일일 요약에만, market 채널(또는 fallback 채널)과(메일을 켠 경우) 메일에 나간다. 이미 PNL 채널 정시 보고에 나가는 값이다. **market 채널을 다른 사람과 공유한다면 금액이 노출되므로** 채널을 분리하거나 `OWNER_ALERT_DAILY_SUMMARY_DISCORD=none` 으로 요약의 Discord 를 끈다. 같은 값이 [박스 시간당 보고](#박스-시간당-보고)에도 **매시간** 나가므로 그쪽은 `OWNER_ALERT_BOX_HOURLY_DISCORD=none` 으로 끈다.
 - 본문에는 webhook URL, 수신 주소, API key, 예외 메시지, 거래소 원천 가격을 담지 않는다. 로그에도 금액을 남기지 않는다.
 
 ## 라우팅
@@ -65,6 +66,7 @@ batch 가 이미 수집·집계하는 김프 데이터만 쓰고 거래소 API �
 | 기준선 돌파(`PREMIUM_THRESHOLD_CROSSED`) | market | 소리 | **아니오** |
 | 신고가·신저가(`PREMIUM_NEW_EXTREME`) | 없음(기본 꺼짐) | — | **아니오** |
 | 일일 요약(`DAILY_SUMMARY`) | market | 무음 | **아니오** |
+| 박스 시간당 보고(`BOX_HOURLY`, [절](#박스-시간당-보고)) | market | 무음 | **아니오** |
 
 - **기본 구성에서는 Discord 설정이 필수**다(#157). 4종 모두 기본 메일이 없고 `OWNER_ALERT_EMAIL_ENABLED` 도 기본 꺼짐이라, Discord 가 없으면 채널이 준비되지 않아 시장 알림은 시작되지 않는다.
   예전의 "Discord 가 꺼져 있으면 4종 모두 메일" 폴백은 없다.
@@ -339,6 +341,28 @@ WHERE signal_key LIKE 'market.%.box-%';
 |---|---|---|---|
 | `OWNER_ALERT_BOX_EXTREME_COOLDOWN` | `owner-alert.market.box.extreme-cooldown` | `1d` | 같은 방향 재알림 간격. 0 이하는 기동 실패 |
 | `OWNER_ALERT_PREMIUM_BOX_EXTREME_EMAIL`·`_DISCORD`·`_PUSH` | `owner-alert.routes.premium-box-extreme.*` | 빈 값 | 기본 market·무음·메일 없음 |
+
+## 박스 시간당 보고
+
+박스 기능이 켜져 있으면(`OWNER_ALERT_BOX_ENABLED`) 정시마다 박스 안 위치를 1회 보고한다(#185, `BOX_HOURLY`). 시장 신호 Job(30초) 회차가 판정하며 기본 경로는 Discord market·무음·메일 없음이다.
+
+- **발송 시점:** 직전 시간의 59분 분봉이 들어오면, 또는 정시 + 5분 grace 가 지나면 보낸다. 수집이 끊기면 grace 5분 뒤 부족한 값으로 나간다.
+- **시간당 1건:** 상태 `owner_market_alert_state` 의 `market.{pairKey}.box-hourly` `last_notified_at` 의 정시 bucket 과 eventKey `owner-market.{pairKey}.box-hourly.{정시 epochSecond}` 로 막는다. 여러 시간을 건너뛰고 깨어나도 지금 시간 1건만 보낸다.
+- **본문:** 제목 `📦 박스 정시 보고 HH:00`, footer `매시 정각 발송 · 대상 HH-1:00 ~ HH:00 KST`. 현재 김프·박스 내 위치, P30·P50·P80·30일 최고·30일 최저까지 거리(현재 − 기준선 %p), 직전 1시간 시가·고가·저가·종가, 실계정 순수익률·순손익과 보유 기간이 나온다.
+- **결측은 표시하고 보낸다:** 박스 없음, 현재 김프 모름, 직전 1시간 분봉 60개 중 48개 미만(`직전 1시간 집계 부족`), 실계정 값이 10분 넘게 오래됨(`없음`), 포지션 없음(`포지션 없음`).
+- **보류:** 박스·실계정·열린 에피소드 읽기 **예외**면 그 회차는 보내지 않고 상태도 바꾸지 않으며 다음 회차에 다시 시도한다.
+- **노출 범위:** 실계정 순수익률·순손익이 **매시간** market 채널(또는 fallback 채널)에 나간다. market 채널을 다른 사람과 공유하면 채널을 분리하거나 `OWNER_ALERT_BOX_HOURLY_DISCORD=none` 으로 끈다.
+
+한계:
+
+- 00시 보고는 오늘 박스가 00:05 이후 계산되므로 대개 `박스 없음` 이다.
+- market 채널에 하루 24건이 쌓인다.
+
+| env | property | 기본 | 의미 |
+|---|---|---|---|
+| `OWNER_ALERT_BOX_HOURLY_EMAIL`·`_DISCORD`·`_PUSH` | `owner-alert.routes.box-hourly.*` | 빈 값 | 기본 market·무음·메일 없음 |
+
+route override 값 의미는 [account-pnl-alert.md](account-pnl-alert.md#종류별-override-env)와 같다. migration·API 변경은 없다.
 
 ## 배포
 
