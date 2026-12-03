@@ -565,9 +565,9 @@ class OwnerMarketSignalJobTest {
         boxSignal = BoxSignalSource(boxes, BoxSignalSettings()),
     )
 
-    private fun boxStates() = store.states.keys.filter { ".box-" in it }
+    private fun boxStates() = store.states.keys.filter { ".box-" in it && "box-hourly" !in it }
 
-    private fun boxRows() = store.rows.filter { it.eventKey.contains(".box-") }
+    private fun boxRows() = store.rows.filter { it.eventKey.contains(".box-") && !it.eventKey.contains(".box-hourly.") }
 
     @Test
     fun `박스 정상 - 직전 분봉 close 가 P30 미만이고 포지션 없음이면 진입 행과 상태가 생긴다`() {
@@ -674,7 +674,7 @@ class OwnerMarketSignalJobTest {
     fun `박스 - boxSignal 이 null 이면 박스 key 를 읽지 않는다`() {
         job().run()
 
-        assertThat(store.loadedKeys.single().filter { ".box-" in it }).isEmpty()
+        assertThat(store.loadedKeys.single().filter { ".box-" in it && "box-hourly" !in it }).isEmpty()
         assertThat(boxes.finds).isEmpty()
     }
 
@@ -843,6 +843,108 @@ class OwnerMarketSignalJobTest {
         summaryBoxJob().run()
         assertThat(store.states.keys.filter { "box-extreme" in it }).isEmpty()
         assertThat(store.rows.filter { ".box-extreme-" in it.eventKey }).isEmpty()
+    }
+
+    // ---- 박스 시간당 보고 (#185 AC3 의 단위 수준) ----
+
+    private fun hourlyRows() = store.rows.filter { it.eventKey.contains(".box-hourly.") }
+
+    private fun hourlyFields(): Map<String, String> =
+        hourlyRows().single { it.channel == OwnerAlertChannel.DISCORD }.discordLayout!!.fields.associate { it.name to it.value }
+
+    /** 14:00:30 KST, 보유 중 최신 관측. 13:59 분봉까지 있다. */
+    private fun atHourly() {
+        clock.advance(Duration.ofHours(8).plusSeconds(30))
+        pnl.latest = { AccountPnlLatest(true, BigDecimal("1.5"), BigDecimal("150000"), clock.instant()) }
+    }
+
+    @Test
+    fun `시간당 - 14시 0분 30초 회차는 박스 현재 김프 직전 1시간 손익 opened_at 을 담은 1건과 상태를 남기고 14시 1분 재실행은 0건`() {
+        atHourly()
+        val job = summaryBoxJob()
+
+        assertThat(job.run()).isEqualTo(JobResult.Success)
+
+        assertThat(hourlyRows().map { it.channel }).containsExactly(OwnerAlertChannel.DISCORD)
+        val fields = hourlyFields()
+        assertThat(fields["현재 김프"]).isEqualTo("+1.00%")
+        assertThat(fields["박스 내 위치"]).isEqualTo("약 P0 (+1.00%)")
+        assertThat(fields["P30 +2.00%"]).isNotNull()
+        assertThat(fields["종가"]).isEqualTo("+1.00%")
+        assertThat(fields["실계정 순수익률"]).isEqualTo("+1.50% (+150,000원)")
+        assertThat(fields["보유 기간"]).isEqualTo("1일 (10/28 진입)")
+        assertThat(store.states[key("box-hourly")]!!.lastNotifiedAt).isEqualTo(clock.instant())
+
+        clock.advance(Duration.ofSeconds(30))
+        assertThat(job.run()).isEqualTo(JobResult.Success)
+        assertThat(hourlyRows().filter { it.channel == OwnerAlertChannel.DISCORD }).hasSize(1)
+    }
+
+    @Test
+    fun `시간당 - 13시 59분 분봉이 없으면 14시 0분 10초는 보류하고 유예 5분 뒤 1건이다`() {
+        atHourly()
+        clock.advance(Duration.ofSeconds(-20))
+        val lastBarAt = Instant.parse("2026-10-29T04:59:00Z")
+        val full = aggregations.minutes
+        aggregations.minutes = { full().filter { it.observedAt != lastBarAt } }
+        val job = summaryBoxJob()
+
+        assertThat(job.run()).isEqualTo(JobResult.Success)
+        assertThat(hourlyRows()).isEmpty()
+        assertThat(store.states.keys).doesNotContain(key("box-hourly"))
+
+        clock.advance(Duration.ofSeconds(290))
+        assertThat(job.run()).isEqualTo(JobResult.Success)
+        assertThat(hourlyRows().filter { it.channel == OwnerAlertChannel.DISCORD }).hasSize(1)
+        assertThat(store.states.keys).contains(key("box-hourly"))
+    }
+
+    private fun hourlyHeldRun(breakSource: () -> Unit, source: String, output: CapturedOutput, restore: () -> Unit) {
+        atHourly()
+        breakSource()
+        val job = summaryBoxJob()
+
+        assertThat(job.run()).isEqualTo(JobResult.Success)
+        assertThat(hourlyRows()).isEmpty()
+        assertThat(store.states.keys).doesNotContain(key("box-hourly"))
+        assertThat(output.all).contains("Owner market observation failed: source=$source, error=IllegalStateException")
+
+        restore()
+        clock.advance(Duration.ofSeconds(30))
+        assertThat(job.run()).isEqualTo(JobResult.Success)
+        assertThat(hourlyRows().filter { it.channel == OwnerAlertChannel.DISCORD }).hasSize(1)
+        assertThat(store.states.keys).contains(key("box-hourly"))
+    }
+
+    @Test
+    fun `시간당 - 박스 읽기 예외면 그 회차를 보류하고 다음 회차에 1건`(output: CapturedOutput) =
+        hourlyHeldRun(
+            { boxes.next = { _, _ -> throw fail() } },
+            "box",
+            output,
+        ) { boxes.next = { _, date -> box?.takeIf { it.boxDate == date } } }
+
+    @Test
+    fun `시간당 - 손익 읽기 예외면 그 회차를 보류하고 다음 회차에 1건`(output: CapturedOutput) {
+        val ok = { AccountPnlLatest(true, BigDecimal("1.5"), BigDecimal("150000"), clock.instant()) }
+        hourlyHeldRun({ pnl.latest = { throw fail() } }, "pnl", output) { pnl.latest = ok }
+    }
+
+    @Test
+    fun `시간당 - 열린 에피소드 읽기 예외면 그 회차를 보류하고 다음 회차에 1건`(output: CapturedOutput) =
+        hourlyHeldRun({ episode = { throw fail() } }, "episode", output) {
+            episode = { OpenEpisodeRef(1, Instant.parse("2026-10-28T00:00:00Z")) }
+        }
+
+    @Test
+    fun `시간당 - boxSignal 이 null 이면 0건이고 box-hourly key 를 읽지 않는다`() {
+        atHourly()
+
+        assertThat(job().run()).isEqualTo(JobResult.Success)
+
+        assertThat(hourlyRows()).isEmpty()
+        assertThat(store.loadedKeys.single()).doesNotContain(key("box-hourly"))
+        assertThat(store.states.keys).doesNotContain(key("box-hourly"))
     }
 
     private companion object {

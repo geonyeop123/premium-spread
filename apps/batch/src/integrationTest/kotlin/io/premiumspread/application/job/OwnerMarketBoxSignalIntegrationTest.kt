@@ -126,7 +126,7 @@ class OwnerMarketBoxSignalIntegrationTest : BatchIntegrationTestBase() {
         assertThat(boxStateVersions().values).containsOnly(2L)
         assertThat(
             jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM owner_market_alert_state WHERE signal_key LIKE '%.box-%' AND last_notified_at IS NOT NULL",
+                "SELECT COUNT(*) FROM owner_market_alert_state WHERE signal_key LIKE '%.box-%' AND signal_key NOT LIKE '%.box-hourly' AND last_notified_at IS NOT NULL",
                 Int::class.java,
             ),
         ).isZero()
@@ -181,12 +181,12 @@ class OwnerMarketBoxSignalIntegrationTest : BatchIntegrationTestBase() {
     )!!
 
     private fun boxStateRows(): Int = jdbcTemplate.queryForObject(
-        "SELECT COUNT(*) FROM owner_market_alert_state WHERE signal_key LIKE '%.box-%'",
+        "SELECT COUNT(*) FROM owner_market_alert_state WHERE signal_key LIKE '%.box-%' AND signal_key NOT LIKE '%.box-hourly'",
         Int::class.java,
     )!!
 
     private fun boxStateVersions(): Map<String, Long> = jdbcTemplate
-        .queryForList("SELECT signal_key, version FROM owner_market_alert_state WHERE signal_key LIKE '%.box-%'")
+        .queryForList("SELECT signal_key, version FROM owner_market_alert_state WHERE signal_key LIKE '%.box-%' AND signal_key NOT LIKE '%.box-hourly'")
         .associate { it["signal_key"] as String to (it["version"] as Number).toLong() }
 
     private fun saveBox(day: LocalDate) {

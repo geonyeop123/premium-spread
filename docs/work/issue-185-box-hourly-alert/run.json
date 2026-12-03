@@ -1,0 +1,5 @@
+{"workflow": "feature-track", "version": 1, "track": "M", "track_reason": "새 알림 종류 1개(메시지 추가) + domain·apps:batch 2모듈, migration 없음",
+ "upgraded_from": null, "user_override": false,
+ "codex": {"mode": "standard", "spec_rounds": 0, "findings": 0, "fixed": 0, "held": 0, "timeout": false},
+ "claude_review": {"findings": 7, "fixed": 5, "held": 2},
+ "dod_verdict": "PASS", "mr_url": "https://github.com/geonyeop123/premium-spread/pull/186"}

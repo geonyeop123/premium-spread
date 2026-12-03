@@ -466,6 +466,110 @@ class OwnerMarketAlertContentTest {
         assertThat(msg(summary(opened = at.minus(Duration.ofDays(12)))).mail.body()).contains("보유 기간  12일 (10/17 진입)")
     }
 
+    private val hourlyAt = Instant.parse("2026-10-29T05:00:30Z")
+    private val hourlyHour = Instant.parse("2026-10-29T05:00:00Z")
+    private val hourBar = HourBar(
+        Instant.parse("2026-10-29T04:00:00Z"),
+        bd("1.10"),
+        bd("1.90"),
+        bd("0.90"),
+        bd("1.20"),
+    )
+
+    private fun hourly(
+        b: PremiumBox? = box,
+        rate: BigDecimal? = bd("1.25"),
+        bar: HourBar? = hourBar,
+        p: SummaryPnl = pnl,
+        opened: Instant? = openedAt,
+    ) = MarketNotice.BoxHourly(pair, hourlyAt, hourlyHour, b, rate, bar, p, opened)
+
+    @Test
+    fun `박스 정시 보고 golden`() {
+        val m = msg(hourly())
+
+        assertThat(m.eventKey).isEqualTo("owner-market.btc-bithumb-binance.box-hourly.1793250000")
+        assertThat(m.mail.subject).isEqualTo("[시장] 박스 정시 보고 14:00 (BTC)")
+        val e = m.discord
+        assertThat(e.author).isEqualTo(author)
+        assertThat(e.title).isEqualTo("📦 박스 정시 보고 14:00")
+        assertThat(e.color).isEqualTo(0x95A5A6)
+        assertThat(e.footer).isEqualTo("매시 정각 발송 · 대상 13:00 ~ 14:00 KST")
+        assertThat(e.rows).containsExactly(
+            listOf(cell("현재 김프", "+1.25%"), cell("박스 내 위치", "약 P40 (+1.25%)")),
+            listOf(cell("P30 +1.00%", "+0.25%p"), cell("P50 +1.50%", "-0.25%p"), cell("P80 +2.00%", "-0.75%p")),
+            listOf(cell("30일 최고 +3.00%", "-1.75%p"), cell("30일 최저 +0.00%", "+1.25%p")),
+            listOf(cell("시가", "+1.10%"), cell("고가", "+1.90%"), cell("저가", "+0.90%")),
+            listOf(cell("종가", "+1.20%")),
+            listOf(cell("실계정 순수익률", "+1.23% (+123,457원)"), cell("보유 기간", "12일 (10/17 진입)")),
+        )
+        assertThat(m.mail.body()).isEqualTo(
+            """
+            BTC 박스 정시 보고입니다. (빗썸/바이낸스, 13:00 ~ 14:00 KST)
+
+            ■ 박스
+            현재 김프         +1.25%
+            박스 내 위치      약 P40 (+1.25%)
+            P30 +1.00%        +0.25%p
+            P50 +1.50%        -0.25%p
+            P80 +2.00%        -0.75%p
+            30일 최고 +3.00%  -1.75%p
+            30일 최저 +0.00%  +1.25%p
+
+            ■ 직전 1시간
+            시가  +1.10%
+            고가  +1.90%
+            저가  +0.90%
+            종가  +1.20%
+
+            ■ 실계정
+            순수익률   +1.23% (+123,457원)
+            보유 기간  12일 (10/17 진입)
+
+            기준 시각 2026-10-29 14:00 KST
+            """.trimIndent(),
+        )
+    }
+
+    @Test
+    fun `박스 정시 보고 박스가 없으면 박스 없음 한 셀이다`() {
+        val m = msg(hourly(b = null))
+
+        assertThat(m.discord.rows[0]).containsExactly(cell("현재 김프", "+1.25%"), cell("박스 내 위치", "박스 없음"))
+        assertThat(m.discord.rows[1]).containsExactly(cell("박스", "박스 없음"))
+        assertThat(m.discord.rows).hasSize(5)
+        assertThat(m.mail.body()).contains("박스 없음").doesNotContain("P30")
+    }
+
+    @Test
+    fun `박스 정시 보고 현재 김프가 없으면 위치와 거리가 확인 불가다`() {
+        val m = msg(hourly(rate = null))
+
+        assertThat(m.discord.rows[0]).containsExactly(cell("현재 김프", "확인 불가"), cell("박스 내 위치", "위치 확인 불가"))
+        assertThat(m.discord.rows[1].map { it.value }).containsExactly("확인 불가", "확인 불가", "확인 불가")
+        assertThat(m.discord.rows[2].map { it.value }).containsExactly("확인 불가", "확인 불가")
+        assertThat(m.mail.body()).contains("P30 +1.00%        확인 불가")
+    }
+
+    @Test
+    fun `박스 정시 보고 직전 1시간이 없으면 집계 부족이다`() {
+        val m = msg(hourly(bar = null))
+
+        assertThat(m.discord.rows[3]).containsExactly(cell("직전 1시간", "집계 부족"))
+        assertThat(m.mail.body()).contains("직전 1시간 집계 부족")
+    }
+
+    @Test
+    fun `박스 정시 보고 손익 결측은 없음과 포지션 없음이고 보유 기간이 없다`() {
+        val unavailable = msg(hourly(p = SummaryPnl.Unavailable))
+        assertThat(unavailable.discord.rows.last()).containsExactly(cell("실계정 순수익률", "없음"))
+        assertThat(unavailable.mail.body()).doesNotContain("보유 기간")
+
+        val none = msg(hourly(p = SummaryPnl.NoPosition(hourlyAt)))
+        assertThat(none.discord.rows.last()).containsExactly(cell("실계정 순수익률", "포지션 없음"))
+        assertThat(none.mail.body()).doesNotContain("보유 기간")
+    }
+
     @Test
     fun `박스 밖 극단 위쪽 golden`() {
         val notice = MarketNotice.BoxExtreme(

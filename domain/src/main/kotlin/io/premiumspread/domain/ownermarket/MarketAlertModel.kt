@@ -43,6 +43,8 @@ object MarketKeys {
 
     fun boxApproach(pairKey: String): String = "market.$pairKey.box-approach"
 
+    fun boxHourly(pairKey: String): String = "market.$pairKey.box-hourly"
+
     /** 30일 박스 밖 극단(#162). UP = high, DOWN = low. */
     fun boxExtreme(pairKey: String, direction: MarketDirection): String =
         "market.$pairKey.box-extreme-${if (direction == MarketDirection.UP) "high" else "low"}"

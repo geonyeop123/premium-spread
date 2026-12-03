@@ -148,8 +148,9 @@ owner 알림(실계정 순손익 4종, 계정 알림 8종, 운영 알림 4종)�
 | 보유 기한(`BOX_TIMEOUT`) | pnl | 소리 | **아니오** |
 | 박스 극값(`PREMIUM_BOX_EXTREME`) | market | 무음 | **아니오** |
 | 확정 손익(`REALIZED_PNL_SETTLED`) | pnl | 무음 | **아니오** |
+| 박스 시간당 보고(`BOX_HOURLY`) | market | 무음 | **아니오** |
 
-- **26종 모두 기본 메일이 없다(#157).** 메일은 메일 채널이 준비되고(`OWNER_ALERT_EMAIL_ENABLED=true`) 그 종류에 `OWNER_ALERT_{KIND}_EMAIL=true` 를 준 때만 간다. 예전의 "Discord 가 꺼져 있으면 모두 메일로 폴백" 은 없다.
+- **27종 모두 기본 메일이 없다(#157).** 메일은 메일 채널이 준비되고(`OWNER_ALERT_EMAIL_ENABLED=true`) 그 종류에 `OWNER_ALERT_{KIND}_EMAIL=true` 를 준 때만 간다. 예전의 "Discord 가 꺼져 있으면 모두 메일로 폴백" 은 없다.
 - **메일만 쓰는 구성(예외)**: `OWNER_ALERT_EMAIL_ENABLED=true` + `NOTIFICATION_EMAIL_ENABLED=true` + `ACCOUNT_PNL_ALERT_RECIPIENT` + 받을 종류마다 `OWNER_ALERT_{KIND}_EMAIL=true` 가 모두 있어야 한다. 종류별 `_EMAIL=true` 없이 메일 채널만 켜면 기동은 되지만 메일 행은 0개다.
 - **끈 3종(`PREMIUM_SWING`·`PREMIUM_NEW_EXTREME`·`NET_PERCENT_SWING`)**: 기본은 Discord 도 꺼져 있다. 판정·상태 저장(쿨다운)은 그대로 돌고 outbox 행만 0개다. `OWNER_ALERT_{KIND}_DISCORD=<대상>` 으로 다시 켠다. 이때 `_PUSH` 를 주지 않으면 SOUND 다(무음·`@here` 는 `_PUSH` 로 지정).
 - 푸시 변경(#157): 포지션 변경·수익 알림 `@here`→무음, 기준 포지션 단계 소리→무음, 청산 근접 소리→`@here`.
@@ -162,7 +163,7 @@ owner 알림(실계정 순손익 4종, 계정 알림 8종, 운영 알림 4종)�
 
 ### 종류별 override env
 
-기본 라우팅을 종류별로 바꾼다. `{KIND}` 는 `PROFIT`·`HOURLY_REPORT`·`MONITORING_OUTAGE`·`MONITORING_RECOVERED`·`POSITION_CHANGED`·`NET_PERCENT_SWING`·`UNRECOVERED_REMINDER`·`FX_INGESTION_DELAYED`·`MARKET_STREAM_DOWN`·`JOB_CONSECUTIVE_FAILURES`·`OPS_RECOVERED`·`PREMIUM_SWING`·`PREMIUM_THRESHOLD_CROSSED`·`PREMIUM_NEW_EXTREME`·`DAILY_SUMMARY`·`REFERENCE_STEP`·`LIQUIDATION_PROXIMITY`·`LIQUIDATION_EASED`·`BOX_UNAVAILABLE`·`HEDGE_BROKEN`·`BOX_TIMEOUT`·`BOX_ENTRY`·`BOX_EXIT`·`BOX_APPROACH`·`PREMIUM_BOX_EXTREME`·`REALIZED_PNL_SETTLED` 26개. 값은 앞뒤 공백·대소문자를 무시하고 빈 값 = 지정 안 함.
+기본 라우팅을 종류별로 바꾼다. `{KIND}` 는 `PROFIT`·`HOURLY_REPORT`·`MONITORING_OUTAGE`·`MONITORING_RECOVERED`·`POSITION_CHANGED`·`NET_PERCENT_SWING`·`UNRECOVERED_REMINDER`·`FX_INGESTION_DELAYED`·`MARKET_STREAM_DOWN`·`JOB_CONSECUTIVE_FAILURES`·`OPS_RECOVERED`·`PREMIUM_SWING`·`PREMIUM_THRESHOLD_CROSSED`·`PREMIUM_NEW_EXTREME`·`DAILY_SUMMARY`·`REFERENCE_STEP`·`LIQUIDATION_PROXIMITY`·`LIQUIDATION_EASED`·`BOX_UNAVAILABLE`·`HEDGE_BROKEN`·`BOX_TIMEOUT`·`BOX_ENTRY`·`BOX_EXIT`·`BOX_APPROACH`·`PREMIUM_BOX_EXTREME`·`REALIZED_PNL_SETTLED`·`BOX_HOURLY` 27개. 값은 앞뒤 공백·대소문자를 무시하고 빈 값 = 지정 안 함.
 잘못된 값이면 기동이 실패한다(오류에는 key 만 찍히고 값은 찍히지 않는다).
 
 | env | 값 | 의미 |
@@ -177,6 +178,7 @@ owner 알림(실계정 순손익 4종, 계정 알림 8종, 운영 알림 4종)�
 청산 근접(`liquidation-proximity`)·완화(`liquidation-eased`)도 같다: `OWNER_ALERT_LIQUIDATION_PROXIMITY_{EMAIL,DISCORD,PUSH}`·`OWNER_ALERT_LIQUIDATION_EASED_{EMAIL,DISCORD,PUSH}`.
 헤지 풀림(`hedge-broken`)·보유 기한(`box-timeout`)도 같다: `OWNER_ALERT_HEDGE_BROKEN_{EMAIL,DISCORD,PUSH}`·`OWNER_ALERT_BOX_TIMEOUT_{EMAIL,DISCORD,PUSH}`.
 박스 극값(`premium-box-extreme`, 시장 알림 #162)도 같다: `OWNER_ALERT_PREMIUM_BOX_EXTREME_{EMAIL,DISCORD,PUSH}`. 기본 market·무음·메일 없음이며 절차는 [owner-market-alert](owner-market-alert.md)를 따른다.
+박스 시간당 보고(`box-hourly`, 시장 알림 #185)도 같다: `OWNER_ALERT_BOX_HOURLY_{EMAIL,DISCORD,PUSH}`. 기본 market·무음·메일 없음이며 실계정 금액이 매시간 나가므로 채널 공유 시 `OWNER_ALERT_BOX_HOURLY_DISCORD=none` 을 검토한다([owner-market-alert](owner-market-alert.md#박스-시간당-보고)).
 
 확정 손익(`realized-pnl-settled`, #183)도 같다: `OWNER_ALERT_REALIZED_PNL_SETTLED_{EMAIL,DISCORD,PUSH}`. 기본 pnl·무음·메일 없음이다.
 
