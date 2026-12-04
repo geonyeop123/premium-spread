@@ -3,7 +3,7 @@ feature: 박스 정시 보고 '현재 김프 확인 불가' 방지 — current �
 slug: issue-187-box-hourly-current
 status: FROZEN
 frozen_at: 2026-12-04 (승인: 사용자 계약 승인 회신 "이대로 승인" — codex 스펙 리뷰 3건 반영·ISSUE-1 반박 수용 후)
-verdict_commit:
+verdict_commit: 5ae6dcb7
 source: https://github.com/geonyeop123/premium-spread/issues/187 · 이 디렉터리 design.md E1~E8
 ---
 
@@ -103,6 +103,21 @@ GREEN (같은 명령, 구현 후)
 - RED (startupDelay 기본 ZERO 로 컴파일 후): `./gradlew :apps:batch:test --tests io.premiumspread.config.OwnerMarketJobConfigTest --offline` -> 4건 실패(기본값 10초 단언 `시장 신호 기동 지연 기본값은 10초다`, yml 바인딩 startupDelay, `@Scheduled.initialDelayString` 단언, runbook 에 `OWNER_MARKET_SIGNAL_STARTUP_DELAY`·`Box hourly deferred` 없음). 모두 단언 실패.
 - GREEN: 같은 명령 `BUILD SUCCESSFUL`. 모듈 `./gradlew :apps:batch:test --offline` `BUILD SUCCESSFUL`. R3 `bash docs/check-documentation.sh` -> `documentation check passed (20 files, 15 required paths)`.
 
+### 최종 검증 (리뷰 수정 반영 후)
+
+```
+[FINAL] 2026-12-04 0d8c9120 (이후 5ae6dcb7 은 .ai/PROJECT_STATUS.md 만 변경)
+리뷰: sdd 최종(opus) Important 2·Minor 6 → 수정 커밋 0d8c9120(runbook 결측·한계 정정, 통합 테스트 양성 단언, design 영향 보강), 재리뷰 Clean
+      codex 표준 지적 없음 · codex 집중 high 1(시간 경계 유실) → 반박, codex ACCEPTED
+$ ./gradlew test architectureTest :infrastructure:common:integrationTest :apps:api:integrationTest :apps:batch:integrationTest --parallel --continue --offline --no-daemon   (R1, AC1~AC6 테스트·R2 PremiumCacheCutoverTest 포함)
+BUILD SUCCESSFUL in 4m 39s
+75 actionable tasks: 52 executed, 23 up-to-date
+exit=0
+$ bash docs/check-documentation.sh   (R3, AC7 runbook)
+documentation check passed (20 files, 15 required paths)
+exit=0
+```
+
 ## 사람 확인 (T4)
 
 해당 없음 (T4 기준 없음)
@@ -114,4 +129,12 @@ GREEN (같은 명령, 구현 후)
 
 ## 최종 판정
 
-(구현 후 기입)
+```
+DoD VERDICT: issue-187-box-hourly-current @ 5ae6dcb7
+  수용기준 표:     7개  (T1 7 · T2 0 · T3 0 · T4 0)
+  T1/T2 자동:      7개 중 7개 PASS
+  T3 기록 제출:    0개 중 0건
+  T4 사람 확인:    0개 중 0건 완료, 0건 대기
+  변경 요청:       0건
+  => VERIFIED
+```
