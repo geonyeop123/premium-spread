@@ -48,6 +48,7 @@ import io.premiumspread.domain.ownermarket.PremiumExtremePolicy
 import io.premiumspread.domain.ownermarket.PremiumSwingPolicy
 import io.premiumspread.domain.ownermarket.PremiumThresholdPolicy
 import io.premiumspread.domain.premium.PremiumReadPort
+import io.premiumspread.domain.premium.PremiumSnapshot
 import org.slf4j.LoggerFactory
 import java.time.Clock
 import java.time.Duration
@@ -125,9 +126,13 @@ class OwnerMarketSignalJob(
 
         // 관측을 모두 끝낸 뒤 판정한다 - 관측 중 취소가 다시 던져지면 아무것도 쓰지 않는다
         val windows = MarketWindows.of(now, zone)
+        // 원값은 정시 보고의 보류 사유 로그용이다 - 판정은 신선도를 거른 observation.current 만 쓴다
+        var rawCurrent: PremiumSnapshot? = null
         val observation = MarketObservation(
             pair,
-            observe("current") { MarketEvidence.current(premiums.findLatest(pair), pair, now) },
+            observe("current") {
+                premiums.findLatest(pair).also { rawCurrent = it }.let { MarketEvidence.current(it, pair, now) }
+            },
             observe("minutes") { aggregations.read(pair, windows.minutes, AggregationUnit.MINUTE) },
             observe("hours") { aggregations.read(pair, windows.hours, AggregationUnit.HOUR) },
         )
@@ -178,7 +183,7 @@ class OwnerMarketSignalJob(
         }
 
         if (boxSignal != null) {
-            hourlyDecision(state(MarketKeys.boxHourly(pairKey), OwnerAlertKind.BOX_HOURLY), pair, boxRead, observation, now)
+            hourlyDecision(state(MarketKeys.boxHourly(pairKey), OwnerAlertKind.BOX_HOURLY), pair, boxRead, observation, rawCurrent, now)
                 ?.let { decisions += it }
         }
 
@@ -216,6 +221,7 @@ class OwnerMarketSignalJob(
 
     /**
      * 박스 정시 보고(#185 design D2·D5·D10). 이번 시간에 아직 안 보냈고 직전 마지막 분봉이 준비됐을 때만 입력을 읽는다.
+     * current 가 없거나 낡았으면 정시 + 유예 전까지 보류한다(#187). 분봉이 있는데 current 때문에 보류하는 회차만 사유를 로그로 남긴다.
      * 박스([boxRead])·손익·열린 에피소드 중 하나라도 읽기 예외면 null - 상태를 쓰지 않고 다음 회차에 다시 시도한다.
      */
     private fun hourlyDecision(
@@ -223,9 +229,16 @@ class OwnerMarketSignalJob(
         pair: MarketPair,
         boxRead: Result<PremiumBox?>,
         observation: MarketObservation,
+        rawCurrent: PremiumSnapshot?,
         now: Instant,
     ): MarketDecision? {
-        if (!BoxHourlyPolicy.due(state, now, zone) || !BoxHourlyPolicy.ready(observation.minutes, now, zone)) return null
+        if (!BoxHourlyPolicy.due(state, now, zone)) return null
+        if (!BoxHourlyPolicy.ready(observation.minutes, observation.current, now, zone)) {
+            if (observation.current == null && BoxHourlyPolicy.lastBarReady(observation.minutes, now, zone)) {
+                log.info("Box hourly deferred: current premium unavailable, reason={}", currentReason(rawCurrent, now))
+            }
+            return null
+        }
         val pnl = attempt("pnl") { pnlLatest.find() }
         val episode = attempt("episode") { openEpisodes?.findOpenEpisode() }
         if (listOf(boxRead, pnl, episode).any { it.isFailure }) return null
@@ -236,8 +249,15 @@ class OwnerMarketSignalJob(
             pnl.getOrNull(),
             episode.getOrNull()?.openedAt,
         )
+        if (observation.current == null) {
+            log.warn("Box hourly sent without current premium, reason={}", currentReason(rawCurrent, now))
+        }
         return BoxHourlyPolicy.decide(state, pair, input, settings, now, zone)
     }
+
+    /** current 가 비는 사유. 원값이 없으면 unavailable, 있는데 거르면 낡은 값이다. 값은 로그에 남기지 않는다. */
+    private fun currentReason(raw: PremiumSnapshot?, now: Instant): String =
+        raw?.let { "stale(ageMs=${Duration.between(it.observedAt, now).toMillis()})" } ?: "unavailable"
 
     /**
      * 박스 판정(#161 design B2~B4). 직전 완성 분봉·박스·포지션 중 하나라도 모르면 보류 - 상태를 쓰지 않는다.

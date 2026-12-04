@@ -4,6 +4,7 @@ import io.premiumspread.domain.accountpnl.AccountPnlLatest
 import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.owneralert.OwnerAlertKind
 import io.premiumspread.domain.premium.PremiumAggregationSnapshot
+import io.premiumspread.domain.premium.PremiumSnapshot
 import io.premiumspread.domain.ticker.Symbol
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -48,20 +49,40 @@ class BoxHourlyPolicyTest {
         assertThat(BoxHourlyPolicy.due(state(kst("10:00:30")), kst("14:00:30"), zone)).isTrue()
     }
 
+    private val current = PremiumSnapshot(
+        pair, bd("1.0"), bd("100"), bd("1"), bd("99"), bd("1385.20"), kst("14:00:09"),
+    )
+
     @Test
-    fun `ready 는 13시 59분 봉이 있으면 참이다`() {
+    fun `ready 는 13시 59분 봉과 current 가 있으면 참이다`() {
         val withBar = listOf(bar(kst("13:59:00")))
-        assertThat(BoxHourlyPolicy.ready(withBar, kst("14:00:10"), zone)).isTrue()
+        assertThat(BoxHourlyPolicy.ready(withBar, current, kst("14:00:10"), zone)).isTrue()
     }
 
     @Test
     fun `ready 는 13시 59분 봉이 없으면 유예 5분 전까지 거짓이다`() {
         val without = listOf(bar(kst("13:58:00")))
-        assertThat(BoxHourlyPolicy.ready(without, kst("14:00:10"), zone)).isFalse()
-        assertThat(BoxHourlyPolicy.ready(without, kst("14:04:59"), zone)).isFalse()
-        assertThat(BoxHourlyPolicy.ready(without, kst("14:05:00"), zone)).isTrue()
-        assertThat(BoxHourlyPolicy.ready(null, kst("14:04:59"), zone)).isFalse()
-        assertThat(BoxHourlyPolicy.ready(null, kst("14:05:00"), zone)).isTrue()
+        assertThat(BoxHourlyPolicy.ready(without, current, kst("14:00:10"), zone)).isFalse()
+        assertThat(BoxHourlyPolicy.ready(without, current, kst("14:04:59"), zone)).isFalse()
+        assertThat(BoxHourlyPolicy.ready(without, current, kst("14:05:00"), zone)).isTrue()
+        assertThat(BoxHourlyPolicy.ready(null, current, kst("14:04:59"), zone)).isFalse()
+        assertThat(BoxHourlyPolicy.ready(null, current, kst("14:05:00"), zone)).isTrue()
+    }
+
+    @Test
+    fun `ready 는 13시 59분 봉이 있어도 current 가 없으면 유예 5분 전까지 거짓이다`() {
+        val withBar = listOf(bar(kst("13:59:00")))
+        assertThat(BoxHourlyPolicy.ready(withBar, null, kst("14:00:10"), zone)).isFalse()
+        assertThat(BoxHourlyPolicy.ready(withBar, null, kst("14:04:59"), zone)).isFalse()
+        assertThat(BoxHourlyPolicy.ready(withBar, null, kst("14:05:00"), zone)).isTrue()
+        assertThat(BoxHourlyPolicy.ready(null, null, kst("14:05:00"), zone)).isTrue()
+    }
+
+    @Test
+    fun `lastBarReady 는 13시 59분 봉이 있으면 참이고 없으면 거짓이다`() {
+        assertThat(BoxHourlyPolicy.lastBarReady(listOf(bar(kst("13:59:00"))), kst("14:00:10"), zone)).isTrue()
+        assertThat(BoxHourlyPolicy.lastBarReady(listOf(bar(kst("13:58:00"))), kst("14:00:10"), zone)).isFalse()
+        assertThat(BoxHourlyPolicy.lastBarReady(null, kst("14:00:10"), zone)).isFalse()
     }
 
     @Test

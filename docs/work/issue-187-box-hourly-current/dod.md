@@ -82,6 +82,17 @@ exit 0
 (PremiumCacheTtlContractTest 는 아직 없다. 각 AC 의 RED 는 테스트 작성 직후, 기대한 단언 실패로 기록한다)
 ```
 
+### AC1·AC2·AC3·AC6 (Task 1)
+
+RED (기대한 단언 실패, 컴파일 오류 아님)
+- AC2·AC3: `./gradlew :apps:batch:test --tests io.premiumspread.application.job.ownermarket.OwnerMarketSignalJobTest --offline` -> `54 tests completed, 3 failed`. `시간당 - current 가 없으면 ... 0건`(OwnerMarketSignalJobTest.kt:909, current 없이도 1건 발송), `시간당 - 15초 지난 current 는 없는 것과 같아 보류한다`(:931), `시간당 - 보류와 결측 발송은 reason 로그를 남긴다`(:953, 문구 없음) 모두 AssertionError. 현재 코드는 current 없이도 보내기 때문이다.
+- AC6: `./gradlew :apps:batch:integrationTest --tests io.premiumspread.application.job.OwnerMarketBoxHourlyIntegrationTest --offline` -> `2 tests completed, 1 failed`. `current 가 없는 14시 0분 30초는 행이 없고 ...` 가 첫 단언(hourlyRows 0건, OwnerMarketBoxHourlyIntegrationTest.kt:125)에서 AssertionFailedError.
+- AC1: `./gradlew :domain:test --tests io.premiumspread.domain.ownermarket.BoxHourlyPolicyTest --offline` -> `11 tests completed, 1 failed`. `ready 는 13시 59분 봉이 있어도 current 가 없으면 유예 5분 전까지 거짓이다`(BoxHourlyPolicyTest.kt:75) AssertionFailedError (정책이 current 를 아직 무시해 true).
+
+GREEN (같은 명령, 구현 후)
+- 위 세 명령 모두 `BUILD SUCCESSFUL`.
+- 모듈 명령 `./gradlew :domain:test :apps:batch:test --offline` -> `BUILD SUCCESSFUL`.
+
 ## 사람 확인 (T4)
 
 해당 없음 (T4 기준 없음)
