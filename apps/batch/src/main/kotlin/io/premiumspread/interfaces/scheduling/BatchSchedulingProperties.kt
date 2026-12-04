@@ -29,7 +29,7 @@ data class BatchSchedulingProperties(
     @field:Valid val tradePreparationReconcile: FixedRate = FixedRate(Duration.ofMinutes(1)),
     @field:Valid val ownerAlertDelivery: FixedRate = FixedRate(Duration.ofSeconds(60)),
     @field:Valid val ownerOpsSignal: FixedRate = FixedRate(Duration.ofSeconds(30)),
-    @field:Valid val ownerMarketSignal: FixedRate = FixedRate(Duration.ofSeconds(30)),
+    @field:Valid val ownerMarketSignal: OwnerMarketSignal = OwnerMarketSignal(),
     /** 박스 기준선(#159 design B8) — 매분 30초. 분 집계(`0 * * * * *`)와 겹치지 않는다. */
     @field:Valid val premiumBox: Cron = Cron("30 * * * * *"),
     @field:NotBlank val zone: String = "Asia/Seoul",
@@ -56,6 +56,17 @@ data class BatchSchedulingProperties(
             require(fixedRate.multipliedBy(2) <= FxIngestionFreshness.MAX_INGESTION_GAP) {
                 "exchangeRate.fixedRate must be at most half of the FX ingestion gap ${FxIngestionFreshness.MAX_INGESTION_GAP}."
             }
+        }
+    }
+
+    /** `startupDelay` 는 재기동 직후 첫 premium 계산 뒤에 돌게 하는 지연이다(#187). */
+    data class OwnerMarketSignal(
+        val fixedRate: Duration = Duration.ofSeconds(30),
+        val startupDelay: Duration = Duration.ofSeconds(10),
+    ) {
+        init {
+            require(fixedRate.isPositive()) { "ownerMarketSignal.fixedRate must be positive." }
+            require(!startupDelay.isNegative) { "ownerMarketSignal.startupDelay must not be negative." }
         }
     }
 

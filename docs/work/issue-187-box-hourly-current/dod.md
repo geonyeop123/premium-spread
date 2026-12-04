@@ -98,6 +98,11 @@ GREEN (같은 명령, 구현 후)
 - RED: `PremiumCacheTtlContractTest` 3건 실패 — `expected: 15S but was: 5S`, margin `-5S` < `5S`, runbook 에 `| `premium:{korea}:{foreign}:{symbol}` | 15초 |` 행 없음.
 - GREEN: 같은 명령 `BUILD SUCCESSFUL`. R2 `PremiumCacheCutoverTest` `BUILD SUCCESSFUL`. 모듈 명령 `:modules:redis:test :infrastructure:common:test` `BUILD SUCCESSFUL`.
 
+### AC5·AC7(owner-market-alert) (Task 3)
+
+- RED (startupDelay 기본 ZERO 로 컴파일 후): `./gradlew :apps:batch:test --tests io.premiumspread.config.OwnerMarketJobConfigTest --offline` -> 4건 실패(기본값 10초 단언 `시장 신호 기동 지연 기본값은 10초다`, yml 바인딩 startupDelay, `@Scheduled.initialDelayString` 단언, runbook 에 `OWNER_MARKET_SIGNAL_STARTUP_DELAY`·`Box hourly deferred` 없음). 모두 단언 실패.
+- GREEN: 같은 명령 `BUILD SUCCESSFUL`. 모듈 `./gradlew :apps:batch:test --offline` `BUILD SUCCESSFUL`. R3 `bash docs/check-documentation.sh` -> `documentation check passed (20 files, 15 required paths)`.
+
 ## 사람 확인 (T4)
 
 해당 없음 (T4 기준 없음)
