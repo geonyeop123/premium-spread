@@ -133,6 +133,7 @@ class OwnerMarketBoxHourlyIntegrationTest : BatchIntegrationTestBase() {
             String::class.java,
         ).single()
         assertThat(body).doesNotContainPattern("현재 김프\\s*:?\\s*확인 불가")
+        assertThat(body).containsPattern("현재 김프\\s*:?\\s*[+-]?\\d+\\.\\d+%")
 
         clock.advance(Duration.ofSeconds(30)) // 14:01:30 KST
         run()
