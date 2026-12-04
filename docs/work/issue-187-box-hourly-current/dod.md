@@ -1,8 +1,8 @@
 ---
 feature: 박스 정시 보고 '현재 김프 확인 불가' 방지 — current 대기·TTL 연장·기동 지연
 slug: issue-187-box-hourly-current
-status: DRAFT
-frozen_at:
+status: FROZEN
+frozen_at: 2026-12-04 (승인: 사용자 계약 승인 회신 "이대로 승인" — codex 스펙 리뷰 3건 반영·ISSUE-1 반박 수용 후)
 verdict_commit:
 source: https://github.com/geonyeop123/premium-spread/issues/187 · 이 디렉터리 design.md E1~E8
 ---
