@@ -16,7 +16,9 @@
 |---|---:|---|
 | `ticker:{exchange}:{symbol}` | 5초 | `schema_version`, `exchange`, `symbol`, `currency`, `price`, `volume`, `timestamp` |
 | `fx:{base}:{quote}` | 40분 | `schema_version`, `base`, `quote`, `rate`, `timestamp`, `source` |
-| `premium:{korea}:{foreign}:{symbol}` | 5초 | 아래 premium v2 payload |
+| `premium:{korea}:{foreign}:{symbol}` | 15초 | 아래 premium v2 payload |
+
+premium current 키 TTL(15초)은 현재값 신선도(`MarketEvidence.CURRENT_MAX_AGE`, 10초, `observed_at` 기준)보다 5초 이상 길어야 한다 — `PremiumCacheTtlContractTest` 가 강제한다.
 
 `fx:{base}:{quote}` TTL 은 FX 수집 허용 공백(`FxIngestionFreshness.MAX_INGESTION_GAP`, 30분) + 5분 이상이어야 한다 — `FxCacheTtlContractTest` 가 강제한다.
 

@@ -93,6 +93,11 @@ GREEN (같은 명령, 구현 후)
 - 위 세 명령 모두 `BUILD SUCCESSFUL`.
 - 모듈 명령 `./gradlew :domain:test :apps:batch:test --offline` -> `BUILD SUCCESSFUL`.
 
+### AC4·AC7(redis-contract) (Task 2)
+
+- RED: `PremiumCacheTtlContractTest` 3건 실패 — `expected: 15S but was: 5S`, margin `-5S` < `5S`, runbook 에 `| `premium:{korea}:{foreign}:{symbol}` | 15초 |` 행 없음.
+- GREEN: 같은 명령 `BUILD SUCCESSFUL`. R2 `PremiumCacheCutoverTest` `BUILD SUCCESSFUL`. 모듈 명령 `:modules:redis:test :infrastructure:common:test` `BUILD SUCCESSFUL`.
+
 ## 사람 확인 (T4)
 
 해당 없음 (T4 기준 없음)
