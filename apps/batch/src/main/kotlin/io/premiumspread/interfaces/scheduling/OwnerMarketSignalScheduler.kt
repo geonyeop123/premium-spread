@@ -14,7 +14,10 @@ class OwnerMarketSignalScheduler(
     private val job: OwnerMarketSignalJob,
     @Suppress("unused") private val scheduling: BatchSchedulingProperties,
 ) {
-    @Scheduled(fixedRateString = "\${batch.scheduling.owner-market-signal.fixed-rate:30000}")
+    @Scheduled(
+        fixedRateString = "\${batch.scheduling.owner-market-signal.fixed-rate:30000}",
+        initialDelayString = "\${batch.scheduling.owner-market-signal.startup-delay:10000}",
+    )
     fun evaluate() {
         job.run()
     }

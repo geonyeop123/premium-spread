@@ -899,6 +899,69 @@ class OwnerMarketSignalJobTest {
         assertThat(store.states.keys).contains(key("box-hourly"))
     }
 
+    @Test
+    fun `시간당 - current 가 없으면 14시 0분 30초는 보류하고 14시 1분에 값이 채워진 1건이며 14시 1분 30초 재실행은 0건`() {
+        atHourly()
+        premiums.next = { null }
+        val job = summaryBoxJob()
+
+        assertThat(job.run()).isEqualTo(JobResult.Success)
+        assertThat(hourlyRows()).isEmpty()
+        assertThat(store.states.keys).doesNotContain(key("box-hourly"))
+
+        premiums.next = { snapshot(rate, clock.instant().minusSeconds(1), pair) }
+        clock.advance(Duration.ofSeconds(30))
+        assertThat(job.run()).isEqualTo(JobResult.Success)
+        assertThat(hourlyRows().filter { it.channel == OwnerAlertChannel.DISCORD }).hasSize(1)
+        assertThat(hourlyFields()["현재 김프"]).isNotEqualTo("확인 불가")
+        assertThat(store.states[key("box-hourly")]!!.lastNotifiedAt).isEqualTo(clock.instant())
+
+        clock.advance(Duration.ofSeconds(30))
+        assertThat(job.run()).isEqualTo(JobResult.Success)
+        assertThat(hourlyRows().filter { it.channel == OwnerAlertChannel.DISCORD }).hasSize(1)
+    }
+
+    @Test
+    fun `시간당 - 15초 지난 current 는 없는 것과 같아 보류한다`() {
+        atHourly()
+        premiums.next = { snapshot(rate, clock.instant().minusSeconds(15), pair) }
+
+        assertThat(summaryBoxJob().run()).isEqualTo(JobResult.Success)
+
+        assertThat(hourlyRows()).isEmpty()
+        assertThat(store.states.keys).doesNotContain(key("box-hourly"))
+    }
+
+    @Test
+    fun `시간당 - 유예 5분이 지나도 current 가 없으면 확인 불가로 1건`() {
+        atHourly()
+        clock.advance(Duration.ofSeconds(270))
+        premiums.next = { null }
+
+        assertThat(summaryBoxJob().run()).isEqualTo(JobResult.Success)
+
+        assertThat(hourlyRows().filter { it.channel == OwnerAlertChannel.DISCORD }).hasSize(1)
+        assertThat(hourlyFields()["현재 김프"]).isEqualTo("확인 불가")
+    }
+
+    @Test
+    fun `시간당 - 보류와 결측 발송은 reason 로그를 남긴다`(output: CapturedOutput) {
+        atHourly()
+        premiums.next = { null }
+        val job = summaryBoxJob()
+        job.run()
+        assertThat(output.all).contains("Box hourly deferred: current premium unavailable, reason=unavailable")
+
+        premiums.next = { snapshot(rate, clock.instant().minusSeconds(15), pair) }
+        job.run()
+        assertThat(output.all).contains("Box hourly deferred: current premium unavailable, reason=stale(ageMs=15000)")
+
+        clock.advance(Duration.ofSeconds(270))
+        premiums.next = { null }
+        job.run()
+        assertThat(output.all).contains("Box hourly sent without current premium, reason=unavailable")
+    }
+
     private fun hourlyHeldRun(breakSource: () -> Unit, source: String, output: CapturedOutput, restore: () -> Unit) {
         atHourly()
         breakSource()

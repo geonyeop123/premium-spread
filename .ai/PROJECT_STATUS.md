@@ -180,6 +180,10 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   정시마다 1회 보낸다(직전 시간 59분 분봉 도착 또는 정시+5분 grace). 상태는 `owner_market_alert_state`(`market.{pairKey}.box-hourly`)이며
   migration·API 변경은 없다. 실계정 금액이 매시간 market 채널에 나가므로 공유 시 `OWNER_ALERT_BOX_HOURLY_DISCORD=none`.
   [설계](../docs/work/issue-185-box-hourly-alert/design.md)와 [runbook](../docs/runbooks/owner-market-alert.md#박스-시간당-보고)
+- 박스권 시간당 알람 현재 김프 대기(#187, 구현 완료): `BoxHourlyPolicy.ready` 가 직전 분봉과 신선한 현재 김프(10초 이내)가 모두 있을 때만
+  보낸다. 정시+5분까지는 30초 주기로 재시도하고(보류 사유는 INFO 로그) 이후엔 현재 김프 `확인 불가`로 보낸다(WARN 로그).
+  `RedisTtl.PREMIUM` 을 5초에서 15초로 늘렸고(`PremiumCacheTtlContractTest`) `OWNER_MARKET_SIGNAL_STARTUP_DELAY`(기본 10초)를 더했다.
+  API·DB 변경은 없다. [runbook](../docs/runbooks/owner-market-alert.md#박스-시간당-보고)과 [Redis 계약](../docs/runbooks/redis-contract.md)을 따른다.
 - apps/web 박스 차트 과거 구간 불러오기(#181, 구현·검증 완료): 김프 패널을 왼쪽 끝으로 끌면 과거를 한 덩어리씩
   앞에 붙인다(1시간봉 30일·1분봉 24시간 단위, 상한 1시간봉 365일·1분봉 7일). 덩어리마다 `/premiums/aggregation`·`/premiums/box` 를
   함께 받고 `BoxChartSession` 이 폴링과 과거 조회를 직렬화한다. API·DB·Redis 변경은 없다.

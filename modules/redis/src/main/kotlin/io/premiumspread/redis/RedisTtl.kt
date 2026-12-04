@@ -13,8 +13,9 @@ object RedisTtl {
     // 먼저 만료되면 판정은 신선인데 값이 없는 #93 이 재발한다. infrastructure:common FxCacheTtlContractTest 가 강제한다.
     val FX: Duration = Duration.ofMinutes(40)
 
-    // Premium 캐시: 5초
-    val PREMIUM: Duration = Duration.ofSeconds(5)
+    // Premium 캐시: 15초. 현재값 신선도 판정(Domain MarketEvidence.CURRENT_MAX_AGE, 10초)보다 길어야 한다 — 쓰기 공백에 키가 먼저 사라지면
+    // 판정은 신선인데 값이 없다. infrastructure:common PremiumCacheTtlContractTest 가 강제한다.
+    val PREMIUM: Duration = Duration.ofSeconds(15)
 
     /** Legacy symbol-only premium key를 읽는 cutover window. Writer는 이 key를 갱신하지 않는다. */
     val PREMIUM_LEGACY_READ_WINDOW: Duration = Duration.ofSeconds(5)

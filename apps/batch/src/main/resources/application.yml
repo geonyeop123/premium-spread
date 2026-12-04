@@ -55,6 +55,7 @@ batch:
       fixed-rate: ${OWNER_OPS_SIGNAL_FIXED_RATE:30s}
     owner-market-signal:
       fixed-rate: ${OWNER_MARKET_SIGNAL_FIXED_RATE:30s}
+      startup-delay: ${OWNER_MARKET_SIGNAL_STARTUP_DELAY:10s}
     premium-box:
       cron: ${PREMIUM_BOX_CRON:30 * * * * *}
     zone: ${AGGREGATION_ZONE:Asia/Seoul}

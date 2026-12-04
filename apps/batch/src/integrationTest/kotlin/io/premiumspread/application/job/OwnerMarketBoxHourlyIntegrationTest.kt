@@ -22,6 +22,7 @@ import io.premiumspread.domain.ownermarket.MarketAlertSettings
 import io.premiumspread.domain.ownermarket.OwnerMarketAlertStore
 import io.premiumspread.domain.ownermarket.PremiumBox
 import io.premiumspread.domain.ownermarket.PremiumBoxStore
+import io.premiumspread.domain.premium.PremiumReadPort
 import io.premiumspread.domain.ticker.Currency
 import io.premiumspread.domain.ticker.Quote
 import io.premiumspread.domain.ticker.Symbol
@@ -60,9 +61,9 @@ class OwnerMarketBoxHourlyIntegrationTest : BatchIntegrationTestBase() {
         executors.forEach { it.close() }
     }
 
-    private fun run() {
+    private fun run(current: PremiumReadPort = FakeCurrent(clock)) {
         val job = OwnerMarketSignalJob(
-            FakeCurrent(clock),
+            current,
             aggregations,
             FakeFx(clock),
             pnlLatest,
@@ -112,6 +113,32 @@ class OwnerMarketBoxHourlyIntegrationTest : BatchIntegrationTestBase() {
                 String::class.java,
             ).map { it.substringAfterLast('.') },
         ).containsExactly("1793250000", "1793253600") // 14:00, 15:00 KST epoch seconds
+    }
+
+    @Test
+    fun `current 가 없는 14시 0분 30초는 행이 없고 14시 1분에 확인 불가 없는 1행 14시 1분 30초에도 1행`() {
+        saveBox(TODAY)
+        insertMinutes(Instant.parse("2026-10-29T04:00:00Z"), 60) // 13:00~13:59 KST
+
+        run(PremiumReadPort { null }) // 14:00:30 KST
+
+        assertThat(hourlyRows()).isZero()
+
+        clock.advance(Duration.ofSeconds(30)) // 14:01:00 KST
+        run()
+
+        assertThat(hourlyRows()).isEqualTo(1)
+        val body = jdbcTemplate.queryForList(
+            "SELECT body FROM account_pnl_mail WHERE event_key LIKE '%.box-hourly.%'",
+            String::class.java,
+        ).single()
+        assertThat(body).doesNotContainPattern("현재 김프\\s*:?\\s*확인 불가")
+        assertThat(body).containsPattern("현재 김프\\s*:?\\s*[+-]?\\d+\\.\\d+%")
+
+        clock.advance(Duration.ofSeconds(30)) // 14:01:30 KST
+        run()
+
+        assertThat(hourlyRows()).isEqualTo(1)
     }
 
     // ---- 도우미 ----

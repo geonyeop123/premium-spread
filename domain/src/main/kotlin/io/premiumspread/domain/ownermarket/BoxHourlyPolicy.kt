@@ -3,6 +3,7 @@ package io.premiumspread.domain.ownermarket
 import io.premiumspread.domain.accountpnl.AccountPnlLatest
 import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.premium.PremiumAggregationSnapshot
+import io.premiumspread.domain.premium.PremiumSnapshot
 import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
@@ -26,7 +27,7 @@ data class BoxHourlyInput(
 
 /** 박스 시간당 알람(#185). 정시(zone 기준)마다 1회, 늦게 깨도 그 시간 1건. */
 object BoxHourlyPolicy {
-    /** 직전 마지막 분봉이 아직 없을 때 기다려 주는 최대 시간. */
+    /** 직전 마지막 분봉이나 현재 김프가 아직 없을 때 기다려 주는 최대 시간. */
     val READY_GRACE: Duration = Duration.ofMinutes(5)
 
     private const val BARS_PER_HOUR = 60
@@ -39,11 +40,19 @@ object BoxHourlyPolicy {
         return floorHour(last, zone) < floorHour(now, zone)
     }
 
-    /** 직전 마지막 분봉(정시 − 1분)이 있거나 유예가 지났을 때만 참. */
-    fun ready(minutes: List<PremiumAggregationSnapshot>?, now: Instant, zone: ZoneId): Boolean {
+    /** 직전 마지막 분봉(정시 − 1분)이 있으면 참. */
+    fun lastBarReady(minutes: List<PremiumAggregationSnapshot>?, now: Instant, zone: ZoneId): Boolean {
+        val lastBarAt = floorHour(now, zone).minus(ONE_MINUTE)
+        return minutes?.any { it.observedAt == lastBarAt } == true
+    }
+
+    /**
+     * 직전 마지막 분봉이 있고 신선한 [current] 가 있거나, 정시 + 유예가 지났을 때만 참.
+     * [current] 는 호출자가 이미 신선도를 거른 값이다. 유예가 지나면 current 가 없어도 참이라 '확인 불가'로 나간다.
+     */
+    fun ready(minutes: List<PremiumAggregationSnapshot>?, current: PremiumSnapshot?, now: Instant, zone: ZoneId): Boolean {
         val hour = floorHour(now, zone)
-        val lastBarAt = hour.minus(ONE_MINUTE)
-        return minutes?.any { it.observedAt == lastBarAt } == true || now >= hour.plus(READY_GRACE)
+        return (lastBarReady(minutes, now, zone) && current != null) || now >= hour.plus(READY_GRACE)
     }
 
     /** `[정시 − 1h, 정시)` 분봉이 80%(48개) 이상일 때만 OHLC. 아니면 null. */

@@ -112,6 +112,7 @@ batch 가 이미 수집·집계하는 김프 데이터만 쓰고 거래소 API �
 | `OWNER_ALERT_MARKET_SUMMARY_HOUR` | `owner-alert.market.summary-hour` | `9` | 일일 요약 시각(KST 시). **1~23** (0 은 기동 실패) |
 | `OWNER_ALERT_MARKET_SUMMARY_PNL_MAX_AGE` | `owner-alert.market.summary-pnl-max-age` | `10m` | 요약에 쓰는 실계정 값의 최대 나이(정확히 같으면 유효) |
 | `OWNER_MARKET_SIGNAL_FIXED_RATE` | `batch.scheduling.owner-market-signal.fixed-rate` | `30s` | 시장 신호 Job 주기 |
+| `OWNER_MARKET_SIGNAL_STARTUP_DELAY` | `batch.scheduling.owner-market-signal.startup-delay` | `10s` | 기동 후 첫 회차까지 지연(첫 premium 계산 뒤에 돌게) |
 | `OWNER_MARKET_SIGNAL_LOCK_KEY`·`_LEASE`·`_TIMEOUT` | `batch.jobs.owner-market-signal.*` | `lock:owner-market:signal` · `20s` · `10s` | 시장 신호 Job lock (lease > timeout) |
 | `OWNER_ALERT_{KIND}_EMAIL`·`_DISCORD`·`_PUSH` | `owner-alert.routes.{key}.*` | 빈 값 | `{KIND}` ∈ `PREMIUM_SWING`, `PREMIUM_THRESHOLD_CROSSED`, `PREMIUM_NEW_EXTREME`, `DAILY_SUMMARY` (12개) |
 
@@ -346,10 +347,10 @@ WHERE signal_key LIKE 'market.%.box-%';
 
 박스 기능이 켜져 있으면(`OWNER_ALERT_BOX_ENABLED`) 정시마다 박스 안 위치를 1회 보고한다(#185, `BOX_HOURLY`). 시장 신호 Job(30초) 회차가 판정하며 기본 경로는 Discord market·무음·메일 없음이다.
 
-- **발송 시점:** 직전 시간의 59분 분봉이 들어오면, 또는 정시 + 5분 grace 가 지나면 보낸다. 수집이 끊기면 grace 5분 뒤 부족한 값으로 나간다.
+- **발송 시점:** 직전 마지막 분봉(59분)과 10초 이내의 현재 김프가 **모두** 있을 때 보낸다. 하나라도 없으면 그 회차는 보내지 않고 30초 주기로 재시도한다. 보류 INFO `Box hourly deferred: current premium unavailable, reason={}` 는 **59분 분봉은 준비됐는데 현재 김프가 없거나 10초보다 오래됐을 때만** 남긴다(분봉이 없어서 보류하면 로그가 없다). 정시 + 5분 grace 가 지나면 없는 항목은 `확인 불가`(현재 김프)·`직전 1시간 집계 부족`(분봉)으로 표시해 1건 발송한다(WARN `Box hourly sent without current premium, reason={}`). 직전 1시간 분봉이 60개 중 48개 미만일 때만 `직전 1시간 집계 부족`이 되고, 59분 분봉 하나만 빠진 것으로는 그렇게 되지 않는다. `reason` 은 `unavailable`(키 없음·pair 불일치·Redis 읽기 실패를 모두 포함) 또는 `stale(ageMs=<n>)`(10초보다 오래됨, n 은 나이 ms)이다. 읽기 예외는 별도로 `Owner market observation failed: source=current` 로도 남는다.
 - **시간당 1건:** 상태 `owner_market_alert_state` 의 `market.{pairKey}.box-hourly` `last_notified_at` 의 정시 bucket 과 eventKey `owner-market.{pairKey}.box-hourly.{정시 epochSecond}` 로 막는다. 여러 시간을 건너뛰고 깨어나도 지금 시간 1건만 보낸다.
 - **본문:** 제목 `📦 박스 정시 보고 HH:00`, footer `매시 정각 발송 · 대상 HH-1:00 ~ HH:00 KST`. 현재 김프·박스 내 위치, P30·P50·P80·30일 최고·30일 최저까지 거리(현재 − 기준선 %p), 직전 1시간 시가·고가·저가·종가, 실계정 순수익률·순손익과 보유 기간이 나온다.
-- **결측은 표시하고 보낸다:** 박스 없음, 현재 김프 모름, 직전 1시간 분봉 60개 중 48개 미만(`직전 1시간 집계 부족`), 실계정 값이 10분 넘게 오래됨(`없음`), 포지션 없음(`포지션 없음`).
+- **결측은 표시하고 보낸다:** 박스 없음, 직전 1시간 분봉 60개 중 48개 미만(`직전 1시간 집계 부족`), 실계정 값이 10분 넘게 오래됨(`없음`), 포지션 없음(`포지션 없음`). 현재 김프는 예외로, 바로 보내지 않고 정시 + 5분까지 기다린 뒤 `확인 불가`로 보인다.
 - **보류:** 박스·실계정·열린 에피소드 읽기 **예외**면 그 회차는 보내지 않고 상태도 바꾸지 않으며 다음 회차에 다시 시도한다.
 - **노출 범위:** 실계정 순수익률·순손익이 **매시간** market 채널(또는 fallback 채널)에 나간다. market 채널을 다른 사람과 공유하면 채널을 분리하거나 `OWNER_ALERT_BOX_HOURLY_DISCORD=none` 으로 끈다.
 
@@ -357,7 +358,8 @@ WHERE signal_key LIKE 'market.%.box-%';
 
 - 00시 보고는 오늘 박스가 00:05 이후 계산되므로 대개 `박스 없음` 이다.
 - market 채널에 하루 24건이 쌓인다.
-- 분 집계 읽기 실패는 5분 유예 뒤 `직전 1시간 집계 부족`으로, 현재 김프 읽기 실패는 `확인 불가`로 보인다. 그래서 본문만으로는 수집 공백과 DB 읽기 실패를 구분할 수 없다(batch 로그 `Owner market observation failed: source=minutes|current` 를 확인한다).
+- 현재 김프가 없으면 정시 보고가 최대 5분 늦을 수 있다.
+- 분 집계 읽기 실패는 5분 유예 뒤 `직전 1시간 집계 부족`으로, 현재 김프 읽기 실패는 5분 유예 뒤에야 `확인 불가`로 보인다. 그래서 본문만으로는 수집 공백과 DB 읽기 실패를 구분할 수 없다(batch 로그 `Owner market observation failed: source=minutes|current` 를 확인한다).
 
 | env | property | 기본 | 의미 |
 |---|---|---|---|
