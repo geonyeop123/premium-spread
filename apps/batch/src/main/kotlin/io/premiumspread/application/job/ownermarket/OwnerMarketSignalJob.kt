@@ -183,8 +183,14 @@ class OwnerMarketSignalJob(
         }
 
         if (boxSignal != null) {
-            hourlyDecision(state(MarketKeys.boxHourly(pairKey), OwnerAlertKind.BOX_HOURLY), pair, boxRead, observation, rawCurrent, now)
-                ?.let { decisions += it }
+            hourlyDecision(
+                state(MarketKeys.boxHourly(pairKey), OwnerAlertKind.BOX_HOURLY),
+                pair,
+                boxRead,
+                observation,
+                rawCurrent,
+                now,
+            )?.let { decisions += it }
         }
 
         boxInput?.let { (source, box, latest) ->

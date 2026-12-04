@@ -50,7 +50,13 @@ class BoxHourlyPolicyTest {
     }
 
     private val current = PremiumSnapshot(
-        pair, bd("1.0"), bd("100"), bd("1"), bd("99"), bd("1385.20"), kst("14:00:09"),
+        pair,
+        bd("1.0"),
+        bd("100"),
+        bd("1"),
+        bd("99"),
+        bd("1385.20"),
+        kst("14:00:09"),
     )
 
     @Test
