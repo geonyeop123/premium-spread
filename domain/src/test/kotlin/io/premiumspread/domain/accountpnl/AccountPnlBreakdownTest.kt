@@ -197,6 +197,8 @@ class AccountPnlBreakdownTest {
         val random = java.util.Random(192L)
         fun between(lo: Double, hi: Double, scale: Int = 2) = BigDecimal(lo + random.nextDouble() * (hi - lo)).setScale(scale, java.math.RoundingMode.HALF_UP)
 
+        var positive = 0
+        var negative = 0
         repeat(1000) {
             val p = hedge(
                 between(3e7, 2e8), between(2e4, 1.5e5), between(3e7, 2e8), between(2e4, 1.5e5),
@@ -206,9 +208,13 @@ class AccountPnlBreakdownTest {
             val gross = p.grossKrw.signum()
             val gap = b.premiumGapPercentPoint.signum()
 
+            if (gross > 0 && gap != 0) positive++
+            if (gross < 0 && gap != 0) negative++
             if (gross > 0) assertThat(gap).describedAs("gross>0 gap=%s", b.premiumGapPercentPoint).isGreaterThanOrEqualTo(0)
             if (gross < 0) assertThat(gap).describedAs("gross<0 gap=%s", b.premiumGapPercentPoint).isLessThanOrEqualTo(0)
         }
+        assertThat(positive).describedAs("gross>0 이고 gap!=0 인 표본").isGreaterThan(0)
+        assertThat(negative).describedAs("gross<0 이고 gap!=0 인 표본").isGreaterThan(0)
     }
 
     @Test

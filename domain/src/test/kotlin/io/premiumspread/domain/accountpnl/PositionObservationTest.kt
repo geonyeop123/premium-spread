@@ -107,6 +107,28 @@ class PositionObservationTest {
     }
 
     @Test
+    fun `현재가가 진입가와 다르면 차이의 환율 민감도는 해외 leg 손익에 비례한다`() {
+        val flatReference = ReferenceLegs(
+            BigDecimal("0.15"),
+            BigDecimal("99467733"),
+            BigDecimal("0.15"),
+            BigDecimal("73610"),
+        )
+        fun gapAt(fxRate: String) = PositionObservation.flat(
+            flatReference,
+            market(
+                BigDecimal(fxRate),
+                korea = listOf(level("64333000", "1")),
+                foreign = listOf(level("47594.1", "1")),
+            ),
+            at,
+        )!!.premiumGapPercentPoint
+
+        assertThat(gapAt("1323.2")).isEqualByComparingTo("-1.10")
+        assertThat(gapAt("1400")).isEqualByComparingTo("2.00")
+    }
+
+    @Test
     fun `호가 깊이가 부족하면 flat 은 null 이다`() {
         assertThat(PositionObservation.flat(reference, market(korea = listOf(level("100000000", "0.1"))), at)).isNull()
         assertThat(PositionObservation.flat(reference, market(foreign = listOf(level("70000", "0.1"))), at)).isNull()

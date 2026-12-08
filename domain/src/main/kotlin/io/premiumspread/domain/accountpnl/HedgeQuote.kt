@@ -21,7 +21,12 @@ object HedgeQuote {
      * 현김프와 같은 분모를 써서 차이(현김프 − 매수김프)가 gross 손익과 반대 부호를 내지 않게 한다(#192).
      * 평단 0 은 계산 불가이므로 [ArithmeticException] — 호출부의 "계산 불가 → 관측 null" 계약을 유지한다.
      */
-    fun entryPremiumPercent(entryKorea: BigDecimal, entryForeign: BigDecimal, fx: BigDecimal, currentKorea: BigDecimal): BigDecimal {
+    fun entryPremiumPercent(
+        entryKorea: BigDecimal,
+        entryForeign: BigDecimal,
+        fx: BigDecimal,
+        currentKorea: BigDecimal,
+    ): BigDecimal {
         if (entryKorea.signum() == 0) throw ArithmeticException("entry korea average price must not be zero.")
         return entryKorea.subtract(entryForeign.multiply(fx))
             .divide(currentKorea, MathContext.DECIMAL128)
