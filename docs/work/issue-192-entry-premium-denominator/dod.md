@@ -3,7 +3,7 @@ feature: 계정 알림 매수김프 분모를 현재 국내가로
 slug: issue-192-entry-premium-denominator
 status: FROZEN
 frozen_at: 2026-12-08
-verdict_commit:
+verdict_commit: 433f430b
 source: https://github.com/geonyeop123/premium-spread/issues/192
 ---
 
@@ -76,6 +76,50 @@ $ grep -n "#192" docs/runbooks/account-pnl-alert.md
 (0건, exit 1) → AC5 RED
 ```
 
+### AC1 · AC3 · AC4 (T1)
+
+```
+[RED] 2026-12-08 구현 전 (HedgeQuote.entryPremiumPercent 를 옛 식에 위임하는 stub 상태)
+- AccountPnlBreakdownTest 실측: expected 3.21 but was 2.08            (AC1)
+- AccountPnlBreakdownTest 스프레드 변화 0: expected 0 but was 0.74     (AC3)
+- AccountPnlBreakdownTest 무작위 성질: gross>0 인데 gap=-14.80         (AC3)
+- ReferenceStepPolicyTest 실측 FLAT: expected 3.21 but was 2.08        (AC4)
+(옛 식 2.08 은 이슈 본문의 2.18 과 다르다 — 이슈 표의 시스템 값은 다른 환율 시점 값으로 보이며 AC 기대값 3.21/2.11/−1.10 과는 무관)
+
+[GREEN] 2026-12-08 433f430b
+$ ./gradlew :domain:test --tests io.premiumspread.domain.accountpnl.AccountPnlBreakdownTest --offline   → exit 0
+$ ./gradlew :domain:test --tests io.premiumspread.domain.accountpnl.ReferenceStepPolicyTest --offline   → exit 0
+```
+
+### AC2 (T1)
+
+```
+[RED 해당 없음] AC2 는 "K = K0 이면 옛 값과 같다"는 불변 기준이라 옛 식(stub)에서도 통과한다 — 회귀 방어선 성격이므로 RED 면제로 기록한다.
+[GREEN] 2026-12-08 433f430b
+$ ./gradlew :domain:test --tests io.premiumspread.domain.accountpnl.HedgeQuoteTest --offline   → exit 0
+```
+
+### AC5 (T2)
+
+```
+[GREEN] 2026-12-08 433f430b
+$ grep -n "#192" docs/runbooks/account-pnl-alert.md
+381:- **매수김프 정의(#192, 2026-12-08부터)**: ...
+755:- `entry_premium_percent` 분모는 2026-12-08 배포(#192)부터 진입 평단에서 현재 국내 정리가로 바뀌었다. ...
+(755 행은 `## 포지션 이력 (#129)` 절(725행~) 안)
+```
+
+### 회귀 방어선 R1–R4
+
+```
+[GREEN] 2026-12-08 6716e2ae (이후 커밋 433f430b 는 .ai/PROJECT_STATUS.md 문서만 변경)
+$ ./gradlew test architectureTest :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest :apps:api:integrationTest :apps:batch:integrationTest --parallel --continue --offline --no-daemon
+BUILD SUCCESSFUL in 5m 49s — 실패 0 (domain 887 · api 191+193 · batch 508+147 · common 64+202 테스트)
+$ bash docs/check-documentation.sh
+documentation check passed (20 files, 15 required paths)
+ktlint: 로컬 부트스트랩이 CI 전용 정책이라 미실행. 변경 main .kt 3개에 130자 초과 줄 0건(awk) — CI quality-gate 5단계가 최종 확인
+```
+
 ## 사람 확인 (T4)
 
 해당 없음.
@@ -88,11 +132,11 @@ $ grep -n "#192" docs/runbooks/account-pnl-alert.md
 ## 최종 판정
 
 ```
-DoD VERDICT: <slug> @ <commit SHA>
+DoD VERDICT: issue-192-entry-premium-denominator @ 433f430b
   수용기준 표:     5개  (T1 4 · T2 1 · T3 0 · T4 0)
-  T1/T2 자동:      5개 중 <p>개 PASS
+  T1/T2 자동:      5개 중 5개 PASS
   T3 기록 제출:    0개 중 0건
   T4 사람 확인:    0개 중 0건 완료, 0건 대기
-  변경 요청:       <k>건
-  =>
+  변경 요청:       0건
+  => VERIFIED
 ```
