@@ -91,7 +91,7 @@ class PositionObservationTest {
         assertThat(o.currentPremiumPercent)
             .isEqualTo(HedgeQuote.premiumPercent(o.koreaExitPrice, o.foreignExitPrice, fx))
         assertThat(o.entryPremiumPercent)
-            .isEqualTo(HedgeQuote.premiumPercent(BigDecimal("100000000"), BigDecimal("70000"), fx))
+            .isEqualTo(HedgeQuote.entryPremiumPercent(BigDecimal("100000000"), BigDecimal("70000"), fx, o.koreaExitPrice))
         assertThat(o.premiumGapPercentPoint).isEqualTo(o.currentPremiumPercent.subtract(o.entryPremiumPercent))
     }
 

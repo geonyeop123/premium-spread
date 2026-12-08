@@ -110,7 +110,7 @@ data class AccountPnlBreakdown(
             val foreignExit = pnl.foreignExitPrice
 
             val currentPremium = premiumPercent(koreaExit, foreignExit, fx)
-            val entryPremium = premiumPercent(koreaSnapshot.averageBuyPrice, foreignSnapshot.entryPrice, fx)
+            val entryPremium = HedgeQuote.entryPremiumPercent(koreaSnapshot.averageBuyPrice, foreignSnapshot.entryPrice, fx, koreaExit)
 
             val koreaExitFee = koreaSnapshot.sellFeeRate.multiply(koreaExit).multiply(koreaQty)
             val foreignExitFeeUsdt = foreignSnapshot.takerFeeRate.multiply(foreignExit).multiply(foreignQty)

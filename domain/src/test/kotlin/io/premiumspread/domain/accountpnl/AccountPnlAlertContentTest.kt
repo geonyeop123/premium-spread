@@ -70,7 +70,7 @@ class AccountPnlAlertContentTest {
 
     private val profitBody = """
         ■ 김프
-        현김프 1.78% · 매수김프 0.53% · 차이 +1.25%p
+        현김프 1.78% · 매수김프 0.50% · 차이 +1.28%p
         환율 1,400.00원/USD
 
         ■ 빗썸 현물 (0.266 BTC)
@@ -107,7 +107,7 @@ class AccountPnlAlertContentTest {
     """.trimIndent()
 
     private val profitRows = listOf(
-        listOf(EmbedCell("현김프", "1.78%"), EmbedCell("매수김프", "0.53%"), EmbedCell("차이", "+1.25%p")),
+        listOf(EmbedCell("현김프", "1.78%"), EmbedCell("매수김프", "0.50%"), EmbedCell("차이", "+1.28%p")),
         listOf(
             EmbedCell(
                 "빗썸 현물 · 0.266 BTC",
@@ -139,8 +139,8 @@ class AccountPnlAlertContentTest {
     /** 수익·정시 공통 fields — 행 [3,2,3,2,1,1,2], 2번째 행 뒤 행 끊기 1개 = 15개 (design §3.3 규칙 1~2). 1칸 행은 non-inline 이고 2칸 행(잔여·USDT)은 뒤에 행이 없어 끊기 없음. */
     private val profitFields: List<DiscordField> = listOf(
         gf("현김프", "1.78%", true),
-        gf("매수김프", "0.53%", true),
-        gf("차이", "+1.25%p", true),
+        gf("매수김프", "0.50%", true),
+        gf("차이", "+1.28%p", true),
         gf(
             "빗썸 현물 · 0.266 BTC",
             "평단 152,000,000원\n현재가 158,500,000원\n손익 +1,729,000원\n평가액 42,161,000원",

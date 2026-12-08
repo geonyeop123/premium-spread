@@ -62,8 +62,8 @@ class AccountPnlBreakdownTest {
         val b = AccountPnlBreakdown.of(pnl())
 
         assertNum(b.currentPremiumPercent, "1.78")
-        assertNum(b.entryPremiumPercent, "0.53")
-        assertNum(b.premiumGapPercentPoint, "1.25")
+        assertNum(b.entryPremiumPercent, "0.50")
+        assertNum(b.premiumGapPercentPoint, "1.28")
 
         assertNum(b.korea.quantity, "0.266")
         assertNum(b.korea.averagePrice, "152000000")
@@ -152,5 +152,80 @@ class AccountPnlBreakdownTest {
 
         assertThat(all).doesNotContain("0.266", "152000000", "469")
         assertThat(b.toString()).contains("calculatedAt")
+    }
+
+    private fun hedge(k0: BigDecimal, f0: BigDecimal, k: BigDecimal, f: BigDecimal, e: BigDecimal, qty: BigDecimal): AccountNetPnl {
+        val korea = KoreaSpotAccountSnapshot(
+            quantity = qty,
+            averageBuyPrice = k0,
+            averageBuyPriceModified = false,
+            entryFeeKrw = null,
+            sellFeeRate = BigDecimal("0.0004"),
+            bidLevels = listOf(PriceLevel(k, qty.add(BigDecimal.TEN))),
+            lastPrice = k,
+            bidObservedAt = observedAt,
+        )
+        val foreign = ForeignPerpAccountSnapshot(
+            signedQuantity = qty.negate(),
+            entryPrice = f0,
+            entryCommissionUsdt = null,
+            fundingUsdt = null,
+            takerFeeRate = BigDecimal("0.0005"),
+            askLevels = listOf(PriceLevel(f, qty.add(BigDecimal.TEN))),
+            lastPrice = f,
+            askObservedAt = observedAt,
+        )
+        return AccountNetPnl.calculate(AccountHedgePosition(korea, foreign), e, fxObservedAt, calculatedAt)
+    }
+
+    @Test
+    fun `실측 12-08 입력이면 매수김프 3_21 현김프 2_11 차이 -1_10`() {
+        val p = hedge(
+            BigDecimal("99467733"), BigDecimal("73610"), BigDecimal("64333000"), BigDecimal("47594.1"),
+            BigDecimal("1323.2"), BigDecimal("0.15"),
+        )
+        val b = AccountPnlBreakdown.of(p)
+
+        assertNum(b.entryPremiumPercent, "3.21")
+        assertNum(b.currentPremiumPercent, "2.11")
+        assertNum(b.premiumGapPercentPoint, "-1.10")
+        assertThat(b.grossKrw.signum()).isEqualTo(-1)
+    }
+
+    @Test
+    fun `수량이 같은 헤지에서 차이와 gross 손익은 반대 부호를 내지 않는다`() {
+        val random = java.util.Random(192L)
+        fun between(lo: Double, hi: Double, scale: Int = 2) = BigDecimal(lo + random.nextDouble() * (hi - lo)).setScale(scale, java.math.RoundingMode.HALF_UP)
+
+        repeat(1000) {
+            val p = hedge(
+                between(3e7, 2e8), between(2e4, 1.5e5), between(3e7, 2e8), between(2e4, 1.5e5),
+                between(1100.0, 1600.0), between(0.001, 2.0, 4),
+            )
+            val b = AccountPnlBreakdown.of(p)
+            val gross = p.grossKrw.signum()
+            val gap = b.premiumGapPercentPoint.signum()
+
+            if (gross > 0) assertThat(gap).describedAs("gross>0 gap=%s", b.premiumGapPercentPoint).isGreaterThanOrEqualTo(0)
+            if (gross < 0) assertThat(gap).describedAs("gross<0 gap=%s", b.premiumGapPercentPoint).isLessThanOrEqualTo(0)
+        }
+    }
+
+    @Test
+    fun `원화 스프레드 변화가 정확히 0 이면 차이도 0 이다`() {
+        val e = BigDecimal("1323.2")
+        listOf(
+            Triple("64333000", "47594.1", "73610"),
+            Triple("150000000", "100000", "90000"),
+            Triple("50000000", "30000.5", "30000.5"),
+        ).forEach { (k, f, f0) ->
+            val kk = BigDecimal(k)
+            val ff = BigDecimal(f)
+            val ff0 = BigDecimal(f0)
+            val k0 = kk.subtract(ff.multiply(e)).add(ff0.multiply(e))
+            val b = AccountPnlBreakdown.of(hedge(k0, ff0, kk, ff, e, BigDecimal("0.15")))
+
+            assertNum(b.premiumGapPercentPoint, "0")
+        }
     }
 }

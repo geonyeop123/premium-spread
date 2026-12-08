@@ -207,4 +207,29 @@ class ReferenceStepPolicyTest {
         assertThatThrownBy { ReferenceStepState(ref(), null, 1) }.isInstanceOf(IllegalArgumentException::class.java)
         assertThatThrownBy { ReferenceStepState(null, HOLDING, null) }.isInstanceOf(IllegalArgumentException::class.java)
     }
+
+    @Test
+    fun `실측 12-08 FLAT 관측이면 매수김프 3_21 차이 -1_10 이고 level 0 에서 DOWN -2 단계 알림`() {
+        val reference = ReferenceLegs(BigDecimal("0.15"), BigDecimal("99467733"), BigDecimal("0.15"), BigDecimal("73610"))
+        val market = MarketQuote(
+            listOf(PriceLevel(BigDecimal("64333000"), BigDecimal("10"))),
+            listOf(PriceLevel(BigDecimal("47594.1"), BigDecimal("10"))),
+            BigDecimal("1323.2"),
+        )
+        val observation = PositionObservation.flat(reference, market, at)!!
+
+        assertThat(observation.entryPremiumPercent).isEqualByComparingTo(BigDecimal("3.21"))
+        assertThat(observation.premiumGapPercentPoint).isEqualByComparingTo(BigDecimal("-1.10"))
+
+        val d = ReferenceStepPolicy.decide(
+            ReferenceStepState(reference, FLAT, 0),
+            ReferenceGap(FLAT, reference, observation),
+            width,
+        )
+
+        assertThat(d.alert).isNotNull
+        assertThat(d.alert!!.direction).isEqualTo(SwingDirection.DOWN)
+        assertThat(d.alert!!.level).isEqualTo(-2)
+        assertThat(d.next.level).isEqualTo(-2)
+    }
 }

@@ -74,7 +74,7 @@ data class PositionObservation(
             val entry: BigDecimal
             try {
                 current = HedgeQuote.premiumPercent(koreaExit, foreignExit, fx)
-                entry = HedgeQuote.premiumPercent(reference.koreaAveragePrice, reference.foreignEntryPrice, fx)
+                entry = HedgeQuote.entryPremiumPercent(reference.koreaAveragePrice, reference.foreignEntryPrice, fx, koreaExit)
             } catch (_: ArithmeticException) {
                 return null // 평단 0 등 계산 불가 입력: 관측 0행
             }
