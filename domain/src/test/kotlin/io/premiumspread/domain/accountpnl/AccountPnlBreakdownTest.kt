@@ -181,8 +181,12 @@ class AccountPnlBreakdownTest {
     @Test
     fun `실측 12-08 입력이면 매수김프 3_21 현김프 2_11 차이 -1_10`() {
         val p = hedge(
-            BigDecimal("99467733"), BigDecimal("73610"), BigDecimal("64333000"), BigDecimal("47594.1"),
-            BigDecimal("1323.2"), BigDecimal("0.15"),
+            k0 = BigDecimal("99467733"),
+            f0 = BigDecimal("73610"),
+            k = BigDecimal("64333000"),
+            f = BigDecimal("47594.1"),
+            e = BigDecimal("1323.2"),
+            qty = BigDecimal("0.15"),
         )
         val b = AccountPnlBreakdown.of(p)
 
@@ -201,8 +205,12 @@ class AccountPnlBreakdownTest {
         var negative = 0
         repeat(1000) {
             val p = hedge(
-                between(3e7, 2e8), between(2e4, 1.5e5), between(3e7, 2e8), between(2e4, 1.5e5),
-                between(1100.0, 1600.0), between(0.001, 2.0, 4),
+                k0 = between(3e7, 2e8),
+                f0 = between(2e4, 1.5e5),
+                k = between(3e7, 2e8),
+                f = between(2e4, 1.5e5),
+                e = between(1100.0, 1600.0),
+                qty = between(0.001, 2.0, 4),
             )
             val b = AccountPnlBreakdown.of(p)
             val gross = p.grossKrw.signum()
