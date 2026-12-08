@@ -51,7 +51,7 @@ class HedgeQuoteTest {
 
         assertThat(HedgeQuote.premiumPercent(pnl.koreaExitPrice, pnl.foreignExitPrice, pnl.fxRate))
             .isEqualTo(breakdown.currentPremiumPercent)
-        assertThat(HedgeQuote.premiumPercent(BigDecimal("113016278"), BigDecimal("83549.4"), pnl.fxRate))
+        assertThat(HedgeQuote.entryPremiumPercent(BigDecimal("113016278"), BigDecimal("83549.4"), pnl.fxRate, pnl.koreaExitPrice))
             .isEqualTo(breakdown.entryPremiumPercent)
         assertThat(HedgeQuote.vwap(position.korea.bidLevels, position.koreaQuantity, "bithumb bid"))
             .isEqualTo(pnl.koreaExitPrice)
@@ -73,5 +73,34 @@ class HedgeQuoteTest {
             .isInstanceOfSatisfying(AccountReadException::class.java) {
                 assertThat(it.category).isEqualTo(AccountReadFailureCategory.INSUFFICIENT_DEPTH)
             }
+    }
+
+    @Test
+    fun `매수김프는 현재 국내가가 진입 평단과 같으면 premiumPercent 와 같다`() {
+        listOf(
+            Triple("99467733", "73610", "1323.2"),
+            Triple("113016278", "83549.4", "1328.5"),
+            Triple("1000", "0.5", "1900"),
+            Triple("3", "1", "2.9"),
+        ).forEach { (k0, f0, e) ->
+            val korea = BigDecimal(k0)
+            assertThat(HedgeQuote.entryPremiumPercent(korea, BigDecimal(f0), BigDecimal(e), korea))
+                .isEqualTo(HedgeQuote.premiumPercent(korea, BigDecimal(f0), BigDecimal(e)))
+        }
+    }
+
+    @Test
+    fun `매수김프 분모는 현재 국내가다`() {
+        // (99,467,733 - 73,610 * 1323.2) / 64,333,000 * 100 = 3.2146.. -> 3.21
+        assertThat(
+            HedgeQuote.entryPremiumPercent(BigDecimal("99467733"), BigDecimal("73610"), BigDecimal("1323.2"), BigDecimal("64333000")),
+        ).isEqualTo(BigDecimal("3.21"))
+    }
+
+    @Test
+    fun `진입 평단이 0 이면 ArithmeticException`() {
+        assertThatThrownBy {
+            HedgeQuote.entryPremiumPercent(BigDecimal.ZERO, BigDecimal("73610"), BigDecimal("1323.2"), BigDecimal("64333000"))
+        }.isInstanceOf(ArithmeticException::class.java)
     }
 }

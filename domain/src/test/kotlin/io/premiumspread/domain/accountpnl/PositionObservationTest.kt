@@ -91,7 +91,7 @@ class PositionObservationTest {
         assertThat(o.currentPremiumPercent)
             .isEqualTo(HedgeQuote.premiumPercent(o.koreaExitPrice, o.foreignExitPrice, fx))
         assertThat(o.entryPremiumPercent)
-            .isEqualTo(HedgeQuote.premiumPercent(BigDecimal("100000000"), BigDecimal("70000"), fx))
+            .isEqualTo(HedgeQuote.entryPremiumPercent(BigDecimal("100000000"), BigDecimal("70000"), fx, o.koreaExitPrice))
         assertThat(o.premiumGapPercentPoint).isEqualTo(o.currentPremiumPercent.subtract(o.entryPremiumPercent))
     }
 
@@ -104,6 +104,28 @@ class PositionObservationTest {
         assertThat(b.entryPremiumPercent).isNotEqualByComparingTo(a.entryPremiumPercent)
         assertThat(b.premiumGapPercentPoint.subtract(a.premiumGapPercentPoint).abs())
             .isLessThanOrEqualTo(BigDecimal("0.01"))
+    }
+
+    @Test
+    fun `현재가가 진입가와 다르면 차이의 환율 민감도는 해외 leg 손익에 비례한다`() {
+        val flatReference = ReferenceLegs(
+            BigDecimal("0.15"),
+            BigDecimal("99467733"),
+            BigDecimal("0.15"),
+            BigDecimal("73610"),
+        )
+        fun gapAt(fxRate: String) = PositionObservation.flat(
+            flatReference,
+            market(
+                BigDecimal(fxRate),
+                korea = listOf(level("64333000", "1")),
+                foreign = listOf(level("47594.1", "1")),
+            ),
+            at,
+        )!!.premiumGapPercentPoint
+
+        assertThat(gapAt("1323.2")).isEqualByComparingTo("-1.10")
+        assertThat(gapAt("1400")).isEqualByComparingTo("2.00")
     }
 
     @Test

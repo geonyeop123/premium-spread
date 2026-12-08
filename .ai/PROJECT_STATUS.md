@@ -184,6 +184,9 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   보낸다. 정시+5분까지는 30초 주기로 재시도하고(보류 사유는 INFO 로그) 이후엔 현재 김프 `확인 불가`로 보낸다(WARN 로그).
   `RedisTtl.PREMIUM` 을 5초에서 15초로 늘렸고(`PremiumCacheTtlContractTest`) `OWNER_MARKET_SIGNAL_STARTUP_DELAY`(기본 10초)를 더했다.
   API·DB 변경은 없다. [runbook](../docs/runbooks/owner-market-alert.md#박스-시간당-보고)과 [Redis 계약](../docs/runbooks/redis-contract.md)을 따른다.
+- 실계정 알림 매수김프 분모 수정(#192, 구현 완료): `HedgeQuote.entryPremiumPercent` 가 매수김프를 (K0 − F0·E) ÷ K(현재 한국 청산가)로
+  계산하며 `AccountPnlBreakdown.of`(HOLDING)와 `PositionObservation.flat`(FLAT)이 쓴다. 이전 분모는 K0 였다. API·DB·Redis 변경은 없다.
+  [runbook](../docs/runbooks/account-pnl-alert.md)을 따른다.
 - apps/web 박스 차트 과거 구간 불러오기(#181, 구현·검증 완료): 김프 패널을 왼쪽 끝으로 끌면 과거를 한 덩어리씩
   앞에 붙인다(1시간봉 30일·1분봉 24시간 단위, 상한 1시간봉 365일·1분봉 7일). 덩어리마다 `/premiums/aggregation`·`/premiums/box` 를
   함께 받고 `BoxChartSession` 이 폴링과 과거 조회를 직렬화한다. API·DB·Redis 변경은 없다.
