@@ -36,7 +36,7 @@ API·스키마·인증·금액 계산 변경 없음(owner 판정은 기존 404 �
 
 **D5 삭제.** 이슈 목록 그대로: `app/box/**`, `app/pnl/**`, `components/PremiumDisplay.tsx`, `PremiumChart.tsx`, `DashboardBoxTile.tsx`, `BoxTodayTiles.tsx`,
 `BoxTable.tsx`(+test), `lib/box/boxTable.ts`(+test). `lib/box/boxTiles.ts` 는 `positionText`(김프 카드가 씀)만 남기고 `boxTodayTiles`·`dashboardBoxTile`·`TileSpec`·내부 도우미와
-그 테스트를 지운다. 공용 파일 점검 결과 `StatTile`(PnlScreen·김프 카드), `ChartParts`·`premiumSeries`·`boxApi`(BoxChart) 는 계속 쓰여 남는다.
+그 테스트를 지운다. 공용 파일 점검 결과 `StatTile`(PnlScreen 이 쓰고 김프 카드는 `StatusKind` 타입만 씀. `href`·`status` prop 은 지금 앱 코드가 안 쓰지만 공용 UI 부품의 API 라 남긴다 — 리뷰 보류), `ChartParts`·`premiumSeries`·`boxApi`(BoxChart) 는 계속 쓰여 남는다.
 삭제 뒤 export 가 아무 데서도 안 쓰이는 것이 생기면 함께 지운다(구현 때 grep 으로 확인).
 
 **D6 `PnlScreen` 위치는 그대로.** `components/pnl/*` 는 `lib/pnl/*`(손익 장부 API·판정)와 짝이고, 옮기면 #201 이 만든 import 와 테스트 경로가 함께 바뀌어 이력만 흐려진다.

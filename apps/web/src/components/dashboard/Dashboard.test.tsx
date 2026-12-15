@@ -142,6 +142,27 @@ describe('진입 김프 (#202 AC3)', () => {
     }
   });
 
+  it('보유 중이다가 다음 조회가 보유 없음·관측 대기·404 면 진입 김프가 사라진다', async () => {
+    const cases: Array<[string, () => Promise<unknown>]> = [
+      ['보유 없음', () => Promise.resolve(flatLive())],
+      ['관측 대기', () => Promise.resolve(waitingObservation())],
+      ['비 owner', NOT_FOUND],
+    ];
+    for (const [name, next] of cases) {
+      auth.user = USER;
+      resetPnlAccess();
+      let after = false;
+      routeApi(() => (after ? next() : Promise.resolve(holdingLive())));
+      const { unmount } = render(<Dashboard />);
+      await flush(100);
+      expect(entries().card, name).toBe('1.3');
+      after = true;
+      await flush(60_000);
+      expect(entries(), name).toEqual({ card: 'undefined', chart: 'undefined' });
+      unmount();
+    }
+  });
+
   it('보유 중이던 사용자가 로그아웃하면 진입 김프가 사라진다', async () => {
     auth.user = USER;
     routeApi(() => Promise.resolve(holdingLive()));
