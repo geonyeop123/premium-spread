@@ -7,11 +7,13 @@ import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { usePnlAccess } from '@/lib/pnl/usePnlAccess';
 
-/** 상단 내비 항목. `auth: true` 는 로그인했을 때만, `owner: true` 는 손익 장부 owner 로 판별됐을 때만 보인다(#183). 박스 화면(`/box`)은 공개다(#174 I13). */
+/**
+ * 상단 내비 항목(#202 D1). `auth: true` 는 로그인했을 때만, `owner: true` 는 손익 장부 owner 로 판별됐을 때만 보인다(#183 판정 재사용).
+ * 옛 `/box`·`/pnl`·`/trackings` 는 `next.config.ts` redirects 가 새 화면으로 보낸다.
+ */
 export const NAV_ITEMS: ReadonlyArray<{ href: string; label: string; auth?: boolean; owner?: boolean }> = [
   { href: '/', label: '대시보드' },
-  { href: '/box', label: '박스' },
-  { href: '/pnl', label: '손익', auth: true, owner: true },
+  { href: '/stats', label: '거래통계', auth: true, owner: true },
 ];
 
 function isActive(pathname: string, href: string) {
