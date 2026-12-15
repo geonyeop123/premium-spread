@@ -204,9 +204,23 @@ class AccountLivePositionTest {
 
         assertThat(next(shortAt(95, entry = "50000"))).isEqualTo(50) // 이전 포지션의 단계
         assertThat(next(shortAt(95, side = PerpSide.LONG))).isEqualTo(50)
-        // 분해 행이 없으면 마지막 사건의 바이낸스 진입가(45614.6)와 대조한다
+        // 분해 행이 없어도 마지막 사건의 바이낸스 진입가(45614.6)와 대조한다
         assertThat(next(shortAt(90), breakdown = null)).isEqualTo(95)
         assertThat(next(shortAt(90, entry = "50000"), breakdown = null)).isEqualTo(50)
+    }
+
+    @Test
+    fun `사건이 없으면 분해 행 진입가와 scale 8 로 맞춰 대조해 8자리를 넘는 원문 진입가도 같은 포지션으로 본다`() {
+        fun next(entry: String, breakdownEntry: String) = live(
+            holdingSnapshot(
+                liquidation = shortAt(90, entry = entry),
+                breakdown = breakdown().copy(foreignEntryPrice = BigDecimal(breakdownEntry)),
+                events = emptyList(),
+            ),
+        ).holding!!.observation!!.risk!!.nextAlertLevel
+
+        assertThat(next("83549.43333333333", "83549.43333333")).isEqualTo(95)
+        assertThat(next("83549.5", "83549.43333333")).isEqualTo(50)
     }
 
     @Test
@@ -352,6 +366,7 @@ class AccountLivePositionTest {
     fun `잘린 창이 비면 empty 다`() {
         val window = AccountLiveSeriesWindow.of(openedAt, null, openedAt.minusSeconds(60), now)
         assertThat(window.empty).isTrue()
+        assertThat(window.to).isEqualTo(window.from) // from > to 를 내지 않는다
     }
 
     @Test

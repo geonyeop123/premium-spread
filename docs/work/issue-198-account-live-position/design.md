@@ -142,7 +142,7 @@ holding (state=HOLDING 만, 아니면 null):
   episodeId, openedAt, hedgeStatus: HEDGED|UNHEDGED|BROKEN
   observation | null:
     observedAt, stale, netKrw, netPercent, fxRate
-    premium: { entryPercent, currentPercent, gapPercentPoint }
+    premium: { entryPercent, currentPercent, gapPercentPoint, observedAt }
     breakdown | null:
       koreaPnlKrw, foreignPnlKrw, costKrw, grossKrw, koreaValueKrw
       costs: { koreaEntryFeeKrw, foreignEntryFeeKrw, koreaExitFeeKrw, foreignExitFeeKrw, fundingKrw,
@@ -157,7 +157,8 @@ flat (state=FLAT 만, 아니면 null):
   reentryPremium | null: { observedAt, entryPercent, currentPercent, gapPercentPoint }   // 최신 FLAT 관측
 ```
 
-`/live/series`: `{ episodeId | null, from, to, bucketSeconds, points: [ { observedAt, netKrw, netPercent, premiumGapPercentPoint } ] }`
+`/live/series`: `{ episodeId | null, from | null, to | null, bucketSeconds | null, points: [ { observedAt, netKrw, netPercent, premiumGapPercentPoint } ] }`
+— 열린 건이 없으면 네 값이 모두 null 이고 `points` 는 빈 배열이다. 교집합이 비면 `from == to` 이고 `points` 는 빈 배열이다.
 
 금액·가격은 JSON number(BigDecimal), 시각은 ISO-8601 UTC. `hedgeStatus` 는 열린 건이 있으면 항상 값이 있다.
 

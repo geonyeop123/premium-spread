@@ -195,6 +195,9 @@ data class AccountLivePosition(
         /** 관측 나이가 이보다 길면 stale — 60초 회차 3번. */
         val STALE_AFTER: Duration = Duration.ofSeconds(180)
 
+        /** V34 `foreign_entry_price` 열 scale. */
+        private const val ENTRY_SCALE = 8
+
         fun of(snapshot: AccountLiveSnapshot, now: Instant): AccountLivePosition {
             val cash = snapshot.latest?.let {
                 Cash(it.cash.bithumbKrwBalance, it.cash.binanceAvailableUsdt, it.cash.bithumbUsdtPriceKrw, it.calculatedAt)
@@ -284,17 +287,23 @@ data class AccountLivePosition(
         }
 
         /**
-         * 표시 중인 포지션에 대해 이미 알린 경계. 저장 단계가 **숏이고 진입가가 같을 때만**(compareTo) 그 level 을 쓰고,
+         * 표시 중인 포지션에 대해 이미 알린 경계. 저장 단계가 **숏이고 진입가가 같을 때만** 그 level 을 쓰고,
          * 다르거나 상태가 없으면 0 — 포지션이 바뀐 직후 이전 포지션의 단계(예: 95)로 "다음 단계 없음" 을 보이지 않는다.
-         * 진입가는 같은 관측의 분해 행, 없으면 마지막 사건의 바이낸스 진입가다.
+         *
+         * 저장 진입가는 거래소 원문이다. 마지막 사건의 바이낸스 진입가(원문)와 먼저 compareTo 하고, 사건이 없으면
+         * 분해 행 진입가(DECIMAL scale 8, HALF_UP 저장)와 같은 scale 로 맞춰 대조한다 — 8자리를 넘는 평균가가 늘 다르게 나오지 않게.
          */
         private fun alertedLevel(snapshot: AccountLiveSnapshot, breakdown: PositionObservationBreakdown?): Int {
             val state = snapshot.liquidation ?: return 0
             val storedEntry = state.entryPrice ?: return 0
-            val entry = breakdown?.foreignEntryPrice
-                ?: snapshot.events.maxByOrNull { it.seq }?.event?.legs?.foreign?.entryPrice
-                ?: return 0
-            val same = state.side == PerpSide.SHORT && storedEntry.compareTo(entry) == 0
+            if (state.side != PerpSide.SHORT) return 0
+            val eventEntry = snapshot.events.maxByOrNull { it.seq }?.event?.legs?.foreign?.entryPrice
+            val same = when {
+                eventEntry != null -> storedEntry.compareTo(eventEntry) == 0
+                breakdown != null ->
+                    storedEntry.setScale(ENTRY_SCALE, RoundingMode.HALF_UP).compareTo(breakdown.foreignEntryPrice) == 0
+                else -> false
+            }
             return if (same) state.level ?: 0 else 0
         }
 
@@ -349,7 +358,9 @@ data class AccountLiveSeriesWindow(val from: Instant, val to: Instant, val bucke
 
         fun of(openedAt: Instant, from: Instant?, to: Instant?, now: Instant): AccountLiveSeriesWindow {
             val start = if (from == null || from.isBefore(openedAt)) openedAt else from
-            val end = if (to == null || to.isAfter(now)) now else to
+            val requestedEnd = if (to == null || to.isAfter(now)) now else to
+            // 교집합이 비면 [start, start) — 응답에 from > to 가 나가지 않게 한다.
+            val end = if (requestedEnd.isBefore(start)) start else requestedEnd
             // 소수 초는 올린다 — 잘라 내면 하루를 막 넘긴 범위가 60초 버킷으로 1441점이 될 수 있다.
             val duration = Duration.between(start, end)
             val length = if (duration.isNegative) 0 else duration.seconds + if (duration.nano > 0) 1 else 0

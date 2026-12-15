@@ -30,6 +30,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.core.RowMapper
 import org.springframework.jdbc.datasource.DataSourceTransactionManager
 import org.springframework.jdbc.datasource.DriverManagerDataSource
 import java.math.BigDecimal
@@ -98,6 +99,33 @@ class JdbcAccountLivePositionReaderIntegrationTest {
         assertThat(snapshot.latest!!.cash.bithumbKrwBalance).isEqualByComparingTo("122986")
         assertThat(snapshot.reentry).isNull()
         assertThat(snapshot.lastClosed).isNull()
+    }
+
+    @Test
+    fun `live 는 한 읽기 스냅샷이라 첫 SELECT 뒤 다른 커넥션이 커밋한 회차를 섞지 않는다`() {
+        history.record(round("0.2", "-0.2", minute(1), LEGS))
+        val dataSource = DriverManagerDataSource(mysql.utcJdbcUrl, mysql.username, mysql.password)
+        // 열린 건 SELECT 직후, 같은 트랜잭션의 다음 SELECT 전에 다른 커넥션(auto-commit)이 다음 회차를 커밋한다.
+        val interleaving = object : JdbcTemplate(dataSource) {
+            private var fired = false
+
+            override fun <T : Any?> query(sql: String, rowMapper: RowMapper<T>): List<T> {
+                val rows = super.query(sql, rowMapper)
+                if (!fired && sql.contains("status = 'OPEN'")) {
+                    fired = true
+                    history.record(round("0.4", "-0.4", minute(2), LEGS))
+                }
+                return rows
+            }
+        }
+        val snapshotReader = JdbcAccountLivePositionReader(interleaving, DataSourceTransactionManager(dataSource))
+
+        val snapshot = snapshotReader.live()
+
+        assertThat(snapshot.holding!!.observedAt).isEqualTo(minute(1))
+        assertThat(snapshot.breakdown!!.koreaQuantity).isEqualByComparingTo("0.2")
+        assertThat(snapshot.events).hasSize(1)
+        assertThat(reader.live().holding!!.observedAt).isEqualTo(minute(2)) // 커밋은 실제로 됐다
     }
 
     @Test
