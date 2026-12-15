@@ -1,8 +1,8 @@
 ---
 feature: 실계정 열린 포지션 실시간 조회 API — 거래소별 손익·비용 분해 저장
 slug: issue-198-account-live-position
-status: DRAFT
-frozen_at:
+status: FROZEN
+frozen_at: 2026-12-15 (코디네이터 무응답 — Orca 안내에 따라 worker 가 권장안 "이대로 승인"으로 결정, worker_done 에 보고)
 verdict_commit:
 source: https://github.com/geonyeop123/premium-spread/issues/198
 ---
