@@ -82,3 +82,23 @@ $ npm --prefix apps/web run test   (R2 기준선)
  Test Files  42 passed (42)
       Tests  326 passed (326)
 ```
+
+### AC1·AC2 — 순수 표시 함수 (T1)
+
+```
+[RED] 2026-12-15 (스텁 positionView.ts — export 만 있고 빈 값 반환)
+$ npm --prefix apps/web run test -- src/lib/account/positionView.test.ts
+     × 막대 길이는 셋 중 최대 크기 대비 비율, 색은 부호다
+     × 셋 다 0 이면 폭 0%, 색 neutral, "0원"
+     × 값이 null 인 줄은 폭 0%, "—" 이고 나머지 비율 계산에서 빠진다
+     × liveStatus: 데이터·실패·지연 조합
+     × holdingDuration: 분 미만·시간 분·일 시간
+     × 헤지·이벤트·마진 문구
+     × KST 시각 표기는 시스템 시간대와 무관하다
+     × 수량·USDT 가격·비용·진행률·버킷 표기
+      Tests  8 failed (8)        ← 전부 Expected/Received assertion 실패
+
+[GREEN] 2026-12-15
+$ npm --prefix apps/web run test -- src/lib/account/positionView.test.ts
+      Tests  8 passed (8)
+```
