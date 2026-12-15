@@ -164,6 +164,38 @@ $ ./gradlew :infrastructure:api:test --tests io.premiumspread.infrastructure.api
 exit 0 (4 tests) — 경로가 처음부터 공개 목록에 없어 RED 가 날 수 없다(회귀 고정용 단언). RED 면제 사유로 기록.
 ```
 
+### 리뷰 반영 후 추가 증거 (2026-12-15)
+
+```
+[AC6 추가 RED] 저장 단계 대조를 무조건 같음으로, 미래 to 자르기를 뺀 변이
+$ ./gradlew :domain:test --tests '*AccountLivePositionTest' --offline
+18 tests completed, 2 failed
+[GREEN] exit 0 (19 tests)
+
+[AC9 추가 RED] live() 의 읽기 트랜잭션을 뺀 변이
+$ ./gradlew :infrastructure:common:integrationTest --tests io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl.JdbcAccountLivePositionReaderIntegrationTest --offline
+7 tests completed, 1 failed   # expected: ...00:01:00Z but was: ...00:02:00Z (다른 커넥션 커밋이 섞임)
+[GREEN] exit 0 (7 tests)
+```
+
+### AC12 (T2)
+
+```
+$ grep -c "account-pnl/live" http/api/account-pnl.http      → 2
+$ grep -c "^| V34 |" .ai/PROJECT_STATUS.md                 → 1
+$ grep -c "V34" docs/runbooks/account-pnl-alert.md          → 6
+```
+
+### 회귀 방어선 R1·R2·R3 (origin/dev rebase 뒤 @ ba4bc98e)
+
+```
+$ ./gradlew test architectureTest :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest :apps:api:integrationTest :apps:batch:integrationTest --parallel --continue --offline --no-daemon
+BUILD SUCCESSFUL in 5m 22s · exit=0
+JUnit XML 합계: tests 2585 · failures 0 · errors 0 · skipped 0   (AC1~AC11 테스트 클래스 포함)
+$ bash docs/check-documentation.sh
+documentation check passed (20 files, 15 required paths)
+```
+
 ## 사람 확인 (T4)
 
 없음.
@@ -176,11 +208,11 @@ exit 0 (4 tests) — 경로가 처음부터 공개 목록에 없어 RED 가 날 
 ## 최종 판정
 
 ```
-DoD VERDICT: issue-198-account-live-position @ <commit SHA>
+DoD VERDICT: issue-198-account-live-position @ ba4bc98e
   수용기준 표:     12개  (T1 11 · T2 1 · T3 0 · T4 0)
-  T1/T2 자동:      12개 중 <p>개 PASS
+  T1/T2 자동:      12개 중 12개 PASS
   T3 기록 제출:    0개 중 0건
   T4 사람 확인:    0개 중 0건 완료, 0건 대기
   변경 요청:       0건
-  =>
+  => VERIFIED
 ```

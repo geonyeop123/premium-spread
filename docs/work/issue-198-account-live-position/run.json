@@ -1,0 +1,6 @@
+{"workflow": "feature-track", "version": 2, "mode": "orca-worker", "track": "L",
+ "track_reason": "3개 이상 모듈(domain·infrastructure:common·apps:api·apps:batch 테스트) + 금액 계산(손익·비용 분해) + 회차 트랜잭션에 INSERT 추가",
+ "upgraded_from": null, "user_override": false, "delegated_tasks": 0,
+ "codex": {"mode": "standard+focused", "spec_rounds": 1, "findings": 3, "fixed": 3, "held": 0, "timeout": false},
+ "claude_review": {"findings": 8, "fixed": 7, "held": 1},
+ "dod_verdict": "PASS", "mr_url": null}
