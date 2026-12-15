@@ -165,3 +165,20 @@ $ npm --prefix apps/web run test -- src/components/stats/StatsCurrent.test.tsx
 
 (추이 점 변환 netPnlPoints·signedAmount 를 positionView 에 추가 — describe "추이 점과 금액" RED: "netPnlPoints is not a function" 2 failed | 8 passed → GREEN 10 passed)
 ```
+
+### AC7 — 탭과 경로 (T4)
+
+```
+[RED] 2026-12-15 (스텁 StatsTabs — 빈 div, 페이지 둘 — null)
+$ npm --prefix apps/web run test -- src/components/stats/StatsTabs.test.tsx
+     × owner 면 현재·기록 탭이 각 경로로 연결되고 /stats 에서 현재가 선택돼 있다
+     × /stats/history 에서는 기록이 선택돼 있다
+     × owner 가 아니면(denied) 탭이 없다
+     × owner 가 아니면(unknown) 탭이 없다
+     × /stats/history 는 PnlScreen 을, /stats 는 현재 탭을 렌더한다
+      Tests  5 failed (5)
+
+[GREEN] 2026-12-15
+$ npm --prefix apps/web run test -- src/components/stats/StatsTabs.test.tsx
+      Tests  5 passed (5)
+```
