@@ -63,8 +63,11 @@ describe('위치 배지', () => {
     expect(positionBadge(today(1.58, null, { box: null }), 1.58)).toEqual({ text: '오늘 박스 없음 · 00:05 계산', zone: null });
   });
 
-  it('위치가 없으면 사유만 — 시세 없음 / 시세 지연', () => {
+  it('위치가 없고 시세도 없으면 시세 없음', () => {
     expect(positionBadge(today(null, null), null)).toEqual({ text: '시세 없음', zone: null });
+  });
+
+  it('위치가 없고 시세가 오래됐으면 시세 지연', () => {
     expect(positionBadge(today(1.58, null, { fresh: false }), 1.58)).toEqual({ text: '시세 지연', zone: null });
   });
 
