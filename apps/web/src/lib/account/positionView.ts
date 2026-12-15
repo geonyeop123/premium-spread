@@ -1,7 +1,7 @@
 import { formatKrw, type Tone } from '@/lib/format';
 import { toKstChartTime } from '@/lib/chart/time';
 import { EMPTY_AMOUNT, formatSignedKrw } from '@/lib/pnl/pnlView';
-import type { HedgeStatus } from './accountLiveApi';
+import type { HedgeStatus, LiveSeriesPoint } from './accountLiveApi';
 
 /**
  * 내 포지션 카드·거래통계 현재 탭의 순수 표시 함수 (docs/work/issue-201-position-stats/design.md D3·D4·D9).
@@ -123,7 +123,8 @@ export function formatUsdtPrice(v: number): string {
   return v.toLocaleString('en-US', { maximumFractionDigits: 2 });
 }
 
-function signedNumber(v: number): string {
+/** 원 없이 부호와 천 단위(`+86,163`). 표 제목에 단위를 쓰는 칸에 쓴다. */
+export function signedAmount(v: number): string {
   const body = formatKrw(Math.abs(v));
   if (body === '0') return '0';
   return v > 0 ? `+${body}` : `-${body}`;
@@ -132,13 +133,13 @@ function signedNumber(v: number): string {
 /** 수수료(크기, 양수)는 나간 돈이라 −로 보인다. 미확보면 "미확보". */
 export function feeText(fee: number | null, unrecovered: boolean): string {
   if (unrecovered || fee == null) return '미확보';
-  return signedNumber(-fee);
+  return signedAmount(-fee);
 }
 
 /** 펀딩은 받은 돈이 + 라 부호 그대로. 미확보면 "미확보". */
 export function fundingText(funding: number | null, unrecovered: boolean): string {
   if (unrecovered || funding == null) return '미확보';
-  return signedNumber(funding);
+  return signedAmount(funding);
 }
 
 /** 강제청산 진행률 소수 1자리. 없으면 "—"(수동 모드·청산가 없음). */
@@ -151,4 +152,22 @@ export function bucketText(seconds: number): string {
   if (seconds % 3600 === 0) return `${seconds / 3600}시간`;
   if (seconds % 60 === 0) return `${seconds / 60}분`;
   return `${seconds}초`;
+}
+
+export interface NetPnlPoint {
+  time: ReturnType<typeof toKstChartTime>;
+  value: number;
+}
+
+/**
+ * 순손익 추이 점. 시각은 기존 차트와 같은 KST 보정 초(`toKstChartTime`)이고, 같은 초에 여러 점이 있으면
+ * 뒤 점이 이긴다(lightweight-charts 는 시각이 엄격 오름차순이어야 한다 — `curvePoints` 와 같은 규칙).
+ */
+export function netPnlPoints(points: LiveSeriesPoint[]): NetPnlPoint[] {
+  const byTime = new Map<number, number>();
+  const sorted = [...points].sort((a, b) => Date.parse(a.observedAt) - Date.parse(b.observedAt));
+  for (const p of sorted) byTime.set(toKstChartTime(p.observedAt), p.netKrw);
+  return [...byTime.keys()]
+    .sort((a, b) => a - b)
+    .map((time) => ({ time: time as NetPnlPoint['time'], value: byTime.get(time) as number }));
 }

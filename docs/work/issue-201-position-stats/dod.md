@@ -132,3 +132,36 @@ $ npm --prefix apps/web run test -- src/components/position/PositionCard.test.ts
 $ npm --prefix apps/web run test -- src/components/position/PositionCard.test.tsx
       Tests  18 passed (18)
 ```
+
+### AC6 — 거래통계 › 현재 (T3)
+
+```
+[RED] 2026-12-15 (스텁 StatsCurrent.tsx — 빈 div 만 렌더)
+$ npm --prefix apps/web run test -- src/components/stats/StatsCurrent.test.tsx
+     × 비로그인이면 로그인 안내만 보이고 API 를 부르지 않는다
+     × owner 가 아니면(404) "볼 수 없는 화면입니다" 만 보이고 금액·표가 없다
+     × 첫 조회가 실패하면 "불러올 수 없습니다"
+     × 패널 다섯 개와 정리 기준 김프를 보인다
+     × 추이는 series 점으로 그리고 점 수와 간격을 보인다
+     × 양쪽 포지션 표
+     × 비용 반영: gross·수수료(−)·펀딩·순손익, 미확보
+     × 진입 수수료·펀딩을 못 구했으면 "미확보"
+     × 바이낸스 위험
+     × 위험 정보가 없으면(수동 모드) "바이낸스 위험 정보 없음"
+     × 변경 이력은 최신순, 잔고 한 줄
+     × 관측이 지연이면 "지연"
+     × 관측이 아직 없으면(헤지 전) 안내와 변경 이력만
+     × 분해가 없으면(이전 관측) 양쪽 포지션·비용 반영 대신 안내
+     × series 만 실패하면 차트 자리에 "추이를 불러오지 못함"
+     × 60초마다 /live 와 /live/series 를 다시 읽고, 실패하면 "갱신 실패" 와 마지막 값을 보인다
+     × "보유 없음" 과 마지막 정리 요약, 다시 들어갈 때 김프 차이, 잔고를 보이고 series 를 부르지 않는다
+     × 정리 기록이 없으면 "정리 기록 없음"
+     × 확정 전이면 금액이 "—"
+      Tests  19 failed (19)
+
+[GREEN] 2026-12-15
+$ npm --prefix apps/web run test -- src/components/stats/StatsCurrent.test.tsx
+      Tests  19 passed (19)
+
+(추이 점 변환 netPnlPoints·signedAmount 를 positionView 에 추가 — describe "추이 점과 금액" RED: "netPnlPoints is not a function" 2 failed | 8 passed → GREEN 10 passed)
+```
