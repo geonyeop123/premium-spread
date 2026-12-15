@@ -43,10 +43,8 @@ import java.time.Instant
  * - 현금은 `account_pnl_latest`. 금액은 로그·예외 메시지에 넣지 않는다.
  */
 @Repository
-class JdbcAccountLivePositionReader(
-    private val jdbcTemplate: JdbcTemplate,
-    transactionManager: PlatformTransactionManager,
-) : AccountLivePositionReadPort {
+class JdbcAccountLivePositionReader(private val jdbcTemplate: JdbcTemplate, transactionManager: PlatformTransactionManager) :
+    AccountLivePositionReadPort {
 
     private val readTransaction = TransactionTemplate(transactionManager).apply {
         isReadOnly = true
@@ -258,7 +256,11 @@ class JdbcAccountLivePositionReader(
     /** V27 3열은 DB CHECK 로 전부 NULL 이거나 전부 값이 있다 — 진입가는 문자열로 읽어 표시 관측과 compareTo 한다. */
     private fun ResultSet.toLiquidation(): LiquidationProximityState {
         val side = getString("liquidation_side") ?: return LiquidationProximityState.INITIAL
-        return LiquidationProximityState(PerpSide.valueOf(side), BigDecimal(getString("liquidation_entry_price")), getInt("liquidation_level"))
+        return LiquidationProximityState(
+            PerpSide.valueOf(side),
+            BigDecimal(getString("liquidation_entry_price")),
+            getInt("liquidation_level"),
+        )
     }
 
     private companion object {

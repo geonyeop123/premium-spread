@@ -54,7 +54,9 @@ class AccountLivePositionFacade(
             from = window.from,
             to = window.to,
             bucketSeconds = window.bucketSeconds,
-            points = points.map { AccountLivePositionResult.Point(it.observedAt, it.netKrw, it.netPercent, it.premiumGapPercentPoint) },
+            points = points.map {
+                AccountLivePositionResult.Point(it.observedAt, it.netKrw, it.netPercent, it.premiumGapPercentPoint)
+            },
         )
     }
 

@@ -82,7 +82,12 @@ class AccountLivePositionResult private constructor() {
         override fun toString(): String = "Costs"
     }
 
-    data class KoreaLeg(val quantity: BigDecimal, val averagePrice: BigDecimal, val exitPrice: BigDecimal, val pnlKrw: BigDecimal) {
+    data class KoreaLeg(
+        val quantity: BigDecimal,
+        val averagePrice: BigDecimal,
+        val exitPrice: BigDecimal,
+        val pnlKrw: BigDecimal,
+    ) {
         override fun toString(): String = "KoreaLeg"
     }
 

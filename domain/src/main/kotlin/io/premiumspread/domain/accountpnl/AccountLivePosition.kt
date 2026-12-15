@@ -300,8 +300,10 @@ data class AccountLivePosition(
             val eventEntry = snapshot.events.maxByOrNull { it.seq }?.event?.legs?.foreign?.entryPrice
             val same = when {
                 eventEntry != null -> storedEntry.compareTo(eventEntry) == 0
+
                 breakdown != null ->
                     storedEntry.setScale(ENTRY_SCALE, RoundingMode.HALF_UP).compareTo(breakdown.foreignEntryPrice) == 0
+
                 else -> false
             }
             return if (same) state.level ?: 0 else 0

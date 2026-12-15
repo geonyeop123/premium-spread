@@ -122,7 +122,7 @@ class JdbcAccountPositionHistoryStore(
             val observation = PositionObservation.holdingOrNull(pnl) ?: return
             insertObservation(openEpisodeId, observation, now)
             insertLegs(openEpisodeId, observation.observedAt, round.legObservations, now)
-            insertBreakdown(openEpisodeId, observation.observedAt, PositionObservationBreakdown.of(pnl), now)
+            jdbcTemplate.insertBreakdown(openEpisodeId, observation.observedAt, PositionObservationBreakdown.of(pnl), now)
             return
         }
         val (referenceEpisodeId, reference) = latestReferenceEpisode() ?: return
@@ -319,33 +319,6 @@ class JdbcAccountPositionHistoryStore(
     }
 
     /** HOLDING 관측 행과 같은 키. FK 가 관측 행을 요구하므로 반드시 [insertObservation] 다음에 부른다. */
-    private fun insertBreakdown(episodeId: Long, observedAt: Instant, breakdown: PositionObservationBreakdown, now: Timestamp) {
-        jdbcTemplate.update(
-            """
-            INSERT INTO account_pnl_observation_breakdown (
-                episode_id, observed_at, korea_quantity, korea_average_price, foreign_quantity, foreign_entry_price,
-                korea_pnl_krw, foreign_pnl_usdt, korea_entry_fee_krw, foreign_entry_fee_usdt,
-                korea_exit_fee_krw, foreign_exit_fee_usdt, funding_usdt, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON DUPLICATE KEY UPDATE episode_id = episode_id
-            """.trimIndent(),
-            episodeId,
-            observedAt.toSqlTimestamp(),
-            breakdown.koreaQuantity,
-            breakdown.koreaAveragePrice,
-            breakdown.foreignQuantity,
-            breakdown.foreignEntryPrice,
-            breakdown.koreaPnlKrw,
-            breakdown.foreignPnlUsdt,
-            breakdown.koreaEntryFeeKrw,
-            breakdown.foreignEntryFeeUsdt,
-            breakdown.koreaExitFeeKrw,
-            breakdown.foreignExitFeeUsdt,
-            breakdown.fundingUsdt,
-            now,
-        )
-    }
-
     private fun validateLegs(legs: PositionLegs) {
         val values = listOf(
             legs.korea.quantity,
@@ -394,4 +367,37 @@ class JdbcAccountPositionHistoryStore(
         /** 바이낸스 레그는 MANUAL_ENV 이면 만들어지지 않는다(LegObservations.of) — V28 CHECK 와 같은 값. */
         const val FOREIGN_LEG_POSITION_SOURCE = "EXCHANGE_API"
     }
+}
+
+/** V34 손익 분해 1행. 회차 트랜잭션 안에서 HOLDING 관측 INSERT 직후 부른다(재호출은 PK 로 멱등). 클래스 함수 수 한도(detekt)로 파일 함수로 둔다. */
+private fun JdbcTemplate.insertBreakdown(
+    episodeId: Long,
+    observedAt: Instant,
+    breakdown: PositionObservationBreakdown,
+    now: Timestamp,
+) {
+    update(
+        """
+        INSERT INTO account_pnl_observation_breakdown (
+            episode_id, observed_at, korea_quantity, korea_average_price, foreign_quantity, foreign_entry_price,
+            korea_pnl_krw, foreign_pnl_usdt, korea_entry_fee_krw, foreign_entry_fee_usdt,
+            korea_exit_fee_krw, foreign_exit_fee_usdt, funding_usdt, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE episode_id = episode_id
+        """.trimIndent(),
+        episodeId,
+        Timestamp.from(observedAt),
+        breakdown.koreaQuantity,
+        breakdown.koreaAveragePrice,
+        breakdown.foreignQuantity,
+        breakdown.foreignEntryPrice,
+        breakdown.koreaPnlKrw,
+        breakdown.foreignPnlUsdt,
+        breakdown.koreaEntryFeeKrw,
+        breakdown.foreignEntryFeeUsdt,
+        breakdown.koreaExitFeeKrw,
+        breakdown.foreignExitFeeUsdt,
+        breakdown.fundingUsdt,
+        now,
+    )
 }
