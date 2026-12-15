@@ -1,6 +1,6 @@
 # 개발자 이해문서 — 대시보드 차트 통합: 표시 토글·봉/선·1일봉·백필 봉 구분 (#199)
 
-- PR: (생성 전 — PR 본문에 링크)
+- PR: https://github.com/geonyeop123/premium-spread/pull/205
 - 브랜치: feat/issue-199-dashboard-chart ← dev
 - 작성: 2026-12-15 · 문맥: warm (구현 세션이 직접 작성)
 
