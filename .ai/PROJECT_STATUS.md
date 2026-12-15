@@ -8,7 +8,7 @@
 |---|---|---|
 | `apps:api` | Active | REST interfaces, Application Facade, API 조립 루트(8080/management 9080) |
 | `apps:batch` | Active | thin scheduler, Application Job, Batch 조립 루트(8081/management 9081) |
-| `apps:web` | Active | Next.js 대시보드, 박스 화면, 인증, position UI |
+| `apps:web` | Active | Next.js 대시보드, 박스 화면, 인증, 확정 손익 화면 |
 | `domain` | Stable | Entity/Value/Policy/Service/Port, MarketPair와 계산 정본 |
 | `infrastructure:common` | Active | JPA/JDBC, Redis business cache, Flyway V1~V28 |
 | `infrastructure:api` | Active | JWT/cookie/refresh-session Security, cache warmup |
