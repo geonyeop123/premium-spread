@@ -336,7 +336,9 @@ data class AccountLiveSeriesWindow(val from: Instant, val to: Instant, val bucke
         fun of(openedAt: Instant, from: Instant?, to: Instant?, now: Instant): AccountLiveSeriesWindow {
             val start = if (from == null || from.isBefore(openedAt)) openedAt else from
             val end = to ?: now
-            val length = Duration.between(start, end).seconds.coerceAtLeast(0)
+            // 소수 초는 올린다 — 잘라 내면 하루를 막 넘긴 범위가 60초 버킷으로 1441점이 될 수 있다.
+            val duration = Duration.between(start, end)
+            val length = if (duration.isNegative) 0 else duration.seconds + if (duration.nano > 0) 1 else 0
             val bucket = maxOf(MIN_BUCKET_SECONDS, (length + MAX_POINTS - 1) / MAX_POINTS)
             return AccountLiveSeriesWindow(start, end, bucket)
         }

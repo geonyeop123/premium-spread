@@ -317,6 +317,10 @@ class AccountLivePositionTest {
 
         val odd = AccountLiveSeriesWindow.of(openedAt, null, null, openedAt.plusSeconds(86_401 * 2))
         assertThat(odd.bucketSeconds).isEqualTo(121) // ceil(172802 / 1440) = 120.0013… → 121
+
+        // 소수 초도 길이에 넣는다: 86400.000001초를 86400초로 자르면 60초 버킷에 1441점이 들어갈 수 있다
+        val justOverDay = AccountLiveSeriesWindow.of(openedAt, null, null, openedAt.plusSeconds(86_400).plusNanos(1_000))
+        assertThat(justOverDay.bucketSeconds).isEqualTo(61) // ceil(86401 / 1440)
     }
 
     @Test
