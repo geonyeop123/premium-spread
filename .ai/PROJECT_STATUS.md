@@ -224,6 +224,10 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   상태는 `account_pnl_monitor_state` 5열(V33)에 outbox 와 원자 저장하고, 열린 건은 Domain port `AccountOpenEpisodeReadPort` 로 읽는다.
   포지션 이력이 꺼져 있으면 `BOX_TIMEOUT` 은 나가지 않는다. API·Redis 무변경.
   [설계](../docs/work/issue-163-hedge-box-timeout-alert/design.md)와 [runbook](../docs/runbooks/account-pnl-alert.md)을 따른다.
+- 실계정 열린 포지션 실시간 조회(#198, 구현 완료): owner 전용 `GET /api/v1/account-pnl/live`(보유 중 상세 또는 보유 없음 요약)와
+  `/live/series?from&to`(열린 건 관측 시계열, 최대 1440점)를 추가했다(비로그인 401, 비owner 404, 잘못된 범위 400). batch 모니터 회차가 HOLDING 관측과 함께
+  거래소별 손익·비용 분해를 `account_pnl_observation_breakdown`(V34)에 저장하고, api 는 `JdbcAccountLivePositionReader` 가 읽기 전용 한 트랜잭션으로 조합한다.
+  V34 이전 관측은 `observation.breakdown` 이 null 이다. [설계](../docs/work/issue-198-account-live-position/design.md)와 [runbook](../docs/runbooks/account-pnl-alert.md)의 "V34 배포 순서 (#198)" 절을 따른다.
 - 확정 손익(#130, 구현 완료, owner 확인 AC10 대기): 배치 Job `AccountRealizedPnlJob`(`account_realized_pnl`, 5분,
   lock `lock:account-pnl:settlement`)이 종료·축소된 포지션 건의 확정 손익을 빗썸·바이낸스 체결 내역(GET 전용)으로 확정해
   `account_position_episode` nullable 컬럼(V26)에 저장한다. `ACCOUNT_PNL_REALIZED_PNL_ENABLED`로 켠다. API·Redis 무변경.
@@ -268,6 +272,7 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
 | V31 | `account_pnl_latest` 에 현금 nullable 3열(`bithumb_krw_balance`·`binance_available_usdt`·`bithumb_usdt_price_krw`) | 박스 진입 알림용 현금 스냅샷(#160, additive, 롤백 SQL 없음). **API(Flyway) 먼저 배포** — batch 가 먼저 뜨면 `find()`/`record()` SELECT 가 실패해 일일 요약이 쉰다 |
 | V32 | `premium_box_baseline` 신규 | 30일 김프 박스 기준선(#159, 날짜·pair 당 1행, 저장 뒤 갱신 없음, CREATE TABLE only, 롤백 SQL 없음). API(Flyway) 먼저 배포 |
 | V33 | `account_pnl_monitor_state` 에 헤지 풀림·보유 기한 상태 5열(`guard_episode_id`·`unhedged_rounds`·`hedge_broken_sent`·`box_timeout_sent`·`guard_closed_observed_at`) + CHECK | 헤지 풀림·보유 기한 알림 상태(#163, additive, 롤백 SQL 없음, 이전 binary 는 새 열을 무시). **API(Flyway) 먼저 배포** — batch 가 먼저 뜨면 상태 로드가 실패한다 |
+| V34 | `account_pnl_observation_breakdown` 신규 | HOLDING 관측의 거래소별 손익·비용 분해(#198, CREATE TABLE only, 롤백 SQL 없음, 보존 정리가 관측과 함께 삭제). **API(Flyway) 먼저 배포** — batch 가 먼저 뜨면 HOLDING 회차의 breakdown INSERT 가 실패해 그 회차 이력이 롤백된다 |
 
 - migration 파일과 Flyway 실행 owner는 `infrastructure:common`, runtime 실행 owner는 API 하나뿐이다.
 - Batch Flyway는 항상 비활성이다.

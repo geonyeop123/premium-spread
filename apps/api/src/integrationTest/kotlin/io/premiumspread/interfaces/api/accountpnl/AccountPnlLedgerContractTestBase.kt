@@ -36,7 +36,8 @@ internal const val ACCOUNT_PNL_OWNER_EMAIL = "pnl-owner@example.com"
  * 허가 목록에는 [OWNER_EMAIL] 만 넣고 시드는 비운다(시드 미설정이 기본 계약). 거래 준비 허가 목록 env 가
  * 개발자 환경에 있어도 새지 않도록 `account-pnl.owner.allowed-emails` 를 직접 고정한다.
  *
- * `account_position_episode` 는 JPA entity 가 아니라 `DatabaseCleanUp` 이 비우지 않는다 — 매 테스트 전에 직접 지운다.
+ * `account_position_episode` 와 관측·분해·레그·monitor state·latest 는 JPA entity 가 아니라 `DatabaseCleanUp` 이 비우지 않는다
+ * — 매 테스트 전에 FK 자식부터 직접 지운다. 열린 포지션 계약 테스트(#198)도 이 base 를 쓴다.
  */
 @Tag("integration")
 @SpringBootTest
@@ -78,7 +79,12 @@ abstract class AccountPnlLedgerContractTestBase {
     fun installBase() {
         databaseCleanUp.truncateAllTables()
         redisTemplate.execute { it.serverCommands().flushAll() }
+        jdbcTemplate.update("DELETE FROM account_pnl_observation_breakdown")
+        jdbcTemplate.update("DELETE FROM account_foreign_leg_observation")
+        jdbcTemplate.update("DELETE FROM account_korea_leg_observation")
         jdbcTemplate.update("DELETE FROM account_pnl_observation")
+        jdbcTemplate.update("DELETE FROM account_pnl_monitor_state")
+        jdbcTemplate.update("DELETE FROM account_pnl_latest")
         jdbcTemplate.update("DELETE FROM account_position_event")
         jdbcTemplate.update("DELETE FROM account_position_episode")
         newMember(OWNER_EMAIL)
@@ -143,5 +149,7 @@ abstract class AccountPnlLedgerContractTestBase {
         const val PASSWORD = "password123"
         const val EPISODES = "/api/v1/account-pnl/episodes"
         const val SUMMARY = "/api/v1/account-pnl/summary"
+        const val LIVE = "/api/v1/account-pnl/live"
+        const val LIVE_SERIES = "/api/v1/account-pnl/live/series"
     }
 }

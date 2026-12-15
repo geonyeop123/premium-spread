@@ -53,6 +53,21 @@ class JdbcAccountObservationRetentionStoreIntegrationTest {
     }
 
     @Test
+    fun `손익 분해 행이 붙은 관측도 분해 행과 함께 지우고 cutoff 이후 분해 행은 남는다`() {
+        val episode = insertEpisode()
+        listOf(CUTOFF.minusSeconds(120), CUTOFF.minusSeconds(60), CUTOFF).forEach {
+            insertHoldingWithLegs(episode, it)
+            insertBreakdown(episode, it)
+        }
+
+        val deleted = store.deleteObservedBefore(CUTOFF, 100)
+
+        assertThat(deleted).isEqualTo(2)
+        assertThat(observedAts("account_pnl_observation")).containsExactly(CUTOFF)
+        assertThat(observedAts("account_pnl_observation_breakdown")).containsExactly(CUTOFF)
+    }
+
+    @Test
     fun `limit 만큼 오래된 순으로 지우고 반환값은 지운 관측 수다`() {
         val first = insertEpisode(closed = true)
         insertHoldingWithLegs(first, CUTOFF.minusSeconds(300))
@@ -190,6 +205,20 @@ class JdbcAccountObservationRetentionStoreIntegrationTest {
             """
             INSERT INTO account_korea_leg_observation (episode_id, observed_at, entry_fee_krw, created_at)
             VALUES (?, ?, 9041.3022, ?)
+            """.trimIndent(),
+            episodeId,
+            ts(observedAt),
+            ts(observedAt),
+        )
+    }
+
+    private fun insertBreakdown(episodeId: Long, observedAt: Instant) {
+        jdbcTemplate.update(
+            """
+            INSERT INTO account_pnl_observation_breakdown (
+                episode_id, observed_at, korea_quantity, korea_average_price, foreign_quantity, foreign_entry_price,
+                korea_pnl_krw, foreign_pnl_usdt, korea_exit_fee_krw, foreign_exit_fee_usdt, created_at
+            ) VALUES (?, ?, 0.2, 113016278, 0.2, 83549.4, -703255.6, 393.88, 8760, 8.158, ?)
             """.trimIndent(),
             episodeId,
             ts(observedAt),
