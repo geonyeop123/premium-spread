@@ -10,8 +10,8 @@
 - `type Zone = 'entry' | 'inside' | 'exit'`, `zoneOf(rate, box): Zone` (D3 경계는 박스 안)
 - `positionBadge(today: BoxToday, rate: number | null): { text: string; zone: Zone | null }` — 박스 없음·사유 문구 포함 (D3)
 - `boxGauge(levels: { p30; p50; p80 }, rate: number | null, entry?: number): BoxGauge` —
-  `{ ticks: {kind:'p30'|'p50'|'p80', label, pct}[]; zones: {entryPct; exitPct}; current?: Marker; entry?: Marker; toEntry: number | null; toExit: number | null }`,
-  `Marker = { value; pct; clamped: boolean; align: 'start' | 'center' | 'end' }` (D2·D4·D5)
+  `{ ticks: {kind:'p30'|'p50'|'p80', label, pct}[]; zones: {entryPct; exitPct}; current?: Marker; entry?: Marker; toEntry: string | null; toExit: string | null }` (부호 붙은 %p 문자열)`,
+  `Marker = { value; pct; clamped: boolean; align: 'start' | 'center' | 'end' }` (D2·D4·D5) · `GaugeLevels` 에 눈금 이름 `names?` (실제 박스는 `levelLabel`)
 - `entryComparison(rate: number | null, entry?: number): { entryText: string; diffText: string; tone: Tone } | null` (D8)
 - `marketLine(premium: CurrentPremium): string[]` — 구분점(·)은 컴포넌트가 넣는다 (D9)
 
