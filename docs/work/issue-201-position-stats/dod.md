@@ -182,3 +182,31 @@ $ npm --prefix apps/web run test -- src/components/stats/StatsTabs.test.tsx
 $ npm --prefix apps/web run test -- src/components/stats/StatsTabs.test.tsx
       Tests  5 passed (5)
 ```
+
+### AC8 — 화면 확인 (T3 관찰 기록)
+
+```
+[T3 관찰] 2026-12-15 — web dev 3213(next dev, 임시 fixture 페이지 apps/web/src/app/preview-201/*, 커밋하지 않고 삭제함)
+          headless Chromium(~/.cache/ms-playwright/chromium-1234, --headless=new). fixture = src/lib/account/liveFixtures.ts(시안 값)
+
+1차 캡처 → 좁은 카드 폭(768px 대시보드에서 카드 약 240px)에서 "+37,722원"·"빗썸"·"거래통계 ›" 가 토큰 중간에서 줄바꿈됨.
+  수정: 카드 숫자·막대 이름/금액·오른쪽 상태 묶음·한 줄 요약의 각 묶음에 whitespace-nowrap, 양쪽 포지션 표 overflow-x-auto,
+        보유 없음 잔고 패널의 "잔고 ·" 중복 접두 제거, fixture 추이 마지막 점 = 관측 순손익.
+
+최종 캡처:
+  /tmp/claude-1000/s/828640730301/scratchpad/shots/final-card-1280.png   카드 6벌(보유 중·보유 없음·지연·갱신 실패+분해 없음·수동 장부·불러오기 실패), 김프 카드 자리 옆 1/3 폭
+  /tmp/claude-1000/s/828640730301/scratchpad/shots/final-card-768.png    같은 6벌, md 폭(카드 약 240px)
+  /tmp/claude-1000/s/828640730301/scratchpad/shots/final-card-420.png    같은 6벌, 모바일 1열
+  /tmp/claude-1000/s/828640730301/scratchpad/shots/final-stats-hold-1280.png  현재 탭 보유 중(탭·상태 줄·순손익 추이·양쪽 포지션·비용 반영·바이낸스 위험·변경 이력 · 잔고)
+  /tmp/claude-1000/s/828640730301/scratchpad/shots/final-stats-hold-420.png   같은 화면 모바일
+  /tmp/claude-1000/s/828640730301/scratchpad/shots/final-stats-flat-1280.png  현재 탭 보유 없음(보유 없음·다시 들어갈 때 김프 차이·마지막 정리·잔고)
+  /tmp/claude-1000/s/828640730301/scratchpad/shots/final-nologin-stats-1280.png  비로그인 /stats — 상시 api(8080) 로 rewrite, "거래통계를 보려면 로그인이 필요합니다", 탭 없음
+                                     (같은 rewrite 로 GET /api/v1/account-pnl/live → 401 확인, 읽기만)
+
+관찰:
+- 카드 보유 중: 첫 줄 "+37,722원 +0.14%" 오른쪽 "● 02:17:48 · 거래통계 ›", 한 줄 "보유 1시간 5분 · 강제청산 0.0% · 헤지 정상",
+  막대 3줄 빗썸 +10,425(짧은 빨강)·바이낸스 +75,738(가득 빨강)·비용 -48,441(중간 파랑). 10,425 + 75,738 − 48,441 = 37,722.
+- 카드 보유 없음: "보유 없음 … 거래통계 ›", "누적 확정 +605,793원 +1.71% · 마지막 정리 11/14", 캡션 "마지막 정리 확정 손익", 막대 3줄.
+- 지연·갱신 실패는 점 색(노랑·빨강) + 문구가 오른쪽 묶음 앞에 붙고, 좁은 폭에서는 묶음째 다음 줄로 내려가 오른쪽 정렬을 유지한다.
+- 1280·768·420 모두 겹침 없음. 현재 탭 패널 다섯 개 겹침 없음, 모바일은 1열.
+```

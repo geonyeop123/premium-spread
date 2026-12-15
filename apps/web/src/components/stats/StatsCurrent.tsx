@@ -114,7 +114,7 @@ function StatusLine({ status, at, atLabel }: { status: LiveStatus | null; at: st
   );
 }
 
-function CashLine({ cash }: { cash: LiveCash | null }) {
+function CashLine({ cash, prefix = true }: { cash: LiveCash | null; prefix?: boolean }) {
   if (cash == null) return null;
   const parts = [
     cash.bithumbKrwBalance != null ? `빗썸 ${formatKrw(cash.bithumbKrwBalance)}원` : null,
@@ -124,7 +124,7 @@ function CashLine({ cash }: { cash: LiveCash | null }) {
   if (parts.length === 0) return null;
   return (
     <div data-testid="cash-line" className="mt-2 font-mono text-xs text-muted-foreground tabular-nums">
-      잔고 · {parts.join(' · ')}
+      {prefix ? `잔고 · ${parts.join(' · ')}` : parts.join(' · ')}
     </div>
   );
 }
@@ -247,7 +247,8 @@ function LegsPanel({ breakdown }: { breakdown: LiveBreakdown }) {
   const { korea, foreign } = breakdown;
   return (
     <Panel title="양쪽 포지션">
-      <table className="w-full font-mono text-[13px] tabular-nums">
+      <div className="overflow-x-auto">
+      <table className="w-full font-mono text-[13px] whitespace-nowrap tabular-nums">
         <thead>
           <tr className="border-b text-left text-xs text-muted-foreground">
             <th className="py-1.5 pr-2 font-normal">
@@ -279,6 +280,7 @@ function LegsPanel({ breakdown }: { breakdown: LiveBreakdown }) {
           </tr>
         </tbody>
       </table>
+      </div>
       <p className="mt-2 text-xs text-muted-foreground">정리 예상가 = 호가창을 그 수량만큼 긁었을 때 평균가 · 손익은 수수료 전</p>
     </Panel>
   );
@@ -441,7 +443,7 @@ function FlatDetail({ flat, cash }: { flat: LiveFlat | null; cash: LiveCash | nu
           )}
         </Panel>
         <Panel title="잔고">
-          {cash ? <CashLine cash={cash} /> : <p className="text-sm text-muted-foreground">잔고 관측 없음</p>}
+          {cash ? <CashLine cash={cash} prefix={false} /> : <p className="text-sm text-muted-foreground">잔고 관측 없음</p>}
         </Panel>
       </div>
     </>

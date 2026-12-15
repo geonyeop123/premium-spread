@@ -18,7 +18,7 @@ export function LegBars({ bars, caption }: { bars: LegBar[]; caption?: string })
       {caption && <span className="col-span-3 text-muted-foreground">{caption}</span>}
       {bars.map((bar) => (
         <Fragment key={bar.label}>
-          <span data-testid="leg-label" className="text-muted-foreground">
+          <span data-testid="leg-label" className="whitespace-nowrap text-muted-foreground">
             {bar.label}
           </span>
           <span aria-hidden className="relative h-1.5 rounded-sm bg-muted">
@@ -27,7 +27,7 @@ export function LegBars({ bars, caption }: { bars: LegBar[]; caption?: string })
               style={{ width: `${bar.widthPct}%` }}
             />
           </span>
-          <span data-testid="leg-value" className={cn('text-right font-medium', TONE_TEXT_CLASS[bar.tone])}>
+          <span data-testid="leg-value" className={cn('text-right font-medium whitespace-nowrap', TONE_TEXT_CLASS[bar.tone])}>
             {bar.text}
           </span>
         </Fragment>

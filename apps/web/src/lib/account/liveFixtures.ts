@@ -131,7 +131,8 @@ export const FIXTURE_SERIES: AccountLiveSeries = {
   bucketSeconds: 60,
   points: Array.from({ length: 58 }, (_, i) => ({
     observedAt: new Date(Date.parse(FIXTURE_OPENED_AT) + (i + 7) * 60_000).toISOString(),
-    netKrw: Math.round(-20000 + i * 1000 + Math.sin(i / 3) * 8000),
+    // 마지막 점은 관측 순손익(37,722)과 같다
+    netKrw: i === 57 ? 37722 : Math.round(-20000 + i * 1000 + Math.sin(i / 3) * 8000),
     netPercent: 0,
     premiumGapPercentPoint: 0,
   })),

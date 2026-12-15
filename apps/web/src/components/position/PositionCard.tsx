@@ -108,7 +108,7 @@ function HoldingCard({ holding, status, now }: { holding: LiveHolding; status: L
           <>
             <span
               data-testid="net-krw"
-              className={cn('font-mono text-xl font-semibold tabular-nums', TONE_TEXT_CLASS[krwTone(obs.netKrw)])}
+              className={cn('font-mono text-xl font-semibold whitespace-nowrap tabular-nums', TONE_TEXT_CLASS[krwTone(obs.netKrw)])}
             >
               {formatSignedKrw(obs.netKrw)}
             </span>
@@ -121,7 +121,10 @@ function HoldingCard({ holding, status, now }: { holding: LiveHolding; status: L
             관측 대기
           </span>
         )}
-        <span data-testid="card-right" className="ml-auto flex items-center gap-1.5 self-center font-mono text-xs text-muted-foreground">
+        <span
+          data-testid="card-right"
+          className="ml-auto flex items-center gap-1.5 self-center font-mono text-xs whitespace-nowrap text-muted-foreground"
+        >
           <LiveStatusMark status={status} />
           {obs && <span>{kstClock(obs.observedAt)}</span>}
           {obs && <span aria-hidden>·</span>}
@@ -130,15 +133,19 @@ function HoldingCard({ holding, status, now }: { holding: LiveHolding; status: L
       </div>
 
       <div data-testid="position-meta" className="mt-1.5 font-mono text-xs text-muted-foreground tabular-nums">
-        보유 <span className="font-medium text-foreground">{holdingDuration(holding.openedAt, now)}</span>
+        <span className="whitespace-nowrap">
+          보유 <span className="font-medium text-foreground">{holdingDuration(holding.openedAt, now)}</span>
+        </span>
         {obs && (
           <>
             <Sep />
-            강제청산 <span className="font-medium text-foreground">{progressText(obs.risk?.liquidationProgressPercent ?? null)}</span>
+            <span className="whitespace-nowrap">
+              강제청산 <span className="font-medium text-foreground">{progressText(obs.risk?.liquidationProgressPercent ?? null)}</span>
+            </span>
           </>
         )}
         <Sep />
-        <span className={STATUS_TEXT_CLASS[hedge.kind]}>헤지 {hedge.text}</span>
+        <span className={cn('whitespace-nowrap', STATUS_TEXT_CLASS[hedge.kind])}>헤지 {hedge.text}</span>
       </div>
 
       {bars && <LegBars bars={bars} />}
@@ -158,7 +165,7 @@ function FlatCard({ flat, summary, status }: { flat: LiveFlat | null; summary: P
         <span data-testid="net-krw" className="text-xl font-semibold text-muted-foreground">
           보유 없음
         </span>
-        <span data-testid="card-right" className="ml-auto flex items-center gap-1.5 self-center text-xs text-muted-foreground">
+        <span data-testid="card-right" className="ml-auto flex items-center gap-1.5 self-center text-xs whitespace-nowrap text-muted-foreground">
           {status?.kind !== 'ok' && <LiveStatusMark status={status} />}
           <span>거래통계 ›</span>
         </span>
@@ -167,19 +174,23 @@ function FlatCard({ flat, summary, status }: { flat: LiveFlat | null; summary: P
       <div data-testid="position-meta" className="mt-1.5 font-mono text-xs text-muted-foreground tabular-nums">
         {summary && (
           <>
-            누적 확정{' '}
-            <span className={cn('font-medium', TONE_TEXT_CLASS[krwTone(summary.confirmedTotalKrw)])}>
-              {formatSignedKrw(summary.confirmedTotalKrw)}
-            </span>
-            {summary.returnPercent != null && (
-              <span className={cn('ml-1', TONE_TEXT_CLASS[toneOf(summary.returnPercent)])}>
-                {formatSignedPercent(summary.returnPercent)}
+            <span className="whitespace-nowrap">
+              누적 확정{' '}
+              <span className={cn('font-medium', TONE_TEXT_CLASS[krwTone(summary.confirmedTotalKrw)])}>
+                {formatSignedKrw(summary.confirmedTotalKrw)}
               </span>
-            )}
+              {summary.returnPercent != null && (
+                <span className={cn('ml-1', TONE_TEXT_CLASS[toneOf(summary.returnPercent)])}>
+                  {formatSignedPercent(summary.returnPercent)}
+                </span>
+              )}
+            </span>
             <Sep />
           </>
         )}
-        {last == null ? '정리 기록 없음' : last.closedAt ? `마지막 정리 ${kstDate(last.closedAt)}` : '마지막 정리'}
+        <span className="whitespace-nowrap">
+          {last == null ? '정리 기록 없음' : last.closedAt ? `마지막 정리 ${kstDate(last.closedAt)}` : '마지막 정리'}
+        </span>
       </div>
 
       {confirmed && (
