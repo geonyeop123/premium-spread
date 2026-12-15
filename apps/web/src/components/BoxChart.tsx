@@ -141,7 +141,7 @@ function syncBoxLabels(charts: Charts, entryLine: BoxLine, shown: { current: boo
  * 과거 구간(#181): 김프 패널을 왼쪽 끝 가까이 끌면 한 덩어리씩 더 받아 앞에 붙이고, 앞에 생긴 점 수만큼 두 패널을
  * 같이 밀어 보던 자리를 지킨다. 폴링과 과거 조회는 `BoxChartSession` 이 한 줄로 직렬화한다.
  *
- * @param entryPremium 보유 중일 때 내 진입 김프(%). 없으면 칩·선 모두 없다. 데이터 연결은 대시보드 조립(#202)이 한다.
+ * @param entryPremium 보유 중일 때 내 진입 김프(%). 없으면 칩·선 모두 없다. 대시보드(`components/dashboard/Dashboard.tsx`)가 내 포지션 카드의 응답에서 넘긴다(#202).
  */
 export function BoxChart({ entryPremium }: { entryPremium?: number | null } = {}) {
   const premiumBoxRef = useRef<HTMLDivElement>(null);
