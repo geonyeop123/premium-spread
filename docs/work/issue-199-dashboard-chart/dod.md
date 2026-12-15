@@ -87,3 +87,18 @@ source: https://github.com/geonyeop123/premium-spread/issues/199 · 상위 #196 
 ## 최종 판정
 
 (구현 뒤 기록)
+
+### AC5
+
+```
+[RED] 2026-12-15 af77ae96 (테스트만 추가, 구현 전)
+$ npm --prefix apps/web run test -- src/lib/box/boxChartData.daily.test.ts src/lib/box/boxChartData.test.ts
+× 1분·1시간·1일 순서 … AssertionError: expected [ …(2) ] to deeply equal [ [ '1m', '1분', 10000, 1 ], …(2) ]
+× 첫 조회는 KST 자정으로 내린 최근 56일 … TypeError: Cannot read properties of undefined (reading 'windowMs')  ← 1d 설정 없음
+× 과거 한 덩어리는 windowFrom 앞 56일 … TypeError: … (reading 'historyMaxMs')
+Tests  3 failed | 19 passed (22)
+
+[GREEN] 2026-12-15 T1 커밋
+$ npm --prefix apps/web run test -- src/lib/box/
+Tests  106 passed (106)
+```

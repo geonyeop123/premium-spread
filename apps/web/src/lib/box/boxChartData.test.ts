@@ -20,10 +20,11 @@ function deps(agg: AggregationRow[] | Error, range: BoxRange | Error = RANGE) {
 }
 
 describe('BOX_INTERVALS (design I8, D17)', () => {
-  it('1시간(기본)·1분 두 간격만, 1일봉 없음', () => {
-    expect(BOX_INTERVALS.map((i) => [i.value, i.label, i.refreshMs])).toEqual([
-      ['1h', '1시간', 60_000],
-      ['1m', '1분', 10_000],
+  it('1분·1시간·1일 순서(#199, 시안 순서). 1일은 5분마다 갱신', () => {
+    expect(BOX_INTERVALS.map((i) => [i.value, i.label, i.refreshMs, i.unitMinutes])).toEqual([
+      ['1m', '1분', 10_000, 1],
+      ['1h', '1시간', 60_000, 60],
+      ['1d', '1일', 300_000, 1440],
     ]);
   });
 });
