@@ -505,3 +505,24 @@ CREATE TABLE IF NOT EXISTS account_korea_leg_observation (
     CONSTRAINT fk_account_korea_leg_observation_round FOREIGN KEY (episode_id, observed_at)
         REFERENCES account_pnl_observation (episode_id, observed_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- V34 와 같은 스키마.
+CREATE TABLE IF NOT EXISTS account_pnl_observation_breakdown (
+    episode_id             BIGINT        NOT NULL,
+    observed_at            DATETIME(6)   NOT NULL,
+    korea_quantity         DECIMAL(30,8) NOT NULL,
+    korea_average_price    DECIMAL(30,8) NOT NULL,
+    foreign_quantity       DECIMAL(30,8) NOT NULL,
+    foreign_entry_price    DECIMAL(30,8) NOT NULL,
+    korea_pnl_krw          DECIMAL(24,4) NOT NULL,
+    foreign_pnl_usdt       DECIMAL(30,8) NOT NULL,
+    korea_entry_fee_krw    DECIMAL(24,4) NULL,
+    foreign_entry_fee_usdt DECIMAL(30,8) NULL,
+    korea_exit_fee_krw     DECIMAL(24,4) NOT NULL,
+    foreign_exit_fee_usdt  DECIMAL(30,8) NOT NULL,
+    funding_usdt           DECIMAL(30,8) NULL,
+    created_at             DATETIME(6)   NOT NULL,
+    CONSTRAINT pk_account_pnl_observation_breakdown PRIMARY KEY (episode_id, observed_at),
+    CONSTRAINT fk_account_pnl_observation_breakdown_round FOREIGN KEY (episode_id, observed_at)
+        REFERENCES account_pnl_observation (episode_id, observed_at),
+    CONSTRAINT ck_account_pnl_observation_breakdown_quantity CHECK (korea_quantity > 0 AND foreign_quantity > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

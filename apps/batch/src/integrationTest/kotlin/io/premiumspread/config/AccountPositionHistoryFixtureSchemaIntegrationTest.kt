@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Test
  * `infrastructure/common/src/main/resources/db/migration/V26__add_realized_pnl_settlement.sql` 에서 옮긴 것이다.
  * `account_foreign_leg_observation`·`account_korea_leg_observation` 은
  * `infrastructure/common/src/main/resources/db/migration/V28__create_account_leg_observation.sql` 에서 옮긴 것이다.
+ * `account_pnl_observation_breakdown` 은
+ * `infrastructure/common/src/main/resources/db/migration/V34__create_account_pnl_observation_breakdown.sql` 에서 옮긴 것이다.
  * 두 migration 이 바뀌면(또는 새 migration 이 이 테이블을 바꾸면) 이 목록과 fixture 를 함께 고쳐야 한다.
  */
 class AccountPositionHistoryFixtureSchemaIntegrationTest : BatchIntegrationTestBase() {
@@ -120,6 +122,36 @@ class AccountPositionHistoryFixtureSchemaIntegrationTest : BatchIntegrationTestB
                 "observed_at->account_pnl_observation.observed_at",
             )
         }
+    }
+
+    @Test
+    fun `손익 분해 fixture 는 V34 컬럼 제약 FK 와 같다`() {
+        assertThat(columns("account_pnl_observation_breakdown")).containsExactly(
+            "episode_id:bigint:NO",
+            "observed_at:datetime:NO",
+            "korea_quantity:decimal:NO",
+            "korea_average_price:decimal:NO",
+            "foreign_quantity:decimal:NO",
+            "foreign_entry_price:decimal:NO",
+            "korea_pnl_krw:decimal:NO",
+            "foreign_pnl_usdt:decimal:NO",
+            "korea_entry_fee_krw:decimal:YES",
+            "foreign_entry_fee_usdt:decimal:YES",
+            "korea_exit_fee_krw:decimal:NO",
+            "foreign_exit_fee_usdt:decimal:NO",
+            "funding_usdt:decimal:YES",
+            "created_at:datetime:NO",
+        )
+        assertThat(constraints("account_pnl_observation_breakdown")).containsExactlyInAnyOrder(
+            "ck_account_pnl_observation_breakdown_quantity:CHECK",
+            "fk_account_pnl_observation_breakdown_round:FOREIGN KEY",
+            "PRIMARY:PRIMARY KEY",
+        )
+        assertThat(fkColumns("account_pnl_observation_breakdown", "fk_account_pnl_observation_breakdown_round"))
+            .containsExactly(
+                "episode_id->account_pnl_observation.episode_id",
+                "observed_at->account_pnl_observation.observed_at",
+            )
     }
 
     private fun constraints(table: String): List<String> = jdbcTemplate.query(

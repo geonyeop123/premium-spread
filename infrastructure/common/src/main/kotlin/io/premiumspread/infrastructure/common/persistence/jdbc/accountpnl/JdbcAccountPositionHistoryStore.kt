@@ -14,6 +14,7 @@ import io.premiumspread.domain.accountpnl.PositionEpisodePolicy
 import io.premiumspread.domain.accountpnl.PositionHistoryRound
 import io.premiumspread.domain.accountpnl.PositionLegs
 import io.premiumspread.domain.accountpnl.PositionObservation
+import io.premiumspread.domain.accountpnl.PositionObservationBreakdown
 import io.premiumspread.domain.accountpnl.ReferenceLegs
 import org.slf4j.LoggerFactory
 import org.springframework.jdbc.core.JdbcTemplate
@@ -40,6 +41,8 @@ import java.time.Instant
  * - 관측 중복 `(episode_id, observed_at)` 은 `ON DUPLICATE KEY UPDATE id = id` 로 무시한다. 다른 오류는 삼키지 않는다.
  * - 레그 행(#139)은 HOLDING 관측 INSERT 직후 같은 트랜잭션·같은 `(episode_id, observed_at)` 으로 레그당 0~1행 쓰고(FLAT 은 0행),
  *   없는 값은 NULL 로 두며 중복은 `ON DUPLICATE KEY UPDATE episode_id = episode_id` 로 무시한다 — 실패하면 회차 전체가 롤백된다.
+ * - 손익 분해 행(#198, V34)도 HOLDING 관측과 같은 트랜잭션·같은 키로 0~1행 쓴다([PositionObservationBreakdown.of]). 미확보 값은 NULL,
+ *   중복은 무시, 실패하면 회차 전체가 롤백된다. FLAT 에는 쓰지 않는다.
  * - 동시 OPENED 경합은 `uk_account_position_episode_open` 위반으로 드러나며 잡지 않고 전파한다.
  * - 로그에는 사건 종류·건 id·seq 만 남긴다(수량·가격 금지).
  */
@@ -119,6 +122,7 @@ class JdbcAccountPositionHistoryStore(
             val observation = PositionObservation.holdingOrNull(pnl) ?: return
             insertObservation(openEpisodeId, observation, now)
             insertLegs(openEpisodeId, observation.observedAt, round.legObservations, now)
+            insertBreakdown(openEpisodeId, observation.observedAt, PositionObservationBreakdown.of(pnl), now)
             return
         }
         val (referenceEpisodeId, reference) = latestReferenceEpisode() ?: return
@@ -312,6 +316,34 @@ class JdbcAccountPositionHistoryStore(
                 now,
             )
         }
+    }
+
+    /** HOLDING 관측 행과 같은 키. FK 가 관측 행을 요구하므로 반드시 [insertObservation] 다음에 부른다. */
+    private fun insertBreakdown(episodeId: Long, observedAt: Instant, breakdown: PositionObservationBreakdown, now: Timestamp) {
+        jdbcTemplate.update(
+            """
+            INSERT INTO account_pnl_observation_breakdown (
+                episode_id, observed_at, korea_quantity, korea_average_price, foreign_quantity, foreign_entry_price,
+                korea_pnl_krw, foreign_pnl_usdt, korea_entry_fee_krw, foreign_entry_fee_usdt,
+                korea_exit_fee_krw, foreign_exit_fee_usdt, funding_usdt, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE episode_id = episode_id
+            """.trimIndent(),
+            episodeId,
+            observedAt.toSqlTimestamp(),
+            breakdown.koreaQuantity,
+            breakdown.koreaAveragePrice,
+            breakdown.foreignQuantity,
+            breakdown.foreignEntryPrice,
+            breakdown.koreaPnlKrw,
+            breakdown.foreignPnlUsdt,
+            breakdown.koreaEntryFeeKrw,
+            breakdown.foreignEntryFeeUsdt,
+            breakdown.koreaExitFeeKrw,
+            breakdown.foreignExitFeeUsdt,
+            breakdown.fundingUsdt,
+            now,
+        )
     }
 
     private fun validateLegs(legs: PositionLegs) {
