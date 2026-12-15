@@ -81,7 +81,7 @@ Node 24 가 필요하다(Node 20 에서는 vitest worker 가 뜨지 않는다).
 
 ```bash
 npm --prefix apps/web run lint
-npm --prefix apps/web run test     # 42 files / 310 tests
+npm --prefix apps/web run test     # 44 files / 350 tests (dev 의 #200 포함)
 npm --prefix apps/web run build
 # 백필 경계값 4·5
 npm --prefix apps/web run test -- src/lib/chart/premiumCandles.backfill.test.ts

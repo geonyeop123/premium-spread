@@ -3,7 +3,7 @@ feature: 대시보드 차트 통합 — 표시 토글·봉/선·1일봉·백필 
 slug: issue-199-dashboard-chart
 status: FROZEN
 frozen_at: 2026-12-15 (사용자 승인 — 코디네이터 회신 msg_c29db740edd3 '이대로 승인': 기본값 (a) 1일봉 56일 창 (b) count=0 일봉도 백필 표시 — KST 11/04~05·11/21~30 은 실제 손 백필 날짜 (c) 봉/선·간격 미저장. 그 전 msg_91953a4974da 의 worker 결정 지시로 같은 기본값을 먼저 적용했다)
-verdict_commit: c7686d09
+verdict_commit: 78cf33ba
 source: https://github.com/geonyeop123/premium-spread/issues/199 · 상위 #196 · 결정 요약 origin/feat/web-screen-restructure:docs/work/web-screen-restructure/README.md §대시보드 › 차트 · 이 디렉터리 design.md D1~D11
 ---
 
@@ -105,10 +105,10 @@ source: https://github.com/geonyeop123/premium-spread/issues/199 · 상위 #196 
 
 ## 최종 판정
 
-판정 SHA c7686d09 은 마지막 코드 커밋이다. 그 뒤 커밋(PROJECT_STATUS·이해문서·README·run.json·이 판정)은 `docs/`·`.ai/` 만 바꿔 gate 결과에 영향이 없다.
+판정 SHA 78cf33ba 는 origin/dev(8cfe183c, #200 머지 포함) 위로 rebase 한 뒤의 마지막 코드 커밋이다(rebase 전 c7686d09). 그 뒤 커밋(PROJECT_STATUS·이해문서·README·run.json·이 판정)은 `docs/`·`.ai/` 만 바꿔 gate 결과에 영향이 없다.
 
 ```
-DoD VERDICT: issue-199-dashboard-chart @ c7686d09
+DoD VERDICT: issue-199-dashboard-chart @ 78cf33ba
   수용기준 표:     8개  (T1 7 · T2 0 · T3 1 · T4 0)
   T1/T2 자동:      7개 중 7개 PASS
   T3 기록 제출:    1개 중 1건
@@ -117,7 +117,8 @@ DoD VERDICT: issue-199-dashboard-chart @ c7686d09
   => VERIFIED
 ```
 
-회귀 방어선(c7686d09, Node 24.22.3): R1 lint exit 0 · R2 test 42 files / 310 tests passed · R3 build exit 0.
+회귀 방어선(rebase 전 c7686d09, Node 24.22.3): R1 lint exit 0 · R2 test 42 files / 310 tests passed · R3 build exit 0.
+회귀 방어선(rebase 후 78cf33ba, #200 포함): R1 lint exit 0 · R2 test 44 files / 350 tests passed · R3 build exit 0.
 AC 별 GREEN: AC1·AC2 premiumCandles(.backfill).test.ts · AC3·AC4 chartToggles(.visibility).test.ts + boxLineOptions·boxZonesPrimitive · AC5 boxChartData(.daily).test.ts · AC6 backfillPrimitive·boxTooltipRows · AC7 BoxChart.test.tsx — 전부 R2 전체 실행에 포함되어 통과.
 
 **사람 확인이 필요한 항목**
