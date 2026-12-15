@@ -1,8 +1,8 @@
 ---
 feature: 대시보드 차트 통합 — 표시 토글·봉/선·1일봉·백필 봉 구분
 slug: issue-199-dashboard-chart
-status: DRAFT
-frozen_at:
+status: FROZEN
+frozen_at: 2026-12-15 (승인 질문 msg_7f60c29dd4ff — 코디네이터가 답 없이 멈춰 msg_91953a4974da 가 worker 결정을 지시. 질문에 적은 기본값 '이대로 승인'으로 동결: 1일봉 56일 창, count=0 일봉도 백필 표시, 봉/선·간격 미저장. 보고에 명시)
 verdict_commit:
 source: https://github.com/geonyeop123/premium-spread/issues/199 · 상위 #196 · 결정 요약 origin/feat/web-screen-restructure:docs/work/web-screen-restructure/README.md §대시보드 › 차트 · 이 디렉터리 design.md D1~D11
 ---
