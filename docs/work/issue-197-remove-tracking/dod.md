@@ -3,7 +3,7 @@ feature: 포지션 기록(Tracking) 기능 완전 삭제 — 거래 준비 의�
 slug: issue-197-remove-tracking
 status: FROZEN
 frozen_at: 2026-12-15 (사용자 승인 — 코디네이터 msg_b5ee661d67a4 "이대로 승인", AC3 T2 강등 포함)
-verdict_commit:
+verdict_commit: c457eae0
 source: https://github.com/geonyeop123/premium-spread/issues/197
 ---
 
@@ -86,6 +86,43 @@ apps/web/src/components/Header.test.tsx             # (CR1) AC2 테스트의 /tr
 ### 작성 시점 기준선
 
 - AC3: `git grep -il tracking -- ':!docs/work' ':!docs/harness-changelog.md' | wc -l` → 80 (2026-12-15, `31f1686d`)
+
+### RED (구현 전)
+
+- AC1 (`ab31cc17`, 테스트만 바꾼 상태): `./gradlew :apps:api:integrationTest --tests io.premiumspread.interfaces.api.tradeprep.TradePreparationContractTest --offline`
+  → `9 tests completed, 3 failed`, exit 1. 실패 3건 모두 `AssertionFailedError` 키 집합 불일치(실제 응답에 `previousTracking` 초과) — 예상한 이유.
+- AC2 (`ab31cc17`): `npx vitest run src/components/Header.test.tsx` (Node 24.23.0)
+  → `1 failed | 3 passed`, `expected <a …> to have a length of +0 but got 1` — 예상한 이유.
+
+### GREEN·회귀 (구현 뒤)
+
+- R1 전체 (`1edd794c` 리뷰 반영 커밋, 이후 커밋은 문서만):
+  `./gradlew test architectureTest :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest :apps:api:integrationTest :apps:batch:integrationTest --parallel --continue --offline --no-daemon`
+  → BUILD FAILED, 실패 1건뿐: `:infrastructure:api:test` `RedisRefreshSessionStoreIntegrationTest > initializationError`
+  (`ContainerLaunchException: Timed out waiting for container port to open` — 병렬 실행 부하 중 Redis 컨테이너 기동 실패, 이 변경이 건드리지 않은 모듈).
+  나머지 task 결과(테스트 수 / 실패): domain:test 861/0, apps:api:test 170/0, apps:api:integrationTest 145/0, apps:batch:test 508/0,
+  apps:batch:integrationTest 146/0, infrastructure:common:test 64/0, infrastructure:common:integrationTest 202/0, infrastructure:batch:test 298/0,
+  architectureTest 36/0, modules·supports 62/0, verifyMigrations 통과.
+- R1 실패 task 단독 재실행: `./gradlew :infrastructure:api:test --offline --no-daemon` → BUILD SUCCESSFUL, 34 tests / 0 failed.
+- AC1 GREEN: 위 R1 실행의 `TradePreparationContractTest` 9 tests / 0 failed.
+- AC2 GREEN: `npx vitest run src/components/Header.test.tsx` → 4 passed.
+- R2: `TradePreparationInvalidationTest` 13 tests / 0 failed (R1 실행). R3: `TradePreparationFacadeTest` 25 tests / 0 failed (R1 실행).
+- R4 (Node 24.23.0): `npm run lint` exit 0, `npm test` 32 files / 227 tests passed, `npm run build` 성공 — 경로 `/`, `/_not-found`, `/box`, `/login`, `/pnl`, `/register` (`/trackings` 없음).
+- R5: `./gradlew harnessCheck harnessCheckTest --offline` "모든 케이스 통과", `bash docs/check-documentation.sh` "documentation check passed (20 files, 15 required paths)".
+- AC3 (`c457eae0`): `git grep -il tracking -- ':!docs/work'` → 11줄, `## 허용 잔여` 목록(CR1 포함)과 같다(`docs/harness-changelog.md` 는 이번 행이 단어를 쓰지 않아 나오지 않음).
+- 실행 못 함: ktlint·detekt — `ci/bootstrap-quality-tools.sh` 가 로컬 네트워크 다운로드를 막는다(CI 전용). CI 5번 잡이 판정한다.
+
+### 판정
+
+```
+DoD VERDICT: issue-197-remove-tracking @ c457eae0
+  수용기준 표:     3개  (T1 2 · T2 1 · T3 0 · T4 0)
+  T1/T2 자동:      3개 중 3개 PASS
+  T3 기록 제출:    0개 중 0건
+  T4 사람 확인:    0개 중 0건 완료, 0건 대기
+  변경 요청:       1건 (CR1, 사용자 승인)
+  => VERIFIED
+```
 
 ## 변경 요청
 
