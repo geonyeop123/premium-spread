@@ -1,7 +1,7 @@
 import { formatKrw, type Tone } from '@/lib/format';
 import { toKstChartTime } from '@/lib/chart/time';
 import { EMPTY_AMOUNT, formatSignedKrw } from '@/lib/pnl/pnlView';
-import type { HedgeStatus, LiveSeriesPoint } from './accountLiveApi';
+import type { AccountLive, HedgeStatus, LiveSeriesPoint } from './accountLiveApi';
 
 /**
  * 내 포지션 카드·거래통계 현재 탭의 순수 표시 함수 (docs/work/issue-201-position-stats/design.md D3·D4·D9).
@@ -38,6 +38,15 @@ export function legBars(rows: { label: string; value: number | null }[]): LegBar
     const widthPct = max === 0 ? 0 : Math.round((Math.abs(value) / max) * 10000) / 100;
     return { label, text: formatSignedKrw(value), tone: signTone(value), widthPct };
   });
+}
+
+/**
+ * 대시보드 김프 카드·차트에 넘길 내 진입 김프(#202 design D2): 보유 중이고 관측이 있을 때 최신 관측의 진입 김프(%).
+ * 보유 없음·관측 대기·응답 없음이면 undefined.
+ */
+export function entryPremiumOf(live: AccountLive | null): number | undefined {
+  if (live?.state !== 'HOLDING') return undefined;
+  return live.holding?.observation?.premium.entryPercent ?? undefined;
 }
 
 /**

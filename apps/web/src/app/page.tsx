@@ -1,12 +1,6 @@
-import { PremiumDisplay } from '@/components/PremiumDisplay';
-import { PremiumChart } from '@/components/PremiumChart';
-import { DashboardBoxTile } from '@/components/DashboardBoxTile';
+import { Dashboard } from '@/components/dashboard/Dashboard';
 
+/** 대시보드 — 김프 카드 · 내 포지션 카드(owner) · 박스 차트 (#202) */
 export default function Home() {
-  return (
-    <div className="mx-auto max-w-6xl space-y-3 px-4 py-4">
-      <PremiumDisplay trailing={<DashboardBoxTile />} />
-      <PremiumChart />
-    </div>
-  );
+  return <Dashboard />;
 }

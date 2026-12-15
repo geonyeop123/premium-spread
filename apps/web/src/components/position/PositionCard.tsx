@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '@/lib/auth';
 import type { AccountLive, LiveFlat, LiveHolding } from '@/lib/account/accountLiveApi';
 import { POSITION_POLL_MS, useAccountLive } from '@/lib/account/useAccountLive';
 import {
+  entryPremiumOf,
   hedgeText,
   holdingDuration,
   kstClock,
@@ -219,26 +220,52 @@ function useMinuteClock(): number {
   return now;
 }
 
+/** 보유 중이면 최신 관측의 진입 김프(%), 아니면 undefined 를 받는다(#202 design D2) */
+type EntryPremiumListener = (entry: number | undefined) => void;
+
 /**
  * 내 포지션 카드 — 로그인한 owner 에게만 보인다(design D2). `/account-pnl/live` 를 60초마다 읽고,
- * 404(비 owner)면 아무것도 그리지 않는다. 대시보드에 붙이는 것은 #202.
+ * 404(비 owner)면 아무것도 그리지 않는다. `onEntryPremium` 으로 같은 응답의 진입 김프를 대시보드에 알린다 —
+ * 김프 카드·차트가 같은 API 를 따로 폴링하지 않게(#202). 폴링이 내려가면(404·로그아웃·사용자 변경) undefined 를 알린다.
  */
-export function PositionCard() {
+export function PositionCard({ onEntryPremium }: { onEntryPremium?: EntryPremiumListener } = {}) {
   const { user } = useAuth();
   if (!user) return null;
-  return <PositionCardLoader key={user.id} userId={user.id} />;
+  return <PositionCardLoader key={user.id} userId={user.id} onEntryPremium={onEntryPremium} />;
 }
 
 /** 404 가 확정되면 폴링하는 하위 컴포넌트를 내려 더 부르지 않는다 — 대시보드를 연 비 owner 가 매분 404 를 보내지 않게. */
-function PositionCardLoader({ userId }: { userId: number }) {
+function PositionCardLoader({ userId, onEntryPremium }: { userId: number; onEntryPremium?: EntryPremiumListener }) {
   const [denied, setDenied] = useState(false);
   if (denied) return null;
-  return <PositionCardPoller userId={userId} onDenied={() => setDenied(true)} />;
+  return <PositionCardPoller userId={userId} onDenied={() => setDenied(true)} onEntryPremium={onEntryPremium} />;
 }
 
-function PositionCardPoller({ userId, onDenied }: { userId: number; onDenied: () => void }) {
+/** 진입 김프가 바뀔 때마다 알리고, 언마운트 때 undefined 를 알린다. 조회가 실패해도 마지막 응답의 값을 유지한다(usePolling 이 데이터를 남긴다). */
+function useEntryPremiumReport(live: AccountLive | null, onEntryPremium?: EntryPremiumListener) {
+  const listener = useRef(onEntryPremium);
+  useEffect(() => {
+    listener.current = onEntryPremium;
+  });
+  const entry = entryPremiumOf(live);
+  useEffect(() => {
+    listener.current?.(entry);
+  }, [entry]);
+  useEffect(() => () => listener.current?.(undefined), []);
+}
+
+function PositionCardPoller({
+  userId,
+  onDenied,
+  onEntryPremium,
+}: {
+  userId: number;
+  onDenied: () => void;
+  onEntryPremium?: EntryPremiumListener;
+}) {
   const now = useMinuteClock();
   const live = useAccountLive(userId, onDenied);
+  useEntryPremiumReport(live.data, onEntryPremium);
 
   if (live.data == null) return live.error ? <FailureIfOwner /> : null;
   if (live.data.state === 'FLAT') {
