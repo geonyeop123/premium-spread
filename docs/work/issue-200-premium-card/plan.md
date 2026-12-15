@@ -13,7 +13,7 @@
   `{ ticks: {kind:'p30'|'p50'|'p80', label, pct}[]; zones: {entryPct; exitPct}; current?: Marker; entry?: Marker; toEntry: number | null; toExit: number | null }`,
   `Marker = { value; pct; clamped: boolean; align: 'start' | 'center' | 'end' }` (D2·D4·D5)
 - `entryComparison(rate: number | null, entry?: number): { entryText: string; diffText: string; tone: Tone } | null` (D8)
-- `marketLine(premium: CurrentPremium): string` (D9)
+- `marketLine(premium: CurrentPremium): string[]` — 구분점(·)은 컴포넌트가 넣는다 (D9)
 
 테스트 `lib/dashboard/premiumCard.test.ts`
 - describe "위치 배지" → AC1 9 케이스

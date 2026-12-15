@@ -2,7 +2,7 @@
 feature: 대시보드 김프 카드 — 현재 김프·박스 위치 막대·진입 대비
 slug: issue-200-premium-card
 status: FROZEN
-frozen_at: 2026-12-15 (코디네이터 무응답 — worker 가 제안안 그대로 확정, Q1 ▼진입 = status-warn. worker_done 보고에 명시)
+frozen_at: 2026-12-15 (승인: 사용자 — 코디네이터 회신 msg_4a214c989313 "이대로 승인", Q1 ▼진입 = status-warn)
 verdict_commit:
 source: https://github.com/geonyeop123/premium-spread/issues/200 · 이 디렉터리 design.md D1~D10
 ---
