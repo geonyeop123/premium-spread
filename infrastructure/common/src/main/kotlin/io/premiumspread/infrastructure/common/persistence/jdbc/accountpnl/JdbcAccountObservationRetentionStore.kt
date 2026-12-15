@@ -14,7 +14,7 @@ import java.time.Instant
  *
  * [deleteObservedBefore] 한 번은 한 트랜잭션이다.
  * 1. `observed_at < cutoff` 관측을 `ORDER BY observed_at, id LIMIT ?` 로 고른다(`ix_account_pnl_observation_observed_at`).
- * 2. 고른 관측 키 `(episode_id, observed_at)` 로 바이낸스·빗썸 레그 행을 지운다(PK) — FK 때문에 관측보다 먼저다.
+ * 2. 고른 관측 키 `(episode_id, observed_at)` 로 바이낸스·빗썸 레그 행과 손익 분해 행(#198)을 지운다(PK) — FK 때문에 관측보다 먼저다.
  * 3. 고른 `id` 로 관측을 지운다. 어느 문장이 실패해도 배치 전체가 롤백된다.
  *
  * 고른 행의 `observed_at` 은 읽은 [Timestamp] 를 그대로 다시 바인딩해 µs 정밀도와 시간대 변환이 왕복에서 같다.
@@ -46,6 +46,10 @@ class JdbcAccountObservationRetentionStore(
         )
         jdbcTemplate.update(
             "DELETE FROM account_korea_leg_observation WHERE (episode_id, observed_at) IN ($keyPlaceholders)",
+            *keyArgs,
+        )
+        jdbcTemplate.update(
+            "DELETE FROM account_pnl_observation_breakdown WHERE (episode_id, observed_at) IN ($keyPlaceholders)",
             *keyArgs,
         )
 

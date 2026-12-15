@@ -25,8 +25,7 @@ class MemberService(private val memberRepository: MemberRepository, private val 
 
     /**
      * owner 단위 직렬화용 비관적 잠금 (design.md D18). 호출자의 트랜잭션에 반드시 참여해야 하므로
-     * 별도 트랜잭션 애노테이션을 두지 않는다
-     * ([io.premiumspread.domain.tracking.TrackingService.findOwnedByIdForUpdate]와 같은 패턴).
+     * 별도 트랜잭션 애노테이션을 두지 않는다.
      */
     fun findByIdForUpdate(id: Long): Member? = memberRepository.findByIdForUpdate(id)
 

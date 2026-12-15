@@ -5,7 +5,7 @@
 ## 시스템 경계
 
 Premium Spread는 한국 현물과 해외 헤지 거래소의 시세, USD/KRW 환율을 수집해 `MarketPair`별
-프리미엄을 계산한다. API는 조회·회원·포지션·알림 구독을 제공하고, Batch는 시세/환율 수집,
+프리미엄을 계산한다. API는 조회·회원·알림 구독·거래 준비·확정 손익 장부를 제공하고, Batch는 시세/환율 수집,
 프리미엄 계산, 집계, 내구성 이메일 전달을 수행한다.
 
 - API application port: `8080`, management port: `9080`
@@ -125,6 +125,8 @@ outbox 행은 채널(EMAIL·DISCORD)별로 만들고, Discord 는 `infrastructur
 상태 저장에 성공한 회차는 `account_pnl_latest` 기록(`recordLatest`) 다음, 알림 전달 전에 Domain port `AccountPositionHistoryStore` 로 포지션 이력(`account_position_episode`·`account_position_event`·`account_pnl_observation`, V24, HOLDING 관측에는 leg 관측 `account_foreign_leg_observation`·`account_korea_leg_observation`, V28 포함)을 한 트랜잭션으로 남긴다. 건·사건 판정은 Domain `PositionEpisodePolicy`, 관측은 `PositionObservation` 이 하며 이력 기록 실패·취소는 회차 결과에 영향이 없다. `account-pnl-monitor.position-history.enabled`(기본 true)로 끈다.
 
 별도 Job `AccountObservationRetentionJob`(JobId `account_observation_retention`, 1h 주기, lock `lock:account-pnl:observation-retention`)이 Domain port `AccountObservationRetentionStore`(`JdbcAccountObservationRetentionStore`)로 `observed_at` 이 보존 기간(기본 365d)보다 오래된 `account_pnl_observation` 행과 그 leg 관측 행을 레그 먼저·관측 나중으로 한 트랜잭션에서 오래된 순 1000행씩 지운다. 건·사건 테이블은 지우지 않는다. `account-pnl-monitor.enabled`·`position-history.enabled` 와 무관하게 돌며 `position-history.retention.enabled`(기본 true)로 끈다. 보존 기간이 `realized-pnl.max-age` + 1일 이하이면 batch 가 시작하지 않는다.
+
+HOLDING 관측에는 거래소별 손익·비용 분해(`account_pnl_observation_breakdown`, V34)도 같은 트랜잭션에서 저장하고 보존 정리가 관측과 함께 지운다. API owner 전용 `GET /api/v1/account-pnl/live`·`/live/series` 는 Domain port `AccountLivePositionReadPort` 의 `JdbcAccountLivePositionReader` 가 읽기 전용 한 트랜잭션으로 조합해 낸다.
 
 같은 회차가 기준 포지션 단계 알림(`REFERENCE_STEP`, Discord PNL·SILENT, 메일 없음)도 판정한다. Domain `ReferenceStep` 이 기준 포지션 매수김프 대비 현재 김프 차이(실시간 환율)가 단계 폭(`ACCOUNT_PNL_REFERENCE_STEP_PERCENT`, 기본 0.5, 최소 0.01) 경계를 넘을 때 히스테리시스로 1회 알림을 정하고, 포지션이 없어도 직전 포지션을 기준으로 판정한다. 기준 leg·국면·단계는 `account_pnl_monitor_state`(V25 nullable 6열)에 outbox 와 같은 트랜잭션으로 저장하며, 상태에 기준이 없을 때만 Domain port `AccountReferencePositionReadPort`(`JdbcAccountPositionHistoryStore` 구현)로 #129 이력에서 부트스트랩한다.
 
@@ -257,8 +259,7 @@ V14는 구독 pair/revision과 durable delivery queue를 추가한다. V12 check
 LIVE 활성화 계약. 전부 Planned 이며 위 문서가 Phase 별 진입·종료 조건을 소유한다.
 
 `ARCH-7` 경계에 따라 API/Web 은 owner 에게 관찰·제어 surface 를 제공하되 전략 실행과 private adapter 를
-직접 구현하지 않는다. **Phase 0 시점의 API/Web 은 관찰 surface 만 갖는다** — `/api/v1/trackings` 는 다른
-곳에서 체결한 포지션을 손으로 기록하는 추적 record 이며 주문을 내지 않는다.
+직접 구현하지 않는다. **Phase 0 시점의 API/Web 은 관찰 surface 만 갖는다** — 주문을 내는 endpoint 가 없다.
 
 정본 identity(`ARCH-9`) 와 현재 `MarketPair` 의 차이는
 [Phase 0 §5.5 identity 판정](../../docs/work/private-live-autotrader-phase-0/design.md)이 기록한다.

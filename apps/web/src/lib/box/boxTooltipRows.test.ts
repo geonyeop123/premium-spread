@@ -33,4 +33,10 @@ describe('boxTooltipRows — 툴팁 박스 줄 (design I4)', () => {
   it('박스가 있으면 조회 실패 표시와 무관하게 P30·P50·P80', () => {
     expect(boxTooltipRows(box, true)).toEqual(['P30 0.99%', 'P50 1.50%', 'P80 0.00%']);
   });
+
+  it('백필 봉이면 맨 앞에 백필 줄(#199 D6)', () => {
+    expect(boxTooltipRows(box, false, true)).toEqual(['백필', 'P30 0.99%', 'P50 1.50%', 'P80 0.00%']);
+    expect(boxTooltipRows(null, false, true)).toEqual(['백필', '박스 없음']);
+    expect(boxTooltipRows(box, false, false)).toEqual(['P30 0.99%', 'P50 1.50%', 'P80 0.00%']);
+  });
 });

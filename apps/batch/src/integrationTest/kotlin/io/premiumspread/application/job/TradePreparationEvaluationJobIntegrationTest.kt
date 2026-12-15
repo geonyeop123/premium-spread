@@ -86,19 +86,6 @@ class TradePreparationEvaluationJobIntegrationTest : BatchIntegrationTestBase() 
         assertThat(plan.conditionFirstMetPremiumRate).isEqualByComparingTo(BigDecimal("1.00"))
     }
 
-    /** `ARMED` 는 이 단위의 종점이다 — 전이가 주문·추적 기록을 만들지 않는다 (design.md D7). */
-    @Test
-    fun `ARMED 전이는 추적 기록을 만들지 않는다`() {
-        val planId = watchingPlan(basis = BalanceBasis.FRESH)
-        seedPremium(rate = "1.0000", observedAt = NOW)
-
-        scheduler.evaluate()
-
-        assertThat(reload(planId).status).isEqualTo(TradePreparationStatus.ARMED)
-        // Tracking(진입 기록) entity 의 테이블이다. 전이가 포지션을 만들지 않았음을 원본 테이블로 본다.
-        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM position", Long::class.java)).isZero()
-    }
-
     @Test
     fun `관측 시각이 MAX_AGE 보다 과거면 조건을 충족해도 WATCHING 을 유지한다`() {
         val planId = watchingPlan(basis = BalanceBasis.FRESH)

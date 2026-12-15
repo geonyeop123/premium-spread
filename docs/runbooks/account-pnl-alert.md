@@ -710,6 +710,21 @@ PC 가 잠자기 상태였다면 깨어난 뒤 지난 시간을 감지해 메일
 - **API(Flyway V33) 먼저 → batch.** 새 batch 가 V33 보다 먼저 뜨면 상태 로드가 `Unknown column` 으로 실패해 회차가 실패로 남는다.
 - 신 → 구 binary 로 되돌리면 이 두 알림만 멈춘다. 다시 신 binary 로 올리면 보존된 상태에서 이어 판정한다. 스키마는 되돌리지 않는다.
 
+## V34 배포 순서 (#198)
+
+V34 는 `account_pnl_observation_breakdown` 테이블을 새로 만든다(CREATE TABLE only, additive, 롤백 SQL 없음). batch 모니터 회차가 HOLDING 관측을 남길 때 같은 트랜잭션에서 거래소별 손익·비용 분해 행을 함께 INSERT 하고, API `GET /api/v1/account-pnl/live` 가 이를 읽는다. 설계는 [design](../work/issue-198-account-live-position/design.md)이다.
+
+- **API(Flyway V34) 먼저 → batch.** batch 가 V34 보다 먼저 뜨면 HOLDING 회차의 breakdown INSERT 가 실패해 그 회차의 관측·사건 기록이 롤백된다(알림·`account_pnl_latest` 는 별개라 영향 없다).
+- 이전 binary 는 새 테이블을 모른 채 그대로 동작하므로 롤백 SQL 은 없고 스키마는 되돌리지 않는다.
+- 배포 직후 V34 이전 관측만 있으면 `/live` 의 `observation.breakdown` 은 `null`(200)이다. 다음 HOLDING 회차부터 채워진다.
+- 보존 정리(#148)는 breakdown 행을 레그 행과 함께 관측보다 먼저 지운다(FK).
+
+### V34 체크리스트
+
+- [ ] (a) 배포 뒤 `flyway_schema_history` 에 version 34 가 성공으로 있다.
+- [ ] (b) V34 확인 뒤 batch 를 재시작했다.
+- [ ] (c) HOLDING 중이면 `account_pnl_observation_breakdown` 행이 회차마다 늘어난다.
+
 ## 알림 문구 템플릿화 배포 (V23)
 
 owner 알림 21종과 회원 김프 메일 1종의 문구는 `domain.alertmessage` 템플릿이 만들고, Discord 는 embed 칸으로 보낸다.

@@ -12,8 +12,7 @@ import java.time.Instant
  * ```
  *
  * **양방향 유계다.** `now - observedAt <= maxAge` 만 보면 생산자 clock skew 로 미래가 된
- * `observedAt` 이 음수 age 를 만들어 "신선"으로 통과한다 — Phase 0 에서 실제로 났던 결함이라
- * `TrackingFacade.inBounds` 와 같은 형태를 쓴다.
+ * `observedAt` 이 음수 age 를 만들어 "신선"으로 통과한다 — Phase 0 에서 실제로 났던 결함이다.
  *
  * [maxAge] 는 코드 상수가 아니라 설정이다. 값의 근거는 수집 계약("관측값이 10초보다 오래되면
  * seconds 기록을 중단한다", `.ai/rules/batch.md`)이며, 그보다 크게 잡으면 수집이 이미 멈춘

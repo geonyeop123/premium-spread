@@ -11,24 +11,21 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
 /**
- * AC6 — 우리 체결·owner refresh·reconcile 불일치 각각이 계획을 무효화한다. 시간 경과만으로는
+ * AC6 — owner refresh·reconcile 불일치 각각이 계획을 무효화한다. 시간 경과만으로는
  * 무효화하지 않는다 (design.md D4). `INVALIDATED`는 종점이며 `ARMED`는 무기한이다(D11·D15).
  */
 class TradePreparationInvalidationTest {
 
     private val observedAt = Instant.parse("2026-08-30T00:00:00Z")
 
+    /**
+     * 체결 사건 트리거는 기능과 함께 사라졌지만(#197) 값은 `@Enumerated(STRING)` 으로 저장돼 있다.
+     * 지우면 그 값이 저장된 행을 읽지 못한다.
+     */
     @Test
-    fun `체결 사건이 WATCHING 계획을 무효화한다`() {
-        val plan = watchingPlan()
-
-        val invalidated = plan.invalidateOnTrackingEvent(observedAt)
-
-        assertThat(invalidated).isTrue
-        assertThat(plan.status).isEqualTo(TradePreparationStatus.INVALIDATED)
-        assertThat(plan.invalidationReason).isEqualTo(TradePreparationInvalidationReason.TRACKING_EVENT)
-        assertThat(plan.invalidatedAt).isEqualTo(observedAt)
-        assertThat(plan.version).isEqualTo(2L)
+    fun `더 이상 생성되지 않는 TRACKING_EVENT 값도 저장된 문자열로 읽힌다`() {
+        assertThat(TradePreparationInvalidationReason.valueOf("TRACKING_EVENT"))
+            .isEqualTo(TradePreparationInvalidationReason.TRACKING_EVENT)
     }
 
     @Test
@@ -40,6 +37,7 @@ class TradePreparationInvalidationTest {
         assertThat(invalidated).isTrue
         assertThat(plan.status).isEqualTo(TradePreparationStatus.INVALIDATED)
         assertThat(plan.invalidationReason).isEqualTo(TradePreparationInvalidationReason.OWNER_REFRESH)
+        assertThat(plan.invalidatedAt).isEqualTo(observedAt)
         assertThat(plan.version).isEqualTo(2L)
     }
 
@@ -70,26 +68,16 @@ class TradePreparationInvalidationTest {
     }
 
     @Test
-    fun `체결 사건이 ARMED 계획도 무효화한다`() {
-        val plan = armedPlan()
-
-        val invalidated = plan.invalidateOnTrackingEvent(observedAt)
-
-        assertThat(invalidated).isTrue
-        assertThat(plan.status).isEqualTo(TradePreparationStatus.INVALIDATED)
-    }
-
-    @Test
-    fun `DRAFT 계획도 체결 사건으로 직접 무효화된다 — WATCHING을 거치지 않아도 된다`() {
+    fun `DRAFT 계획도 owner refresh로 직접 무효화된다 — WATCHING을 거치지 않아도 된다`() {
         val plan = TradePreparation.create(spec())
         assertThat(plan.status).isEqualTo(TradePreparationStatus.DRAFT)
         assertThat(plan.version).isEqualTo(0L)
 
-        val invalidated = plan.invalidateOnTrackingEvent(observedAt)
+        val invalidated = plan.invalidateOnOwnerRefresh(observedAt)
 
         assertThat(invalidated).isTrue
         assertThat(plan.status).isEqualTo(TradePreparationStatus.INVALIDATED)
-        assertThat(plan.invalidationReason).isEqualTo(TradePreparationInvalidationReason.TRACKING_EVENT)
+        assertThat(plan.invalidationReason).isEqualTo(TradePreparationInvalidationReason.OWNER_REFRESH)
         assertThat(plan.version).isEqualTo(1L)
     }
 
@@ -120,14 +108,14 @@ class TradePreparationInvalidationTest {
     @Test
     fun `INVALIDATED는 종점이다 — 다른 트리거로 재무효화를 시도해도 상태·사유·version이 바뀌지 않는다`() {
         val plan = watchingPlan()
-        plan.invalidateOnTrackingEvent(observedAt)
+        plan.invalidateOnReconcileMismatch("different-snapshot", observedAt)
         val versionAfterFirstInvalidation = plan.version
 
         val second = plan.invalidateOnOwnerRefresh(observedAt.plusSeconds(1))
 
         assertThat(second).isFalse
         assertThat(plan.status).isEqualTo(TradePreparationStatus.INVALIDATED)
-        assertThat(plan.invalidationReason).isEqualTo(TradePreparationInvalidationReason.TRACKING_EVENT)
+        assertThat(plan.invalidationReason).isEqualTo(TradePreparationInvalidationReason.RECONCILE_MISMATCH)
         assertThat(plan.invalidatedAt).isEqualTo(observedAt)
         assertThat(plan.version).isEqualTo(versionAfterFirstInvalidation)
     }
@@ -181,7 +169,7 @@ class TradePreparationInvalidationTest {
     @Test
     fun `INVALIDATED 계획은 조건이 충족돼도 ARMED로 되돌아가지 않는다`() {
         val plan = watchingPlan()
-        plan.invalidateOnTrackingEvent(observedAt)
+        plan.invalidateOnOwnerRefresh(observedAt)
 
         assertThatThrownBy {
             plan.evaluateCondition(currentPremiumRate = BigDecimal("1.00"), observedAt = observedAt.plusSeconds(1))

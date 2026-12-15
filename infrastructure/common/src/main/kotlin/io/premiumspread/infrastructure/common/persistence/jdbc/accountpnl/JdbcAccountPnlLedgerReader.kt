@@ -29,14 +29,14 @@ class JdbcAccountPnlLedgerReader(private val jdbcTemplate: JdbcTemplate) : Accou
         val cursorTs = cursor?.let { Timestamp.from(it.openedAt) }
         val rows = jdbcTemplate.query(
             """
-            SELECT $COLUMNS FROM account_position_episode
+            SELECT $LEDGER_EPISODE_COLUMNS FROM account_position_episode
             WHERE (? IS NULL OR opened_at >= ?)
               AND (? IS NULL OR opened_at < ?)
               AND (? IS NULL OR opened_at < ? OR (opened_at = ? AND id < ?))
             ORDER BY opened_at DESC, id DESC
             LIMIT ?
             """.trimIndent(),
-            { rs, _ -> rs.toEpisode() },
+            { rs, _ -> rs.toLedgerEpisode() },
             fromTs,
             fromTs,
             toTs,
@@ -56,39 +56,39 @@ class JdbcAccountPnlLedgerReader(private val jdbcTemplate: JdbcTemplate) : Accou
     override fun summaryInputs(): List<LedgerEpisode> =
         jdbcTemplate.query(
             """
-            SELECT $COLUMNS FROM account_position_episode
+            SELECT $LEDGER_EPISODE_COLUMNS FROM account_position_episode
             WHERE settled_seq IS NOT NULL
                OR korea_settlement = 'PENDING'
                OR foreign_settlement = 'PENDING'
                OR (status = 'CLOSED' AND settled_seq IS NULL)
             ORDER BY opened_at ASC, id ASC
             """.trimIndent(),
-        ) { rs, _ -> rs.toEpisode() }
-
-    private fun ResultSet.toEpisode(): LedgerEpisode = LedgerEpisode(
-        id = getLong("id"),
-        status = getString("status"),
-        openedAt = instant("opened_at")!!,
-        closedAt = instant("closed_at"),
-        koreaSettlement = getString("korea_settlement")?.let(SettlementStatus::valueOf),
-        foreignSettlement = getString("foreign_settlement")?.let(SettlementStatus::valueOf),
-        settlementFailure = getString("settlement_failure")?.let(SettlementFailure::valueOf),
-        settledSeq = getInt("settled_seq").takeUnless { wasNull() },
-        settledAt = instant("settled_at"),
-        koreaRealizedKrw = getBigDecimal("korea_realized_krw"),
-        foreignRealizedPnlUsdt = getBigDecimal("foreign_realized_pnl_usdt"),
-        foreignCommissionUsdt = getBigDecimal("foreign_commission_usdt"),
-        foreignFundingUsdt = getBigDecimal("foreign_funding_usdt"),
-        fxRate = getBigDecimal("fx_rate"),
-        fxObservedAt = instant("fx_observed_at"),
-        totalRealizedKrw = getBigDecimal("total_realized_krw"),
-    )
-
-    private fun ResultSet.instant(column: String): Instant? = getTimestamp(column)?.toInstant()
-
-    private companion object {
-        const val COLUMNS = "id, status, opened_at, closed_at, korea_settlement, foreign_settlement, settlement_failure, " +
-            "settled_seq, settled_at, korea_realized_krw, foreign_realized_pnl_usdt, foreign_commission_usdt, " +
-            "foreign_funding_usdt, fx_rate, fx_observed_at, total_realized_krw"
-    }
+        ) { rs, _ -> rs.toLedgerEpisode() }
 }
+
+/** 장부 건 한 행의 열. 열린 포지션 조회([JdbcAccountLivePositionReader])도 같은 열·매핑으로 마지막 정리 건을 읽는다. */
+internal const val LEDGER_EPISODE_COLUMNS =
+    "id, status, opened_at, closed_at, korea_settlement, foreign_settlement, settlement_failure, " +
+        "settled_seq, settled_at, korea_realized_krw, foreign_realized_pnl_usdt, foreign_commission_usdt, " +
+        "foreign_funding_usdt, fx_rate, fx_observed_at, total_realized_krw"
+
+internal fun ResultSet.toLedgerEpisode(): LedgerEpisode = LedgerEpisode(
+    id = getLong("id"),
+    status = getString("status"),
+    openedAt = instant("opened_at")!!,
+    closedAt = instant("closed_at"),
+    koreaSettlement = getString("korea_settlement")?.let(SettlementStatus::valueOf),
+    foreignSettlement = getString("foreign_settlement")?.let(SettlementStatus::valueOf),
+    settlementFailure = getString("settlement_failure")?.let(SettlementFailure::valueOf),
+    settledSeq = getInt("settled_seq").takeUnless { wasNull() },
+    settledAt = instant("settled_at"),
+    koreaRealizedKrw = getBigDecimal("korea_realized_krw"),
+    foreignRealizedPnlUsdt = getBigDecimal("foreign_realized_pnl_usdt"),
+    foreignCommissionUsdt = getBigDecimal("foreign_commission_usdt"),
+    foreignFundingUsdt = getBigDecimal("foreign_funding_usdt"),
+    fxRate = getBigDecimal("fx_rate"),
+    fxObservedAt = instant("fx_observed_at"),
+    totalRealizedKrw = getBigDecimal("total_realized_krw"),
+)
+
+private fun ResultSet.instant(column: String): Instant? = getTimestamp(column)?.toInstant()

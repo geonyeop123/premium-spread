@@ -17,6 +17,7 @@ import io.premiumspread.infrastructure.common.persistence.CommonPersistenceMarke
 import io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl.JdbcAccountObservationRetentionStore
 import io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl.JdbcAccountPnlAlertStore
 import io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl.JdbcAccountPnlLatestStore
+import io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl.JdbcAccountLivePositionReader
 import io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl.JdbcAccountPnlLedgerReader
 import io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl.JdbcAccountPositionHistoryStore
 import io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl.JdbcAccountRealizedPnlStore
@@ -34,7 +35,6 @@ import io.premiumspread.infrastructure.common.persistence.jdbc.ticker.TickerAggr
 import io.premiumspread.infrastructure.common.persistence.jdbc.ticker.TickerAggregationRepository
 import io.premiumspread.infrastructure.common.persistence.jpa.member.JpaMemberRepositoryAdapter
 import io.premiumspread.infrastructure.common.persistence.jpa.notification.JpaNotificationSubscriptionRepositoryAdapter
-import io.premiumspread.infrastructure.common.persistence.jpa.tracking.JpaTrackingRepositoryAdapter
 import io.premiumspread.infrastructure.common.persistence.jpa.premium.JpaPremiumRepositoryAdapter
 import io.premiumspread.infrastructure.common.persistence.jpa.ticker.JpaTickerRepositoryAdapter
 import io.premiumspread.infrastructure.common.persistence.jpa.tradeprep.JpaTradePreparationRepositoryAdapter
@@ -87,6 +87,7 @@ class CommonInfrastructureAutoConfiguration
     JdbcAccountPositionHistoryStore::class,
     JdbcAccountRealizedPnlStore::class,
     JdbcAccountPnlLedgerReader::class,
+    JdbcAccountLivePositionReader::class,
     JdbcAccountObservationRetentionStore::class,
     JdbcNotificationDeliveryRepository::class,
     PremiumAggregationQueryRepository::class,
@@ -104,7 +105,6 @@ class CommonJdbcConfiguration
 @Import(
     JpaMemberRepositoryAdapter::class,
     JpaNotificationSubscriptionRepositoryAdapter::class,
-    JpaTrackingRepositoryAdapter::class,
     JpaPremiumRepositoryAdapter::class,
     JpaTickerRepositoryAdapter::class,
     JpaTradePreparationRepositoryAdapter::class,

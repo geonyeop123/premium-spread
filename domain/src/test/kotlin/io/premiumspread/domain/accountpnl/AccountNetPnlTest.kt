@@ -1,10 +1,5 @@
 package io.premiumspread.domain.accountpnl
 
-import io.premiumspread.domain.market.MarketPair
-import io.premiumspread.domain.ticker.Exchange
-import io.premiumspread.domain.ticker.Symbol
-import io.premiumspread.domain.tracking.Tracking
-import io.premiumspread.domain.tracking.TrackingRecordSpec
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -139,36 +134,6 @@ class AccountNetPnlTest {
         assertThat(result.netKrwAtLast).isEqualByComparingTo(BigDecimal("-264016.3745185"))
         // netPercentAtLast = −264016.3745185 ÷ (109575000×0.266 = 29146950) × 100 = −0.90581132... → −0.91
         assertThat(result.netPercentAtLast).isEqualTo(BigDecimal("-0.91"))
-    }
-
-    @Test
-    fun `체결가 기준 gross 는 Tracking grossPnl 과 같다`() {
-        val result = calculate()
-        val tracking = Tracking.create(
-            TrackingRecordSpec(
-                memberId = 1L,
-                pair = MarketPair(Symbol("BTC"), Exchange.BITHUMB, Exchange.BINANCE),
-                koreaQuantity = BigDecimal("0.266"),
-                koreaEntryPrice = BigDecimal("113016278"),
-                foreignQuantity = BigDecimal("0.266"),
-                foreignEntryPrice = BigDecimal("83549.4"),
-                foreignLeverage = 1,
-                entryFxRate = fxRate,
-                entryObservedAt = observedAt,
-            ),
-        )
-
-        val gross = tracking.grossPnl(
-            koreaPrice = BigDecimal("109575000"),
-            foreignPrice = BigDecimal("81577"),
-            fxRate = fxRate,
-            premiumRate = BigDecimal.ZERO,
-            observedAt = observedAt,
-            fxObservedAt = fxObservedAt,
-            calculatedAt = calculatedAt,
-        )
-
-        assertThat(result.grossKrwAtLast.compareTo(gross.totalGrossPnlKrw)).isZero()
     }
 
     @Test

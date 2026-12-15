@@ -6,21 +6,13 @@ const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 
 /**
- * 박스 차트 봉 간격(design I8·D17). 1시간봉 = 최근 30일 한 번 + 60초마다 최근 3시간, 1분봉 = 최근 24시간 한 번 +
- * 10초마다 최근 10분. 1일봉은 박스 화면에 두지 않는다.
- * 과거 구간(#181 H1): 왼쪽 끝으로 끌면 `chunkMs` 씩(집계 API 한도와 같다) `historyMaxMs` 전까지 더 받는다.
+ * 박스 차트 봉 간격(design I8·D17, #199 D9). 순서는 화면 버튼 순서(1분·1시간·1일), 기본은 1시간.
+ * 1분봉 = 최근 24시간 한 번 + 10초마다 최근 10분, 1시간봉 = 최근 30일 한 번 + 60초마다 최근 3시간,
+ * 1일봉 = 최근 56일 한 번 + 5분마다 최근 3일. 1일봉 창·덩어리 56일은 박스 API 한도(60일, 요청은 창 날짜 수 + 1일) 안이다.
+ * 과거 구간(#181 H1): 왼쪽 끝으로 끌면 `chunkMs` 씩 `historyMaxMs` 전까지 더 받는다.
+ * `unitMinutes` 는 봉 하나의 분 수 — 백필 판정(분당 평균 표본 수)의 분모다.
  */
 export const BOX_INTERVALS = [
-  {
-    value: '1h',
-    label: '1시간',
-    refreshMs: 60_000,
-    windowMs: 30 * DAY_MS,
-    tailMs: 3 * HOUR_MS,
-    unitMs: HOUR_MS,
-    chunkMs: 30 * DAY_MS,
-    historyMaxMs: 365 * DAY_MS,
-  },
   {
     value: '1m',
     label: '1분',
@@ -28,8 +20,31 @@ export const BOX_INTERVALS = [
     windowMs: DAY_MS,
     tailMs: 10 * MINUTE_MS,
     unitMs: MINUTE_MS,
+    unitMinutes: 1,
     chunkMs: DAY_MS,
     historyMaxMs: 7 * DAY_MS,
+  },
+  {
+    value: '1h',
+    label: '1시간',
+    refreshMs: 60_000,
+    windowMs: 30 * DAY_MS,
+    tailMs: 3 * HOUR_MS,
+    unitMs: HOUR_MS,
+    unitMinutes: 60,
+    chunkMs: 30 * DAY_MS,
+    historyMaxMs: 365 * DAY_MS,
+  },
+  {
+    value: '1d',
+    label: '1일',
+    refreshMs: 300_000,
+    windowMs: 56 * DAY_MS,
+    tailMs: 3 * DAY_MS,
+    unitMs: DAY_MS,
+    unitMinutes: 1440,
+    chunkMs: 56 * DAY_MS,
+    historyMaxMs: 365 * DAY_MS,
   },
 ] as const;
 
@@ -58,9 +73,18 @@ export interface BoxChartDeps {
   fetchBoxRange(from: string, to: string): Promise<BoxRange>;
 }
 
-const floorTo = (epochMs: number, unitMs: number) => new Date(Math.floor(epochMs / unitMs) * unitMs);
+const KST_OFFSET_MS = 9 * HOUR_MS;
 
-const intervalConfig = (interval: BoxInterval) => BOX_INTERVALS.find((i) => i.value === interval)!;
+/**
+ * 봉 단위로 내린다(KST 기준). 1분·1시간은 KST 오프셋(9시간)이 단위의 배수라 UTC 내림과 같고, 1일만 KST 자정으로 내려간다
+ * — 1일봉 시각(집계 KST 날짜)과 박스 날 시작이 KST 자정이다(#199 D9).
+ */
+const floorTo = (epochMs: number, unitMs: number) =>
+  new Date(Math.floor((epochMs + KST_OFFSET_MS) / unitMs) * unitMs - KST_OFFSET_MS);
+
+/** 간격 설정. 화면이 갱신 주기·백필 판정 분모를 읽는다. */
+export const intervalConfig = (interval: BoxInterval) => BOX_INTERVALS.find((i) => i.value === interval)!;
+
 
 /**
  * 과거 덩어리를 앞에 붙인다(H6). 기존 첫 행보다 이른 행만 붙인다 — 요청 `to` 가 기존 첫 행 시각과 같아 API 가
@@ -106,7 +130,6 @@ function dropBoxDatesBefore(range: BoxRange, date: string): BoxRange {
 /**
  * 한 번의 폴링(design I8). 집계와 박스 구간을 함께 받는다 — 박스는 하루 한 번 바뀌므로 매 조회마다 다시 받아 날짜
  * 경계·00:05 계산을 따라잡는다. 이전 행이 없으면 창 전체, 있으면 최근 구간만 받아 `mergeAggregationRows` 로 합친다.
- * 시간 단위 내림은 UTC 로 해도 KST(+9h, 정수 시간)와 같다.
  * 탭이 잠들어 마지막 행이 최근 구간보다 오래면 그 사이가 비지 않게 마지막 행 시각(창 시작보다 앞서면 창 시작)부터 받는다.
  *
  * 자르기(#181 H4): 과거를 안 불렀으면 창 시작 이전 행·박스 날짜를 버려 창이 지금과 함께 밀린다. 과거를 불렀으면

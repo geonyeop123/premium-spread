@@ -24,12 +24,12 @@ class BatchTestConfig {
 
     companion object {
         val BATCH_TABLES = listOf(
-            "notification_delivery", "notification_subscription", "trade_preparation", "position", "member",
+            "notification_delivery", "notification_subscription", "trade_preparation", "member",
             "exchange_rate",
             "ticker_minute", "ticker_hour", "ticker_day",
             "premium_minute", "premium_hour", "premium_day",
             "account_pnl_mail", "account_pnl_monitor_state",
-            "account_foreign_leg_observation", "account_korea_leg_observation",
+            "account_foreign_leg_observation", "account_korea_leg_observation", "account_pnl_observation_breakdown",
             "account_pnl_observation", "account_position_event", "account_position_episode",
             "premium_box_baseline", "owner_market_alert_state", "account_pnl_latest",
         )
