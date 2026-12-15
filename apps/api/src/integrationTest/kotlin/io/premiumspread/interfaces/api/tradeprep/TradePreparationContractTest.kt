@@ -68,9 +68,6 @@ class TradePreparationContractTest : TradePreparationContractTestBase() {
         assertThat(json.get("referenceFxSource").asText()).isEqualTo("FX_PROVIDER")
         assertThat(json.get("referenceObservedAt").asText()).isNotBlank()
         assertThat(json.get("referenceFxObservedAt").asText()).isNotBlank()
-
-        // D8: 직전 종료 추적이 없으면 null 이다.
-        assertThat(json.get("previousTracking").isNull).isTrue()
     }
 
     @Test
@@ -217,7 +214,6 @@ class TradePreparationContractTest : TradePreparationContractTestBase() {
             "referenceObservedAt",
             "referenceFxSource",
             "referenceFxObservedAt",
-            "previousTracking",
         )
 
         /** 저장된 계획 단건의 키 집합. */
