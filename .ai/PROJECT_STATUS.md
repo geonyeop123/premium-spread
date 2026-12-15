@@ -192,6 +192,10 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   (`components/dashboard/PremiumCard.tsx`)와 `lib/dashboard/premiumCard.ts`·`premiumCardApi.ts` 를 새 파일로만 추가했다. 페이지에는 아직
   붙이지 않았고, 연결과 옛 `PremiumDisplay`·`DashboardBoxTile`·`BoxTodayTiles` 제거는 wave 3(#202)에서 한다. API·DB·Redis 변경은 없다.
   [설계](../docs/work/issue-200-premium-card/design.md)를 따른다.
+- apps/web 내 포지션 카드·거래통계 화면(#201, #196 화면 개편 wave 2, 구현 완료, PR 대기): `PositionCardView`·60초 폴링 `PositionCard`
+  (`components/position/`, owner 로그인 때만·404면 렌더 없음)와 `/stats`(현재 탭, `/account-pnl/live`·`/live/series` 60초 폴링)·`/stats/history`
+  (기존 `PnlScreen`)·owner 전용 탭을 새 파일로만 추가했다. 대시보드 연결, 헤더 메뉴(/stats), 옛 `/pnl`·`/box`·`/trackings` 정리는
+  wave 3(#202)에서 한다. API·DB·Redis 변경은 없다. [설계](../docs/work/issue-201-position-stats/design.md)를 따른다.
 - apps/web 박스 차트 표시 토글·봉/선·1일봉·백필 봉(#199, 구현 완료, 상위 #196): `BoxChart` 에 토글 칩(김프·P30·P50·P80·최고/최저·
   내 진입 김프·환율, 선택은 localStorage `premium-spread.box-chart.toggles.v1`)과 봉/선 전환(기본 봉, 상승 `--up`·하락 `--down`),
   간격 1분·1시간·1일(1일은 박스 API 60일 한도 때문에 56일 창)을 더했다. 꺼진 계열은 축 범위에서도 빠지고, 분당 평균 표본 수 4 이하
