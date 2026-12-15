@@ -3,9 +3,6 @@ package io.premiumspread.interfaces.api.tradeprep
 import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.ticker.Exchange
 import io.premiumspread.domain.ticker.Symbol
-import io.premiumspread.domain.tracking.Tracking
-import io.premiumspread.domain.tracking.TrackingRecordSpec
-import io.premiumspread.domain.tracking.TrackingRepository
 import io.premiumspread.domain.tradeprep.BalanceBasis
 import io.premiumspread.domain.tradeprep.BalanceSnapshot
 import io.premiumspread.domain.tradeprep.TradePreparationEvaluationOutcome
@@ -25,12 +22,11 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
-import java.math.BigDecimal
 import java.time.Duration
 
 /**
- * AC7 — owner 진입 목표 프리미엄에 도달하면 계획이 무장 상태로 전이하고 **주문을 제출하지 않으며**,
- * 직전 종료 포지션의 진입 프리미엄과 현재 gap 이 응답에 있다 (design.md D6·D7·D8).
+ * AC7 — owner 진입 목표 프리미엄에 도달하면 계획이 무장 상태로 전이하고 **주문을 제출하지 않는다**
+ * (design.md D6·D7). 직전 종료 포지션 참조(D8)는 포지션 기록 기능과 함께 #197 에서 사라졌다.
  *
  * ## 전이를 어떻게 부르는가
  *
@@ -48,8 +44,6 @@ import java.time.Duration
  */
 @Import(TradePreparationArmingContractTest.VerifiedBalanceConfig::class)
 class TradePreparationArmingContractTest : TradePreparationContractTestBase() {
-
-    @Autowired private lateinit var trackingRepository: TrackingRepository
 
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
 
@@ -72,20 +66,6 @@ class TradePreparationArmingContractTest : TradePreparationContractTestBase() {
         assertThat(tradePreparationRepository.findById(planId)!!.status).isEqualTo(TradePreparationStatus.ARMED)
     }
 
-    /**
-     * `ARMED` 는 종점이다 — 무장 자체는 주문도 포지션도 만들지 않는다. 이 코드베이스에서 체결의
-     * durable 흔적은 `Tracking`(`position` 테이블)뿐이므로 그것이 늘지 않았음을 센다.
-     */
-    @Test
-    fun `무장은 주문이나 추적 기록을 만들지 않는다`() {
-        val planId = watchingPlan()
-
-        evaluateWithCurrentPremium()
-
-        assertThat(tradePreparationRepository.findById(planId)!!.status).isEqualTo(TradePreparationStatus.ARMED)
-        assertThat(countPositions()).isZero()
-    }
-
     @Test
     fun `프리미엄이 진입 목표보다 높으면 WATCHING 을 유지한다`() {
         // 현재 프리미엄(약 1.04%)보다 낮은 목표는 아직 도달하지 않은 목표다.
@@ -97,34 +77,6 @@ class TradePreparationArmingContractTest : TradePreparationContractTestBase() {
         val plan = tradePreparationRepository.findById(planId)!!
         assertThat(plan.status).isEqualTo(TradePreparationStatus.WATCHING)
         assertThat(plan.conditionFirstMetAt).isNull()
-    }
-
-    @Test
-    fun `prepare 응답에 직전 종료 추적의 진입 프리미엄과 현재 gap 이 있다`() {
-        archivedTracking()
-
-        val body = mockMvc.post("/api/v1/trade-preparations") {
-            header("Authorization", "Bearer $token")
-            contentType = MediaType.APPLICATION_JSON
-            content = prepareBody()
-        }.andExpect {
-            // 계획을 만든 prepare 는 201 이다 (T6 계약).
-            status { isCreated() }
-            jsonPath("$.previousTracking.trackingId") { exists() }
-            jsonPath("$.previousTracking.entryPremiumRate") { exists() }
-            jsonPath("$.previousTracking.closedAt") { exists() }
-        }.andReturn().response.contentAsString
-
-        val json = objectMapper.readTree(body)
-        val current = json.get("referencePremiumRate").decimalValue()
-        val entry = json.get("previousTracking").get("entryPremiumRate").decimalValue()
-        val gap = json.get("previousTracking").get("premiumRateGap").decimalValue()
-        val reportedCurrent = json.get("previousTracking").get("currentPremiumRate").decimalValue()
-
-        assertThat(reportedCurrent).isEqualByComparingTo(current)
-        assertThat(gap).isEqualByComparingTo(current.subtract(entry))
-        // 진입가가 다르므로 gap 은 0 이 아니다 — 0 이면 "항상 0" 구현도 통과한다.
-        assertThat(gap).isNotEqualByComparingTo(BigDecimal.ZERO)
     }
 
     /**
@@ -156,27 +108,6 @@ class TradePreparationArmingContractTest : TradePreparationContractTestBase() {
             TradePreparationFreshnessPolicy(Duration.ofSeconds(10)),
         ).evaluate(PAIR, snapshot, snapshot.observedAt)
     }!!
-
-    private fun archivedTracking() {
-        val tracking = Tracking.create(
-            TrackingRecordSpec(
-                memberId = memberId,
-                pair = PAIR,
-                koreaQuantity = BigDecimal("0.038"),
-                koreaEntryPrice = BigDecimal("131000000"),
-                foreignQuantity = BigDecimal("0.038"),
-                foreignEntryPrice = FOREIGN_PRICE,
-                foreignLeverage = 3,
-                entryFxRate = FX_RATE,
-                entryObservedAt = FIXTURE_OBSERVED_AT.minusSeconds(3600),
-            ),
-        )
-        tracking.archive(null, FIXTURE_OBSERVED_AT.minusSeconds(600))
-        trackingRepository.save(tracking)
-    }
-
-    private fun countPositions(): Long =
-        jdbcTemplate.queryForObject("SELECT COUNT(*) FROM position", Long::class.java)!!
 
     @TestConfiguration
     class VerifiedBalanceConfig {

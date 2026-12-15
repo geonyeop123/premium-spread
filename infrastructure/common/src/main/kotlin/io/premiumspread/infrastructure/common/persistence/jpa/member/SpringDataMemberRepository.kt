@@ -14,7 +14,7 @@ interface SpringDataMemberRepository : JpaRepository<Member, Long> {
 
     /**
      * owner 단위 직렬화용 행 잠금 (design.md D18). 삭제되지 않은 행만 잠근다.
-     * 잠금 순서는 항상 member → tracking/plan 이다.
+     * 잠금 순서는 항상 member → plan 이다.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query(

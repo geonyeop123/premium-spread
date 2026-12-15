@@ -7,8 +7,8 @@ import java.math.BigDecimal
  *
  * **어떤 입력도 owner 를 받지 않는다.** `memberId` 는 controller 가 인증 principal 에서 도출해
  * 채우며 요청 body 에서 오지 않는다 (design.md D10, `dod.md` AC12). 이름이 `ownerId` 가 아니라
- * `memberId` 인 것은 기존 `TrackingCriteria` 와 같은 축을 쓰기 위해서다 — 계획의 owner 와
- * tracking 의 member 는 같은 회원이다.
+ * `memberId` 인 것은 다른 Criteria 와 같은 축(인증 principal 의 회원)을 쓰기 위해서다 — 계획의
+ * owner 는 그 회원이다.
  */
 class TradePreparationCriteria private constructor() {
 

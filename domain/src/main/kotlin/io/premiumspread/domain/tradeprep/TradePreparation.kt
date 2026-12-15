@@ -43,8 +43,8 @@ data class TradePreparationSpec(
  * infrastructure adapter(T3·T4)가 구성한다. `lockVersion`은 Hibernate 자체 낙관적 락 안전망이며
  * 도메인 로직이 직접 다루지 않는다(`NotificationSubscription.lockVersion`과 같은 패턴).
  *
- * 무효화 트리거는 [invalidateOnTrackingEvent]·[invalidateOnOwnerRefresh]·
- * [invalidateOnReconcileMismatch] 셋뿐이다(D4) — 시간 경과로 상태를 바꾸는 메서드는 존재하지
+ * 무효화 트리거는 [invalidateOnOwnerRefresh]·[invalidateOnReconcileMismatch] 둘뿐이다(D4,
+ * 체결 사건 트리거는 #197 에서 기록 기능과 함께 사라졌다) — 시간 경과로 상태를 바꾸는 메서드는 존재하지
  * 않는다. [TradePreparationStatus.INVALIDATED]는 종점이라 이 클래스의 어떤 메서드도 거기서
  * 다른 상태로 되돌리지 않는다(D11).
  */
@@ -171,8 +171,8 @@ class TradePreparation private constructor(
 
     /**
      * owner의 **진입** 목표 프리미엄(`desiredEntryPremiumRate`)을 받아 `WATCHING`으로 전이한다
-     * (D6·D7). 종료 목표 프리미엄(진입가 대비 상대 gap)은 이 단위의 범위 밖이다 — 실제 진입 후
-     * 열리는 `Tracking`이 그 값을 소유한다(design.md §1.3, D6 owner 확인). 결속 잔고는 이 시점에
+     * (D6·D7). 종료 목표 프리미엄(진입가 대비 상대 gap)은 이 단위의 범위 밖이다(design.md §1.3,
+     * D6 owner 확인). 결속 잔고는 이 시점에
      * (재)기록한다 — 검증 수준은 호출자가 가용한 원천에 따라 결정한다(D20).
      */
     fun registerTarget(
@@ -233,10 +233,6 @@ class TradePreparation private constructor(
         version++
         return TradePreparationConditionOutcome.ARMED
     }
-
-    /** 체결 무효화 (D4·D17) — tracking 생성·종료 경로가 같은 트랜잭션에서 호출한다. */
-    fun invalidateOnTrackingEvent(at: Instant): Boolean =
-        invalidate(TradePreparationInvalidationReason.TRACKING_EVENT, at)
 
     /** owner 명시 refresh 무효화 (D4·D11). */
     fun invalidateOnOwnerRefresh(at: Instant): Boolean =

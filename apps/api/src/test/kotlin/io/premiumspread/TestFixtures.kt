@@ -1,10 +1,7 @@
 package io.premiumspread
 
 import io.premiumspread.domain.BaseEntity
-import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.member.Member
-import io.premiumspread.domain.tracking.Tracking
-import io.premiumspread.domain.tracking.TrackingRecordSpec
 import io.premiumspread.domain.premium.Premium
 import io.premiumspread.domain.ticker.Currency
 import io.premiumspread.domain.ticker.Exchange
@@ -68,38 +65,6 @@ object TickerFixtures {
             price = price,
             observedAt = observedAt,
         ).withId(id)
-}
-
-object TrackingFixtures {
-    fun openPosition(
-        memberId: Long = 1L,
-        symbol: String = "BTC",
-        koreaExchange: Exchange = Exchange.UPBIT,
-        koreaQuantity: BigDecimal = BigDecimal("0.5"),
-        koreaEntryPrice: BigDecimal = BigDecimal("129555000"),
-        foreignExchange: Exchange = Exchange.BINANCE,
-        foreignQuantity: BigDecimal = BigDecimal("0.5"),
-        foreignEntryPrice: BigDecimal = BigDecimal("89500"),
-        foreignLeverage: Int = 1,
-        entryFxRate: BigDecimal = BigDecimal("1432.6"),
-        entryObservedAt: Instant = Instant.parse("2024-01-01T00:00:00Z"),
-        id: Long? = 1L,
-    ): Tracking {
-        val tracking = Tracking.create(
-            TrackingRecordSpec(
-                memberId = memberId,
-                pair = MarketPair(Symbol(symbol), koreaExchange, foreignExchange),
-                koreaQuantity = koreaQuantity,
-                koreaEntryPrice = koreaEntryPrice,
-                foreignQuantity = foreignQuantity,
-                foreignEntryPrice = foreignEntryPrice,
-                foreignLeverage = foreignLeverage,
-                entryFxRate = entryFxRate,
-                entryObservedAt = entryObservedAt,
-            ),
-        )
-        return id?.let { tracking.withId(it) } ?: tracking
-    }
 }
 
 object MemberFixtures {

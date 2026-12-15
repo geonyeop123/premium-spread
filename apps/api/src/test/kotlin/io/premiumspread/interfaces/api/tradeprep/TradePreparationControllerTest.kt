@@ -170,8 +170,8 @@ class TradePreparationControllerTest {
     }
 
     @Test
-    fun `보유 추적이 있으면 409 다`() {
-        every { facade.prepare(any()) } throws ApplicationException(ApplicationError.ACTIVE_TRACKING_EXISTS)
+    fun `최신 프리미엄 스냅샷이 없으면 409 다`() {
+        every { facade.prepare(any()) } throws ApplicationException(ApplicationError.PREMIUM_SNAPSHOT_NOT_AVAILABLE)
 
         mockMvc.post("/api/v1/trade-preparations") {
             principal = this@TradePreparationControllerTest.principal
@@ -179,7 +179,7 @@ class TradePreparationControllerTest {
             content = prepareBody()
         }.andExpect {
             status { isConflict() }
-            jsonPath("$.code") { value("ACTIVE_TRACKING_EXISTS") }
+            jsonPath("$.code") { value("PREMIUM_SNAPSHOT_NOT_AVAILABLE") }
         }
     }
 
@@ -263,7 +263,6 @@ class TradePreparationControllerTest {
         referenceObservedAt = OBSERVED_AT,
         referenceFxSource = "FX_PROVIDER",
         referenceFxObservedAt = OBSERVED_AT,
-        previousTracking = null,
     )
 
     private fun detail(status: String) = TradePreparationResult.Detail(

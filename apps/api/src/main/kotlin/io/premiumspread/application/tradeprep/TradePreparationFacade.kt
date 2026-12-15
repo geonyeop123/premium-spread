@@ -10,8 +10,6 @@ import io.premiumspread.domain.premium.PremiumSnapshot
 import io.premiumspread.domain.premium.PremiumService
 import io.premiumspread.domain.ticker.Exchange
 import io.premiumspread.domain.ticker.Symbol
-import io.premiumspread.domain.tracking.Tracking
-import io.premiumspread.domain.tracking.TrackingService
 import io.premiumspread.domain.tradeprep.BalanceBasis
 import io.premiumspread.domain.tradeprep.BalanceSnapshot
 import io.premiumspread.domain.tradeprep.BalanceSnapshotReadPort
@@ -75,13 +73,12 @@ import java.time.Clock
  * 쓴다.
  */
 // 유스케이스 5개(prepare·registerTarget·invalidate·refresh·findById)와 그것을 분해한 helper 로
-// 21개다. 임계값을 넘는 이유가 책임 과다가 아니라 분해이므로 합치지 않는다 — guard·사이징·
-// 매핑을 인라인하면 D10·D13·D18 의 순서 계약이 한 함수에 뭉쳐 읽을 수 없게 된다.
+// 18개다. 임계값을 넘는 이유가 책임 과다가 아니라 분해이므로 합치지 않는다 — guard·사이징·
+// 매핑을 인라인하면 D10·D18 의 순서 계약이 한 함수에 뭉쳐 읽을 수 없게 된다.
 @Suppress("TooManyFunctions")
 @Service
 class TradePreparationFacade(
     private val tradePreparationService: TradePreparationService,
-    private val trackingService: TrackingService,
     private val premiumService: PremiumService,
     private val memberService: MemberService,
     private val policy: TradePrepPolicy,
@@ -97,8 +94,8 @@ class TradePreparationFacade(
      * 캡을 위반하거나 반올림 뒤 물량이 0 이면 계획을 만들지 않고 산출값과 위반 캡만 돌려준다
      * (§3, `TradePrepSizingCalculation.isPlannable`).
      *
-     * D18 의 member 행 잠금은 여기 없다 — `DRAFT` 는 `active_key` 가 `NULL` 이라 tracking 과
-     * 교차하는 불변식을 만들지 않는다. 잠금은 활성 계획을 만드는 [registerTarget] 이 진다.
+     * D18 의 member 행 잠금은 여기 없다 — `DRAFT` 는 `active_key` 가 `NULL` 이라 owner 단위로
+     * 직렬화할 불변식을 만들지 않는다. 잠금은 활성 계획을 만드는 [registerTarget] 이 진다.
      */
     @Transactional
     fun prepare(criteria: TradePreparationCriteria.Prepare): TradePreparationResult.Preparation = translateDomain {
@@ -107,9 +104,6 @@ class TradePreparationFacade(
         rejectWhenNotAuthorizedOwner(memberService.findById(criteria.memberId))
 
         val pair = parsePair(criteria.symbol, criteria.koreaExchange, criteria.foreignExchange)
-
-        // D13 1차 검사. 보유 중이면 준비금이 온전히 가용하지 않으므로 계산 자체가 성립하지 않는다.
-        rejectWhenActiveTrackingExists(criteria.memberId)
 
         val balance = readDisplayBalance(criteria)
         val snapshot = premiumService.findLatestSnapshot(pair)
@@ -147,34 +141,29 @@ class TradePreparationFacade(
             calculation = calculation,
             snapshot = snapshot,
             referencePremiumRate = referencePremiumRate,
-            previousTracking = findPreviousTracking(criteria.memberId, pair, referencePremiumRate),
         )
     }
 
     /**
-     * 진입 목표 프리미엄을 등록해 `DRAFT` 를 `WATCHING` 으로 승격한다 (D6·D13·D18·D20·D23).
+     * 진입 목표 프리미엄을 등록해 `DRAFT` 를 `WATCHING` 으로 승격한다 (D6·D18·D20·D23).
      *
      * 잠금 순서는 **member → plan** 이다 (D18) — 트랜잭션의 첫 문장이 owner 의 member 행
-     * `SELECT … FOR UPDATE` 이고 계획 조회는 그 뒤다. `TrackingFacade` 의 생성·archive 경로도
-     * 같은 순서로 같은 행을 잡으므로, 두 트랜잭션이 서로의 미커밋 상태를 못 보는 교차에서도
-     * `ACTIVE` tracking 과 활성 계획이 공존 커밋되지 않는다.
+     * `SELECT … FOR UPDATE` 이고 계획 조회는 그 뒤다. 같은 owner 의 `registerTarget` 이 동시에
+     * 들어오면 뒤의 것이 앞의 커밋을 기다린 뒤 그 `WATCHING` 을 보고 교체하므로, 기존 활성 계획
+     * 교체가 `uk_trade_preparation_owner_active` 충돌(409) 없이 순서대로 일어난다.
      */
     @Transactional
     fun registerTarget(criteria: TradePreparationCriteria.RegisterTarget): TradePreparationResult.Detail =
         translateDomain {
-            // ① member. 이보다 앞에 tracking·plan 조회를 두지 않는다 (D18 잠금 순서).
+            // ① member. 이보다 앞에 plan 조회를 두지 않는다 (D18 잠금 순서).
             //    D10 허가 검사는 잠근 그 행으로 한다 — 조회를 앞에 하나 더 두면 D18 이 정한 첫
             //    문장이 바뀌고, 얻는 것도 없다.
             rejectWhenNotAuthorizedOwner(lockOwner(criteria.memberId))
 
-            // ② D13 재검사. prepare 통과 직후 tracking 이 생기는 교차를 여기서 잡는다. ①이 없으면
-            //    이 검사와 동시의 tracking 생성이 서로를 못 보고 둘 다 커밋된다(write-skew).
-            rejectWhenActiveTrackingExists(criteria.memberId)
-
-            // ③ plan. owner-scoped 조회이므로 남의 계획은 존재를 노출하지 않는 404 다 (D10).
+            // ② plan. owner-scoped 조회이므로 남의 계획은 존재를 노출하지 않는 404 다 (D10).
             val plan = findOwnedPlan(criteria.planId, criteria.memberId)
 
-            // ④ 거절 사유를 **전부** 파괴적 단계보다 앞에 둔다. 아래 replaceExistingActivePlan 은
+            // ③ 거절 사유를 **전부** 파괴적 단계보다 앞에 둔다. 아래 replaceExistingActivePlan 은
             //    기존 `WATCHING` 을 무효화하고 즉시 flush 하므로, 그 뒤에 거절이 나면 멀쩡한 활성
             //    계획이 지워진 뒤 롤백에만 기대게 된다. 술어는 Domain 의 isRegisterable 하나이고
             //    registerTarget 의 검사와 공유한다 — 여기서 따로 적으면 Domain 이 허용 상태를
@@ -190,7 +179,7 @@ class TradePreparationFacade(
             }
             val (snapshotId, basis) = resolveBinding(plan)
 
-            // ⑤ 여기서부터 파괴적이다.
+            // ④ 여기서부터 파괴적이다.
             replaceExistingActivePlan(criteria.memberId)
 
             plan.registerTarget(
@@ -295,31 +284,13 @@ class TradePreparationFacade(
             )
 
     /**
-     * 재진입 참조값이 되는 **가장 최근 종료된** 추적이다 (D8). 보유 중 포지션이 아니다.
-     * 다른 `MarketPair` 의 진입 프리미엄으로 gap 을 만들지 않는다(`.ai/rules/architecture.md`).
-     */
-    private fun findPreviousTracking(
-        memberId: Long,
-        pair: MarketPair,
-        currentPremiumRate: BigDecimal,
-    ): TradePreparationResult.PreviousTracking? {
-        val archived = trackingService.findAllArchivedByMemberId(memberId).filter { it.pair == pair }
-        // closedAt 은 V15 이전에 종료된 행에서 null 이다. 그런 행끼리는 최대 id 를 가장 최근으로 본다 —
-        // 저장소 조회 순서에 기대면 파생 쿼리의 정렬 없는 결과에서 임의 행이 뽑혀 D8("가장 최근에
-        // 종료된")을 어긴다.
-        val previous: Tracking? = archived.filter { it.closedAt != null }.maxByOrNull { it.closedAt!! }
-            ?: archived.maxByOrNull { it.id }
-        return previous?.let { toPreviousTracking(it, currentPremiumRate) }
-    }
-
-    /**
      * 사이징 입력이 관계식의 정의역을 벗어나면(잔고 0·음수, 환율 0 등) [TradePrepSizing] 이
      * `IllegalArgumentException` 을 던진다. 이것만 422 로 옮긴다 — 호출자에게는 "이 입력으로는
      * 계획을 만들 수 없다"는 사실이다.
      *
      * `IllegalArgumentException` 을 유스케이스 전체에서 삼키지 않는 이유: `PremiumService` 의
      * snapshot pair 불변식도 같은 예외 타입이고, 그것이 안정된 Application error 로 둔갑하면
-     * 배선 결함이 정상 거절처럼 보인다 (Phase 0 이 `TrackingFacade` 에서 내린 같은 판단).
+     * 배선 결함이 정상 거절처럼 보인다.
      */
     private fun size(
         balance: BalanceSnapshot,
@@ -337,12 +308,6 @@ class TradePreparationFacade(
         )
     } catch (ex: IllegalArgumentException) {
         throw ApplicationException(ApplicationError.DOMAIN_ERROR, ex)
-    }
-
-    private fun rejectWhenActiveTrackingExists(memberId: Long) {
-        if (trackingService.countActiveByMemberId(memberId) > 0) {
-            throw ApplicationException(ApplicationError.ACTIVE_TRACKING_EXISTS)
-        }
     }
 
     /**
@@ -399,7 +364,7 @@ class TradePreparationFacade(
 
     // ── Domain → Result 매핑 ────────────────────────────────────────────────
     // Application 계약의 public 시그니처가 Domain 타입을 노출하지 않도록 전부 private 이다
-    // (architectureTest 의 facade contract 규칙, `TrackingFacade.toDetail` 과 같은 형태).
+    // (architectureTest 의 facade contract 규칙).
 
     @Suppress("LongParameterList")
     private fun toPreparation(
@@ -409,7 +374,6 @@ class TradePreparationFacade(
         calculation: TradePrepSizingCalculation,
         snapshot: PremiumSnapshot,
         referencePremiumRate: BigDecimal,
-        previousTracking: TradePreparationResult.PreviousTracking?,
     ): TradePreparationResult.Preparation = TradePreparationResult.Preparation(
         planId = plan?.id,
         status = plan?.status?.name,
@@ -438,18 +402,6 @@ class TradePreparationFacade(
         referenceObservedAt = snapshot.observedAt,
         referenceFxSource = snapshot.fxSource.name,
         referenceFxObservedAt = snapshot.fxObservedAt,
-        previousTracking = previousTracking,
-    )
-
-    private fun toPreviousTracking(
-        tracking: Tracking,
-        currentPremiumRate: BigDecimal,
-    ): TradePreparationResult.PreviousTracking = TradePreparationResult.PreviousTracking(
-        trackingId = tracking.id,
-        entryPremiumRate = tracking.entryPremiumRate,
-        closedAt = tracking.closedAt,
-        currentPremiumRate = currentPremiumRate,
-        premiumRateGap = currentPremiumRate.subtract(tracking.entryPremiumRate),
     )
 
     private fun toDetail(plan: TradePreparation): TradePreparationResult.Detail = TradePreparationResult.Detail(

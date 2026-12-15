@@ -9,8 +9,7 @@ import java.time.Instant
  *
  * ## 왜 Domain 인가 (D21)
  *
- * 무효화 producer 는 셋이다 — 체결(`apps:api` 의 `TrackingFacade`), owner refresh(`apps:api`),
- * 주기 reconcile(`apps:batch`). 전이 규칙이 어느 한 앱 안에 있으면 나머지 앱은 같은 판정을 쓸 수
+ * 무효화 producer 는 둘이다 — owner refresh(`apps:api`), 주기 reconcile(`apps:batch`). 전이 규칙이 어느 한 앱 안에 있으면 나머지 앱은 같은 판정을 쓸 수
  * 없다. 규칙 자체는 [TradePreparation.invalidateOnReconcileMismatch] 하나이고, 이 서비스는 대상
  * 조회와 트랜잭션 경계만 얹는다.
  *
