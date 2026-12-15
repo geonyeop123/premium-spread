@@ -1,8 +1,8 @@
 ---
 feature: 메뉴·주소·대시보드 조립과 옛 화면 정리
 slug: issue-202-dashboard-assembly
-status: DRAFT
-frozen_at:
+status: FROZEN
+frozen_at: 2026-12-15 (승인: 사용자 — 코디네이터 회신 msg_6c3f7492550f "이대로 승인". 조건: 문서 3곳 갱신, AC5 curl 을 standalone 빌드(node server.js)로도 확인 → AC5 에 반영)
 verdict_commit:
 source: https://github.com/geonyeop123/premium-spread/issues/202 · 이 디렉터리 design.md D1~D7
 ---
@@ -43,7 +43,7 @@ source: https://github.com/geonyeop123/premium-spread/issues/202 · 이 디렉�
 | AC2 | `Dashboard`(김프 카드·차트·live API mock): 김프 카드와 차트가 항상 렌더된다. 비로그인 → 내 포지션 칸이 비어 있고(`empty:hidden` 클래스로 숨어 김프 카드 전체 폭) `/account-pnl/live` 호출 0회. 로그인 비 owner(`/live` 404) → 내 포지션 칸이 비어 있다. owner 보유 중 → 칸에 내 포지션 카드(링크 `/stats`)가 있다. owner 보유 없음 → 칸에 "보유 없음" 카드가 있다 | 이슈 "대시보드: [김프 카드] [내 포지션 카드, owner 로그인 때만] 한 줄 + 차트. owner 가 아니면 김프 카드가 전체 폭", D3 | `요구` | T1 | `신규테스트` `src/components/dashboard/Dashboard.test.tsx` (describe "카드 노출") | `npm --prefix apps/web run test -- src/components/dashboard/Dashboard.test.tsx -t "카드 노출"` | exit 0 |
 | AC3 | `Dashboard`: owner 보유 중 응답(`observation.premium.entryPercent = 1.3`)이면 김프 카드와 차트가 `entryPremium = 1.3` 을 받는다. 보유 없음·관측 대기(`observation = null`)·비 owner·비로그인이면 둘 다 `undefined` 를 받는다. 보유 중이던 사용자가 로그아웃하면 둘 다 `undefined` 로 돌아온다. 다음 조회가 실패해도 마지막 값 1.3 을 유지한다 | 이슈 "김프 카드·차트에 진입 김프 prop 연결(보유 중일 때 B 의 api 값)", README "최신 관측의 진입 김프", D2 | `요구` | T1 | `신규테스트` `src/components/dashboard/Dashboard.test.tsx` (describe "진입 김프") | `npm --prefix apps/web run test -- src/components/dashboard/Dashboard.test.tsx -t "진입 김프"` | exit 0 |
 | AC4 | `next.config.ts` 의 `redirects()` 가 정확히 3개 규칙 `/box`→`/`, `/pnl`→`/stats/history`, `/trackings/:path*`→`/stats` 를 `permanent: false` 로 낸다 | 이슈 "옛 주소 이동", D4 | `요구` | T1 | `신규테스트` `src/lib/legacyRedirects.test.ts` | `npm --prefix apps/web run test -- src/lib/legacyRedirects.test.ts` | exit 0 |
-| AC5 | 3214 포트 web dev 서버에 `curl -s -o /dev/null -w '%{http_code} %{redirect_url}'` 로 `/box`·`/pnl`·`/trackings`·`/trackings/1` 을 부르면 각각 `307 http://localhost:3214/`·`307 …/stats/history`·`307 …/stats`·`307 …/stats` 가 나온다 | 이슈 완료 기준 "옛 주소 3개 이동", task "curl 로 상태 코드와 Location 확인" | `요구` | T2 | 재현 명령(dev 서버 필요) | `curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' http://localhost:3214/box` (경로 4개 반복) | 출력 4줄이 기대값과 같다 |
+| AC5 | 3214 포트에 띄운 (a) web dev 서버와 (b) `npm run build` 결과물 standalone 서버(`node .next/standalone/server.js`, 차례로 띄움)에 각각 `curl -s -o /dev/null -w '%{http_code} %{redirect_url}'` 로 `/box`·`/pnl`·`/trackings`·`/trackings/1` 을 부르면 각각 `307 http://localhost:3214/`·`307 …/stats/history`·`307 …/stats`·`307 …/stats` 가 나온다 | 이슈 완료 기준 "옛 주소 3개 이동", task "curl 로 상태 코드와 Location 확인", 승인 조건 "standalone 빌드에서도" | `요구` | T2 | 재현 명령(서버 필요) | `curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' http://localhost:3214/box` (경로 4개 반복) | 서버 (a)·(b) 각각 출력 4줄이 기대값과 같다 |
 | AC6 | 이슈가 정한 삭제 대상이 브랜치에서 지워져 있다: `app/box/page.tsx`, `app/pnl/page.tsx`, `components/PremiumDisplay.tsx`, `PremiumChart.tsx`, `DashboardBoxTile.tsx`, `BoxTodayTiles.tsx`, `BoxTable.tsx`, `BoxTable.test.tsx`, `lib/box/boxTable.ts`, `boxTable.test.ts`. `lib/box/boxTiles.ts` 에는 `positionText` 외 export 가 없다 | 이슈 "삭제", D5 | `요구` | T2 | 재현 명령 | `git diff --name-status origin/dev...HEAD -- apps/web/src` | 위 10개 파일이 `D` 로 나온다. `grep -n "^export" apps/web/src/lib/box/boxTiles.ts` 출력이 `positionText` 한 줄 |
 | AC7 | 3214 dev 서버(상시 api 8080 읽기만)와 커밋하지 않는 fixture 페이지를 headless Chrome 으로 캡처한다: 비로그인 `/`(김프 카드 전체 폭 + 차트, 메뉴 대시보드만), fixture 보유 중(카드 2개 한 줄 2:1, 김프 카드 "진입 … 대비" 줄과 ▼진입, 차트 "내 진입" 칩), fixture 보유 없음(카드 2개, 진입 표시 없음), 좁은 폭(390px) 보유 중(카드 세로로 쌓임) | 이슈 완료 기준 "실제 화면 확인: 비로그인/일반 회원/owner 메뉴·카드, 보유 중·보유 없음" 중 worker 가 할 수 있는 부분 | `요구` | T3 | 기록 — 캡처 파일(scratchpad) + 증거 로그 + PR 본문 | 해당 없음(관찰 기록) | 캡처 4장 경로와 관찰 내용이 증거 로그에 있음 |
 
