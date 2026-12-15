@@ -3,7 +3,7 @@ feature: 내 포지션 카드와 거래통계 화면(현재·기록 탭)
 slug: issue-201-position-stats
 status: FROZEN
 frozen_at: 2026-12-15 (승인: 사용자 — 코디네이터 회신 msg_5341a785043b "이대로 승인(카드도 60초 갱신)", 수용기준 8개 승인. 백그라운드 탭 갱신 중지는 기존 관례 없음 → 넣지 않음)
-verdict_commit:
+verdict_commit: a90a534d
 source: https://github.com/geonyeop123/premium-spread/issues/201 · 이 디렉터리 design.md D1~D10
 ---
 
@@ -210,3 +210,38 @@ $ npm --prefix apps/web run test -- src/components/stats/StatsTabs.test.tsx
 - 지연·갱신 실패는 점 색(노랑·빨강) + 문구가 오른쪽 묶음 앞에 붙고, 좁은 폭에서는 묶음째 다음 줄로 내려가 오른쪽 정렬을 유지한다.
 - 1280·768·420 모두 겹침 없음. 현재 탭 패널 다섯 개 겹침 없음, 모바일은 1열.
 ```
+
+### 리뷰 반영 (codex 표준 0건 + Claude 새 컨텍스트 8건 → 8건 수정, 2026-12-15)
+
+```
+수정: 404 확정 뒤 폴링 컴포넌트 언마운트(카드·현재 탭, useAccountLive) · 언마운트 뒤 늦은 응답의 owner 판정 보고 차단 ·
+      강제청산 진행률 음수(숏 이익) → 0.0% · series episodeId 대조 · 추이 갱신 실패 표시 · "마지막 단계 지남" 문구 ·
+      증거금 USDT 금액 소수 2자리 · signedUsdt -0.00 방지 · episodeId 변경 테스트 추가
+$ npm --prefix apps/web run test -- src/components/position src/components/stats src/lib/account
+ Test Files  4 passed (4)
+      Tests  57 passed (57)
+```
+
+### 최종 전체 실행 (a90a534d)
+
+```
+$ npm --prefix apps/web run lint            → exit 0                          (R1)
+$ npm --prefix apps/web run test            → Test Files 46 passed (46) · Tests 383 passed (383)   (R2, AC1~AC7 포함)
+$ npm --prefix apps/web run build           → exit 0, Route /stats · /stats/history  (R3)
+  (첫 build 는 dev 서버가 남긴 .next/dev 타입 캐시가 지운 미리보기 페이지를 참조해 TS2307 로 실패 — gitignore 된 .next/dev 를 지우고 재실행. 코드 변경 없음)
+$ git diff --name-status origin/dev...HEAD -- apps/web  → 17개 전부 A        (R4)
+```
+
+## 판정
+
+```
+DoD VERDICT: issue-201-position-stats @ a90a534d
+  수용기준 표:     8개  (T1 7 · T2 0 · T3 1 · T4 0)
+  T1/T2 자동:      7개 중 7개 PASS
+  T3 기록 제출:    1개 중 1건
+  T4 사람 확인:    0개
+  변경 요청:       0건
+  => VERIFIED
+```
+
+owner 실계정 로그인 화면 확인(이슈 완료 기준)은 이 계약 밖이다 — 머지·재배포 뒤 코디네이터가 한다(task 지시).
