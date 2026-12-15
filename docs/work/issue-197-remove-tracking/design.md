@@ -33,6 +33,13 @@
 
 - DB: 스키마 변화 없음. `position` 테이블과 데이터는 그대로이며 어떤 코드도 읽거나 쓰지 않는다. local profile `ddl-auto: validate` 는
   매핑된 entity 만 검사하므로 entity 삭제가 기동을 막지 않는다.
-- 외부 계약: `/api/v1/trackings/**` 전 엔드포인트 404, prepare 응답에서 `previousTracking` 키 삭제, 오류 코드 4개 삭제. 소비자는 web 뿐이고
+- 외부 계약: `/api/v1/trackings/**` 매핑 삭제(인증 요청은 Spring 미매핑 기본 응답, 미인증은 401), prepare 응답에서 `previousTracking` 키 삭제, 오류 코드 4개 삭제. 소비자는 web 뿐이고
   web 은 `previousTracking`·오류 코드를 쓰지 않으며 trackings 화면은 같은 PR 에서 지운다.
 - architecture test `VerifiedBalanceNoCacheArchitectureTest` 가 `TradePreparationFacade.kt` 등 경로를 고정하므로 파일 이름을 바꾸지 않는다.
+
+## codex 스펙 리뷰
+
+| 이슈 | 판정 | 처리 |
+|---|---|---|
+| ISSUE-1 (high) AC2 가 `create-drop` base 에서 `position` 없이 실행 불가 | ACCEPT | D6 수정, AC2 삭제 |
+| ISSUE-2 (medium) 삭제 경로 404 런타임 단언 부재 | REBUT → codex MAINTAINED → **Claude 결정: 추가하지 않는다** | 없는 기능의 부재를 영구 테스트로 남기면 저장소에 잡음이 된다. 404 는 우리 코드가 아닌 Spring 미매핑 동작이고, 매핑 잔존은 컴파일·AC3 grep 이 잡는다. 이슈 완료 기준도 grep 이다. 계약 승인 때 보고한다 |
