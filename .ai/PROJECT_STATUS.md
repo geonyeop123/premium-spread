@@ -192,6 +192,11 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   (`components/dashboard/PremiumCard.tsx`)와 `lib/dashboard/premiumCard.ts`·`premiumCardApi.ts` 를 새 파일로만 추가했다. 페이지에는 아직
   붙이지 않았고, 연결과 옛 `PremiumDisplay`·`DashboardBoxTile`·`BoxTodayTiles` 제거는 wave 3(#202)에서 한다. API·DB·Redis 변경은 없다.
   [설계](../docs/work/issue-200-premium-card/design.md)를 따른다.
+- apps/web 박스 차트 표시 토글·봉/선·1일봉·백필 봉(#199, 구현 완료, 상위 #196): `BoxChart` 에 토글 칩(김프·P30·P50·P80·최고/최저·
+  내 진입 김프·환율, 선택은 localStorage `premium-spread.box-chart.toggles.v1`)과 봉/선 전환(기본 봉, 상승 `--up`·하락 `--down`),
+  간격 1분·1시간·1일(1일은 박스 API 60일 한도 때문에 56일 창)을 더했다. 꺼진 계열은 축 범위에서도 빠지고, 분당 평균 표본 수 4 이하
+  구간은 백필 봉(속 빈 봉·옅은 배경·"백필 구간" 라벨)으로 구분한다. 대시보드 페이지에 붙이는 일은 #202. API·DB·Redis 변경은 없다.
+  [설계](../docs/work/issue-199-dashboard-chart/design.md)를 따른다.
 - 실계정 포지션 기록과 매분 관측 이력(#129, 구현·검증 완료, PR 예정, owner 로컬 실계정 확인 AC8 대기): 모니터 회차가 상태를
   저장한 뒤 포지션 건(0→0)·사건(OPENED/INCREASED/REDUCED/ADJUSTED/CLOSED)·매분 관측(HOLDING/FLAT)을 `account_position_episode`·
   `account_position_event`·`account_pnl_observation`(V24)에 남긴다. 기록 실패·취소는 회차 결과에 영향이 없고

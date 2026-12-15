@@ -16,6 +16,8 @@ export interface ChartTheme {
   down: string;
   entry: string;
   exit: string;
+  /** 내 진입 김프 점선(노랑, #199 D7) */
+  warn: string;
   fontFamily: string;
 }
 
@@ -30,6 +32,7 @@ const TOKENS: Record<Exclude<keyof ChartTheme, 'fontFamily'>, string> = {
   down: '--down',
   entry: '--entry',
   exit: '--exit',
+  warn: '--status-warn',
 };
 
 export function readChartTheme(root: HTMLElement = document.documentElement): ChartTheme {

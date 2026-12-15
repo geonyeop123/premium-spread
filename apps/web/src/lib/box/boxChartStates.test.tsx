@@ -4,12 +4,12 @@ import type { UTCTimestamp } from 'lightweight-charts';
 import { ChartPanelState } from '@/components/chart/ChartPanelState';
 import { toBoxOverlay } from '@/lib/chart/boxSeries';
 import { usePolling } from '@/lib/usePolling';
-import { boxChartView, boxLegend } from './boxChartStates';
+import { boxChartView, boxStatusText } from './boxChartStates';
 import type { BoxChartData } from './boxChartData';
 
 const TIMES = [1_700_000_000, 1_700_086_400] as UTCTimestamp[];
 
-describe('박스 0건 overlay·legend', () => {
+describe('박스 0건 overlay·상태 문구', () => {
   it('boxes: [] 면 다섯 줄이 모두 비고 음영 구간이 0개다', () => {
     const overlay = toBoxOverlay({ boxes: [], missingDates: [] }, TIMES);
     expect(Object.keys(overlay.lines)).toHaveLength(5);
@@ -17,22 +17,17 @@ describe('박스 0건 overlay·legend', () => {
     expect(overlay.segments).toHaveLength(0);
   });
 
-  it('0건이면 김프 견본과 박스 없음 문구만 낸다', () => {
-    expect(boxLegend(0, false)).toEqual([
-      { key: 'premium', label: '김프', swatch: 'premium' },
-      { key: 'empty', label: '박스 없음', swatch: null },
-    ]);
+  it('0건이면 박스 없음 문구', () => {
+    expect(boxStatusText(0, false)).toBe('박스 없음');
   });
 
-  it('조회 실패면 박스 불러올 수 없음 문구를 낸다', () => {
-    expect(boxLegend(0, true).map((i) => i.label)).toEqual(['김프', '박스 불러올 수 없음']);
-    expect(boxLegend(3, true).map((i) => i.label)).toEqual(['김프', '박스 불러올 수 없음']);
+  it('조회 실패면 박스 불러올 수 없음 문구(박스 수와 무관)', () => {
+    expect(boxStatusText(0, true)).toBe('박스 불러올 수 없음');
+    expect(boxStatusText(3, true)).toBe('박스 불러올 수 없음');
   });
 
-  it('박스가 있으면 김프·P30·P50·P80·최고/최저 견본을 낸다', () => {
-    const items = boxLegend(2, false);
-    expect(items.map((i) => i.label)).toEqual(['김프', 'P30', 'P50', 'P80', '최고/최저']);
-    expect(items.map((i) => i.swatch)).toEqual(['premium', 'entry', 'mid', 'exit', 'extreme']);
+  it('박스가 있으면 문구 없음 — 견본은 토글 칩이 맡는다(#199 D11)', () => {
+    expect(boxStatusText(2, false)).toBeNull();
   });
 });
 
@@ -220,11 +215,11 @@ describe('boxChartView — 패널 상태·범례·안내 선택', () => {
     historyError: false,
     ...over,
   });
-  const labels = (d: BoxChartData) => boxChartView(d, false).legend.map((i) => i.label);
+  const status = (d: BoxChartData) => boxChartView(d, false).boxStatus;
 
-  it('첫 데이터 전: 로딩, 첫 조회 실패: 오류, 범례 없음', () => {
-    expect(boxChartView(null, false)).toEqual({ panel: 'loading', legend: [], boxUnavailable: false, note: null });
-    expect(boxChartView(null, true)).toEqual({ panel: 'error', legend: [], boxUnavailable: false, note: null });
+  it('첫 데이터 전: 로딩, 첫 조회 실패: 오류, 상태 문구 없음', () => {
+    expect(boxChartView(null, false)).toEqual({ panel: 'loading', boxStatus: null, boxUnavailable: false, note: null });
+    expect(boxChartView(null, true)).toEqual({ panel: 'error', boxStatus: null, boxUnavailable: false, note: null });
   });
 
   it('집계가 0행이면 패널에 데이터 없음', () => {
@@ -232,22 +227,22 @@ describe('boxChartView — 패널 상태·범례·안내 선택', () => {
     expect(boxChartView(data(), false).panel).toBeNull();
   });
 
-  it('박스 조회가 일시 실패해도 이전 박스를 들고 있으면 평소 범례 + 박스 갱신 실패 안내', () => {
+  it('박스 조회가 일시 실패해도 이전 박스를 들고 있으면 상태 문구 없음 + 박스 갱신 실패 안내', () => {
     const view = boxChartView(data({ boxError: true }), false);
-    expect(view.legend.map((i) => i.label)).toEqual(['김프', 'P30', 'P50', 'P80', '최고/최저']);
+    expect(view.boxStatus).toBeNull();
     expect(view.boxUnavailable).toBe(false);
     expect(view.note).toBe('박스 갱신 실패 — 다음 갱신 때 다시 시도합니다');
   });
 
   it('들고 있는 박스가 없을 때만 박스 불러올 수 없음', () => {
     const view = boxChartView(data({ boxError: true, range: null }), false);
-    expect(view.legend.map((i) => i.label)).toEqual(['김프', '박스 불러올 수 없음']);
+    expect(view.boxStatus).toBe('박스 불러올 수 없음');
     expect(view.boxUnavailable).toBe(true);
     expect(view.note).toBeNull();
   });
 
   it('박스 0건이면 박스 없음, 정상이면 안내 없음', () => {
-    expect(labels(data({ range: { boxes: [], missingDates: ['2026-12-02'] } }))).toEqual(['김프', '박스 없음']);
+    expect(status(data({ range: { boxes: [], missingDates: ['2026-12-02'] } }))).toBe('박스 없음');
     expect(boxChartView(data(), false).note).toBeNull();
   });
 
