@@ -4,3 +4,6 @@
 
 - [design.md](design.md) — 결정 D1~D7
 - [dod.md](dod.md) — 수용기준과 판정
+- [plan.md](plan.md) — 구현 계획
+- [understanding.md](understanding.md) — 개발자 이해문서
+- [run.json](run.json) — feature-track 실행 기록

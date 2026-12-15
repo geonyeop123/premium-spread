@@ -3,7 +3,7 @@ feature: 메뉴·주소·대시보드 조립과 옛 화면 정리
 slug: issue-202-dashboard-assembly
 status: FROZEN
 frozen_at: 2026-12-15 (승인: 사용자 — 코디네이터 회신 msg_6c3f7492550f "이대로 승인". 조건: 문서 3곳 갱신, AC5 curl 을 standalone 빌드(node server.js)로도 확인 → AC5 에 반영)
-verdict_commit:
+verdict_commit: c8412166
 source: https://github.com/geonyeop123/premium-spread/issues/202 · 이 디렉터리 design.md D1~D7
 ---
 
@@ -72,4 +72,58 @@ source: https://github.com/geonyeop123/premium-spread/issues/202 · 이 디렉�
 
 ## 증거 로그
 
-(구현 중 RED·GREEN 과 T2·T3 기록을 붙인다)
+명령은 저장소 루트, Node 24.23.0. 
+
+**AC1** — RED(구현 전, 8e02a717 + 새 테스트): `npm --prefix apps/web run test -- src/components/Header.test.tsx -t "헤더 메뉴"` → `Tests 4 failed (4)`,
+`AssertionError: expected [ '대시보드', '박스' ] to deeply equal [ '대시보드' ]`, owner 는 `[ '대시보드', '박스', '손익' ]` ≠ `[ '대시보드', '거래통계' ]`.
+GREEN(c8412166): exit 0, `Tests 4 passed (4)`.
+
+**AC2·AC3** — RED(빈 `Dashboard` 뼈대: 김프 카드·차트만): `Tests 7 failed | 1 passed (8)` — `Unable to find an element by: [data-testid="position-slot"]`(4건),
+`expected { card: 'undefined', … } to deeply equal { card: '1.3', chart: '1.3' }`, `expected 'undefined' to be '1.3'`, `expected +0 to be 2`.
+리뷰 반영으로 "보유 중 → 보유 없음·관측 대기·404 전이" 테스트를 더했고, 코드를 `if (entry !== undefined)` 로 망가뜨리면 그 테스트만 실패함을 확인했다(`1 failed | 8 passed`).
+GREEN(c8412166): "카드 노출" exit 0 `4 passed | 5 skipped (9)`, "진입 김프" exit 0 `5 passed | 4 skipped (9)`.
+
+**AC4** — RED: `AssertionError: expected undefined to be type of 'function'`(redirects 없음). GREEN(c8412166): exit 0, `Tests 1 passed (1)`.
+
+**AC5** (T2) — (a) dev 서버 `next dev -p 3214`:
+```
+/box -> 307 http://localhost:3214/
+/pnl -> 307 http://localhost:3214/stats/history
+/trackings -> 307 http://localhost:3214/stats
+/trackings/1 -> 307 http://localhost:3214/stats
+/box?x=1 -> 307 http://localhost:3214/?x=1
+```
+(b) `npm run build` 뒤 `.next/standalone` 에서 `PORT=3214 node server.js`:
+```
+/box -> 307 http://localhost:3214/
+/pnl -> 307 http://localhost:3214/stats/history
+/trackings -> 307 http://localhost:3214/stats
+/trackings/1 -> 307 http://localhost:3214/stats
+```
+두 서버 모두 확인 뒤 내렸다(상시 3000 web 은 건드리지 않음).
+
+**AC6** (T2) — `git diff --name-status origin/dev...HEAD -- apps/web/src` 의 `D` 10줄: app/box/page.tsx, app/pnl/page.tsx, components/BoxTable.test.tsx, BoxTable.tsx,
+BoxTodayTiles.tsx, DashboardBoxTile.tsx, PremiumChart.tsx, PremiumDisplay.tsx, lib/box/boxTable.test.ts, boxTable.ts. `boxTiles.ts` export 는 `positionText` 한 줄.
+
+**AC7** (T3) — 캡처(scratchpad, 커밋 안 함): 
+- `/tmp/claude-1000/s/042135757313/scratchpad/202-anon-dashboard.png` — 비로그인 `/`: 메뉴 "대시보드" 하나, 김프 카드 전체 폭(진입 표시 없음), 박스 차트(내 진입 칩 없음).
+- `/tmp/claude-1000/s/042135757313/scratchpad/202-owner-holding.png` — fixture 보유 중: 김프 카드 : 내 포지션 카드 = 2:1 한 줄, 두 카드 높이 같음, "진입 1.30% 대비 +0.2x%p" 줄·▼진입(노랑), 차트 "내 진입 김프" 칩과 "진입 1.30%" 점선.
+- `/tmp/claude-1000/s/042135757313/scratchpad/202-owner-flat.png` — fixture 보유 없음: 카드 2개, "보유 없음"·누적 확정·마지막 정리 막대, 김프 카드·차트에 진입 표시 없음.
+- `/tmp/claude-1000/s/042135757313/scratchpad/202-owner-holding-narrow.png` — 390px 보유 중: 김프 카드 → 내 포지션 카드 → 차트 세로로 쌓임.
+캡처 중 상시 api(8080)는 공개 김프 API 를 읽기만 했다. fixture 페이지는 지웠다.
+
+**회귀**(c8412166): R1 `npm --prefix apps/web run lint` exit 0 · R2 `npm --prefix apps/web run test` exit 0 `Test Files 46 passed (46)`, `Tests 375 passed (375)` · R3 `npm --prefix apps/web run build` exit 0(라우트 `/`·`/login`·`/register`·`/stats`·`/stats/history`).
+
+## 판정
+
+```
+DoD VERDICT: issue-202-dashboard-assembly @ c8412166
+  수용기준 표:     7개  (T1 4 · T2 2 · T3 1 · T4 0)
+  T1/T2 자동:      6개 중 6개 PASS
+  T3 기록 제출:    1개 중 1건
+  T4 사람 확인:    0개
+  변경 요청:       0건
+  => VERIFIED
+```
+
+실계정 owner 로그인 화면 확인은 계약 밖(범위 제외)이며 머지·재배포 뒤 코디네이터가 한다.
