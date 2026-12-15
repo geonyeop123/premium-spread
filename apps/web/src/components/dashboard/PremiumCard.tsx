@@ -1,12 +1,12 @@
 'use client';
 
-import type { CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { fetchTodayBox, levelLabel, type BoxToday } from '@/lib/box/boxApi';
 import {
   boxGauge,
   entryComparison,
+  LABEL_OVERHANG,
   marketLine,
-  markerNumber,
   NO_BOX_TEXT,
   positionBadge,
   premiumStatus,
@@ -38,10 +38,15 @@ const TICK_CLASS = {
 
 /** 라벨을 삼각형(=pct 지점) 기준으로 어디 둘지. start 는 오른쪽으로, end 는 왼쪽으로 뻗는다 */
 const ALIGN_TRANSLATE: Record<LabelAlign, string> = {
-  start: 'translateX(-5px)',
+  start: `translateX(-${LABEL_OVERHANG}px)`,
   center: 'translateX(-50%)',
-  end: 'translateX(calc(-100% + 5px))',
+  end: `translateX(calc(-100% + ${LABEL_OVERHANG}px))`,
 };
+
+/** 표식 라벨·삼각형·막대·눈금 라벨이 들어가는 높이(px) */
+const BAR_AREA_HEIGHT = 54;
+/** ▼진입 라벨을 한 줄 올릴 때 늘리는 높이(px) */
+const ROW_HEIGHT = 14;
 
 export interface PremiumCardViewProps {
   /** `/premiums/current` 마지막 응답 */
@@ -146,7 +151,25 @@ function BoxSection({
   if (today.box == null) {
     return <div className="mt-3 font-mono text-xs text-muted-foreground">{NO_BOX_TEXT}</div>;
   }
-  const { box } = today;
+  return <Gauge box={today.box} rate={rate} entryPremium={entryPremium} />;
+}
+
+/** 요소 폭(px). ResizeObserver 가 없거나 아직 재지 못했으면 0 — 계산 쪽이 기본 폭을 쓴다. */
+function useElementWidth<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (el == null || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setWidth(el.clientWidth));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
+
+function Gauge({ box, rate, entryPremium }: { box: NonNullable<BoxToday['box']>; rate: number | null; entryPremium?: number }) {
+  const [ref, width] = useElementWidth<HTMLDivElement>();
   const gauge = boxGauge(
     {
       p30: box.entry.value,
@@ -156,69 +179,69 @@ function BoxSection({
     },
     rate,
     entryPremium,
+    width,
   );
   const pos = (pct: number): CSSProperties => ({ left: `${pct}%` });
+  const extra = gauge.entry?.row === 1 ? ROW_HEIGHT : 0;
 
   return (
-    <div data-testid="box-gauge" className="relative mx-1 mt-3 h-[74px] font-mono text-[11px] tabular-nums">
-      <div className="absolute inset-x-0 top-[22px] flex h-2 overflow-hidden rounded bg-muted">
-        <div className="h-full bg-entry/30" style={{ width: `${gauge.zones.entryPct}%` }} />
-        <div className="h-full bg-input" style={{ width: `${gauge.zones.exitPct - gauge.zones.entryPct}%` }} />
-        <div className="h-full flex-1 bg-exit/30" />
-      </div>
-
-      {gauge.ticks.map((tick) => (
-        <div key={tick.kind}>
-          <div
-            className={cn('absolute top-[18px] h-4 w-0.5 -translate-x-1/2 rounded-sm', TICK_CLASS[tick.kind].bar)}
-            style={pos(tick.pct)}
-          />
-          <div
-            className={cn('absolute top-[38px] -translate-x-1/2 whitespace-nowrap', TICK_CLASS[tick.kind].text)}
-            style={pos(tick.pct)}
-          >
-            {tick.label}
+    <div data-testid="box-gauge" className="mx-1 mt-3 font-mono text-[11px] tabular-nums">
+      <div ref={ref} className="relative" style={{ height: BAR_AREA_HEIGHT + extra }}>
+        <div className="absolute inset-x-0 bottom-0" style={{ height: BAR_AREA_HEIGHT }}>
+          <div className="absolute inset-x-0 top-[22px] flex h-2 overflow-hidden rounded bg-muted">
+            <div className="h-full bg-entry/30" style={{ width: `${gauge.zones.entryPct}%` }} />
+            <div className="h-full bg-input" style={{ width: `${gauge.zones.exitPct - gauge.zones.entryPct}%` }} />
+            <div className="h-full flex-1 bg-exit/30" />
           </div>
-        </div>
-      ))}
 
-      {gauge.entry && <Marker marker={gauge.entry} label="진입" textClass="text-status-warn" arrowClass="border-t-status-warn" />}
-      {gauge.current && (
-        <Marker marker={gauge.current} label="현재" textClass="text-chart-premium" arrowClass="border-t-chart-premium" />
-      )}
+          {gauge.ticks.map((tick) => (
+            <div key={tick.kind}>
+              <div
+                className={cn('absolute top-[18px] h-4 w-0.5 -translate-x-1/2 rounded-sm', TICK_CLASS[tick.kind].bar)}
+                style={pos(tick.pct)}
+              />
+              {tick.label && (
+                <div
+                  className={cn('absolute top-[38px] -translate-x-1/2 whitespace-nowrap', TICK_CLASS[tick.kind].text)}
+                  style={pos(tick.pct)}
+                >
+                  {tick.label}
+                </div>
+              )}
+            </div>
+          ))}
 
-      {gauge.toEntry && (
-        <div className="absolute top-[58px] left-0 text-muted-foreground">
-          진입선까지 <span className="text-entry">{gauge.toEntry}</span>
+          {gauge.entry && <Marker marker={gauge.entry} textClass="text-status-warn" arrowClass="border-t-status-warn" />}
+          {gauge.current && (
+            <Marker marker={gauge.current} textClass="text-chart-premium" arrowClass="border-t-chart-premium" />
+          )}
         </div>
-      )}
-      {gauge.toExit && (
-        <div className="absolute top-[58px] right-0 text-muted-foreground">
-          정리선까지 <span className="text-exit">{gauge.toExit}</span>
-        </div>
-      )}
+      </div>
+      {/* 좁은 카드에서는 줄바꿈되도록 흐름 배치 */}
+      <div className="mt-1 flex flex-wrap justify-between gap-x-3 text-muted-foreground">
+        {gauge.toEntry && (
+          <span>
+            진입선까지 <span className="text-entry">{gauge.toEntry}</span>
+          </span>
+        )}
+        {gauge.toExit && (
+          <span className="ml-auto">
+            정리선까지 <span className="text-exit">{gauge.toExit}</span>
+          </span>
+        )}
+      </div>
     </div>
   );
 }
 
-function Marker({
-  marker,
-  label,
-  textClass,
-  arrowClass,
-}: {
-  marker: GaugeMarker;
-  label: string;
-  textClass: string;
-  arrowClass: string;
-}) {
+function Marker({ marker, textClass, arrowClass }: { marker: GaugeMarker; textClass: string; arrowClass: string }) {
   return (
     <>
       <div
-        className={cn('absolute top-0 font-semibold whitespace-nowrap', textClass)}
-        style={{ left: `${marker.pct}%`, transform: ALIGN_TRANSLATE[marker.align] }}
+        className={cn('absolute font-semibold whitespace-nowrap', textClass)}
+        style={{ left: `${marker.pct}%`, top: -marker.row * ROW_HEIGHT, transform: ALIGN_TRANSLATE[marker.align] }}
       >
-        {`${label} ${markerNumber(marker.value)}`}
+        {marker.label}
       </div>
       <div
         aria-hidden

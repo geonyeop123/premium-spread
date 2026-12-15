@@ -130,25 +130,34 @@ describe('막대 배치', () => {
     expect(none.toExit).toBeNull();
   });
 
-  it('▼현재·▼진입이 12% 미만으로 가까우면 라벨을 바깥쪽으로 벌린다', () => {
-    // 범위 1.6 → 0.1 차이 = 6.25%
-    const close = boxGauge(LEVELS, 1.5, 1.4);
-    expect(close.entry?.align).toBe('end');
-    expect(close.current?.align).toBe('start');
+  it('두 표식 라벨이 막대 폭에서 겹치면 ▼진입 라벨을 한 줄 위로', () => {
+    // 현재 50%, 진입 37.5% — 폭 600 에서 75px, 폭 300 에서 37.5px 떨어진다. 라벨 "현재 1.50" ≈ 57px
+    const wide = boxGauge(LEVELS, 1.5, 1.3, 600);
+    expect(wide.current?.row).toBe(0);
+    expect(wide.entry?.row).toBe(0);
 
-    const same = boxGauge(LEVELS, 1.5, 1.5);
-    expect(same.entry?.align).toBe('end');
-    expect(same.current?.align).toBe('start');
-
-    // 0.2 차이 = 12.5%
-    const far = boxGauge(LEVELS, 1.5, 1.3);
-    expect(far.entry?.align).toBe('center');
-    expect(far.current?.align).toBe('center');
+    const narrow = boxGauge(LEVELS, 1.5, 1.3, 300);
+    expect(narrow.current?.row).toBe(0);
+    expect(narrow.entry?.row).toBe(1);
   });
 
-  it('막대 끝 6% 안쪽 표식은 라벨을 안쪽으로 뻗는다', () => {
+  it('끝에 붙은 두 표식도 겹치면 줄을 나눈다', () => {
+    const g = boxGauge(LEVELS, 10, 9, 600);
+    expect(g.current).toMatchObject({ pct: 100, row: 0 });
+    expect(g.entry).toMatchObject({ pct: 100, row: 1 });
+  });
+
+  it('막대 밖으로 나갈 라벨은 안쪽으로 뻗는다', () => {
+    expect(boxGauge(LEVELS, 1.5).current?.align).toBe('center');
     expect(boxGauge(LEVELS, 10).current?.align).toBe('end');
     expect(boxGauge(LEVELS, 1.5, -5).entry?.align).toBe('start');
+    expect(boxGauge(LEVELS, 1.5).current?.label).toBe('현재 1.50');
+  });
+
+  it('눈금 라벨이 겹치면 이름만, 그래도 겹치면 P50 라벨을 뺀다', () => {
+    expect(boxGauge(LEVELS, 1.5, undefined, 600).ticks.map((t) => t.label)).toEqual(['P30 1.00', 'P50 1.50', 'P80 2.00']);
+    expect(boxGauge(LEVELS, 1.5, undefined, 120).ticks.map((t) => t.label)).toEqual(['P30', 'P50', 'P80']);
+    expect(boxGauge(LEVELS, 1.5, undefined, 60).ticks.map((t) => t.label)).toEqual(['P30', null, 'P80']);
   });
 });
 
