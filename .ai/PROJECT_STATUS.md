@@ -8,7 +8,7 @@
 |---|---|---|
 | `apps:api` | Active | REST interfaces, Application Facade, API 조립 루트(8080/management 9080) |
 | `apps:batch` | Active | thin scheduler, Application Job, Batch 조립 루트(8081/management 9081) |
-| `apps:web` | Active | Next.js 대시보드, 박스 화면, 인증, 확정 손익 화면 |
+| `apps:web` | Active | Next.js 대시보드(김프·내 포지션·박스 차트), 거래통계, 인증 |
 | `domain` | Stable | Entity/Value/Policy/Service/Port, MarketPair와 계산 정본 |
 | `infrastructure:common` | Active | JPA/JDBC, Redis business cache, Flyway V1~V28 |
 | `infrastructure:api` | Active | JWT/cookie/refresh-session Security, cache warmup |
@@ -201,6 +201,12 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   간격 1분·1시간·1일(1일은 박스 API 60일 한도 때문에 56일 창)을 더했다. 꺼진 계열은 축 범위에서도 빠지고, 분당 평균 표본 수 4 이하
   구간은 백필 봉(속 빈 봉·옅은 배경·"백필 구간" 라벨)으로 구분한다. 대시보드 페이지에 붙이는 일은 #202. API·DB·Redis 변경은 없다.
   [설계](../docs/work/issue-199-dashboard-chart/design.md)를 따른다.
+- apps/web 메뉴·주소·대시보드 조립과 옛 화면 정리(#202, #196 화면 개편 wave 3 — 마지막, 구현 완료, PR 대기): 헤더 메뉴를 대시보드(`/`)·
+  거래통계(`/stats`, owner 만)로 바꾸고, `/` 를 김프 카드 + 내 포지션 카드(owner 만, 아니면 김프 카드 전체 폭) 한 줄 + 박스 차트로 조립했다.
+  `PositionCard` 가 `/account-pnl/live` 의 진입 김프를 `onEntryPremium` 으로 알려 김프 카드·차트에 넘긴다(같은 API 이중 폴링 없음).
+  옛 `/box`→`/`, `/pnl`→`/stats/history`, `/trackings`(+하위)→`/stats` 는 `next.config.ts` redirects(307)다. `app/box`·`app/pnl`,
+  `PremiumDisplay`·`PremiumChart`·`DashboardBoxTile`·`BoxTodayTiles`·`BoxTable`·`lib/box/boxTable` 을 지웠다. API·DB·Redis 변경은 없다.
+  [설계](../docs/work/issue-202-dashboard-assembly/design.md)를 따른다.
 - 실계정 포지션 기록과 매분 관측 이력(#129, 구현·검증 완료, PR 예정, owner 로컬 실계정 확인 AC8 대기): 모니터 회차가 상태를
   저장한 뒤 포지션 건(0→0)·사건(OPENED/INCREASED/REDUCED/ADJUSTED/CLOSED)·매분 관측(HOLDING/FLAT)을 `account_position_episode`·
   `account_position_event`·`account_pnl_observation`(V24)에 남긴다. 기록 실패·취소는 회차 결과에 영향이 없고
