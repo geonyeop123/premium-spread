@@ -1,0 +1,94 @@
+---
+feature: 대시보드 김프 카드 — 현재 김프·박스 위치 막대·진입 대비
+slug: issue-200-premium-card
+status: DRAFT
+frozen_at:
+verdict_commit:
+source: https://github.com/geonyeop123/premium-spread/issues/200 · 이 디렉터리 design.md D1~D10
+---
+
+## 범위
+
+**포함**
+
+- `lib/dashboard/premiumCardApi.ts`, `lib/dashboard/premiumCard.ts`, `components/dashboard/PremiumCard.tsx` 와 테스트 2개 (새 파일만)
+- 큰 숫자(현재 김프)·상태 점, 진입 대비 줄(`entryPremium` prop), 박스 위치 가로 막대(눈금·구역 색·▼현재·▼진입·양 끝 거리), 위치 배지, 시세 한 줄
+
+**제외**
+
+- 페이지 조립·옛 칸 삭제(#202), 진입 김프 데이터 연결(wave 3), `globals.css` 토큰 추가, API 변경
+- 이슈 "건드리지 않을 파일" 절의 파일 전부
+
+## 기존 gate 조사
+
+| 찾아본 것 | 있었나 | 쓸 수 있나 |
+|---|---|---|
+| architecture test | 있음 — root `architectureTest`(Kotlin 모듈만) | 아니오 — web 은 대상 밖 |
+| lint 규칙 | 있음 — `apps/web/eslint.config.mjs`, `npm run lint` | 회귀 R1 |
+| custom npm task | 있음 — `npm run test`(vitest jsdom), `npm run build`(next build, 타입 검사 포함) | test 는 신규 테스트 실행 수단, build 는 회귀 R3 |
+| CI job | 있음 — `.github/workflows/quality-gate.yml` 웹 잡: `npm ci`·lint·test·audit | 예 — 신규 vitest 가 CI 에서 돈다 |
+| 기존 색 검사 | 있음 — `src/lib/noHexColors.test.ts`, `src/lib/noPaletteColors.test.ts` | 회귀 R2 에 포함. 새 파일에도 자동 적용 |
+
+## 수용기준
+
+| # | 수용기준 (관찰 가능) | 근거 | 출처 | 티어 | 검증 수단 | 검증 명령 | 통과 조건 |
+|---|---|---|---|---|---|---|---|
+| AC1 | 박스 P30 1.7183 · P50 1.9723 · P80 2.9266 에서 `positionBadge` 가 낸다: 현재 1.58 + WITHIN 25 → "약 P25 · 진입 구간"(entry), 2.2 + WITHIN 60 → "약 P60 · 박스 안", 3.1 + WITHIN 85 → "약 P85 · 정리 구간"(exit), 현재 = 1.7183 과 = 2.9266 → "박스 안", 8.0 + ABOVE_HIGH → "30일 최고 위 · 정리 구간", 0.5 + BELOW_LOW → "30일 최저 아래 · 진입 구간", 박스 null → "오늘 박스 없음 · 00:05 계산", position null + current null → "시세 없음", position null + fresh false → "시세 지연" | 이슈 완료 기준 "위치 배지 문구", D3 | `요구` | T1 | `신규테스트` `src/lib/dashboard/premiumCard.test.ts` (describe "위치 배지") | `npm --prefix apps/web run test -- src/lib/dashboard/premiumCard.test.ts -t "위치 배지"` | exit 0, 9 케이스 이상 통과 |
+| AC2 | `boxGauge` 가 P30 1 · P50 1.5 · P80 2 에서 현재 1.5 면 P30 18.75% · P50 50% · P80 81.25% · ▼현재 50% 를 내고, 현재 1.6/진입 1.3 이면 범위가 바뀌지 않는다. 현재 0.5 면 하한이 0.4 로 넓어진다. 현재 10 이면 상한이 3(= P80 + span)에서 멈추고 ▼현재가 100% 에 `clamped: true`. 진입 −5 면 ▼진입이 0% 에 `clamped: true`. P30 = P80 이면 span 0.1 로 그린다. 양 끝 거리 = P30 − 현재 · P80 − 현재(현재 1.58, P30 1.7183, P80 2.9266 → "+0.14%p" · "+1.35%p"). ▼현재·▼진입 위치 차가 12% 미만이면 왼쪽 라벨 `end`·오른쪽 라벨 `start`, 12% 이상이면 둘 다 `center` | 이슈 완료 기준 "막대 위치 계산 경계", D2·D4·D5 | `요구` | T1 | `신규테스트` `src/lib/dashboard/premiumCard.test.ts` (describe "막대 배치") | `npm --prefix apps/web run test -- src/lib/dashboard/premiumCard.test.ts -t "막대 배치"` | exit 0 |
+| AC3 | `PremiumCardView` 에 `entryPremium=1.30`, 현재 1.58 을 주면 "진입 1.30% 대비" 와 "+0.28%p"(text-up) 가 보이고 막대에 "진입 1.30" 표식이 있다. 현재 1.10 이면 "-0.20%p"(text-down)가 보인다. prop 이 없으면 "대비" 문구와 "진입 " 표식이 둘 다 없다 | 이슈 완료 기준 "진입 prop 유무", D8 | `요구` | T1 | `신규테스트` `src/components/dashboard/PremiumCard.test.tsx` (describe "진입 대비") | `npm --prefix apps/web run test -- src/components/dashboard/PremiumCard.test.tsx -t "진입 대비"` | exit 0 |
+| AC4 | `premiumStatus` 가 now − observedAt = 10초 → 실시간(ok), 10.001초 → 지연(warn), 데이터 있음 + error → 갱신 실패(crit), 데이터 없음 + error → 불러올 수 없음(crit), 데이터 없음 + 실패 아님 → null 을 낸다. `PremiumCardView` 는 그 문구를 숫자 줄 안에 상태 점(`bg-status-*`)과 함께 보이고, 갱신 실패여도 마지막 김프 숫자를 계속 보인다 | 이슈 완료 기준 "시세 지연·실패 상태", D7 | `요구` | T1 | `신규테스트` `src/lib/dashboard/premiumCard.test.ts`·`src/components/dashboard/PremiumCard.test.tsx` (describe "시세 상태") | `npm --prefix apps/web run test -- src/lib/dashboard src/components/dashboard -t "시세 상태"` | exit 0, 두 파일 모두 실행 |
+| AC5 | `PremiumCardView` 렌더에서: 카드 제목("BTC 김프", "현재 김프")이 없다. 시세 한 줄이 "빗썸 60,297,000 · 바이낸스 44,429.15 USDT · 환율 1,339.64" 이다. 박스 null 이면 막대(`data-testid="box-gauge"`) 없이 "오늘 박스 없음 · 00:05 계산" 이 보인다. 박스를 못 받고 실패면 "박스를 불러오지 못함" 이 보인다. 박스가 있으면 P30·P50·P80 눈금 라벨, "진입선까지", "정리선까지", 위치 배지가 보인다 | 이슈 "정해진 것" 카드 제목 없음·시세 한 줄·박스 없음, D3·D9 | `요구` | T1 | `신규테스트` `src/components/dashboard/PremiumCard.test.tsx` (describe "카드 렌더") | `npm --prefix apps/web run test -- src/components/dashboard/PremiumCard.test.tsx -t "카드 렌더"` | exit 0 |
+| AC6 | 컴포넌트를 임시 페이지에 붙여 3210 포트 dev 서버로 띄우고 headless Chrome 으로 보유 중·보유 없음·박스 없음 세 장을 캡처한다. 캡처에 큰 숫자·상태 점·막대(눈금·구역 색·▼표식·양 끝 거리)·배지·시세 한 줄이 보인다. 임시 페이지는 커밋하지 않는다 | 이슈 완료 기준 "임시로 띄워 화면 확인" | `요구` | T3 | 기록 — 캡처 파일(workspace 밖) + PR 본문의 확인 방식 문단 | 해당 없음(관찰 기록) | 캡처 3장과 관찰 내용이 증거 로그에 있음 |
+
+**기준 개수**: 6개
+
+**분할하지 않는 이유**: 해당 없음(8개 이하)
+
+**티어 강등 사유**
+
+- AC6 → T3: 화면 모양(겹침·색·여백) 확인이 목적이다. jsdom 렌더는 레이아웃을 계산하지 않아 T1 로 잴 수 없고, 이슈가 "임시로 띄워 확인(커밋하지 않음)"을 지정했다. 숫자·문구는 AC1~AC5 가 T1 으로 잰다.
+
+## 검사 산출물
+
+해당 없음.
+
+## 회귀 방어선
+
+| # | 지켜야 할 동작 | 검증 명령 |
+|---|---|---|
+| R1 | web lint 통과 | `npm --prefix apps/web run lint` |
+| R2 | web 전체 테스트 통과(hex·팔레트 색 검사 포함) | `npm --prefix apps/web run test` |
+| R3 | web 빌드(타입 검사) 통과 | `npm --prefix apps/web run build` |
+| R4 | 건드리지 않을 파일 무변경 — `apps/web` 아래 변경이 전부 새 파일(A) | `git diff --name-status origin/dev...HEAD -- apps/web` (출력이 전부 `A`) |
+
+## 증거 로그
+
+> 구현 중 append only. 지우거나 고쳐 쓰지 말 것.
+
+### 작성 시점 실행 (2026-12-15, 구현 전)
+
+```
+$ npm --prefix apps/web run test -- src/lib/dashboard/premiumCard.test.ts -t "위치 배지"
+No test files found, exiting with code 1   ← 테스트 파일이 아직 없다. RED 아님(기준선). RED 는 테스트 작성 뒤 남긴다
+```
+
+## 사람 확인 (T4)
+
+해당 없음.
+
+## 변경 요청
+
+| 대상 | 변경 전 | 변경 후 | 사유 | 승인 |
+|---|---|---|---|---|
+
+## 최종 판정
+
+```
+DoD VERDICT: issue-200-premium-card @ <commit SHA>
+  수용기준 표:     6개  (T1 5 · T2 0 · T3 1 · T4 0)
+  T1/T2 자동:      5개 중 <p>개 PASS
+  T3 기록 제출:    1개 중 <q>건
+  T4 사람 확인:    0개
+  변경 요청:       <k>건
+  =>
+```
