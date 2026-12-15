@@ -181,6 +181,8 @@ docker compose -f docker/web-compose.yml up -d --build
 |--------|------|------|
 | GET | `/api/v1/account-pnl/episodes` | 확정 손익 건 목록 (`[from,to)`, keyset 커서) |
 | GET | `/api/v1/account-pnl/summary` | 누적·월별(KST)·곡선·시드 대비 수익률 요약 |
+| GET | `/api/v1/account-pnl/live` | 열린 포지션 상세(거래소별 손익·비용·강제청산·헤지) 또는 보유 없음 요약 |
+| GET | `/api/v1/account-pnl/live/series` | 열린 건 순손익·김프 차이 시계열 (`[from,to)`, 최대 1440점) |
 
 ## 손익 구조
 
