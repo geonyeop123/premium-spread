@@ -1,8 +1,8 @@
 ---
 feature: 포지션 기록(Tracking) 기능 완전 삭제 — 거래 준비 의존 포함
 slug: issue-197-remove-tracking
-status: DRAFT
-frozen_at:
+status: FROZEN
+frozen_at: 2026-12-15 (코디네이터 무응답 — worker 가 "이대로 승인" 으로 결정, worker_done 에 보고)
 verdict_commit:
 source: https://github.com/geonyeop123/premium-spread/issues/197
 ---
