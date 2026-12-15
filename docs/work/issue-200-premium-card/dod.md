@@ -3,7 +3,7 @@ feature: 대시보드 김프 카드 — 현재 김프·박스 위치 막대·진
 slug: issue-200-premium-card
 status: FROZEN
 frozen_at: 2026-12-15 (승인: 사용자 — 코디네이터 회신 msg_4a214c989313 "이대로 승인", Q1 ▼진입 = status-warn)
-verdict_commit:
+verdict_commit: e3041c49
 source: https://github.com/geonyeop123/premium-spread/issues/200 · 이 디렉터리 design.md D1~D10
 ---
 
@@ -130,6 +130,35 @@ Tests  34 passed (34)
         좁은 폭 눈금은 이름만, 2/3 폭 360 에서 양 끝 거리 줄은 줄바꿈).
 ```
 
+### 리뷰 반영 (codex 1 · Claude 5)
+
+```
+[RED] 2026-12-15 (테스트 추가, 구현 전)
+$ npm --prefix apps/web run test -- src/lib/dashboard src/components/dashboard
+× P30 = P80 이면 span 0.1 로 그린다            — expected [ 'P30', null, 'P80' ] to deeply equal [ null, null, 'P80' ]
+× 현재 김프를 못 받았으면 박스 API 값이 있어도 대비 줄을 그리지 않는다 — expected <span…> to be null
+× 다음 응답이 멈춰 있어도 시계가 흘러 10초 뒤 지연으로 바뀐다 — Expected 지연 / Received 실시간
+Tests  3 failed | 36 passed (39)
+
+[GREEN] 2026-12-15 4d0f9e7b
+Tests  39 passed (39)
+```
+
+### 판정 실행 (2026-12-15 @ e3041c49)
+
+```
+$ npm --prefix apps/web run test -- src/lib/dashboard/premiumCard.test.ts -t "위치 배지"            → exit 0, Tests 9 passed (AC1)
+$ npm --prefix apps/web run test -- src/lib/dashboard/premiumCard.test.ts -t "막대 배치"            → exit 0, Tests 10 passed (AC2)
+$ npm --prefix apps/web run test -- src/components/dashboard/PremiumCard.test.tsx -t "진입 대비"    → exit 0, Tests 4 passed (AC3)
+$ npm --prefix apps/web run test -- src/lib/dashboard src/components/dashboard -t "시세 상태"      → exit 0, Test Files 2 passed, Tests 8 passed (AC4)
+$ npm --prefix apps/web run test -- src/components/dashboard/PremiumCard.test.tsx -t "카드 렌더"    → exit 0, Tests 6 passed (AC5)
+$ npm --prefix apps/web run lint   → exit 0 (R1)
+$ npm --prefix apps/web run test   → exit 0, Test Files 36 passed, Tests 291 passed (R2)
+$ npm --prefix apps/web run build  → exit 0, Compiled successfully, TypeScript 통과 (R3)
+$ git diff --name-status origin/dev...HEAD -- apps/web → A 5줄, M/D 없음 (R4)
+환경: 기본 node 20 으로는 vitest 5 worker 가 뜨지 않아 npx 캐시의 Node 24.23.0 을 PATH 앞에 두고 실행했다.
+```
+
 ## 사람 확인 (T4)
 
 해당 없음.
@@ -143,11 +172,15 @@ Tests  34 passed (34)
 ## 최종 판정
 
 ```
-DoD VERDICT: issue-200-premium-card @ <commit SHA>
+DoD VERDICT: issue-200-premium-card @ e3041c49
   수용기준 표:     6개  (T1 5 · T2 0 · T3 1 · T4 0)
-  T1/T2 자동:      5개 중 <p>개 PASS
-  T3 기록 제출:    1개 중 <q>건
+  T1/T2 자동:      5개 중 5개 PASS
+  T3 기록 제출:    1개 중 1건
   T4 사람 확인:    0개
-  변경 요청:       <k>건
-  =>
+  변경 요청:       1건 (AC2 라벨 배치 — 사용자 승인)
+  => VERIFIED
 ```
+
+**사람 확인이 필요한 항목**
+
+- 없음. AC6(T3) 캡처는 workspace 밖 `/tmp/claude-1000/s/528654303214/scratchpad/final-420.png` 등에 있고 관찰 내용은 증거 로그에 있다.

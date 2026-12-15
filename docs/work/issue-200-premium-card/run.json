@@ -1,0 +1,5 @@
+{"workflow": "feature-track", "version": 2, "mode": "orca-worker", "track": "M", "track_reason": "web 새 파일 5개(순수 함수·컴포넌트·테스트), diff 300줄 초과, API·스키마 변경 없음",
+ "upgraded_from": null, "user_override": false, "delegated_tasks": 0,
+ "codex": {"mode": "standard", "spec_rounds": 0, "findings": 1, "fixed": 1, "held": 0, "timeout": false},
+ "claude_review": {"findings": 5, "fixed": 5},
+ "dod_verdict": "PASS", "mr_url": null}
