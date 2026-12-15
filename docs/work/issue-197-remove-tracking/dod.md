@@ -63,6 +63,8 @@ docs/superpowers/plans/2026-05-12-ws-phase3-bithumb.md
 docs/superpowers/plans/2026-05-20-binance-bookticker.md
 domain/src/main/kotlin/io/premiumspread/domain/tradeprep/TradePreparationInvalidationReason.kt   # TRACKING_EVENT
 domain/src/test/kotlin/io/premiumspread/domain/tradeprep/TradePreparationInvalidationTest.kt     # TRACKING_EVENT 보존 회귀 테스트
+apps/web/src/components/Header.test.tsx             # (CR1) AC2 테스트의 /trackings 부재 단언
+.ai/PROJECT_STATUS.md                               # (CR1) #96 과거 설계 링크 경로
 ```
 
 ## 검사 산출물
@@ -87,4 +89,13 @@ domain/src/test/kotlin/io/premiumspread/domain/tradeprep/TradePreparationInvalid
 
 ## 변경 요청
 
-없음.
+### CR1 — AC3 허용 잔여에 2건 추가 (2026-12-15, 재승인 대기)
+
+구현 뒤 AC3 명령 출력에 목록 밖 파일 2개가 나왔다. 둘 다 승인된 결정의 직접 결과이고 기능 참조가 아니다.
+
+| 파일 | 줄 | 이유 |
+|---|---|---|
+| `apps/web/src/components/Header.test.tsx` | 39, 43 | AC2 테스트 자체가 `a[href="/trackings"]` 부재를 단언한다. 단어를 피하면 AC2 가 href 를 직접 보지 못한다 |
+| `.ai/PROJECT_STATUS.md` | 159 | 완료된 #96 항목의 설계 링크 `docs/work/issue-96-trackings-fetch/design.md` — `docs/work/**` 과거 기록을 가리키는 경로다 |
+
+AC3 의 통과 조건(출력 = 허용 목록)은 그대로 두고 허용 목록에 이 2줄을 더한다.
