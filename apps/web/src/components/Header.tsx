@@ -11,7 +11,6 @@ import { usePnlAccess } from '@/lib/pnl/usePnlAccess';
 export const NAV_ITEMS: ReadonlyArray<{ href: string; label: string; auth?: boolean; owner?: boolean }> = [
   { href: '/', label: '대시보드' },
   { href: '/box', label: '박스' },
-  { href: '/trackings', label: '포지션', auth: true },
   { href: '/pnl', label: '손익', auth: true, owner: true },
 ];
 
