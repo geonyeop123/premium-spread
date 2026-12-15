@@ -90,4 +90,17 @@ describe('zoneRects — 구간별 진입·정리 음영 사각형', () => {
     ]);
     expect(zoneRects(segments, x, y, { entry: true, exit: false }).map((r) => r.exitBottom)).toEqual([null, null]);
   });
+
+  it('halfBar 를 주면 구간이 봉 경계(반 칸 왼쪽)에서 시작하고 끝난다 — 1일봉에서 D일 봉 전체가 D일 박스 음영 위에 놓인다', () => {
+    expect(zoneRects([seg(10, 20, box(1, 3)), seg(20, 30, box(2, 4), true)], x, y, { entry: true, exit: true }, 5)).toEqual([
+      { left: 15, right: 35, entryTop: 90, exitBottom: 70 },
+      { left: 35, right: 65, entryTop: 80, exitBottom: 60 },
+    ]);
+  });
+
+  it('halfBar 를 주면 창 끝 폭 0 구간(마지막 날 봉 하나)도 봉 한 칸으로 그린다', () => {
+    expect(zoneRects([seg(20, 20, box(1, 3), true)], x, y, { entry: true, exit: true }, 5)).toEqual([
+      { left: 35, right: 45, entryTop: 90, exitBottom: 70 },
+    ]);
+  });
 });

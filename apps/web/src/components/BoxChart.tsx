@@ -10,7 +10,6 @@ import {
   type IChartApi,
   type CandlestickData,
   type ISeriesApi,
-  type LineData,
   type UTCTimestamp,
 } from 'lightweight-charts';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -25,6 +24,7 @@ import { baseChartOptions, readChartTheme, type ChartTheme } from '@/lib/chart/c
 import { toPremiumSeries } from '@/lib/chart/premiumSeries';
 import { paintHollowCandles, toPremiumCandles } from '@/lib/chart/premiumCandles';
 import { BackfillPrimitive } from '@/lib/chart/backfillPrimitive';
+import { entryLine } from '@/lib/chart/entryLine';
 import {
   DEFAULT_TOGGLES,
   loadToggles,
@@ -114,14 +114,6 @@ function backfillStyle(colors: ChartTheme) {
   return { fill: colors.crosshair, text: colors.text, fontFamily: colors.fontFamily };
 }
 
-/** 진입 김프 가로선 점: 김프 첫·끝 시각 두 점 — 시간축에 새 시각을 만들지 않는다(환율 패널 앵커가 그대로다) */
-function mineLine(value: number, times: UTCTimestamp[]): LineData<UTCTimestamp>[] {
-  if (times.length === 0) return [];
-  const first = times[0];
-  const last = times[times.length - 1];
-  return first === last ? [{ time: first, value }] : [{ time: first, value }, { time: last, value }];
-}
-
 /**
  * 박스선 축 라벨(`P30 0.99%`)은 보이는 마지막 점 값을 쓴다. 보이는 오른쪽 끝 날이 결손이면 그 값은 투명 점에 넣어 둔
  * 다른 날 박스 값이므로 다섯 줄 라벨을 끈다(CR2 확장, #181 — 과거 결손 구간만 보일 때). lightweight-charts 는
@@ -160,6 +152,8 @@ export function BoxChart({ entryPremium }: { entryPremium?: number | null } = {}
   const segmentsRef = useRef<BoxSegment[]>([]);
   /** 툴팁 "백필" 줄 판정(마지막으로 그린 봉 기준) */
   const backfillAtRef = useRef<(time: number) => boolean>(() => false);
+  /** 백필 표시가 켜져 있다(김프 토글) — 꺼지면 배경·라벨과 함께 툴팁 "백필" 줄도 뺀다 */
+  const backfillShownRef = useRef(true);
   /** 박스선 라벨 판정용 P30 줄(다섯 줄의 결손 날은 같다)과 지금 라벨 표시 상태 */
   const entryLineRef = useRef<BoxLine>([]);
   const labelsShownRef = useRef<boolean | null>(null);
@@ -183,6 +177,8 @@ export function BoxChart({ entryPremium }: { entryPremium?: number | null } = {}
   const [historyLoading, setHistoryLoading] = useState(false);
   const theme = useTheme();
   const hasEntry = entryPremium != null && Number.isFinite(entryPremium);
+  /** 그리기 effect 가 읽는 최신 진입 값(진입 값이 바뀌어도 그리기 effect 를 다시 돌리지 않는다) */
+  const entryPremiumRef = useRef(entryPremium);
 
   useEffect(() => {
     // 마운트 뒤 저장값을 한 번 읽는다 — 서버 렌더에는 저장소가 없어 첫 렌더는 기본값이어야 하이드레이션이 맞는다
@@ -255,7 +251,11 @@ export function BoxChart({ entryPremium }: { entryPremium?: number | null } = {}
       logicalRangeScaleOf(fxChart.timeScale()),
     );
     const unbindPremiumTip = bindTooltip(premiumChart, premium, premiumTipRef.current, formatPercent, (time) =>
-      boxTooltipRows(boxAt(segmentsRef.current, time), boxUnavailableRef.current, backfillAtRef.current(time)),
+      boxTooltipRows(
+        boxAt(segmentsRef.current, time),
+        boxUnavailableRef.current,
+        backfillShownRef.current && backfillAtRef.current(time),
+      ),
     );
     const unbindFxTip = bindTooltip(fxChart, fx, fxTipRef.current, (v) => `${formatUsd(v)} KRW`);
     const unbindCrosshair = bindCrosshairSync({ chart: premiumChart, series: premium }, { chart: fxChart, series: fx });
@@ -308,6 +308,7 @@ export function BoxChart({ entryPremium }: { entryPremium?: number | null } = {}
     charts.mine.applyOptions({ visible: v.mine });
     charts.zones.setShown(v.entryZone, v.exitZone);
     charts.backfill.setVisible(v.backfill);
+    backfillShownRef.current = v.backfill;
   }, [toggles, style, hasEntry, session]);
 
   // 봉 간격 전환: 기준 데이터·맞춤 상태를 비운다. usePolling 보다 먼저 선언해 첫 조회 전에 실행되게 한다.
@@ -365,6 +366,8 @@ export function BoxChart({ entryPremium }: { entryPremium?: number | null } = {}
     // 보이는 오른쪽 끝 날이 결손이면 투명 점 값이 가격 축 라벨로 나오지 않게 한다(CR2, 범위가 바뀌면 다시 본다)
     entryLineRef.current = overlay.lines.entry;
     syncBoxLabels(charts, overlay.lines.entry, labelsShownRef);
+    // 진입선도 같은 그리기 안에서 새 김프 시각으로 바꾼다 — 따로 그리면 창이 밀린 순간 김프 패널에만 옛 첫 시각이 남는다
+    charts.mine.setData(entryLine(entryPremiumRef.current, times));
     // 김프 패널 시간축 = 김프 점 ∪ 박스선 점. 환율 패널에 같은 시각 집합을 둬 logical 인덱스를 맞춘다(I3)
     const anchor = timeAnchor(times, overlay);
     charts.anchor.setData(anchor);
@@ -391,11 +394,10 @@ export function BoxChart({ entryPremium }: { entryPremium?: number | null } = {}
   }, [data, historyVersion, activeInterval]);
 
   useEffect(() => {
-    // 내 진입 김프 가로선: 김프 시각이 바뀌거나(위 그리기 뒤) 진입 값이 바뀌면 다시 그린다
-    const charts = chartsRef.current;
-    if (!charts) return;
-    charts.mine.setData(hasEntry ? mineLine(entryPremium as number, premiumTimesRef.current) : []);
-  }, [data, historyVersion, entryPremium, hasEntry]);
+    // 진입 값만 바뀌었을 때: 지금 그려진 김프 시각으로 가로선을 다시 그린다(시각이 바뀌는 그리기는 위 effect 가 함께 한다)
+    entryPremiumRef.current = entryPremium;
+    chartsRef.current?.mine.setData(entryLine(entryPremium, premiumTimesRef.current));
+  }, [entryPremium]);
 
   useEffect(() => {
     // 테마 전환: 토큰을 다시 읽어 색만 바꾼다(차트를 다시 만들지 않는다)
@@ -507,7 +509,7 @@ export function BoxChart({ entryPremium }: { entryPremium?: number | null } = {}
         <section
           aria-label="환율 차트"
           aria-hidden={!toggles.fx}
-          className={cn('border-t pt-3', !toggles.fx && 'invisible !mt-0 h-0 overflow-hidden border-t-0 pt-0')}
+          className={cn('border-t pt-3', !toggles.fx && 'invisible h-0 overflow-hidden border-t-0 pt-0')}
         >
           <PanelLabel swatchClass="bg-chart-fx" name="환율" unit="KRW" />
           <div className="relative" style={{ height: FX_HEIGHT }}>

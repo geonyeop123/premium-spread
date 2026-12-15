@@ -11,6 +11,7 @@ interface FakeSeries {
   type: unknown;
   options: Record<string, unknown>;
   applied: Record<string, unknown>[];
+  data: { time: number }[][];
 }
 
 const series: FakeSeries[] = [];
@@ -38,10 +39,10 @@ vi.mock('lightweight-charts', async (importOriginal) => {
       const timeScale = fakeTimeScale();
       return {
         addSeries: (type: unknown, options: Record<string, unknown> = {}) => {
-          const record: FakeSeries = { type, options, applied: [] };
+          const record: FakeSeries = { type, options, applied: [], data: [] };
           series.push(record);
           return {
-            setData: vi.fn(),
+            setData: (d: { time: number }[]) => record.data.push(d),
             applyOptions: (o: Record<string, unknown>) => record.applied.push(o),
             attachPrimitive: vi.fn(),
             detachPrimitive: vi.fn(),
@@ -61,9 +62,22 @@ vi.mock('lightweight-charts', async (importOriginal) => {
   };
 });
 
+/** 집계 3행(마지막 행 = 지금 시각 근처). 1시간봉 첫 조회 창(30일) 안에 들게 지금 기준으로 만든다 */
+const HOUR_MS = 3_600_000;
+const ROWS = [3, 2, 1].map((h) => ({
+  observedAt: new Date(Math.floor(Date.now() / HOUR_MS) * HOUR_MS - h * HOUR_MS).toISOString(),
+  open: 1,
+  high: 2,
+  low: 0.5,
+  close: 1.5,
+  avg: 1.4,
+  count: h === 2 ? 240 : 1800,
+  fxRate: 1400,
+}));
+
 vi.mock('@/lib/api', () => ({
   apiClient: vi.fn(async (url: string) =>
-    url.includes('/box/') ? { boxes: [], missingDates: [] } : { data: [], hasMore: false },
+    url.includes('/box/') ? { boxes: [], missingDates: [] } : { data: ROWS, hasMore: false },
   ),
 }));
 
@@ -164,5 +178,12 @@ describe('BoxChart — 토글 칩·봉/선·간격 (#199 AC7)', () => {
     const buttons = within(screen.getByRole('group', { name: '봉 간격' })).getAllByRole('button');
     expect(buttons.map((b) => b.textContent)).toEqual(['1분', '1시간', '1일']);
     expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
+  });
+
+  it('(h) 내 진입 김프 선은 김프 시각마다 같은 값 점이고 봉 시각 밖의 시각을 만들지 않는다', async () => {
+    render(<BoxChart entryPremium={1.3} />);
+    await waitFor(() => expect(candle().data.at(-1)).toHaveLength(3));
+    const candleTimes = candle().data.at(-1)!.map((p) => p.time);
+    await waitFor(() => expect(byTitle('진입').data.at(-1)).toEqual(candleTimes.map((time) => ({ time, value: 1.3 }))));
   });
 });

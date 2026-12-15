@@ -175,3 +175,24 @@ Tests  1 failed | 8 passed (9)
 [GREEN] 2026-12-15
 Tests  16 passed (16)   (premiumCandles.test.ts + BoxChart.test.tsx)
 ```
+
+### 리뷰 반영 (codex 0건 · Claude 리스크 4·사소 3) — 기준 변경 아님
+
+수정: R1 내 진입선을 김프 시각마다 점으로(보이는 구간 축 범위 포함) · R3 진입선을 그리기 effect 안에서 앵커보다 먼저 갱신 ·
+R2 음영을 봉 반 칸 왼쪽으로(1일봉 정렬, 창 끝 봉 포함) · 지적6 김프를 끄면 툴팁 "백필" 줄도 뺌 · 지적7 효과 없는 `!mt-0` 제거.
+보류: 리스크4(판정 기준 4 — 사용자 결정. 실측: 최근 60일 실시간 시간봉 1,434개 중 0·240 이 아닌데 분당 ≤ 4 인 봉 14개),
+지적5(마지막 봉이 백필이면 현재가 점선이 안 보임 — 실시간 재개 뒤에는 마지막 봉이 실시간이라 평소 화면에 나오지 않는다),
+박스선 계단이 봉 중심에서 꺾임(lightweight-charts `WithSteps` 한계).
+
+```
+[RED] 2026-12-15 738d48a9 위 (entryLine stub 빈 배열, zoneRects halfBar 미구현)
+$ npm --prefix apps/web run test -- src/lib/chart/entryLine.test.ts src/lib/chart/boxZonesPrimitive.test.ts
+× 김프 시각마다 같은 값 점 … expected [] to deeply equal [ { time: 100, value: 1.3 }, …(2) ]
+× halfBar 를 주면 구간이 봉 경계(반 칸 왼쪽)에서 … expected [ { left: 20, right: 40, …(2) }, …(1) ] to deeply equal [ { left: 15, right: 35, …(2) }, …(1) ]
+× halfBar 를 주면 창 끝 폭 0 구간 … expected [] to deeply equal [ { left: 35, right: 45, …(2) } ]
+Tests  3 failed | 11 passed (14)
+
+[GREEN] 2026-12-15
+$ npm --prefix apps/web run test
+Test Files  42 passed (42) · Tests  310 passed (310)   (BoxChart.test.tsx (h) 진입선 점 = 봉 시각 추가)
+```
