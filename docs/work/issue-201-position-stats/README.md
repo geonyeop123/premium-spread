@@ -4,3 +4,4 @@
 
 - [design.md](design.md) — 결정 D1~D10
 - [dod.md](dod.md) — 수용기준과 판정
+- [plan.md](plan.md) — 구현 계획

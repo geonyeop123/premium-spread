@@ -1,8 +1,8 @@
 ---
 feature: 내 포지션 카드와 거래통계 화면(현재·기록 탭)
 slug: issue-201-position-stats
-status: DRAFT
-frozen_at:
+status: FROZEN
+frozen_at: 2026-12-15 (승인: 사용자 — 코디네이터 회신 msg_5341a785043b "이대로 승인(카드도 60초 갱신)", 수용기준 8개 승인. 백그라운드 탭 갱신 중지는 기존 관례 없음 → 넣지 않음)
 verdict_commit:
 source: https://github.com/geonyeop123/premium-spread/issues/201 · 이 디렉터리 design.md D1~D10
 ---
