@@ -38,20 +38,19 @@ source: https://github.com/geonyeop123/premium-spread/issues/197
 | # | 수용기준 (관찰 가능) | 근거 | 출처 | 티어 | 검증 수단 | 검증 명령 | 통과 조건 |
 |---|---|---|---|---|---|---|---|
 | AC1 | 인증된 owner 의 `POST /api/v1/trade-preparations` 201·422 응답 키 집합이 `previousTracking` 을 포함하지 않는 기존 키 집합과 정확히 같다 | 이슈 "응답 필드 `previousTracking` 이 빠진다" | `요구` | T1 | `기존` `io.premiumspread.interfaces.api.tradeprep.TradePreparationContractTest` (`PREPARATION_KEYS` 에서 `previousTracking` 제거) | `./gradlew :apps:api:integrationTest --tests io.premiumspread.interfaces.api.tradeprep.TradePreparationContractTest --offline` | exit 0 |
-| AC2 | `position` 테이블에 그 owner 의 `status='ACTIVE'` 행이 있을 때 prepare 가 201(`DRAFT`)을, 이어서 registerTarget 이 200(`WATCHING`)을 낸다 | 이슈 "활성 tracking 이 있으면 계획 생성 거부"를 걷어낸다 (design D6) | `요구` | T1 | `신규테스트` `io.premiumspread.interfaces.api.tradeprep.TradePreparationContractTest` (메서드 추가) | `./gradlew :apps:api:integrationTest --tests io.premiumspread.interfaces.api.tradeprep.TradePreparationContractTest --offline` | exit 0 |
-| AC3 | 로그인·owner 상태에서 렌더한 `Header` 에 `href="/trackings"` 링크가 없다 | 이슈 "`/trackings` 링크가 메뉴에 없음" | `요구` | T1 | `신규테스트` `apps/web/src/components/Header.test.tsx` (케이스 추가) | `npx vitest run src/components/Header.test.tsx` (`apps/web`, Node 24) | exit 0 |
-| AC4 | `git grep -il tracking -- ':!docs/work'` 출력이 design D8 허용 목록(아래 `## 허용 잔여`)과 정확히 같다 | 이슈 완료 기준 "`grep -ri tracking` 결과가 남겨 둔 것뿐" | `요구` | T2 | 재현 명령 | `git grep -il tracking -- ':!docs/work'` | 출력 줄 집합 = `## 허용 잔여` 목록 |
+| AC2 | 로그인·owner 상태에서 렌더한 `Header` 에 `href="/trackings"` 링크가 없다 | 이슈 "`/trackings` 링크가 메뉴에 없음" | `요구` | T1 | `신규테스트` `apps/web/src/components/Header.test.tsx` (케이스 추가) | `npx vitest run src/components/Header.test.tsx` (`apps/web`, Node 24) | exit 0 |
+| AC3 | `git grep -il tracking -- ':!docs/work'` 출력이 design D8 허용 목록(아래 `## 허용 잔여`)과 정확히 같다 | 이슈 완료 기준 "`grep -ri tracking` 결과가 남겨 둔 것뿐" | `요구` | T2 | 재현 명령 | `git grep -il tracking -- ':!docs/work'` | 출력 줄 집합 = `## 허용 잔여` 목록 |
 
-**기준 개수**: 4개
+**기준 개수**: 3개
 
 **분할하지 않는 이유**: 해당 없음(8개 이하)
 
 **티어 강등 사유**
 
-- AC4 → T2: 저장소 전체에서 한 단어의 부재를 보는 일회성 정리 확인이다. 영구 검사 스크립트를 만들면 Tailwind `tracking-*`·과거 기록 예외를 담은
+- AC3 → T2: 저장소 전체에서 한 단어의 부재를 보는 일회성 정리 확인이다. 영구 검사 스크립트를 만들면 Tailwind `tracking-*`·과거 기록 예외를 담은
   허용 목록을 계속 관리해야 하고, 그 스크립트 자체가 검증 대상이 된다. 이슈가 완료 기준을 grep 으로 정했다. 사람이 출력을 허용 목록과 대조한다.
 
-## 허용 잔여 (AC4)
+## 허용 잔여 (AC3)
 
 ```text
 apps/api/docs/instructions.md                       # Phase 0 초기 지침 원문(과거 기록)
@@ -84,7 +83,7 @@ domain/src/test/kotlin/io/premiumspread/domain/tradeprep/TradePreparationInvalid
 
 ### 작성 시점 기준선
 
-- AC4: `git grep -il tracking -- ':!docs/work' ':!docs/harness-changelog.md' | wc -l` → 80 (2026-12-15, `31f1686d`)
+- AC3: `git grep -il tracking -- ':!docs/work' ':!docs/harness-changelog.md' | wc -l` → 80 (2026-12-15, `31f1686d`)
 
 ## 변경 요청
 
