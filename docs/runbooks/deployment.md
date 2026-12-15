@@ -205,7 +205,6 @@ overallDeadline < FX_JOB_TIMEOUT(기본 30s, batch.jobs.fx-ingestion) < FX_JOB_L
 | FX 수집 Job | 매 회차 성공. DB 는 같은 `observed_at` 행으로 수렴, 캐시는 5분마다 TTL 갱신 |
 | Account PnL 모니터 | 수집 성공 시각 기준이라 신선하게 계산. 메일의 환율 관측 시각은 금요일 |
 | Premium 실시간 계산 | 금요일 마감 환율로 계산 |
-| api Tracking 확정 | 환율 관측이 35분을 넘어 확정 불가(`STALE_PREMIUM_SNAPSHOT`). 후속 과제 |
 
 ## 배포 순서
 

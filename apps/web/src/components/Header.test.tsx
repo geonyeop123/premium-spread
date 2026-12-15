@@ -36,6 +36,13 @@ describe('Header 손익 내비 (AC12)', () => {
     }
   });
 
+  it('로그인한 owner 에게도 포지션 기록(/trackings) 링크는 없다 (#197)', () => {
+    auth.user = USER;
+    access.value = 'owner';
+    const { container } = render(<Header />);
+    expect(container.querySelectorAll('a[href="/trackings"]')).toHaveLength(0);
+  });
+
   it('비로그인이면 판별 값과 무관하게 없다', () => {
     access.value = 'owner';
     render(<Header />);

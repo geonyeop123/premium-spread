@@ -5,7 +5,6 @@ import io.mockk.mockk
 import io.mockk.verify
 import io.mockk.verifyOrder
 import io.premiumspread.MemberFixtures
-import io.premiumspread.TrackingFixtures
 import io.premiumspread.application.common.ApplicationError
 import io.premiumspread.application.common.ApplicationException
 import io.premiumspread.domain.market.MarketPair
@@ -14,8 +13,6 @@ import io.premiumspread.domain.premium.PremiumService
 import io.premiumspread.domain.premium.PremiumSnapshot
 import io.premiumspread.domain.ticker.Exchange
 import io.premiumspread.domain.ticker.Symbol
-import io.premiumspread.domain.tracking.TrackingService
-import io.premiumspread.domain.tracking.TrackingStatus
 import io.premiumspread.domain.tradeprep.BalanceBasis
 import io.premiumspread.domain.tradeprep.BalanceSnapshot
 import io.premiumspread.domain.tradeprep.BalanceSnapshotReadPort
@@ -41,7 +38,6 @@ import java.time.ZoneOffset
 class TradePreparationFacadeTest {
 
     private lateinit var tradePreparationService: TradePreparationService
-    private lateinit var trackingService: TrackingService
     private lateinit var premiumService: PremiumService
     private lateinit var memberService: MemberService
     private lateinit var balanceSnapshotProvider: ObjectProvider<BalanceSnapshotReadPort>
@@ -67,7 +63,6 @@ class TradePreparationFacadeTest {
     @BeforeEach
     fun setUp() {
         tradePreparationService = mockk()
-        trackingService = mockk()
         premiumService = mockk()
         memberService = mockk()
         balanceSnapshotProvider = mockk()
@@ -80,12 +75,9 @@ class TradePreparationFacadeTest {
             MemberFixtures.activeMember(email = ownerEmail, id = memberId)
         every { memberService.findById(any()) } returns
             MemberFixtures.activeMember(email = ownerEmail, id = memberId)
-        every { trackingService.countActiveByMemberId(any()) } returns 0L
-        every { trackingService.findAllArchivedByMemberId(any()) } returns emptyList()
 
         facade = TradePreparationFacade(
             tradePreparationService,
-            trackingService,
             premiumService,
             memberService,
             policy,
@@ -153,43 +145,6 @@ class TradePreparationFacadeTest {
     }
 
     @Test
-    fun `prepare 는 직전 종료된 같은 pair 추적의 진입 프리미엄과 현재 gap 을 함께 준다`() {
-        every { premiumService.findLatestSnapshot(pair) } returns snapshot()
-        val specSlot = mutableListOf<TradePreparationSpec>()
-        every { tradePreparationService.create(capture(specSlot)) } answers { draft(specSlot.last()) }
-        every { trackingService.findAllArchivedByMemberId(memberId) } returns listOf(
-            // 다른 pair 는 참조하지 않는다 — 다른 pair 의 프리미엄으로 gap 을 만들지 않는다.
-            TrackingFixtures.openPosition(id = 7L, memberId = memberId, koreaExchange = Exchange.UPBIT),
-            archivedTracking(id = 8L, closedAt = now.minusSeconds(600)),
-            archivedTracking(id = 9L, closedAt = now.minusSeconds(60)),
-        )
-
-        val previous = facade.prepare(prepare()).previousTracking
-
-        assertThat(previous).isNotNull
-        assertThat(previous!!.trackingId).isEqualTo(9L)
-        assertThat(previous.entryPremiumRate).isEqualByComparingTo("1.00")
-        assertThat(previous.currentPremiumRate).isEqualByComparingTo("3.00")
-        assertThat(previous.premiumRateGap).isEqualByComparingTo("2.00")
-    }
-
-    @Test
-    fun `closedAt 이 없는 레거시 종료 행끼리는 id 가 큰 쪽을 직전 추적으로 본다`() {
-        // 파생 쿼리에 ORDER BY 가 없어 저장소 반환 순서에 기댈 수 없다. 순서를 뒤집어 넣어도
-        // 같은 행이 뽑혀야 D8("가장 최근에 종료된")이 성립한다.
-        every { premiumService.findLatestSnapshot(pair) } returns snapshot()
-        val specSlot = mutableListOf<TradePreparationSpec>()
-        every { tradePreparationService.create(capture(specSlot)) } answers { draft(specSlot.last()) }
-        every { trackingService.findAllArchivedByMemberId(memberId) } returns listOf(
-            legacyArchivedTracking(id = 5L),
-            legacyArchivedTracking(id = 12L),
-            legacyArchivedTracking(id = 3L),
-        )
-
-        assertThat(facade.prepare(prepare()).previousTracking!!.trackingId).isEqualTo(12L)
-    }
-
-    @Test
     fun `허가된 owner 가 아니면 prepare 를 거절하고 아무 것도 읽지 않는다`() {
         // 가입만 한 다른 회원이다 — 인증은 통과했지만 D10 의 허가 목록에 없다.
         every { memberService.findById(memberId) } returns
@@ -199,9 +154,8 @@ class TradePreparationFacadeTest {
         assertApplicationError(ApplicationError.TRADE_PREPARATION_NOT_FOUND) { facade.prepare(prepare()) }
 
         verify(exactly = 0) { tradePreparationService.create(any()) }
-        // payload 검증·tracking·프리미엄 조회보다 앞에서 끊긴다 — 거절 사유가 요청 내용에 따라
+        // payload 검증·프리미엄 조회보다 앞에서 끊긴다 — 거절 사유가 요청 내용에 따라
         // 달라지면 그 차이 자체가 정보다.
-        verify(exactly = 0) { trackingService.countActiveByMemberId(any()) }
         verify(exactly = 0) { premiumService.findLatestSnapshot(any()) }
     }
 
@@ -210,7 +164,6 @@ class TradePreparationFacadeTest {
         // 설정을 빠뜨린 배포가 "가입한 누구나 생성 가능"으로 열리지 않는다는 계약이다.
         val closed = TradePreparationFacade(
             tradePreparationService,
-            trackingService,
             premiumService,
             memberService,
             policy,
@@ -257,16 +210,6 @@ class TradePreparationFacadeTest {
     }
 
     @Test
-    fun `보유 ACTIVE tracking 이 있으면 prepare 를 거절하고 계획을 만들지 않는다`() {
-        every { trackingService.countActiveByMemberId(memberId) } returns 1L
-
-        assertApplicationError(ApplicationError.ACTIVE_TRACKING_EXISTS) { facade.prepare(prepare()) }
-
-        verify(exactly = 0) { tradePreparationService.create(any()) }
-        verify(exactly = 0) { premiumService.findLatestSnapshot(any()) }
-    }
-
-    @Test
     fun `프리미엄 스냅샷이 없으면 준비를 진행하지 않는다`() {
         every { premiumService.findLatestSnapshot(pair) } returns null
 
@@ -285,8 +228,7 @@ class TradePreparationFacadeTest {
 
     @Test
     fun `premium snapshot 불변식 위반은 안정된 오류로 숨기지 않는다`() {
-        // 배선 결함(다른 pair 의 스냅샷)이 정상 거절처럼 보이면 안 된다 — Phase 0 이 TrackingFacade 에서
-        // 내린 것과 같은 판단이다.
+        // 배선 결함(다른 pair 의 스냅샷)이 정상 거절처럼 보이면 안 된다.
         every { premiumService.findLatestSnapshot(pair) } throws IllegalArgumentException("snapshot pair mismatch")
 
         assertThatThrownBy { facade.prepare(prepare()) }
@@ -321,7 +263,7 @@ class TradePreparationFacadeTest {
     // ── registerTarget ─────────────────────────────────────────────────────
 
     @Test
-    fun `registerTarget 은 member 를 tracking·plan 보다 먼저 잠근다`() {
+    fun `registerTarget 은 member 를 plan 보다 먼저 잠근다`() {
         val plan = draft(spec())
         every { tradePreparationService.findByIdAndOwnerId(10L, memberId) } returns plan
         every { tradePreparationService.findActiveByOwnerId(memberId) } returns null
@@ -329,10 +271,9 @@ class TradePreparationFacadeTest {
 
         facade.registerTarget(TradePreparationCriteria.RegisterTarget(10L, memberId, BigDecimal("1.50")))
 
-        // D18: 잠금 순서는 member → tracking/plan 이다. 뒤집으면 archive 경로와 반대라 교착이 생긴다.
+        // D18: 잠금 순서는 member → plan 이다. 같은 owner 의 동시 등록이 member 행에서 직렬화된다.
         verifyOrder {
             memberService.findByIdForUpdate(memberId)
-            trackingService.countActiveByMemberId(memberId)
             tradePreparationService.findByIdAndOwnerId(10L, memberId)
         }
     }
@@ -502,18 +443,6 @@ class TradePreparationFacadeTest {
     }
 
     @Test
-    fun `registerTarget 은 ACTIVE tracking 을 다시 검사한다 — prepare 직후의 교차를 잡는다`() {
-        every { trackingService.countActiveByMemberId(memberId) } returns 1L
-
-        assertApplicationError(ApplicationError.ACTIVE_TRACKING_EXISTS) {
-            facade.registerTarget(TradePreparationCriteria.RegisterTarget(10L, memberId, BigDecimal("1.50")))
-        }
-
-        verify(exactly = 0) { tradePreparationService.findByIdAndOwnerId(any(), any()) }
-        verify(exactly = 0) { tradePreparationService.save(any()) }
-    }
-
-    @Test
     fun `기존 WATCHING 은 같은 트랜잭션에서 무효화하고 새 계획을 승격한다`() {
         val existing = watching(draft(spec(), id = 30L))
         val plan = draft(spec())
@@ -675,26 +604,4 @@ class TradePreparationFacadeTest {
             observedAt = now.minusSeconds(30),
         ),
     )!!
-
-    /** V15 이전에 종료돼 `closedAt` 이 없는 ARCHIVED 행. `archive` 를 거치지 않고 상태만 바꾼다. */
-    private fun legacyArchivedTracking(id: Long) =
-        TrackingFixtures.openPosition(
-            id = id,
-            memberId = memberId,
-            koreaExchange = Exchange.BITHUMB,
-            koreaEntryPrice = BigDecimal("101"),
-            foreignEntryPrice = BigDecimal("1"),
-            entryFxRate = BigDecimal("100"),
-        ).apply { status = TrackingStatus.ARCHIVED }
-
-    /** 진입 프리미엄이 정확히 1.00%가 되도록 가격을 고른다 — (101 - 1×100)/100 × 100 = 1.00. */
-    private fun archivedTracking(id: Long, closedAt: Instant) =
-        TrackingFixtures.openPosition(
-            id = id,
-            memberId = memberId,
-            koreaExchange = Exchange.BITHUMB,
-            koreaEntryPrice = BigDecimal("101"),
-            foreignEntryPrice = BigDecimal("1"),
-            entryFxRate = BigDecimal("100"),
-        ).apply { archive(null, closedAt) }
 }

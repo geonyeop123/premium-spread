@@ -9,8 +9,7 @@ import java.time.Instant
  * Domain·Infrastructure 타입을 그대로 노출하지 않고 enum 은 전부 문자열로 평탄화한다.
  * **Domain → Result 변환은 [TradePreparationFacade] 의 private 매핑이 소유한다** — 여기에
  * `from(entity)` companion 을 두면 Application 계약의 public 시그니처가 Domain 타입을 노출해
- * `architectureTest` 의 facade contract 규칙을 어긴다 (`TrackingResult` 도 같은 이유로 companion 이
- * 없고 `TrackingFacade.toDetail` 이 매핑을 갖는다).
+ * `architectureTest` 의 facade contract 규칙을 어긴다.
  */
 class TradePreparationResult private constructor() {
 
@@ -58,20 +57,6 @@ class TradePreparationResult private constructor() {
         val referenceObservedAt: Instant,
         val referenceFxSource: String,
         val referenceFxObservedAt: Instant,
-        // 재진입 참조값 (D8)
-        val previousTracking: PreviousTracking?,
-    )
-
-    /**
-     * 직전 **종료된** 추적의 진입 프리미엄과 현재 프리미엄의 gap (design.md D8).
-     * 보유 중 포지션이 아니다 — 거래 준비는 포지션이 없을 때만 성립한다 (D13).
-     */
-    data class PreviousTracking(
-        val trackingId: Long,
-        val entryPremiumRate: BigDecimal,
-        val closedAt: Instant?,
-        val currentPremiumRate: BigDecimal,
-        val premiumRateGap: BigDecimal,
     )
 
     /** 저장된 계획 단건 (design.md D5·D12). */

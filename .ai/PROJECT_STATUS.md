@@ -8,7 +8,7 @@
 |---|---|---|
 | `apps:api` | Active | REST interfaces, Application Facade, API 조립 루트(8080/management 9080) |
 | `apps:batch` | Active | thin scheduler, Application Job, Batch 조립 루트(8081/management 9081) |
-| `apps:web` | Active | Next.js 대시보드, 박스 화면, 인증, position UI |
+| `apps:web` | Active | Next.js 대시보드, 박스 화면, 인증, 확정 손익 화면 |
 | `domain` | Stable | Entity/Value/Policy/Service/Port, MarketPair와 계산 정본 |
 | `infrastructure:common` | Active | JPA/JDBC, Redis business cache, Flyway V1~V28 |
 | `infrastructure:api` | Active | JWT/cookie/refresh-session Security, cache warmup |
@@ -64,7 +64,6 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
 - WebSocket Binance/Bithumb 시세 수집과 1초 down-sample
 - USD/KRW 5분 수집(Twelve Data), Premium 1초 계산, minute/hour/day 집계
 - canonical `MarketPair` 기반 premium/position/notification 저장·조회
-- Tracking 기록(현재 시세/입력값)과 KRW gross 손익 계산, 종료 시점 스냅샷 확정
 - JWT Access/rotating Refresh 인증, Redis family/session fencing
 - MySQL durable notification queue, retry/stale recovery/FAILED redrive/PII scrub
 - Redis pair-aware v2 key와 default-pair legacy read cutover
@@ -120,7 +119,6 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   - `WebSocketConnectionManagerRegressionTest` stop/reconnect 기존 flaky
   - 기준선 돌파 쿨다운 또는 히스테리시스 하한(히스테리시스 0/작은 값에서 flapping 가능)
   - PnL 최신값 기록 중 취소 시 `Skipped` 처리(현재는 기록을 건너뛰고 deliver 진행)
-  - api integrationTest Tracking 계열 간헐 실패(`TrackingControllerE2ETest:90` 409, `TrackingArchiveIntegrationTest:130` — 단독 재실행 통과)
   - 태스크 리뷰에서 미룬 테스트 보강 묶음(창 경계 정각·KST 자정, 대칭 경로, 동시성 중간 예외 등)
 - 실계정 알림 자산 칸(#105, 구현·검증 완료, PR 예정, 사람 확인 AC8·AC9 머지 후 배포 환경에서 대기): 수익·정시 알림에
   메일 `■ 자산`, Discord 2칸+2칸(총 자산·바이낸스 증거금+손익 / 잔여 금액·USDT 원화가)을 추가했다(#140 이후 `바이낸스 증거금+손익` 칸은 없고
@@ -136,7 +134,6 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
 - 환율 제공자 Twelve Data 교체(#93, 구현·검증 완료, PR #99, AC8 로컬 운영 실기동 관찰 완료 — 주말 동작 미관찰):
   수집 5분·허용 공백 30분(`FxIngestionFreshness`)·캐시 TTL 40분을 테스트와 기동 검증으로 묶었다.
   [설계](../docs/work/fx-provider-twelve-data/design.md)와 [runbook](../docs/runbooks/deployment.md)을 따른다. 후속 후보:
-  - api `TrackingFacade.FX_MAX_AGE` 35분이 제공자 timestamp 기준이라 주말(forex 휴장, timestamp 금요일 마감 고정)에 추적 확정 실패(F1)
   - 환율 클라이언트 `overallDeadline` 공식이 시도당 connect+responseTimeout+body timeout(8s)이 아니라 5s로 계산되어, max-retries override 시 block deadline이 먼저 끊을 수 있음
   - Twelve Data가 한도 초과를 HTTP 200 + code 429로 줄 때 metric이 contract로 집계됨(rate_limited 분리 후보)
   - `exchange_rate.rate DECIMAL(10,4)` 대 캐시 `toPlainString` 전체 정밀도 차이
@@ -156,8 +153,8 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
 - apps/web Node 24 전환(#118, 구현·로컬 검증 완료(⑩ T1/T2 7/7 PASS @ e3a1a97), PR CI 대기): CI 6번 잡과 `apps/web/Dockerfile` 두 stage를 Node 24
   (`node:24-alpine`, digest 고정)로 올리고 `engines.node` `^24.15.0`·`@types/node` `^24`·jsdom 30을 적용했다. 네 곳의 Node
   major가 갈리면 `ci/quality-gate-contract-test.sh`가 1번 잡을 실패시킨다. 갱신 절차는 [runbook](../docs/runbooks/deployment.md)을 따른다.
-- apps/web 트래킹 조회 훅 분리(#96, 구현 완료, PR 대기): 트래킹 목록·상세 페이지의 조회를
-  `apps/web/src/hooks/useTrackings.ts`(`useTrackingList`·`useTracking`·`useGrossPnl`)로 옮기고, #82 D7의
+- apps/web 트래킹 조회 훅 분리(#96, 구현 완료, 화면과 훅은 #197 에서 삭제): 트래킹 목록·상세 페이지의 조회를
+  전용 훅으로 옮기고, #82 D7의
   `react-hooks/set-state-in-effect` override를 `apps/web/eslint.config.mjs`에서 제거했다(#82의 후속 해소). 백엔드·API 계약 변경은 없다.
   [설계](../docs/work/issue-96-trackings-fetch/design.md)를 따른다.
 - apps/web 디자인 기반(#173, 구현 완료, PR 대기): 다크 기본 테마와 헤더 토글(localStorage `ps-theme`, `<head>` 인라인
@@ -240,6 +237,9 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   기록해 `BATCH_JOB_FAILED` 운영 알림과 연속 실패 카운트를 건드리지 않는다. Binance/Bithumb WebSocket client도 같은 이벤트에서
   Redis lifecycle stop 전에 멈추고 이후 payload는 버린다. API·Redis·DB 무변경.
   [설계](../docs/work/issue-135-shutdown-false-alerts/design.md)와 [owner 운영 알림 runbook](../docs/runbooks/owner-ops-alert.md)을 따른다.
+- 포지션 기록 기능 삭제(#197, 구현·검증 완료, PR 대기): 포지션 기록 API·http 샘플·web 포지션 기록 화면과 기록 오류 코드 4개를 삭제하고,
+  거래 준비 prepare 응답의 직전 기록 필드와 "보유 중 기록이 있으면 거절" 검사를 제거했다. `position` 테이블과 거래 준비 무효화 사유의
+  기록 사건 값(저장된 행 로딩용)은 남기며 Flyway 는 무변경이다. 설계는 `docs/work` 아래 issue-197 디렉터리의 `design.md` 를 따른다.
 
 ## Migration 상태와 소유권
 

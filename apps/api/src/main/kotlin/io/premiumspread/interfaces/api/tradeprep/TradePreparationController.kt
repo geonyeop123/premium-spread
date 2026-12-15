@@ -64,7 +64,7 @@ class TradePreparationController(private val tradePreparationFacade: TradePrepar
         return ResponseEntity.status(statusOf(result)).body(TradePreparationResponse.Preparation.from(result))
     }
 
-    /** 진입 목표 프리미엄 등록 → `WATCHING` (design.md D6·D13·D18·D20·D23). */
+    /** 진입 목표 프리미엄 등록 → `WATCHING` (design.md D6·D18·D20·D23). */
     @PostMapping("/{id}/target")
     fun registerTarget(
         @PathVariable id: Long,

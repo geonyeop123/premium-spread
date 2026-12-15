@@ -43,9 +43,8 @@ private const val ALLOWED_OWNER_EMAIL = "trade-prep-owner@example.com"
 /**
  * 거래 준비 계약 테스트의 공통 설치. 각 계약(AC1·AC9·AC12·AC19)은 하위 클래스가 소유한다.
  *
- * AC16(`TradePreparationActiveTrackingContractTest`)은 이 base 를 쓰지 않는다 — V16 의
- * `active_key` 와 unique index 를 보존하려면 `ddl-auto: validate` 인 전용 container 가 필요해
- * context 설정 자체가 다르다.
+ * V16 의 `active_key` 와 unique index 가 필요한 계약은 이 base 를 쓰지 않는다 — `ddl-auto: validate`
+ * 인 전용 container 가 필요해 context 설정 자체가 다르다(`TradePreparationConcurrencyIntegrationTest`).
  *
  * [OWNER_EMAIL] 만 허가 목록에 넣는다 (D10 · AC12). 기본 설정의 허가 목록은 비어 있어 아무도
  * 계획을 만들 수 없으므로, 계획을 만드는 계약은 owner 를 명시해야 성립한다. [OTHER_EMAIL] 을

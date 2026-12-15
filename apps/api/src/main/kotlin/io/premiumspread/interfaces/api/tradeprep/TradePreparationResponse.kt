@@ -61,7 +61,6 @@ class TradePreparationResponse private constructor() {
         val referenceObservedAt: Instant,
         val referenceFxSource: String,
         val referenceFxObservedAt: Instant,
-        val previousTracking: PreviousTracking?,
     ) {
         companion object {
             fun from(result: TradePreparationResult.Preparation): Preparation = Preparation(
@@ -97,26 +96,6 @@ class TradePreparationResponse private constructor() {
                 referenceObservedAt = result.referenceObservedAt,
                 referenceFxSource = result.referenceFxSource,
                 referenceFxObservedAt = result.referenceFxObservedAt,
-                previousTracking = result.previousTracking?.let { PreviousTracking.from(it) },
-            )
-        }
-    }
-
-    /** 직전 **종료된** 추적의 진입 프리미엄과 현재 프리미엄의 gap (design.md D8). */
-    data class PreviousTracking(
-        val trackingId: Long,
-        val entryPremiumRate: BigDecimal,
-        val closedAt: Instant?,
-        val currentPremiumRate: BigDecimal,
-        val premiumRateGap: BigDecimal,
-    ) {
-        companion object {
-            fun from(result: TradePreparationResult.PreviousTracking): PreviousTracking = PreviousTracking(
-                trackingId = result.trackingId,
-                entryPremiumRate = result.entryPremiumRate,
-                closedAt = result.closedAt,
-                currentPremiumRate = result.currentPremiumRate,
-                premiumRateGap = result.premiumRateGap,
             )
         }
     }

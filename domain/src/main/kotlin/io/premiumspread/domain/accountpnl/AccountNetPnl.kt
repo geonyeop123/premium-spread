@@ -104,7 +104,7 @@ data class AccountNetPnl(
                 val koreaNotional = koreaExitPrice.multiply(koreaQuantity)
                 val foreignNotionalKrw = foreignExitPrice.multiply(foreignQuantity).multiply(fxRate)
 
-                // 기존 Tracking.grossPnl 과 같은 공식
+                // 현물 Long·선물 Short gross 공식
                 val koreaLeg = koreaExitPrice.subtract(position.korea.averageBuyPrice).multiply(koreaQuantity)
                 val foreignLeg = position.foreign.entryPrice.subtract(foreignExitPrice)
                     .multiply(foreignQuantity)
