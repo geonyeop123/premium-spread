@@ -102,3 +102,17 @@ Tests  3 failed | 19 passed (22)
 $ npm --prefix apps/web run test -- src/lib/box/
 Tests  106 passed (106)
 ```
+
+### AC1 · AC2
+
+```
+[RED] 2026-12-15 653e0d91 위 stub (isBackfillBucket 항상 false, toPremiumCandles 빈 값)
+$ npm --prefix apps/web run test -- src/lib/chart/premiumCandles.backfill.test.ts src/lib/chart/premiumCandles.test.ts
+× 1분봉 count 4 는 백필(분당 4)   × 1시간봉 count 240 은 백필(분당 4.0)   × 1일봉 count 5760 은 백필(분당 4.0)   × count 0 은 백필
+× 행을 KST 차트 시각 오름차순 봉으로 … × open·high·low 가 없으면 close 로 … × 백필 봉에만 몸통 투명 …
+× 봉 순서상 연속한 백필 봉을 구간으로 … × 시간 공백이 있어도 … × isBackfillAt 은 백필 봉 시각에서만 true
+Tests  10 failed | 7 passed (17)   (통과 7 = stub 의 false·빈 값과 우연히 같은 기대: count 5·241·300·5761·7200·null, 빈 입력)
+
+[GREEN] 2026-12-15 T2 커밋
+Tests  17 passed (17)
+```
