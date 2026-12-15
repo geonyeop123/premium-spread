@@ -1,8 +1,8 @@
-import { describe, it, expect } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { act, render, screen, within } from '@testing-library/react';
 import type { Box, BoxToday } from '@/lib/box/boxApi';
 import type { CurrentPremium } from '@/lib/dashboard/premiumCardApi';
-import { PremiumCardView } from './PremiumCard';
+import { PremiumCard, PremiumCardView } from './PremiumCard';
 
 const OBSERVED = '2026-12-15T05:42:22.000Z';
 const NOW = Date.parse(OBSERVED) + 2_000;
@@ -65,7 +65,14 @@ describe('진입 대비', () => {
     const line = screen.getByTestId('entry-comparison');
     expect(line).toHaveTextContent('진입 1.30% 대비 +0.28%p');
     expect(within(line).getByText('+0.28%p')).toHaveClass('text-up');
-    expect(within(screen.getByTestId('box-gauge')).getByText('진입 1.30')).toBeInTheDocument();
+    expect(within(screen.getByTestId('box-gauge')).getByText('진입 1.30')).toHaveClass('text-status-warn');
+    expect(within(screen.getByTestId('box-gauge')).getByText('현재 1.58')).toHaveClass('text-chart-premium');
+  });
+
+  it('현재 김프를 못 받았으면 박스 API 값이 있어도 대비 줄을 그리지 않는다', () => {
+    renderView({ premium: null, premiumError: true, entryPremium: 1.3 });
+
+    expect(screen.queryByTestId('entry-comparison')).toBeNull();
   });
 
   it('현재가 진입보다 낮으면 음수 %p 를 하락 색으로', () => {
@@ -125,6 +132,7 @@ describe('카드 렌더', () => {
     expect(screen.getByTestId('premium-rate')).toHaveTextContent('+1.58%');
     expect(screen.getByTestId('premium-rate')).toHaveClass('text-up');
     expect(screen.getByTestId('position-badge')).toHaveTextContent('약 P25 · 진입 구간');
+    expect(screen.getByTestId('position-badge')).toHaveClass('text-entry');
     expect(screen.getByTestId('market-line')).toHaveTextContent('빗썸 60,297,000 · 바이낸스 44,429.15 USDT · 환율 1,339.64');
 
     const gauge = screen.getByTestId('box-gauge');
@@ -150,9 +158,82 @@ describe('카드 렌더', () => {
     expect(screen.getByText('박스를 불러오지 못함')).toBeInTheDocument();
   });
 
+  it('정리 구간 배지는 exit 색', () => {
+    renderView({ premium: premium(3.1), today: today(3.1) });
+
+    expect(screen.getByTestId('position-badge')).toHaveClass('text-exit');
+  });
+
+  it('현재 김프가 없으면 ▼현재와 거리를 박스 API 의 현재값으로 그린다', () => {
+    renderView({ premium: null, today: today(2.2) });
+
+    const gauge = screen.getByTestId('box-gauge');
+    expect(within(gauge).getByText('현재 2.20')).toBeInTheDocument();
+    expect(gauge).toHaveTextContent('진입선까지 -0.48%p');
+  });
+
   it('시세가 아직 없으면 시세 한 줄이 없다', () => {
     renderView({ premium: null });
 
     expect(screen.queryByTestId('market-line')).toBeNull();
+  });
+});
+
+describe('막대 폭', () => {
+  const realRO = globalThis.ResizeObserver;
+  const realWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+  afterEach(() => {
+    globalThis.ResizeObserver = realRO;
+    if (realWidth) Object.defineProperty(HTMLElement.prototype, 'clientWidth', realWidth);
+  });
+
+  it('잰 폭으로 라벨 겹침을 판정한다 — 폭 300 이면 가까운 ▼진입 라벨이 한 줄 위', () => {
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 300 });
+    globalThis.ResizeObserver = class {
+      constructor(private readonly cb: ResizeObserverCallback) {}
+      observe() {
+        this.cb([], this as unknown as ResizeObserver);
+      }
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+
+    // 현재 1.85·진입 1.80 — 폭 600 에서도 겹치지 않을 만큼 떨어뜨리지 않는다 → 폭 300 에서만 확실히 겹친다
+    renderView({ premium: premium(2.2), today: today(2.2), entryPremium: 1.95 });
+
+    expect(within(screen.getByTestId('box-gauge')).getByText('진입 1.95')).toHaveStyle({ top: '-14px' });
+  });
+});
+
+describe('시세 상태 — 폴링', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('다음 응답이 멈춰 있어도 시계가 흘러 10초 뒤 지연으로 바뀐다', async () => {
+    vi.useFakeTimers({ now: Date.parse(OBSERVED) + 1_000 });
+    let calls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        calls += 1;
+        // 첫 응답 뒤 /premiums/current 는 끝나지 않는다
+        if (url.includes('/premiums/current') && calls > 2) return new Promise(() => {});
+        const body = url.includes('/premiums/current') ? premium(1.58) : today(1.58);
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+      }),
+    );
+
+    render(<PremiumCard />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(screen.getByTestId('premium-status')).toHaveTextContent('실시간');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15_000);
+    });
+    expect(screen.getByTestId('premium-status')).toHaveTextContent('지연');
   });
 });

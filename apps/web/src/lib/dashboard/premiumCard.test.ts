@@ -118,6 +118,8 @@ describe('막대 배치', () => {
     const g = boxGauge({ p30: 2, p50: 2, p80: 2 }, 2);
     expect(g.ticks.map((t) => t.pct)).toEqual([50, 50, 50]);
     expect(g.current?.pct).toBe(50);
+    // 세 눈금이 한 자리 — 라벨은 하나만 남긴다
+    expect(g.ticks.map((t) => t.label)).toEqual([null, null, 'P80']);
   });
 
   it('양 끝 거리는 레벨 − 현재', () => {

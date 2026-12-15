@@ -183,7 +183,7 @@ export function boxGauge(
 
   // (c) 눈금 라벨: 전체 → 이름만 → P50 라벨 빼기
   const tickPcts = { p30: pct(p30), p50: pct(p50), p80: pct(p80) };
-  const fits = (labels: Record<'p30' | 'p50' | 'p80', string | null>) => {
+  const fits = (labels: Record<'p30' | 'p50' | 'p80', string | null>): boolean => {
     const spans = (['p30', 'p50', 'p80'] as const)
       .filter((k) => labels[k] != null)
       .map((k) => spanOf(px(tickPcts[k]), labelWidth(labels[k] as string), 'center'));
@@ -191,7 +191,9 @@ export function boxGauge(
   };
   const full = { p30: `${names.p30} ${num2(p30)}`, p50: `${names.p50} ${num2(p50)}`, p80: `${names.p80} ${num2(p80)}` };
   const nameOnly = { ...names };
-  const labels = fits(full) ? full : fits(nameOnly) ? nameOnly : { ...nameOnly, p50: null };
+  const withoutMid = { ...nameOnly, p50: null };
+  // 마지막: P30 = P80 처럼 그래도 겹치면 P80 라벨 하나만 남긴다
+  const labels = [full, nameOnly, withoutMid].find(fits) ?? { p30: null, p50: null, p80: names.p80 };
 
   return {
     ticks: (['p30', 'p50', 'p80'] as const).map((kind) => ({ kind, label: labels[kind], pct: tickPcts[kind] })),

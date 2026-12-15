@@ -72,6 +72,64 @@ $ npm --prefix apps/web run test -- src/lib/dashboard/premiumCard.test.ts -t "�
 No test files found, exiting with code 1   ← 테스트 파일이 아직 없다. RED 아님(기준선). RED 는 테스트 작성 뒤 남긴다
 ```
 
+### AC1·AC2·AC4(함수) — 계산 함수
+
+```
+[RED] 2026-12-15 (스텁 premiumCard.ts — export 만 있고 빈 값 반환)
+$ npm --prefix apps/web run test -- src/lib/dashboard/premiumCard.test.ts
+× P30 미만이면 진입 구간 …
+AssertionError: expected { text: '', zone: null } to deeply equal { Object (text, zone) }
+Tests  19 failed | 1 passed (20)
+
+[GREEN] 2026-12-15 4ff19e9f
+$ npm --prefix apps/web run test -- src/lib/dashboard/premiumCard.test.ts
+Test Files  1 passed (1) · Tests  20 passed (20)
+```
+
+### AC3·AC4(렌더)·AC5 — 컴포넌트
+
+```
+[RED] 2026-12-15 (스텁 PremiumCard.tsx — 빈 div)
+$ npm --prefix apps/web run test -- src/components/dashboard/PremiumCard.test.tsx
+TestingLibraryElementError: Unable to find an element by: [data-testid="entry-comparison"]
+Tests  10 failed | 1 passed (11)
+
+[GREEN] 2026-12-15 c74d4ba6
+$ npm --prefix apps/web run test -- src/lib/dashboard src/components/dashboard
+Test Files  2 passed (2) · Tests  32 passed (32)
+```
+
+### AC2 (변경 요청 승인 뒤 개정분)
+
+```
+[RED] 2026-12-15 (테스트 개정, 구현은 12% 규칙 그대로)
+$ npm --prefix apps/web run test -- src/lib/dashboard/premiumCard.test.ts
+× 두 표식 라벨이 막대 폭에서 겹치면 ▼진입 라벨을 한 줄 위로
+× 끝에 붙은 두 표식도 겹치면 줄을 나눈다
+× 막대 밖으로 나갈 라벨은 안쪽으로 뻗는다
+× 눈금 라벨이 겹치면 이름만, 그래도 겹치면 P50 라벨을 뺀다
+AssertionError: expected undefined to be +0
+Tests  4 failed | 19 passed (23)
+
+[GREEN] 2026-12-15 410ceb40
+$ npm --prefix apps/web run test -- src/lib/dashboard src/components/dashboard
+Tests  34 passed (34)
+```
+
+### AC6 — 화면 확인 (T3)
+
+```
+[T3 관찰] 2026-12-15
+방식: 임시 app/premium-card-preview/page.tsx(커밋하지 않음, 확인 뒤 삭제)를 `next dev -p 3210` 으로 띄우고
+      headless Chrome(~/.cache/ms-playwright/chromium-1234) 으로 폭 1200·420·360 캡처. 고정 데이터 4벌 + 실데이터 1벌(localhost:8080 읽기).
+1차 캡처: /tmp/claude-1000/s/528654303214/scratchpad/preview-1200.png, preview-420.png
+  관찰: 1200 은 시안대로. 420 에서 ▼현재·▼진입 라벨끼리, P30·P50 눈금 라벨끼리 겹침. 끝에 붙은 두 표식(④)이 같은 자리에 겹침 → 변경 요청(AC2)
+최종 캡처(410ceb40 상태): /tmp/claude-1000/s/528654303214/scratchpad/final-1200.png, final-420.png, final-360.png
+  관찰: 큰 숫자·진입 대비·배지·상태 점(실시간/지연/갱신 실패)·막대(구역 색·눈금·▼현재 보라·▼진입 노랑·양 끝 거리)·시세 한 줄이 보임.
+        박스 없음 카드는 막대 대신 "오늘 박스 없음 · 00:05 계산". 세 폭 모두 라벨 겹침 없음(가까운 표식은 진입 라벨이 한 줄 위,
+        좁은 폭 눈금은 이름만, 2/3 폭 360 에서 양 끝 거리 줄은 줄바꿈).
+```
+
 ## 사람 확인 (T4)
 
 해당 없음.

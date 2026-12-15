@@ -69,7 +69,8 @@ export interface PremiumCardViewProps {
 export function PremiumCardView({ premium, premiumError, today, todayError, entryPremium, now }: PremiumCardViewProps) {
   const rate = premium?.premiumRate ?? today?.current?.rate ?? null;
   const status = premiumStatus(premium, premiumError, now);
-  const comparison = entryComparison(rate, entryPremium);
+  // 진입 대비는 큰 숫자 옆에 붙으므로 큰 숫자와 같은 값으로만 계산한다(박스 API 값으로 대신하지 않는다)
+  const comparison = entryComparison(premium?.premiumRate ?? null, entryPremium);
   const badge = today?.box ? positionBadge(today, rate) : null;
 
   return (
@@ -252,32 +253,33 @@ function Marker({ marker, textClass, arrowClass }: { marker: GaugeMarker; textCl
   );
 }
 
-interface Received<T> {
-  data: T;
-  receivedAt: number;
-}
-
-async function received<T>(promise: Promise<T>): Promise<Received<T>> {
-  const data = await promise;
-  return { data, receivedAt: Date.now() };
+/** 1초마다 흐르는 시계. 조회가 멈춰 있어도 신선도 판정이 늦어지지 않게 한다. */
+function useNow(intervalMs = 1000): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), intervalMs);
+    return () => clearInterval(id);
+  }, [intervalMs]);
+  return now;
 }
 
 /**
  * 김프 카드 — 현재 김프와 오늘 박스를 5초마다 조회해 `PremiumCardView` 에 넘긴다. 진입 김프는 조립하는 쪽이 준다.
- * 신선도는 응답을 받은 시각으로 판정한다(`PremiumDisplay` 관례).
+ * 신선도는 흐르는 시계로 판정한다 — 다음 응답이 멈춰 있어도 10초가 지나면 지연으로 바뀐다.
  */
 export function PremiumCard({ symbol = 'BTC', entryPremium }: { symbol?: string; entryPremium?: number }) {
-  const current = usePolling(() => received(fetchCurrentPremium(symbol)), POLL_MS, `premium-card-current:${symbol}`);
+  const current = usePolling(() => fetchCurrentPremium(symbol), POLL_MS, `premium-card-current:${symbol}`);
   const today = usePolling(() => fetchTodayBox(symbol), POLL_MS, `premium-card-today:${symbol}`);
+  const now = useNow();
 
   return (
     <PremiumCardView
-      premium={current.data?.data ?? null}
+      premium={current.data}
       premiumError={current.error}
       today={today.data}
       todayError={today.error}
       entryPremium={entryPremium}
-      now={current.data?.receivedAt ?? 0}
+      now={now}
     />
   );
 }
