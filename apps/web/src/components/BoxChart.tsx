@@ -2,21 +2,37 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
+  CandlestickSeries,
   createChart,
   LineSeries,
+  LineStyle,
   LineType,
   type IChartApi,
   type ISeriesApi,
+  type LineData,
+  type UTCTimestamp,
 } from 'lightweight-charts';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ChartPanelState } from '@/components/chart/ChartPanelState';
 import { bindCrosshairSync, bindTooltip, ChartTooltip, PanelLabel } from '@/components/chart/ChartParts';
 import { formatPercent, formatUsd } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import { useTheme } from '@/lib/useTheme';
 import { usePolling } from '@/lib/usePolling';
-import { baseChartOptions, readChartTheme } from '@/lib/chart/chartTheme';
+import { baseChartOptions, readChartTheme, type ChartTheme } from '@/lib/chart/chartTheme';
 import { toPremiumSeries } from '@/lib/chart/premiumSeries';
+import { toPremiumCandles } from '@/lib/chart/premiumCandles';
+import { BackfillPrimitive } from '@/lib/chart/backfillPrimitive';
+import {
+  DEFAULT_TOGGLES,
+  loadToggles,
+  saveToggles,
+  seriesVisibility,
+  type ChartStyle,
+  type ToggleKey,
+  type Toggles,
+} from '@/lib/chart/chartToggles';
 import { logicalRangeScaleOf, setSharedTimeRange, syncVisibleRange } from '@/lib/chart/syncVisibleRange';
 import { boxAt, missingAt, timeAnchor, toBoxOverlay, type BoxLine, type BoxSegment } from '@/lib/chart/boxSeries';
 import { BoxZonesPrimitive } from '@/lib/chart/boxZonesPrimitive';
@@ -30,7 +46,7 @@ import {
 } from '@/lib/chart/boxLineOptions';
 import { bindHistoryTrigger, keepViewAfterPrepend, prependedCount } from '@/lib/chart/keepViewAfterPrepend';
 import { boxChartView, boxHistoryNote, boxTooltipRows } from '@/lib/box/boxChartStates';
-import { BOX_INTERVALS, boxChartApi, type BoxInterval } from '@/lib/box/boxChartData';
+import { BOX_INTERVALS, boxChartApi, intervalConfig, type BoxInterval } from '@/lib/box/boxChartData';
 import { BoxChartSession } from '@/lib/box/boxChartSession';
 
 const PREMIUM_HEIGHT = 280;
@@ -41,15 +57,68 @@ const EMPTY_RANGE = { boxes: [], missingDates: [] };
 const LINE_KEYS = BOX_LINE_KEYS;
 type LineKey = BoxLineKey;
 
+/** 토글 칩(#199 D1): 라벨과 견본 모양. 내 진입 김프는 진입 값이 있을 때만 보인다 */
+const CHIPS: { key: ToggleKey; label: string; swatch: string }[] = [
+  { key: 'premium', label: '김프', swatch: 'h-0.5 rounded-full bg-chart-premium' },
+  { key: 'entry', label: 'P30', swatch: 'h-0.5 bg-entry' },
+  { key: 'mid', label: 'P50', swatch: 'h-0.5 bg-chart-axis' },
+  { key: 'exit', label: 'P80', swatch: 'h-0.5 bg-exit' },
+  { key: 'extreme', label: '최고/최저', swatch: 'h-0 border-t-2 border-dotted border-chart-crosshair' },
+  { key: 'mine', label: '내 진입 김프', swatch: 'h-0 border-t-2 border-dashed border-status-warn' },
+  { key: 'fx', label: '환율', swatch: 'h-0.5 rounded-full bg-chart-fx' },
+];
+
+const STYLES: { value: ChartStyle; label: string }[] = [
+  { value: 'candle', label: '봉' },
+  { value: 'line', label: '선' },
+];
+
 interface Charts {
   premiumChart: IChartApi;
   fxChart: IChartApi;
+  /** 김프 선 — 숨겨도 툴팁·크로스헤어 동기화·음영의 기준 계열이다(#199 D3) */
   premium: ISeriesApi<'Line'>;
+  candles: ISeriesApi<'Candlestick'>;
   fx: ISeriesApi<'Line'>;
   lines: Record<LineKey, ISeriesApi<'Line'>>;
+  /** 내 진입 김프 가로 점선(#199 D7) */
+  mine: ISeriesApi<'Line'>;
   /** 환율 패널의 보이지 않는 시각 앵커 계열(design I3, CR1) */
   anchor: ISeriesApi<'Line'>;
   zones: BoxZonesPrimitive;
+  backfill: BackfillPrimitive;
+}
+
+/** 브라우저 저장소. 접근 자체가 던지는 환경(차단된 쿠키·저장소)에서는 없다고 본다 */
+function browserStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function candleColors(colors: ChartTheme) {
+  return {
+    upColor: colors.up,
+    downColor: colors.down,
+    borderUpColor: colors.up,
+    borderDownColor: colors.down,
+    wickUpColor: colors.up,
+    wickDownColor: colors.down,
+  };
+}
+
+function backfillStyle(colors: ChartTheme) {
+  return { fill: colors.crosshair, text: colors.text, fontFamily: colors.fontFamily };
+}
+
+/** 진입 김프 가로선 점: 김프 첫·끝 시각 두 점 — 시간축에 새 시각을 만들지 않는다(환율 패널 앵커가 그대로다) */
+function mineLine(value: number, times: UTCTimestamp[]): LineData<UTCTimestamp>[] {
+  if (times.length === 0) return [];
+  const first = times[0];
+  const last = times[times.length - 1];
+  return first === last ? [{ time: first, value }] : [{ time: first, value }, { time: last, value }];
 }
 
 /**
@@ -68,25 +137,28 @@ function syncBoxLabels(charts: Charts, entryLine: BoxLine, shown: { current: boo
   }
 }
 
-function BoxStatus({ text }: { text: string | null }) {
-  return <p className="min-h-5 px-1 pb-1 text-xs text-muted-foreground">{text}</p>;
-}
-
 /**
- * 박스 화면 메인 차트(design I3~I8). 김프 패널(김프 + P30·P50·P80 계단선 + 30일 최고·최저 점선 + 진입·정리 음영)과
- * 환율 패널을 위아래로 두고 logical range·크로스헤어를 동기화한다. 김프 패널 시간축에는 박스선만의 시각이 더 있으므로
- * 환율 패널에 같은 시각을 가진 보이지 않는 계열을 둔다 — 김프·환율 계열에는 whitespace 를 끼우지 않는다.
+ * 박스 차트(design I3~I8, #199). 김프 패널(김프 봉·선 + P30·P50·P80 계단선 + 30일 최고·최저 점선 + 내 진입 김프 점선 +
+ * 진입·정리 음영 + 백필 구간 배경)과 환율 패널을 위아래로 두고 logical range·크로스헤어를 동기화한다. 김프 패널 시간축에는
+ * 박스선만의 시각이 더 있으므로 환율 패널에 같은 시각을 가진 보이지 않는 계열을 둔다 — 김프·환율 계열에는 whitespace 를 끼우지 않는다.
+ *
+ * 표시 토글(#199 D1·D2): 칩마다 계열 `visible` 만 바꾼다. 숨긴 계열은 가격 축 자동 범위에서도 빠진다. 봉/선은 김프 봉·선 계열의
+ * `visible` 을 바꾸는 것이라 다시 조회하지 않는다. 환율을 끄면 환율 패널을 접되 차트 크기는 그대로 둬 동기화가 흔들리지 않는다(D8).
  *
  * 과거 구간(#181): 김프 패널을 왼쪽 끝 가까이 끌면 한 덩어리씩 더 받아 앞에 붙이고, 앞에 생긴 점 수만큼 두 패널을
  * 같이 밀어 보던 자리를 지킨다. 폴링과 과거 조회는 `BoxChartSession` 이 한 줄로 직렬화한다.
+ *
+ * @param entryPremium 보유 중일 때 내 진입 김프(%). 없으면 칩·선 모두 없다. 데이터 연결은 대시보드 조립(#202)이 한다.
  */
-export function BoxChart() {
+export function BoxChart({ entryPremium }: { entryPremium?: number | null } = {}) {
   const premiumBoxRef = useRef<HTMLDivElement>(null);
   const fxBoxRef = useRef<HTMLDivElement>(null);
   const premiumTipRef = useRef<HTMLDivElement>(null);
   const fxTipRef = useRef<HTMLDivElement>(null);
   const chartsRef = useRef<Charts | null>(null);
   const segmentsRef = useRef<BoxSegment[]>([]);
+  /** 툴팁 "백필" 줄 판정(마지막으로 그린 봉 기준) */
+  const backfillAtRef = useRef<(time: number) => boolean>(() => false);
   /** 박스선 라벨 판정용 P30 줄(다섯 줄의 결손 날은 같다)과 지금 라벨 표시 상태 */
   const entryLineRef = useRef<BoxLine>([]);
   const labelsShownRef = useRef<boolean | null>(null);
@@ -95,13 +167,31 @@ export function BoxChart() {
   const needsFitRef = useRef(true);
   /** 지금 그려진 패널 시각 합집합(`timeAnchor`) — 다음 그리기에서 앞에 생긴 점 수를 센다 */
   const shownTimesRef = useRef<number[]>([]);
+  /** 지금 그려진 김프 시각 — 진입 값이 바뀌면 이 시각으로 가로선을 다시 그린다 */
+  const premiumTimesRef = useRef<UTCTimestamp[]>([]);
   const [activeInterval, setActiveInterval] = useState<BoxInterval>('1h');
+  const [style, setStyle] = useState<ChartStyle>('candle');
+  /** 서버 렌더·첫 렌더는 기본값, 마운트 뒤 저장값(하이드레이션 불일치 방지, #199 D1) */
+  const [toggles, setToggles] = useState<Toggles>(() => ({ ...DEFAULT_TOGGLES }));
   /** 스냅숏·간격 세대·과거 조회 가드를 가진 세션(H7). 화면 하나에 하나 */
   const [session] = useState(() => new BoxChartSession(API, () => new Date(), '1h'));
   /** 과거 조회가 끝날 때마다 올려 다시 그린다(폴링 결과는 usePolling 의 data 로 온다) */
   const [historyVersion, setHistoryVersion] = useState(0);
   const [historyLoading, setHistoryLoading] = useState(false);
   const theme = useTheme();
+  const hasEntry = entryPremium != null && Number.isFinite(entryPremium);
+
+  useEffect(() => {
+    // 마운트 뒤 저장값을 한 번 읽는다 — 서버 렌더에는 저장소가 없어 첫 렌더는 기본값이어야 하이드레이션이 맞는다
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 외부 저장소(localStorage) 동기화, 마운트 1회
+    setToggles(loadToggles(browserStorage()));
+  }, []);
+
+  const toggle = (key: ToggleKey) => {
+    const next = { ...toggles, [key]: !toggles[key] };
+    setToggles(next);
+    saveToggles(browserStorage(), next);
+  };
 
   useEffect(() => {
     if (!premiumBoxRef.current || !fxBoxRef.current || !premiumTipRef.current || !fxTipRef.current) return;
@@ -116,13 +206,31 @@ export function BoxChart() {
       lineType: LineType.Simple, // 시세는 보간하지 않는다
       priceFormat: PERCENT_FORMAT,
     });
+    const candles = premiumChart.addSeries(CandlestickSeries, {
+      ...candleColors(colors),
+      borderVisible: true,
+      priceFormat: PERCENT_FORMAT,
+    });
     const boxLine = (key: LineKey): ISeriesApi<'Line'> => {
       return premiumChart.addSeries(LineSeries, boxLineOptions(key, colors));
     };
     const lines = Object.fromEntries(LINE_KEYS.map((key) => [key, boxLine(key)])) as Record<LineKey, ISeriesApi<'Line'>>;
+    const mine = premiumChart.addSeries(LineSeries, {
+      color: colors.warn,
+      lineWidth: 2,
+      lineStyle: LineStyle.Dashed,
+      title: '진입',
+      lastValueVisible: true,
+      priceLineVisible: false,
+      crosshairMarkerVisible: false,
+      priceFormat: PERCENT_FORMAT,
+    });
     const zones = new BoxZonesPrimitive();
     zones.setColors(colors.entry, colors.exit);
     premium.attachPrimitive(zones);
+    const backfill = new BackfillPrimitive();
+    backfill.setStyle(backfillStyle(colors));
+    premium.attachPrimitive(backfill);
 
     const fx = fxChart.addSeries(LineSeries, {
       color: colors.fx,
@@ -137,14 +245,14 @@ export function BoxChart() {
       crosshairMarkerVisible: false,
     });
 
-    chartsRef.current = { premiumChart, fxChart, premium, fx, lines, anchor, zones };
+    chartsRef.current = { premiumChart, fxChart, premium, candles, fx, lines, mine, anchor, zones, backfill };
 
     const unsync = syncVisibleRange(
       logicalRangeScaleOf(premiumChart.timeScale()),
       logicalRangeScaleOf(fxChart.timeScale()),
     );
     const unbindPremiumTip = bindTooltip(premiumChart, premium, premiumTipRef.current, formatPercent, (time) =>
-      boxTooltipRows(boxAt(segmentsRef.current, time), boxUnavailableRef.current),
+      boxTooltipRows(boxAt(segmentsRef.current, time), boxUnavailableRef.current, backfillAtRef.current(time)),
     );
     const unbindFxTip = bindTooltip(fxChart, fx, fxTipRef.current, (v) => `${formatUsd(v)} KRW`);
     const unbindCrosshair = bindCrosshairSync({ chart: premiumChart, series: premium }, { chart: fxChart, series: fx });
@@ -175,29 +283,52 @@ export function BoxChart() {
       unbindFxTip();
       unbindCrosshair();
       premium.detachPrimitive(zones);
+      premium.detachPrimitive(backfill);
       premiumChart.remove();
       fxChart.remove();
       chartsRef.current = null;
     };
   }, [session]);
 
+  // 표시 토글·봉/선: 계열 visible 만 바꾼다(숨긴 계열은 축 범위에서도 빠진다, #199 D2)
+  useEffect(() => {
+    const charts = chartsRef.current;
+    if (!charts) return;
+    const v = seriesVisibility(toggles, style, hasEntry);
+    charts.premium.applyOptions({ visible: v.premiumLine });
+    charts.candles.applyOptions({ visible: v.premiumCandle });
+    charts.lines.entry.applyOptions({ visible: v.entry });
+    charts.lines.mid.applyOptions({ visible: v.mid });
+    charts.lines.exit.applyOptions({ visible: v.exit });
+    charts.lines.high.applyOptions({ visible: v.high });
+    charts.lines.low.applyOptions({ visible: v.low });
+    charts.mine.applyOptions({ visible: v.mine });
+    charts.zones.setShown(v.entryZone, v.exitZone);
+    charts.backfill.setVisible(v.backfill);
+  }, [toggles, style, hasEntry, session]);
+
   // 봉 간격 전환: 기준 데이터·맞춤 상태를 비운다. usePolling 보다 먼저 선언해 첫 조회 전에 실행되게 한다.
   useEffect(() => {
     session.switchInterval(activeInterval);
     shownTimesRef.current = [];
+    premiumTimesRef.current = [];
     needsFitRef.current = true;
     segmentsRef.current = [];
     entryLineRef.current = [];
+    backfillAtRef.current = () => false;
     boxUnavailableRef.current = false;
     const charts = chartsRef.current;
     if (!charts) return;
-    for (const series of [charts.premium, charts.fx, charts.anchor, ...Object.values(charts.lines)]) series.setData([]);
+    for (const series of [charts.premium, charts.candles, charts.fx, charts.anchor, charts.mine, ...Object.values(charts.lines)]) {
+      series.setData([]);
+    }
     charts.zones.setSegments([]);
+    charts.backfill.setRuns([]);
   }, [activeInterval, session]);
 
   const { data: polled, error } = usePolling(
     () => session.poll(),
-    BOX_INTERVALS.find((i) => i.value === activeInterval)!.refreshMs,
+    intervalConfig(activeInterval).refreshMs,
     activeInterval,
   );
   // 세션 스냅숏이 가장 최신이다(폴링 결과 + 그 뒤에 붙인 과거). 이번 간격의 첫 폴링 전에는 없다 — 그때 usePolling 이
@@ -211,12 +342,20 @@ export function BoxChart() {
     // 다시 그리기 전 범위 — 앞에 과거가 붙으면 그만큼 민다(H9)
     const before = charts.premiumChart.timeScale().getVisibleLogicalRange();
     const { premium, fx } = toPremiumSeries(data.rows);
+    const { candles, backfillRuns, isBackfillAt } = toPremiumCandles(
+      data.rows,
+      intervalConfig(activeInterval).unitMinutes,
+    );
     const times = premium.map((p) => p.time);
     const overlay = toBoxOverlay(data.range ?? EMPTY_RANGE, times);
 
     charts.premium.setData(premium);
+    charts.candles.setData(candles);
     charts.fx.setData(fx);
     for (const key of LINE_KEYS) charts.lines[key].setData(overlay.lines[key]);
+    charts.backfill.setRuns(backfillRuns);
+    backfillAtRef.current = isBackfillAt;
+    premiumTimesRef.current = times;
     // 보이는 오른쪽 끝 날이 결손이면 투명 점 값이 가격 축 라벨로 나오지 않게 한다(CR2, 범위가 바뀌면 다시 본다)
     entryLineRef.current = overlay.lines.entry;
     syncBoxLabels(charts, overlay.lines.entry, labelsShownRef);
@@ -243,7 +382,14 @@ export function BoxChart() {
     );
     shownTimesRef.current = panelTimes;
     // historyVersion: 과거를 붙이면 polled 는 그대로라 data 참조가 같을 수 있다 — 이 값으로 다시 그린다
-  }, [data, historyVersion]);
+  }, [data, historyVersion, activeInterval]);
+
+  useEffect(() => {
+    // 내 진입 김프 가로선: 김프 시각이 바뀌거나(위 그리기 뒤) 진입 값이 바뀌면 다시 그린다
+    const charts = chartsRef.current;
+    if (!charts) return;
+    charts.mine.setData(hasEntry ? mineLine(entryPremium as number, premiumTimesRef.current) : []);
+  }, [data, historyVersion, entryPremium, hasEntry]);
 
   useEffect(() => {
     // 테마 전환: 토큰을 다시 읽어 색만 바꾼다(차트를 다시 만들지 않는다)
@@ -253,36 +399,74 @@ export function BoxChart() {
     charts.premiumChart.applyOptions(baseChartOptions(colors));
     charts.fxChart.applyOptions(baseChartOptions(colors));
     charts.premium.applyOptions({ color: colors.premium });
+    charts.candles.applyOptions(candleColors(colors));
     charts.fx.applyOptions({ color: colors.fx });
+    charts.mine.applyOptions({ color: colors.warn });
     for (const key of LINE_KEYS) charts.lines[key].applyOptions({ color: boxLineColor(key, colors) });
     charts.zones.setColors(colors.entry, colors.exit);
+    charts.backfill.setStyle(backfillStyle(colors));
   }, [theme]);
 
   const { panel: panelStatus, boxStatus, note } = boxChartView(data, error);
   // 간격을 바꾸면 세션이 진행 중 표시를 바로 내린다 — 이전 간격의 조회가 끝나기 전에도 문구가 남지 않게 함께 본다
   const historyNote = boxHistoryNote(historyLoading && session.historyLoading, data?.historyError ?? false);
+  const chips = CHIPS.filter((chip) => chip.key !== 'mine' || hasEntry);
 
   return (
     <Card>
       <CardHeader className="flex items-center justify-between">
         <CardTitle>BTC 김프 박스</CardTitle>
-        <div className="flex gap-1" role="group" aria-label="봉 간격">
-          {BOX_INTERVALS.map(({ label, value }) => (
-            <Button
-              key={value}
-              variant={activeInterval === value ? 'secondary' : 'ghost'}
-              size="xs"
-              aria-pressed={activeInterval === value}
-              onClick={() => setActiveInterval(value)}
-            >
-              {label}
-            </Button>
-          ))}
+        <div className="flex gap-2">
+          <div className="flex gap-1" role="group" aria-label="봉 모양">
+            {STYLES.map(({ label, value }) => (
+              <Button
+                key={value}
+                variant={style === value ? 'secondary' : 'ghost'}
+                size="xs"
+                aria-pressed={style === value}
+                onClick={() => setStyle(value)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+          <div className="flex gap-1" role="group" aria-label="봉 간격">
+            {BOX_INTERVALS.map(({ label, value }) => (
+              <Button
+                key={value}
+                variant={activeInterval === value ? 'secondary' : 'ghost'}
+                size="xs"
+                aria-pressed={activeInterval === value}
+                onClick={() => setActiveInterval(value)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
         <section aria-label="김프 차트">
-          <BoxStatus text={boxStatus} />
+          <div className="flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1 px-1 pb-1">
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="표시">
+              {chips.map(({ key, label, swatch }) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={toggles[key]}
+                  onClick={() => toggle(key)}
+                  className={cn(
+                    'flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs transition-colors hover:bg-accent',
+                    toggles[key] ? 'text-foreground' : 'text-muted-foreground opacity-60',
+                  )}
+                >
+                  <span aria-hidden className={cn('inline-block w-3', swatch, !toggles[key] && 'grayscale')} />
+                  {label}
+                </button>
+              ))}
+            </div>
+            {boxStatus && <span className="text-xs text-muted-foreground">{boxStatus}</span>}
+          </div>
           <div className="relative" style={{ height: PREMIUM_HEIGHT }}>
             <div ref={premiumBoxRef} className="absolute inset-0" />
             {note && (
@@ -312,7 +496,12 @@ export function BoxChart() {
             )}
           </div>
         </section>
-        <section aria-label="환율 차트" className="border-t pt-3">
+        {/* 환율을 끄면 섹션만 접는다 — 차트 상자 크기는 그대로라 두 패널 logical range 동기화가 흔들리지 않는다(#199 D8) */}
+        <section
+          aria-label="환율 차트"
+          aria-hidden={!toggles.fx}
+          className={cn('border-t pt-3', !toggles.fx && 'invisible !mt-0 h-0 overflow-hidden border-t-0 pt-0')}
+        >
           <PanelLabel swatchClass="bg-chart-fx" name="환율" unit="KRW" />
           <div className="relative" style={{ height: FX_HEIGHT }}>
             <div ref={fxBoxRef} className="absolute inset-0" />

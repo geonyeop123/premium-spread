@@ -146,3 +146,17 @@ Tests  12 failed | 28 passed (40)
 [GREEN] 2026-12-15 T4 커밋
 Tests  40 passed (40)
 ```
+
+### AC7
+
+```
+[RED] 2026-12-15 1f992f58 (테스트만 추가, BoxChart 는 칩·봉 모양 그룹이 없는 상태)
+$ npm --prefix apps/web run test -- src/components/BoxChart.test.tsx
+× (a)~(c),(f) … TestingLibraryElementError: Unable to find an accessible element with the role "group" and name "표시"
+× (d) … Unable to find role="group" and name "표시"
+× (e) … TypeError: Cannot read properties of undefined (reading 'applied')  ← 봉 계열이 없다
+Tests  6 failed | 1 passed (7)   ((g) 간격 순서는 T1 의 BOX_INTERVALS 재배열로 이미 통과)
+
+[GREEN] 2026-12-15 T5 커밋
+Tests  7 passed (7)
+```
