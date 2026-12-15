@@ -102,3 +102,33 @@ $ npm --prefix apps/web run test -- src/lib/account/positionView.test.ts
 $ npm --prefix apps/web run test -- src/lib/account/positionView.test.ts
       Tests  8 passed (8)
 ```
+
+### AC3·AC4·AC5 — 내 포지션 카드 (T2)
+
+```
+[RED] 2026-12-15 (스텁 PositionCard.tsx — 빈 div 만 렌더)
+$ npm --prefix apps/web run test -- src/components/position/PositionCard.test.tsx
+     × 순손익·%·관측 시각·거래통계 링크·보유 기간·강제청산·헤지를 보이고 제목이 없다
+     × 카드 숫자 합: 빗썸+바이낸스+비용 = 순손익
+     × 관측이 없으면(헤지 전) "관측 대기" 이고 막대가 없다
+     × 분해가 없으면(V34 이전 관측) 막대 대신 "거래소별 손익 없음"
+     × 위험 정보가 없으면(수동 모드) 강제청산 "—"
+     × 순손익이 음수면 text-down
+     × 누적 확정·시드 대비·마지막 정리 날짜와 마지막 정리 막대를 보인다
+     × 마지막 정리 막대 세 값의 합 = 마지막 정리 확정 손익
+     × 장부가 수동이면 막대 대신 "마지막 정리 손익 수동"
+     × summary 가 없으면 누적 문구가 없고, 시드 미설정이면 % 가 없다
+     × 정리 기록이 없으면 "정리 기록 없음" 이고 막대가 없다
+     × 비로그인이면 아무것도 그리지 않고 API 를 부르지 않는다
+     × owner 가 아니면(404) 아무것도 그리지 않는다
+     × 관측이 지연이면 "지연" 을 보인다
+     × owner 로 알려진 상태에서 첫 조회가 실패하면 "내 포지션을 불러오지 못함"
+     × owner 인지 모르는 상태에서 첫 조회가 실패하면 그리지 않는다
+     × 성공 뒤 다음 조회가 실패하면 "갱신 실패" 와 마지막 순손익을 보인다 — 주기 60초
+     × 보유 없음이면 summary 를 부르고, 보유 중이면 부르지 않는다
+      Tests  18 failed (18)
+
+[GREEN] 2026-12-15
+$ npm --prefix apps/web run test -- src/components/position/PositionCard.test.tsx
+      Tests  18 passed (18)
+```
