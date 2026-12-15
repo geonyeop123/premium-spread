@@ -60,7 +60,8 @@ export function holdingLive(overrides: { stale?: boolean } = {}): AccountLive {
           marginType: 'ISOLATED',
           markPrice: 45490.57,
           liquidationPrice: 60554.44,
-          liquidationProgressPercent: 0,
+          // 서버 계산 (마크 − 진입) / (청산가 − 진입) — 숏이 이익이라 음수, 화면은 0.0%
+          liquidationProgressPercent: -0.83,
           nextAlertLevel: 50,
           isolatedMargin: 6750,
           maintMargin: 80.2,

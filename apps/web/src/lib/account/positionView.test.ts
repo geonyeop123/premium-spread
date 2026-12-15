@@ -116,6 +116,9 @@ describe('상태와 문구', () => {
     expect(fundingText(120, false)).toBe('+120');
     expect(fundingText(null, true)).toBe('미확보');
     expect(progressText(0)).toBe('0.0%');
+    // 숏이 이익이면 서버 값이 음수다 — 0.0% 로 보인다(-0.0% 도 아님)
+    expect(progressText(-0.83)).toBe('0.0%');
+    expect(progressText(-0.04)).toBe('0.0%');
     expect(progressText(9.149)).toBe('9.1%');
     expect(progressText(null)).toBe('—');
     expect(bucketText(60)).toBe('1분');

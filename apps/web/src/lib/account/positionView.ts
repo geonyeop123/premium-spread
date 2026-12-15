@@ -142,9 +142,13 @@ export function fundingText(funding: number | null, unrecovered: boolean): strin
   return signedAmount(funding);
 }
 
-/** 강제청산 진행률 소수 1자리. 없으면 "—"(수동 모드·청산가 없음). */
+/**
+ * 강제청산 진행률 소수 1자리. 없으면 "—"(수동 모드·청산가 없음).
+ * 서버 값은 (마크 − 진입) / (청산가 − 진입) 이라 숏이 이익이면(마크 < 진입) 음수다 — 진입가보다 청산에서 멀다는 뜻이므로 0.0% 로 보인다.
+ */
 export function progressText(v: number | null): string {
-  return v == null ? EMPTY_AMOUNT : `${v.toFixed(1)}%`;
+  if (v == null) return EMPTY_AMOUNT;
+  return `${Math.max(0, v).toFixed(1)}%`;
 }
 
 /** 추이 버킷 간격. */

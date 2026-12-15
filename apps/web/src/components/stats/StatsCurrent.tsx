@@ -1,17 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useId, useMemo, useState, type ReactNode } from 'react';
-import { ApiError } from '@/lib/api';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { useAuth } from '@/lib/auth';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { ChartPanelState } from '@/components/chart/ChartPanelState';
 import { LiveStatusMark, STATUS_TEXT_CLASS } from '@/components/position/LiveStatusMark';
-import { POSITION_POLL_MS } from '@/components/position/PositionCard';
 import { NET_PNL_CHART_HEIGHT, NetPnlChart } from './NetPnlChart';
+import { POSITION_POLL_MS, useAccountLive } from '@/lib/account/useAccountLive';
 import {
-  fetchAccountLive,
   fetchAccountLiveSeries,
   type AccountLive,
   type AccountLiveSeries,
@@ -44,7 +42,6 @@ import {
 import { formatKrw, formatPercent, formatSignedPercentPoint, formatUsd, TONE_TEXT_CLASS, toneOf, type Tone } from '@/lib/format';
 import { EMPTY_AMOUNT, formatKrwOrDash, formatSignedKrw, settlementBadge } from '@/lib/pnl/pnlView';
 import type { LedgerState } from '@/lib/pnl/pnlApi';
-import { reportPnlAccess } from '@/lib/pnl/usePnlAccess';
 import { usePolling } from '@/lib/usePolling';
 import { cn } from '@/lib/utils';
 
@@ -53,9 +50,11 @@ function krwTone(v: number | null): Tone {
   return v > 0 ? 'up' : v < 0 ? 'down' : 'neutral';
 }
 
-function signedUsdt(v: number): string {
-  const body = formatUsd(v);
-  return `${v > 0 && Number(body) !== 0 ? '+' : ''}${body} USDT`;
+/** 부호 있는 USDT 금액. 소수 2자리로 반올림해 0 이면 부호 없이 `0.00`(−0.004 가 "-0.00" 이 되지 않게). */
+export function signedUsdt(v: number): string {
+  const cents = Math.round(v * 100);
+  if (cents === 0) return `${formatUsd(0)} USDT`;
+  return `${cents > 0 ? '+' : '-'}${formatUsd(Math.abs(cents) / 100)} USDT`;
 }
 
 function Notice({ children }: { children: ReactNode }) {
@@ -215,6 +214,7 @@ function TrendPanel({ obs, series, seriesError }: { obs: LiveObservation; series
       right={
         series?.bucketSeconds != null ? (
           <span className="font-mono text-xs text-muted-foreground tabular-nums">
+            {seriesError && <span className="mr-1.5 text-status-crit">추이 갱신 실패 ·</span>}
             {`${series.points.length}점 · ${bucketText(series.bucketSeconds)} 간격`}
           </span>
         ) : undefined
@@ -325,7 +325,7 @@ function CostsPanel({ breakdown, netKrw }: { breakdown: LiveBreakdown; netKrw: n
 function alertText(risk: LiveRisk): string {
   const progress = progressText(risk.liquidationProgressPercent);
   if (risk.liquidationProgressPercent == null) return progress;
-  return risk.nextAlertLevel == null ? `${progress} (알림 단계 모두 지남)` : `${progress} (다음 알림 ${risk.nextAlertLevel}%)`;
+  return risk.nextAlertLevel == null ? `${progress} (마지막 단계 지남)` : `${progress} (다음 알림 ${risk.nextAlertLevel}%)`;
 }
 
 function RiskPanel({ risk, hedge }: { risk: LiveRisk | null; hedge: LiveHolding['hedgeStatus'] }) {
@@ -342,6 +342,7 @@ function RiskPanel({ risk, hedge }: { risk: LiveRisk | null; hedge: LiveHolding[
     );
   }
   const usdt = (v: number | null) => (v == null ? EMPTY_AMOUNT : formatUsdtPrice(v));
+  const usdtAmount = (v: number | null) => (v == null ? EMPTY_AMOUNT : formatUsd(v));
   return (
     <Panel title="바이낸스 위험">
       <Kv
@@ -356,7 +357,7 @@ function RiskPanel({ risk, hedge }: { risk: LiveRisk | null; hedge: LiveHolding[
           { label: '진행률', value: alertText(risk), testId: 'risk-progress' },
           {
             label: '증거금 · 유지증거금',
-            value: `${usdt(risk.isolatedMargin)} · ${usdt(risk.maintMargin)} USDT`,
+            value: `${usdtAmount(risk.isolatedMargin)} · ${usdtAmount(risk.maintMargin)} USDT`,
             testId: 'risk-margin',
           },
           { label: '헤지', value: hedgeBadge, testId: 'risk-hedge' },
@@ -467,24 +468,15 @@ export function StatsCurrent() {
   return <StatsCurrentLoader key={user.id} userId={user.id} />;
 }
 
+/** 404 가 확정되면 폴링하는 하위 컴포넌트를 내려 더 부르지 않는다(design D2). */
 function StatsCurrentLoader({ userId }: { userId: number }) {
   const [denied, setDenied] = useState(false);
-  const fetcher = useCallback(async () => {
-    try {
-      const live = await fetchAccountLive();
-      reportPnlAccess(userId, 'owner');
-      return live;
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 404) {
-        reportPnlAccess(userId, 'denied');
-        setDenied(true);
-      }
-      throw error;
-    }
-  }, [userId]);
-  const live = usePolling(fetcher, POSITION_POLL_MS, `stats-current-live:${userId}`);
-
   if (denied) return <Notice><p className="text-muted-foreground">볼 수 없는 화면입니다</p></Notice>;
+  return <StatsCurrentPoller userId={userId} onDenied={() => setDenied(true)} />;
+}
+
+function StatsCurrentPoller({ userId, onDenied }: { userId: number; onDenied: () => void }) {
+  const live = useAccountLive(userId, onDenied);
   if (live.data == null) {
     if (live.error) {
       return <Notice><p className="text-muted-foreground">불러올 수 없습니다 — 잠시 뒤 다시 시도해 주세요.</p></Notice>;
@@ -497,8 +489,12 @@ function StatsCurrentLoader({ userId }: { userId: number }) {
   return <StatsCurrentView live={live.data} liveError={live.error} series={null} seriesError={false} />;
 }
 
-/** 보유 중일 때만 추이를 읽는다. 포지션이 바뀌면(episodeId) 이전 추이를 비운다. */
+/**
+ * 보유 중일 때만 추이를 읽는다. 포지션이 바뀌면(episodeId) 이전 추이를 비운다. `/live` 와 `/live/series` 는 따로 돌므로
+ * 그 사이에 포지션이 바뀌면 다른 건의 추이가 올 수 있다 — episodeId 가 다르면 받지 않은 것으로 본다(로딩).
+ */
 function HoldingWithSeries({ live, liveError, episodeId }: { live: AccountLive; liveError: boolean; episodeId: number }) {
   const series = usePolling(fetchAccountLiveSeries, POSITION_POLL_MS, `stats-current-series:${episodeId}`);
-  return <StatsCurrentView live={live} liveError={liveError} series={series.data} seriesError={series.error} />;
+  const matched = series.data?.episodeId === episodeId ? series.data : null;
+  return <StatsCurrentView live={live} liveError={liveError} series={matched} seriesError={series.error} />;
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, within } from '@testing-library/react';
-import { StatsCurrent } from './StatsCurrent';
+import { signedUsdt, StatsCurrent } from './StatsCurrent';
 import { ApiError } from '@/lib/api';
 import { resetPnlAccess } from '@/lib/pnl/usePnlAccess';
 import { FIXTURE_OBSERVED_AT, FIXTURE_SERIES, flatLive, holdingLive } from '@/lib/account/liveFixtures';
@@ -84,6 +84,9 @@ describe('접근과 실패', () => {
     expect(screen.queryByText(/원$/)).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
     expect(calls('/account-pnl/live/series')).toBe(0);
+    // 404 가 확정되면 더 부르지 않는다
+    await flush(180_000);
+    expect(calls('/account-pnl/live')).toBe(1);
   });
 
   it('첫 조회가 실패하면 "불러올 수 없습니다"', async () => {
@@ -168,8 +171,15 @@ describe('보유 중', () => {
     expect(within(risk).getByTestId('risk-mark')).toHaveTextContent('45,490.57');
     expect(within(risk).getByTestId('risk-liquidation')).toHaveTextContent('60,554.44');
     expect(within(risk).getByTestId('risk-progress')).toHaveTextContent('0.0% (다음 알림 50%)');
-    expect(within(risk).getByTestId('risk-margin')).toHaveTextContent('6,750 · 80.2 USDT');
+    expect(within(risk).getByTestId('risk-margin')).toHaveTextContent('6,750.00 · 80.20 USDT');
     expect(within(risk).getByTestId('risk-hedge')).toHaveTextContent('정상');
+  });
+
+  it('마지막 알림 단계를 넘으면 "마지막 단계 지남"', async () => {
+    const live = holdingLive();
+    Object.assign(live.holding!.observation!.risk!, { liquidationProgressPercent: 96.2, nextAlertLevel: null });
+    await renderWith(live);
+    expect(screen.getByTestId('risk-progress')).toHaveTextContent('96.2% (마지막 단계 지남)');
   });
 
   it('위험 정보가 없으면(수동 모드) "바이낸스 위험 정보 없음"', async () => {
@@ -223,6 +233,61 @@ describe('보유 중', () => {
     expect(within(panel('순손익 추이')).getByText('추이를 불러오지 못함')).toBeTruthy();
   });
 
+  it('series 의 episodeId 가 표시 중인 건과 다르면 그리지 않는다(로딩)', async () => {
+    auth.user = USER;
+    routeApi({ live: () => Promise.resolve(holdingLive()), series: () => Promise.resolve({ ...FIXTURE_SERIES, episodeId: 99 }) });
+    render(<StatsCurrent />);
+    await flush(100);
+    expect(screen.queryByTestId('net-pnl-chart')).toBeNull();
+    expect(screen.getByTestId('chart-panel-skeleton')).toBeTruthy();
+  });
+
+  it('포지션이 바뀌면(episodeId) 이전 추이를 비우고 새 건의 추이를 읽는다', async () => {
+    auth.user = USER;
+    let episode = 3;
+    let seriesResolve: ((v: unknown) => void) | null = null;
+    routeApi({
+      live: () => {
+        const live = holdingLive();
+        live.holding!.episodeId = episode;
+        return Promise.resolve(live);
+      },
+      series: () =>
+        episode === 3
+          ? Promise.resolve(FIXTURE_SERIES)
+          : new Promise((resolve) => {
+              seriesResolve = resolve;
+            }),
+    });
+    render(<StatsCurrent />);
+    await flush(100);
+    expect(screen.getByTestId('net-pnl-chart')).toHaveTextContent('58');
+
+    episode = 4;
+    await flush(60_000);
+    expect(screen.queryByTestId('net-pnl-chart')).toBeNull();
+    expect(calls('/account-pnl/live/series')).toBe(3);
+    await act(async () => {
+      seriesResolve?.({ ...FIXTURE_SERIES, episodeId: 4, points: FIXTURE_SERIES.points.slice(0, 5) });
+    });
+    expect(screen.getByTestId('net-pnl-chart')).toHaveTextContent('5');
+  });
+
+  it('추이 갱신만 실패하면 마지막 추이를 두고 "추이 갱신 실패" 를 보인다', async () => {
+    auth.user = USER;
+    let fail = false;
+    routeApi({
+      live: () => Promise.resolve(holdingLive()),
+      series: () => (fail ? Promise.reject(new ApiError(500, 'X', 'x')) : Promise.resolve(FIXTURE_SERIES)),
+    });
+    render(<StatsCurrent />);
+    await flush(100);
+    fail = true;
+    await flush(60_000);
+    expect(screen.getByTestId('net-pnl-chart')).toHaveTextContent('58');
+    expect(within(panel('순손익 추이')).getByText(/추이 갱신 실패/)).toBeTruthy();
+  });
+
   it('60초마다 /live 와 /live/series 를 다시 읽고, 실패하면 "갱신 실패" 와 마지막 값을 보인다', async () => {
     auth.user = USER;
     let fail = false;
@@ -273,5 +338,14 @@ describe('보유 없음', () => {
     await renderWith(live);
     expect(screen.getByTestId('last-total')).toHaveTextContent('—');
     expect(within(panel('마지막 정리')).getByText('미확정')).toBeTruthy();
+  });
+});
+
+describe('USDT 표기', () => {
+  it('signedUsdt: 반올림해 0 이면 부호 없음, 천 단위', () => {
+    expect(signedUsdt(56.91)).toBe('+56.91 USDT');
+    expect(signedUsdt(-2.85)).toBe('-2.85 USDT');
+    expect(signedUsdt(-0.004)).toBe('0.00 USDT');
+    expect(signedUsdt(1234.5)).toBe('+1,234.50 USDT');
   });
 });

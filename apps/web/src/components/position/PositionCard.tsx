@@ -1,10 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { ApiError } from '@/lib/api';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from '@/lib/auth';
-import { fetchAccountLive, type AccountLive, type LiveFlat, type LiveHolding } from '@/lib/account/accountLiveApi';
+import type { AccountLive, LiveFlat, LiveHolding } from '@/lib/account/accountLiveApi';
+import { POSITION_POLL_MS, useAccountLive } from '@/lib/account/useAccountLive';
 import {
   hedgeText,
   holdingDuration,
@@ -18,14 +18,11 @@ import {
 import { formatSignedPercent, TONE_TEXT_CLASS, toneOf, type Tone } from '@/lib/format';
 import { fetchPnlSummary, type PnlSummary } from '@/lib/pnl/pnlApi';
 import { formatSignedKrw } from '@/lib/pnl/pnlView';
-import { reportPnlAccess, usePnlAccess } from '@/lib/pnl/usePnlAccess';
+import { usePnlAccess } from '@/lib/pnl/usePnlAccess';
 import { usePolling } from '@/lib/usePolling';
 import { cn } from '@/lib/utils';
 import { LegBars } from './LegBars';
 import { LiveStatusMark, STATUS_TEXT_CLASS } from './LiveStatusMark';
-
-/** 60초 갱신(design D1, 사용자 승인 Q1) — batch 관측 주기와 같다 */
-export const POSITION_POLL_MS = 60_000;
 
 const LEDGER_TEXT: Record<string, string> = { MANUAL: '수동', PENDING: '미확정', NONE: '미정리' };
 
@@ -232,27 +229,18 @@ export function PositionCard() {
   return <PositionCardLoader key={user.id} userId={user.id} />;
 }
 
+/** 404 가 확정되면 폴링하는 하위 컴포넌트를 내려 더 부르지 않는다 — 대시보드를 연 비 owner 가 매분 404 를 보내지 않게. */
 function PositionCardLoader({ userId }: { userId: number }) {
   const [denied, setDenied] = useState(false);
-  const now = useMinuteClock();
-  const fetcher = useCallback(async () => {
-    try {
-      const live = await fetchAccountLive();
-      reportPnlAccess(userId, 'owner');
-      return live;
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 404) {
-        reportPnlAccess(userId, 'denied');
-        setDenied(true);
-      }
-      throw error;
-    }
-  }, [userId]);
-  const live = usePolling(fetcher, POSITION_POLL_MS, `position-card-live:${userId}`);
+  if (denied) return null;
+  return <PositionCardPoller userId={userId} onDenied={() => setDenied(true)} />;
+}
 
-  if (denied || live.data == null) {
-    return denied || !live.error ? null : <FailureIfOwner />;
-  }
+function PositionCardPoller({ userId, onDenied }: { userId: number; onDenied: () => void }) {
+  const now = useMinuteClock();
+  const live = useAccountLive(userId, onDenied);
+
+  if (live.data == null) return live.error ? <FailureIfOwner /> : null;
   if (live.data.state === 'FLAT') {
     return <FlatWithSummary userId={userId} live={live.data} liveError={live.error} now={now} />;
   }

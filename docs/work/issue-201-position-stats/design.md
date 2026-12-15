@@ -16,6 +16,8 @@
 | 파일 | 내용 |
 |---|---|
 | `apps/web/src/lib/account/accountLiveApi.ts` | `/account-pnl/live`·`/live/series` 응답 타입과 `fetchAccountLive`·`fetchAccountLiveSeries` |
+| `apps/web/src/lib/account/useAccountLive.ts` | `/live` 60초 폴링 + owner 판정 훅(카드·현재 탭 공용, 리뷰 반영) |
+| `apps/web/src/lib/account/liveFixtures.ts` | 테스트·화면 확인용 응답 예시(시안 값). 앱 코드는 import 하지 않는다 |
 | `apps/web/src/lib/account/positionView.ts` | 순수 함수: 막대 배치, 보유 기간, 헤지·이벤트 문구, 상태(실시간/지연/갱신 실패), 숫자 표기, 카드·현재 탭 표시 모델 |
 | `apps/web/src/components/position/PositionCard.tsx` | `PositionCardView`(props 만으로 그림) + `PositionCard`(로그인·owner 판정·60초 폴링) |
 | `apps/web/src/components/position/LegBars.tsx` | 빗썸/바이낸스/비용 3줄 막대(카드 두 상태가 같이 쓴다) |
@@ -42,6 +44,7 @@ key 에 `episodeId` 를 넣어 포지션이 바뀌면 비운다. 기록 탭은 `
   만 보이고 금액 요소가 없다. 판정 결과를 `reportPnlAccess` 로 공용 캐시에 알린다.
 - 탭(`StatsTabs`)은 `usePnlAccess() === 'owner'` 일 때만 보인다. 비 owner·비로그인은 탭 없이 각 탭 화면의 안내만 본다.
 - 카드: 비로그인이면 아무것도 그리지 않고 API 를 부르지 않는다. `/live` 404 면 아무것도 그리지 않는다(README: 카드 자체가 없음).
+- 404 가 확정되면 폴링 컴포넌트를 언마운트해 더 부르지 않는다(카드·현재 탭 공통). 언마운트 뒤 도착한 응답은 owner 판정을 보고하지 않는다(리뷰 반영).
   첫 응답 전에도 그리지 않는다(비 owner 화면에 빈 카드가 잠깐 보이지 않게).
 
 **D3 상태 문구.** 화면이 판정하는 상태는 넷이다. 판정 함수는 데이터와 마지막 조회 실패 여부만 받는다(시계 무관).
@@ -56,7 +59,7 @@ key 에 `episodeId` 를 넣어 포지션이 바뀌면 비운다. 기록 탭은 `
 **D4 카드 — 보유 중** (시안 `pos-hold`, 제목 없음, 텍스트를 늘리지 않는다).
 1. 첫 줄: 순손익 `formatSignedKrw(netKrw)`(색 = 부호) + `formatSignedPercent(netPercent)`, 오른쪽 끝 상태 점 · 관측 시각(KST `HH:mm:ss`) · "거래통계 ›".
 2. 한 줄: `보유 {기간} · 강제청산 {진행률}% · 헤지 {정상|미헤지|깨짐}`. 기간 = 지금 − `openedAt`(`n일 n시간` / `n시간 n분` / `n분`).
-   진행률 = `risk.liquidationProgressPercent` 소수 1자리, 없으면 "—"(수동 모드·청산가 없음). 헤지 색: 정상 `status-ok`, 미헤지 `status-warn`, 깨짐 `status-crit`.
+   진행률 = `risk.liquidationProgressPercent` 소수 1자리, 없으면 "—"(수동 모드·청산가 없음). 서버 값은 숏이 이익이면 음수라 0 아래는 0.0% 로 보인다(리뷰 반영). 헤지 색: 정상 `status-ok`, 미헤지 `status-warn`, 깨짐 `status-crit`.
 3. 3줄 막대: 빗썸 `breakdown.koreaPnlKrw`, 바이낸스 `breakdown.foreignPnlKrw`, 비용 `breakdown.costKrw`. 막대 길이 = |값| / 셋 중 최대 |값|,
    색 = 부호(+ `up`, − `down`, 0 중립), 오른쪽에 부호 있는 금액. 세 값은 API 가 `cost = net − 빗썸 − 바이낸스`로 맞춰 주므로 합 = 순손익이다(#198 D4).
    화면은 더하거나 다시 계산하지 않고 받은 값을 그대로 보인다.
@@ -75,11 +78,12 @@ key 에 `episodeId` 를 넣어 포지션이 바뀌면 비운다. 기록 탭은 `
 - 상태 줄: 상태 점 + 문구(D3) · "관측 {MM/DD HH:mm:ss}" · "60초 갱신".
 - **순손익 추이** 패널: 제목 오른쪽에 `{점 수}점 · {bucketSeconds 를 분/시간으로} 간격`. 그 아래 한 줄 **"호가창 정리 기준 김프 진입 {entry}% → 현재 {current}% ({gap}%p)"**
   (`observation.premium`, 여기서만 보인다). 차트는 `points[].netKrw` 선(KST 축, `toKstChartTime`), 점이 없으면 `ChartPanelState empty`.
-  series 조회만 실패하면 차트 자리에 "추이를 불러오지 못함".
+  series 조회만 실패하면 차트 자리에 "추이를 불러오지 못함", 받은 뒤 갱신만 실패하면 마지막 추이를 두고 머리에 "추이 갱신 실패".
+  series 의 `episodeId` 가 표시 중인 건과 다르면(두 폴링 사이에 포지션이 바뀜) 받지 않은 것으로 본다(리뷰 반영).
 - **양쪽 포지션** 표: 빗썸 현물(수량, 평균가, 정리 예상가, 손익 원) · 바이낸스 숏(−수량, 진입가, 정리 예상가, 손익 원 + 아래 USDT). 주석 "정리 예상가 = 호가창을 그 수량만큼 긁었을 때 평균가".
 - **비용 반영**: gross(`grossKrw`), 진입 수수료 빗썸 / 바이낸스, 예상 정리 수수료 빗썸 / 바이낸스, 펀딩, 순손익(`netKrw`).
   수수료는 API 가 크기(양수)로 주므로 −로 보이고, 펀딩은 받은 돈이 +라 부호 그대로 보인다. `*Unrecovered` 면 그 칸은 "미확보".
-- **바이낸스 위험**: 레버리지 · 마진(`ISOLATED` 격리, `CROSSED` 교차), 마크 가격, 강제청산가, 진행률(다음 알림 n%, 95% 넘으면 "마지막 단계 지남"), 증거금 · 유지증거금 USDT, 헤지 배지.
+- **바이낸스 위험**: 레버리지 · 마진(`ISOLATED` 격리, `CROSSED` 교차), 마크 가격, 강제청산가, 진행률(다음 알림 n%, 95% 넘으면 "마지막 단계 지남"), 증거금 · 유지증거금 USDT(금액이라 소수 2자리 `formatUsd`), 헤지 배지.
   `risk = null` → "바이낸스 위험 정보 없음(수동 입력 모드)". 개별 값 null 은 "—".
 - **변경 이력 · 잔고**: 이벤트 최신순 `MM/DD HH:mm · {진입|늘림|줄임|조정|정리} · 빗썸 {수량} · 바이낸스 {부호 수량}`(헤지 안 된 이벤트는 "미헤지" 표시).
   아래 잔고 한 줄 `빗썸 {원} · 바이낸스 가용 {USDT} · USDT {원}`(`cash`, null 이면 줄 없음).
@@ -93,7 +97,7 @@ key 에 `episodeId` 를 넣어 포지션이 바뀌면 비운다. 기록 탭은 `
 `/stats` → 현재, `/stats/history`(하위 경로 포함) → 기록. 기록 탭 페이지는 `<PnlScreen />` 그대로.
 
 **D9 숫자 표기.** 원화 `formatSignedKrw`(pnlView)·`formatKrw`, 김프 `formatPercent`/`formatSignedPercentPoint`, 수량 최대 소수 8자리(뒤 0 제거),
-USDT 가격 최대 소수 2자리, USDT 금액 소수 2자리(`formatUsd`). 시각은 모두 KST(`toKstChartTime` 으로 보정한 UTC 필드 읽기 — 시스템 시간대 무관).
+USDT 가격 최대 소수 2자리, USDT 금액 소수 2자리(`formatUsd`, 부호는 반올림한 값으로 정해 `-0.00` 을 내지 않는다). 시각은 모두 KST(`toKstChartTime` 으로 보정한 UTC 필드 읽기 — 시스템 시간대 무관).
 금액이 null 이면 "—"(`EMPTY_AMOUNT`). 새 표기 함수는 `positionView.ts` 에 둔다(`format.ts` 는 고치지 않는다).
 
 **D10 색.** 있는 토큰만: 손익 `up`/`down`(`TONE_TEXT_CLASS`), 막대 바탕 `muted`, 막대 채움 `bg-up`/`bg-down`(불투명도 75%), 상태 `status-ok|warn|crit`.

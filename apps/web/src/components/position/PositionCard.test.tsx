@@ -199,6 +199,9 @@ describe('카드 상태', () => {
     const { container } = render(<PositionCard />);
     await flush(100);
     expect(container).toBeEmptyDOMElement();
+    // 404 가 확정되면 더 부르지 않는다
+    await flush(180_000);
+    expect(calls('/account-pnl/live')).toBe(1);
   });
 
   it('관측이 지연이면 "지연" 을 보인다', async () => {
