@@ -1,0 +1,89 @@
+---
+feature: 대시보드 차트 통합 — 표시 토글·봉/선·1일봉·백필 봉 구분
+slug: issue-199-dashboard-chart
+status: DRAFT
+frozen_at:
+verdict_commit:
+source: https://github.com/geonyeop123/premium-spread/issues/199 · 상위 #196 · 결정 요약 origin/feat/web-screen-restructure:docs/work/web-screen-restructure/README.md §대시보드 › 차트 · 이 디렉터리 design.md D1~D11
+---
+
+## 범위
+
+**포함**
+
+- `lib/chart/premiumCandles.ts`(새): 백필 판정 `isBackfillBucket`, 봉 변환 `toPremiumCandles`(백필 봉 속 비움, 연속 백필 구간)
+- `lib/chart/chartToggles.ts`(새): 토글 기본값·저장(`parseToggles`·`loadToggles`·`saveToggles`)·계열 표시 여부 `seriesVisibility`
+- `lib/chart/backfillPrimitive.ts`(새): 백필 구간 옅은 배경·"백필 구간" 라벨(`backfillRects`)
+- `lib/chart/boxZonesPrimitive.ts`: P30·P80 토글에 따른 음영 표시 여부
+- `lib/chart/boxLineOptions.ts`: 최고·최저의 고정 축 제외 제거(토글이 대신)
+- `lib/chart/premiumSeries.ts`: `AggregationRow` 필드 추가만
+- `lib/chart/chartTheme.ts`: `warn` 토큰 필드 추가만
+- `lib/box/boxChartData.ts`: 1일 간격, KST 기준 봉 내림, 간격 순서 1분·1시간·1일
+- `lib/box/boxChartStates.ts`: 범례 → 박스 상태 문구, 툴팁 "백필" 줄
+- `components/BoxChart.tsx`: 칩·봉/선·1일·`entryPremium` prop·환율 패널 접기 연결
+
+**제외**
+
+- 대시보드 페이지 조립과 `entryPremium` 데이터 연결(#202), 백필 자동화(#195), API·DB 변경
+- `components/PremiumChart.tsx`·`components/chart/ChartParts.tsx`·`app/**`·`Header.tsx`·`lib/box/boxApi.ts`·`boxTiles.ts`·`boxTable.ts`·`lib/format.ts`·`StatTile.tsx`
+- 봉/선 선택·간격의 저장(저장 대상은 토글 칩)
+
+## 기존 gate 조사
+
+| 찾아본 것 | 있었나 | 쓸 수 있나 |
+|---|---|---|
+| architecture test | 있음 — root `architectureTest`(Kotlin 모듈만) | 아니오 — web 은 대상 밖 |
+| lint 규칙 | 있음 — `apps/web/eslint.config.mjs`, `npm run lint` | 회귀로 사용 |
+| npm task | 있음 — `npm run test`(vitest jsdom), `npm run build`(타입 검사 포함) | test 는 신규 테스트 실행 수단, build 는 회귀 |
+| CI job | 있음 — `.github/workflows/quality-gate.yml` web 잡: `npm ci`·lint·test·audit | 예 — 신규 vitest 가 CI 에서 돈다 |
+| 기존 테스트 | 있음 — `boxChartData.test.ts`(BOX_INTERVALS·폴링 창), `boxLineOptions.test.ts`(최고·최저 축 제외 단정 — 이번에 뒤집는다), `boxZonesPrimitive.test.ts`, `boxTooltipRows.test.ts`, `boxChartStates.test.tsx`(범례), `noHexColors.test.ts`(hex 직기입 금지) | 회귀. 뒤집는 단정은 AC4 가 새 단정으로 바꾼다 |
+
+## 수용기준
+
+| # | 수용기준 (관찰 가능) | 근거 | 출처 | 티어 | 검증 수단 | 검증 명령 | 통과 조건 |
+|---|---|---|---|---|---|---|---|
+| AC1 | `isBackfillBucket(count, unitMinutes)` 가 분당 평균 표본 4 와 5 경계에서 갈린다: 1분봉 `count 4` → true, `count 5` → false; 1시간봉 `240`(분당 4.0) → true, `241` → false, `300`(분당 5) → false; 1일봉 `5760` → true, `5761` → false, `7200` → false. `count 0` → true, `count` 가 null·undefined → false | 이슈 "분당 평균 표본 수 ≤ 4 면 백필", 완료 기준 "백필 판정 경계값 4 와 5", design D5 | `요구` | T1 | `신규테스트` `src/lib/chart/premiumCandles.backfill.test.ts` | `npm --prefix apps/web run test -- src/lib/chart/premiumCandles.backfill.test.ts` | exit 0 |
+| AC2 | `toPremiumCandles(rows, 60)` 가 (a) 행마다 `{time: toKstChartTime(observedAt), open, high, low, close}` 를 시각 오름차순으로 내고 같은 시각은 뒤 행, close 가 null 인 행은 뺀다 (b) open·high·low 가 없으면 close 값으로 채운다 (c) 백필 봉(`count 240`)에만 `color: 'transparent'` 가 있고 실시간 봉(`count 1800`)에는 `color` 키가 없다 (d) 봉 순서상 연속한 백필 봉을 `backfillRuns: [{from, to}]` 로 묶는다 — 백필 3개·실시간 1개·백필 1개면 구간 2개 `[{t0,t2},{t4,t4}]` (e) 시각 → 백필 여부 조회 `isBackfillAt(time)` 가 백필 봉 시각에 true, 그 밖에 false | 이슈 "속이 빈 봉", "타입을 넓힌다", design D4·D6 | `요구` | T1 | `신규테스트` `src/lib/chart/premiumCandles.test.ts` | `npm --prefix apps/web run test -- src/lib/chart/premiumCandles.test.ts` | exit 0 |
+| AC3 | 토글 저장: 기본값은 `extreme` 만 false 이고 나머지 6개 true. `parseToggles` 가 null·`'not json'`·`'[]'`·`'3'` 에 기본값을, `'{"extreme":true,"fx":false,"zzz":true,"entry":"no"}'` 에 `extreme true`·`fx false`·`entry` 기본(true)·`zzz` 없음을 낸다. `saveToggles(storage, t)` 뒤 `loadToggles(storage)` 가 `t` 와 같다. `getItem` 이 던지는 storage 에서 `loadToggles` 는 기본값을, `setItem` 이 던지는 storage 에서 `saveToggles` 는 던지지 않는다 | 이슈 "선택은 브라우저 저장으로 다음 방문에도 유지(저장 실패해도 기본값으로 정상 동작)", design D1 | `요구` | T1 | `신규테스트` `src/lib/chart/chartToggles.test.ts` | `npm --prefix apps/web run test -- src/lib/chart/chartToggles.test.ts` | exit 0 |
+| AC4 | 꺼진 선은 보이지 않고 축 범위에서도 빠진다: `seriesVisibility(toggles, style, hasEntry)` 가 (a) 봉이면 `premiumCandle` 만, 선이면 `premiumLine` 만 true, 김프 토글을 끄면 둘 다 false (b) `extreme` 을 끄면 `high`·`low` false, 켜면 true (c) `mine` 은 `hasEntry` 가 false 면 토글과 무관하게 false (d) `entryZone`=P30 토글, `exitZone`=P80 토글. `boxLineOptions` 다섯 줄 모두 `autoscaleInfoProvider` 가 없다(축 제외 수단은 `visible` 하나). `zoneRects` 에 `{entry: false, exit: true}` 를 주면 모든 사각형의 `entryTop` 이 null 이고 `exitBottom` 은 값이 있다 | 이슈 "꺼진 선은 세로 축 범위 계산에서도 빠진다", design D2(5.3 은 `visible: false` 계열을 자동 범위에서 건너뜀) | `요구` | T1 | `신규테스트` `src/lib/chart/chartToggles.visibility.test.ts` + 갱신 `boxLineOptions.test.ts`·`boxZonesPrimitive.test.ts` | `npm --prefix apps/web run test -- src/lib/chart/chartToggles.visibility.test.ts src/lib/chart/boxLineOptions.test.ts src/lib/chart/boxZonesPrimitive.test.ts` | exit 0 |
+| AC5 | 1일봉: `BOX_INTERVALS` 값 순서가 `['1m','1h','1d']` 이고 1일은 `label '1일'`·`refreshMs 300000`. `loadBoxChart('1d', 2026-12-15T05:37:12Z, null)` 이 집계를 `('1d', 2026-10-19T15:00:00Z(KST 10-20 자정), now)` 로, 박스를 `('2026-10-20', '2026-12-16')` 로 요청한다. 1분·1시간의 첫 조회 `from` 은 지금과 같다(1시간 `2026-11-15T05:00Z`). 세 간격 모두 첫 조회와 과거 한 덩어리의 박스 요청 구간이 60일 이하다. `loadBoxHistory('1d', …, windowFrom 2026-10-19T15:00Z)` 가 집계 `(2026-08-24T15:00Z, 2026-10-19T15:00Z)` 를 요청한다 | 이슈 "간격 1분·1시간·1일", design D9(박스 API 60일 한도·KST 자정) | `요구` | T1 | `신규테스트` `src/lib/box/boxChartData.daily.test.ts` + 갱신 `boxChartData.test.ts` | `npm --prefix apps/web run test -- src/lib/box/boxChartData.daily.test.ts src/lib/box/boxChartData.test.ts` | exit 0 |
+| AC6 | 백필 구간 표시: `backfillRects(runs, timeToX, halfBar)` 가 구간마다 `left = x(from) − halfBar`, `right = x(to) + halfBar` 사각형을 내고 좌표가 없는 구간은 건너뛴다. 툴팁 줄 `boxTooltipRows(box, false, true)` 첫 줄이 `백필` 이고 뒤에 P30·P50·P80 줄, `backfill` 이 false 면 지금과 같은 줄이다 | 이슈 "옅은 배경 + 백필 구간 라벨(툴팁에도 백필)", design D6 | `요구` | T1 | `신규테스트` `src/lib/chart/backfillPrimitive.test.ts` + 갱신 `src/lib/box/boxTooltipRows.test.ts` | `npm --prefix apps/web run test -- src/lib/chart/backfillPrimitive.test.ts src/lib/box/boxTooltipRows.test.ts` | exit 0 |
+| AC7 | `BoxChart`(lightweight-charts 를 가짜로 바꾼 렌더): (a) `entryPremium` 없이 그리면 칩이 김프·P30·P50·P80·최고/최저·환율 6개이고 `내 진입 김프` 칩이 없다, `entryPremium={1.3}` 이면 7개 (b) 첫 렌더에서 `최고/최저` 칩만 `aria-pressed="false"` (c) `P30` 칩을 누르면 P30 계열이 `applyOptions({visible: false})` 를 받고 localStorage 저장값의 `entry` 가 false 다 (d) localStorage 에 `{"extreme":true}` 가 있으면 마운트 뒤 `최고/최저` 칩이 `aria-pressed="true"` (e) `선` 을 누르면 김프 선 계열이 `visible: true`, 봉 계열이 `visible: false` 를 받는다 (f) `환율` 칩을 끄면 환율 섹션이 `aria-hidden="true"` 이고 DOM 에 남는다 (g) 간격 버튼이 `1분·1시간·1일` 순서다 | 이슈 정해진 것 전체의 화면 연결, design D1·D2·D3·D7·D8 | `요구` | T1 | `신규테스트` `src/components/BoxChart.test.tsx` | `npm --prefix apps/web run test -- src/components/BoxChart.test.tsx` | exit 0 |
+| AC8 | 로컬 상시 api(8080, 읽기만)를 쓰는 web 개발 서버(3211)의 `/box` headless Chromium 캡처: 1시간봉에서 KST 12-09 23시 ~ 12-15 백필 구간이 속 빈 봉 + 옅은 배경 + `백필 구간` 라벨로, 그 앞 실시간 구간은 속 찬 봉으로 보인다. 백필 봉 위 툴팁에 `백필`. 1일봉 캡처에서 박스선이 일봉과 같은 날에 놓인다. 최고/최저를 켠 캡처에서 축이 넓어진다 | 이슈 완료 기준 "실제 화면 확인(/box) … curl 200 이 아니라 동작으로" | `요구` | T3 | 캡처 PNG(경로는 worker_done·PR 본문) | headless Chromium 스크립트(scratchpad, 커밋하지 않음) | 캡처 파일이 있고 관찰 내용이 증거 로그에 있다 |
+
+**기준 개수**: 8개
+
+**티어 강등 사유**
+
+- AC8 → T3: jsdom 은 canvas 를 그리지 않아 봉 모양·배경을 자동 단정할 수 없다. 판정 규칙·좌표·연결은 AC1~AC7 이 T1 으로 지킨다. 이슈가 실제 화면 확인을 요구하므로 캡처를 기록으로 남기고 사람이 사후 검토한다.
+
+## 회귀 방어선 (RED 면제)
+
+| # | 지켜야 할 동작 | 검증 명령 |
+|---|---|---|
+| R1 | lint | `npm --prefix apps/web run lint` |
+| R2 | 전체 web 테스트(기존 폴링·과거 구간·결손 박스·hex 금지 포함) | `npm --prefix apps/web run test` |
+| R3 | 타입 검사 포함 빌드 | `npm --prefix apps/web run build` |
+
+기준선(2026-12-15, 31f1686d, Node 24.22.3): lint exit 0 · test 34 files / 251 tests passed · build exit 0.
+
+## 검사 산출물
+
+해당 없음(신규스크립트 없음).
+
+## 증거 로그
+
+> 구현 중 append only. 모든 명령은 Node 24.22.3 로 실행한다.
+
+## 사람 확인 (T4)
+
+해당 없음(T4 없음).
+
+## 변경 요청
+
+| 대상 | 변경 전 | 변경 후 | 사유 | 승인 |
+|---|---|---|---|---|
+
+## 최종 판정
+
+(구현 뒤 기록)
