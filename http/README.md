@@ -12,7 +12,6 @@ http/
     ├── notification.http         # 알림 구독 API
     ├── premiums.http             # Premium API
     ├── tickers.http              # Ticker API
-    ├── trackings.http            # 추적 기록 API (실제 주문 아님)
     └── trade-preparations.http   # 거래 준비 API (주문 제출 아님)
 ```
 
@@ -42,16 +41,18 @@ Content-Type: application/json  # POST/PUT 요청 시 필수
 ## 예시
 
 ```http
-### 추적 기록 생성
-POST {{premium-api}}/api/v1/trackings
+### 알림 구독 생성
+POST {{premium-api}}/api/v1/notifications/subscriptions
 Content-Type: application/json
+Authorization: Bearer {{accessToken}}
 
 {
   "symbol": "BTC",
-  "koreaExchange": "BITHUMB",
-  "koreaQuantity": 0.1
+  "direction": "ABOVE",
+  "threshold": 5.00
 }
 
-### 추적 기록 조회
-GET {{premium-api}}/api/v1/trackings/1
+### 회원 정보 조회
+GET {{premium-api}}/api/v1/members/me
+Authorization: Bearer {{accessToken}}
 ```

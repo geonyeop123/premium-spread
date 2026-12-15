@@ -5,7 +5,7 @@
 ## 시스템 경계
 
 Premium Spread는 한국 현물과 해외 헤지 거래소의 시세, USD/KRW 환율을 수집해 `MarketPair`별
-프리미엄을 계산한다. API는 조회·회원·포지션·알림 구독을 제공하고, Batch는 시세/환율 수집,
+프리미엄을 계산한다. API는 조회·회원·알림 구독·거래 준비·확정 손익 장부를 제공하고, Batch는 시세/환율 수집,
 프리미엄 계산, 집계, 내구성 이메일 전달을 수행한다.
 
 - API application port: `8080`, management port: `9080`
@@ -257,8 +257,7 @@ V14는 구독 pair/revision과 durable delivery queue를 추가한다. V12 check
 LIVE 활성화 계약. 전부 Planned 이며 위 문서가 Phase 별 진입·종료 조건을 소유한다.
 
 `ARCH-7` 경계에 따라 API/Web 은 owner 에게 관찰·제어 surface 를 제공하되 전략 실행과 private adapter 를
-직접 구현하지 않는다. **Phase 0 시점의 API/Web 은 관찰 surface 만 갖는다** — `/api/v1/trackings` 는 다른
-곳에서 체결한 포지션을 손으로 기록하는 추적 record 이며 주문을 내지 않는다.
+직접 구현하지 않는다. **Phase 0 시점의 API/Web 은 관찰 surface 만 갖는다** — 주문을 내는 endpoint 가 없다.
 
 정본 identity(`ARCH-9`) 와 현재 `MarketPair` 의 차이는
 [Phase 0 §5.5 identity 판정](../../docs/work/private-live-autotrader-phase-0/design.md)이 기록한다.
