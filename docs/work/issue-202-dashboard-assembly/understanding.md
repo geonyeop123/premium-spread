@@ -1,6 +1,6 @@
 # 개발자 이해문서 — feat: 메뉴·주소·대시보드 조립과 옛 화면 정리 (#202)
 
-- PR/MR: (생성 전 — PR 본문에 링크)
+- PR/MR: https://github.com/geonyeop123/premium-spread/pull/209
 - 브랜치: feat/issue-202-dashboard-assembly ← dev
 - 작성: 2026-12-15 · 문맥: warm
 
