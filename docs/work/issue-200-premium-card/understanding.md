@@ -1,6 +1,6 @@
 # 개발자 이해문서 — feat: 대시보드 김프 카드 컴포넌트 (#200)
 
-- PR/MR: (생성 전 — PR 본문에 링크)
+- PR/MR: https://github.com/geonyeop123/premium-spread/pull/203
 - 브랜치: feat/issue-200-premium-card ← dev
 - 작성: 2026-12-15 · 문맥: warm
 
