@@ -1,6 +1,6 @@
 # 개발자 이해문서 — feat: 내 포지션 카드와 거래통계 화면(현재·기록 탭)
 
-- PR/MR: (생성 전) — 이슈 [#201](https://github.com/geonyeop123/premium-spread/issues/201), 상위 #196 wave 2
+- PR/MR: https://github.com/geonyeop123/premium-spread/pull/208 — 이슈 [#201](https://github.com/geonyeop123/premium-spread/issues/201), 상위 #196 wave 2
 - 브랜치: feat/issue-201-position-stats ← dev
 - 작성: 2026-12-15 · 문맥: warm
 
