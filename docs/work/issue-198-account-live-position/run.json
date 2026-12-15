@@ -3,4 +3,4 @@
  "upgraded_from": null, "user_override": false, "delegated_tasks": 0,
  "codex": {"mode": "standard+focused", "spec_rounds": 1, "findings": 3, "fixed": 3, "held": 0, "timeout": false},
  "claude_review": {"findings": 8, "fixed": 7, "held": 1},
- "dod_verdict": "PASS", "mr_url": null}
+ "dod_verdict": "PASS", "mr_url": "https://github.com/geonyeop123/premium-spread/pull/207"}
