@@ -3,7 +3,7 @@ feature: 대시보드 차트 통합 — 표시 토글·봉/선·1일봉·백필 
 slug: issue-199-dashboard-chart
 status: FROZEN
 frozen_at: 2026-12-15 (사용자 승인 — 코디네이터 회신 msg_c29db740edd3 '이대로 승인': 기본값 (a) 1일봉 56일 창 (b) count=0 일봉도 백필 표시 — KST 11/04~05·11/21~30 은 실제 손 백필 날짜 (c) 봉/선·간격 미저장. 그 전 msg_91953a4974da 의 worker 결정 지시로 같은 기본값을 먼저 적용했다)
-verdict_commit:
+verdict_commit: c7686d09
 source: https://github.com/geonyeop123/premium-spread/issues/199 · 상위 #196 · 결정 요약 origin/feat/web-screen-restructure:docs/work/web-screen-restructure/README.md §대시보드 › 차트 · 이 디렉터리 design.md D1~D11
 ---
 
@@ -75,6 +75,25 @@ source: https://github.com/geonyeop123/premium-spread/issues/199 · 상위 #196 
 
 > 구현 중 append only. 모든 명령은 Node 24.22.3 로 실행한다.
 
+### AC8
+
+```
+[T3 관찰] 2026-12-15 c7686d09 — web dev 3211 + 상시 api 8080(GET 만), headless Chromium(chrome-headless-shell 1234, playwright-core 1.66)
+증거 파일(커밋하지 않음, 디렉터리 /tmp/claude-1000/s/681894628869/scratchpad/captures):
+  light-x2-1h-zoom-backfill-end.png   1시간봉, KST 12-10 ~ 12-15 백필 봉 속 빔 · 회색 배경 · 12-15 09시 이후 실시간 봉 속 참
+  light-x2-1h-zoom-backfill-start.png 1시간봉, 12-06 14시 ~ 12-08 16시 백필 구간 + "백필 구간" 라벨, 백필 봉이 끝일 때 축 라벨이 상승 색(빨강)
+  dark-x2-1h-zoom-backfill-end.png / dark-x2-1h-zoom-backfill-start.png  같은 장면 다크
+  {light,dark}-final-1h-tooltip-backfill.png  툴팁 "12-10 03:00 / 2.03% / 백필 / P30 1.51% / P50 1.85% / P80 2.93%"
+  {light,dark}-final-1d-candle.png    1일봉 — 11/04~05·11/21~30·12/07·12/10~14 속 빈 봉, 박스선·음영이 일봉 날과 맞음(음영은 봉 경계)
+  {light,dark}-final-1h-extreme-on.png 최고/최저 켬 — 최고 7.92%·최저 0.78% 선이 보이고 축이 최저까지 넓어짐
+  {light,dark}-final-1h-line.png      선 모드 — 봉이 숨어 축 상단이 12% → 8% 로 좁아짐, 백필 배경은 유지
+  {light,dark}-final-1h-fx-off.png    환율 끔 — 환율 패널 접힘
+  {light,dark}-final-1m-candle.png    1분봉 — 백필 배경이 12-15 09:45 KST(실시간 재개)에서 끝남
+관찰: 새로고침 뒤 칩 상태 "김프=true P30=false P50=true P80=true 최고/최저=false 환율=true"(P30 끈 선택 유지).
+1일봉 요청 interval=1d&from=2026-10-19T15:00:00.000Z(KST 자정), 과거 덩어리 from=2026-08-24T15:00:00.000Z.
+콘솔 오류는 인증 확인 요청 401/403 뿐(비로그인 — 차트와 무관).
+```
+
 ## 사람 확인 (T4)
 
 해당 없음(T4 없음).
@@ -86,7 +105,24 @@ source: https://github.com/geonyeop123/premium-spread/issues/199 · 상위 #196 
 
 ## 최종 판정
 
-(구현 뒤 기록)
+판정 SHA c7686d09 은 마지막 코드 커밋이다. 그 뒤 커밋(PROJECT_STATUS·이해문서·README·run.json·이 판정)은 `docs/`·`.ai/` 만 바꿔 gate 결과에 영향이 없다.
+
+```
+DoD VERDICT: issue-199-dashboard-chart @ c7686d09
+  수용기준 표:     8개  (T1 7 · T2 0 · T3 1 · T4 0)
+  T1/T2 자동:      7개 중 7개 PASS
+  T3 기록 제출:    1개 중 1건
+  T4 사람 확인:    0개 중 0건 완료, 0건 대기
+  변경 요청:       0건
+  => VERIFIED
+```
+
+회귀 방어선(c7686d09, Node 24.22.3): R1 lint exit 0 · R2 test 42 files / 310 tests passed · R3 build exit 0.
+AC 별 GREEN: AC1·AC2 premiumCandles(.backfill).test.ts · AC3·AC4 chartToggles(.visibility).test.ts + boxLineOptions·boxZonesPrimitive · AC5 boxChartData(.daily).test.ts · AC6 backfillPrimitive·boxTooltipRows · AC7 BoxChart.test.tsx — 전부 R2 전체 실행에 포함되어 통과.
+
+**사람 확인이 필요한 항목**
+
+- 없음(T3 캡처는 사후 검토용으로 경로를 PR 본문·worker 보고에 남긴다)
 
 ### AC5
 

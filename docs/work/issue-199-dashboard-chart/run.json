@@ -1,0 +1,6 @@
+{"workflow": "feature-track", "version": 2, "mode": "orca-worker", "track": "M",
+ "track_reason": "web 단일 모듈, 새 lib 파일 다수 + 차트 파일 변경, 300줄 초과, API·DB 변경 없음",
+ "upgraded_from": null, "user_override": false, "delegated_tasks": 0,
+ "codex": {"mode": "standard", "spec_rounds": 0, "findings": 0, "fixed": 0, "held": 0, "timeout": false},
+ "claude_review": {"findings": 7, "fixed": 5},
+ "dod_verdict": "PASS", "mr_url": null}
