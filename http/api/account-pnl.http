@@ -51,3 +51,60 @@ Authorization: Bearer {{accessToken}}
 #   "seedKrw": null,
 #   "returnPercent": null
 # }
+
+### 열린 포지션 지금 상태 한 장(실계정, owner 전용 — 비로그인 401, 비owner 404 ACCOUNT_PNL_NOT_FOUND).
+### state 는 HOLDING(holding 채움, flat null) 또는 FLAT(flat 채움, holding null). NULL 은 필드를 빼지 않고 null 로 낸다.
+### V34 이전 관측이면 observation.breakdown 이 null 이다(200).
+GET {{premium-api}}/api/v1/account-pnl/live
+Authorization: Bearer {{accessToken}}
+
+# 200 응답 예시 — HOLDING (값은 예시, 금액·가격은 JSON number, 시각은 ISO-8601 UTC):
+# {
+#   "state": "HOLDING",
+#   "asOf": "2026-12-15T00:00:30Z",
+#   "cash": { "bithumbKrwBalance": 1000000, "binanceAvailableUsdt": 500.1, "bithumbUsdtPriceKrw": 1400.5, "observedAt": "2026-12-15T00:00:00Z" },
+#   "holding": {
+#     "episodeId": 12, "openedAt": "2026-12-10T00:00:00Z", "hedgeStatus": "HEDGED",
+#     "observation": {
+#       "observedAt": "2026-12-15T00:00:00Z", "stale": false,
+#       "netKrw": 23456, "netPercent": 1.23, "fxRate": 1400.1,
+#       "premium": { "entryPercent": 2.1, "currentPercent": 1.5, "gapPercentPoint": -0.6, "observedAt": "2026-12-15T00:00:00Z" },
+#       "breakdown": {
+#         "koreaPnlKrw": 30000, "foreignPnlKrw": -4000, "costKrw": -2544, "grossKrw": 26000, "koreaValueKrw": 5000000,
+#         "costs": {
+#           "koreaEntryFeeKrw": 1000, "foreignEntryFeeKrw": 800, "koreaExitFeeKrw": 1000, "foreignExitFeeKrw": 700, "fundingKrw": -50,
+#           "koreaEntryFeeUnrecovered": false, "foreignEntryFeeUnrecovered": false, "fundingUnrecovered": false
+#         },
+#         "korea": { "quantity": 100, "averagePrice": 1000, "exitPrice": 1050, "pnlKrw": 30000 },
+#         "foreign": { "quantity": 100, "entryPrice": 0.7, "exitPrice": 0.72, "pnlUsdt": -2.85, "pnlKrw": -4000,
+#                      "entryFeeUsdt": 0.57, "exitFeeUsdt": 0.5, "fundingUsdt": -0.04 }
+#       },
+#       "risk": { "leverage": 3, "marginType": "ISOLATED", "markPrice": 0.72, "liquidationPrice": 0.92, "liquidationProgressPercent": 9.1,
+#                 "nextAlertLevel": 50, "isolatedMargin": 20.5, "maintMargin": 1.2 }
+#     },
+#     "events": [
+#       { "seq": 1, "type": "OPEN", "occurredAt": "2026-12-10T00:00:00Z", "koreaQuantity": 100, "koreaAveragePrice": 1000,
+#         "foreignSignedQuantity": -100, "foreignEntryPrice": 0.7, "hedged": true }
+#     ]
+#   },
+#   "flat": null
+# }
+#
+# 200 응답 예시 — FLAT: "holding": null, "flat": { "lastClosed": { "episodeId": 11, "openedAt": "...", "closedAt": "...",
+#   "ledgerState": "CONFIRMED", "koreaKrw": 30000, "foreignKrw": -4000, "costKrw": -2544, "totalKrw": 23456 },
+#   "reentryPremium": { "entryPercent": 2.1, "currentPercent": 1.5, "gapPercentPoint": -0.6, "observedAt": "..." } }
+# lastClosed·reentryPremium 은 없으면 null, CONFIRMED 가 아니면 lastClosed 의 금액 4개가 null.
+
+### 열린 건 관측 시계열. from·to 는 [from, to) 이고 둘 다 선택(기본 from = 열린 건 opened_at, to = 지금, 열린 건 구간과 교집합).
+### 버킷마다 마지막 관측 한 점이며 최대 1440점, bucketSeconds 는 max(60, ceil((to - from) / 1440)).
+### to <= from 은 400 INVALID_ARGUMENT, 비로그인 401, 비owner 404. 열린 건이 없으면 episodeId 와 범위가 null 이고 points 가 빈 배열이다.
+GET {{premium-api}}/api/v1/account-pnl/live/series?from=2026-12-10T00:00:00Z&to=2026-12-15T00:00:00Z
+Authorization: Bearer {{accessToken}}
+
+# 200 응답 예시 (값은 예시):
+# {
+#   "episodeId": 12, "from": "2026-12-10T00:00:00Z", "to": "2026-12-15T00:00:00Z", "bucketSeconds": 300,
+#   "points": [
+#     { "observedAt": "2026-12-10T00:04:00Z", "netKrw": 1200, "netPercent": 0.05, "premiumGapPercentPoint": -0.1 }
+#   ]
+# }

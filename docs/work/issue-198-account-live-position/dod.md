@@ -72,6 +72,98 @@ source: https://github.com/geonyeop123/premium-spread/issues/198
 
 > 구현 중 append only. 지우거나 고쳐 쓰지 말 것.
 
+
+### AC5
+
+```
+[RED] 2026-12-15 (골격 구현, 모든 값 0)
+$ ./gradlew :domain:test --tests '*PositionObservationBreakdownTest' --offline
+4 tests completed, 4 failed
+BUILD FAILED
+
+[GREEN] 2026-12-15
+$ ./gradlew :domain:test --tests '*PositionObservationBreakdownTest' --offline
+exit 0 (4 tests)
+```
+
+### AC3
+
+```
+[RED] 2026-12-15 (V34 파일을 잠시 치운 상태)
+$ ./gradlew :infrastructure:common:integrationTest --tests io.premiumspread.infrastructure.common.migration.V34AccountPnlObservationBreakdownMigrationIntegrationTest --offline
+2 tests completed, 2 failed   # 적용 버전 목록에 34 없음 · 테이블 없음 단언
+[GREEN] 2026-12-15  exit 0
+```
+
+### AC4
+
+```
+$ ./gradlew :infrastructure:common:verifyMigrations --offline
+exit 0 (V34 포함)
+```
+
+### AC7
+
+```
+[RED] 2026-12-15 (store 에 insertBreakdown 이 없는 상태)
+$ ./gradlew :infrastructure:common:integrationTest --tests io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl.JdbcAccountPositionHistoryBreakdownIntegrationTest --offline
+5 tests completed, 5 failed   # expected size 1 but was 0 / Expecting code to raise a throwable (롤백) 등
+[GREEN] 2026-12-15  exit 0 (5 tests)
+```
+
+### AC8
+
+```
+[RED] 2026-12-15 (보존 store 원본 — breakdown DELETE 없음)
+$ ./gradlew :infrastructure:common:integrationTest --tests io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl.JdbcAccountObservationRetentionStoreIntegrationTest --offline
+7 tests completed, 1 failed   # DataIntegrityViolationException: fk_account_pnl_observation_breakdown_round
+[GREEN] 2026-12-15  exit 0 (7 tests)
+```
+
+### AC11
+
+```
+[RED] 2026-12-15 (store 의 insertBreakdown 호출을 잠시 주석 처리)
+$ ./gradlew :apps:batch:integrationTest --tests io.premiumspread.application.job.AccountObservationBreakdownIntegrationTest --offline
+2 tests completed, 2 failed   # expected: 1 but was: 0 (breakdown 행 수)
+[GREEN] 2026-12-15  exit 0 (2 tests)
+```
+
+### AC6
+
+```
+[RED] 2026-12-15 (round0 을 0 으로, nextAlertLevel 을 null 로 바꾼 변이)
+$ ./gradlew :domain:test --tests '*AccountLivePositionTest' --offline
+16 tests completed, 5 failed
+[GREEN] 2026-12-15  exit 0 (16 tests)
+```
+
+### AC9
+
+```
+[RED] 2026-12-15 (최신 HOLDING 정렬 ASC · lastClosed 정렬 ASC · breakdown 항상 null 변이)
+$ ./gradlew :infrastructure:common:integrationTest --tests io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl.JdbcAccountLivePositionReaderIntegrationTest --offline
+6 tests completed, 3 failed   # 보유 중 스냅샷 · 마지막 CLOSED 건 · 시계열 버킷 단언
+[GREEN] 2026-12-15  exit 0 (6 tests)
+```
+
+### AC1 · AC10
+
+```
+[RED] 2026-12-15 (AccountLivePositionController 를 잠시 치운 상태)
+$ ./gradlew :apps:api:integrationTest --tests '*AccountLivePosition*' --offline
+9 tests completed, 8 failed   # owner expected: 200 but was: 404 / expected: "ACCOUNT_PNL_NOT_FOUND" (경로 없음 404 는 코드가 다름) / expected: 400 but was: 404
+  (401 단언 1건은 Security 필터가 경로 존재와 무관하게 내므로 RED 에서도 통과)
+[GREEN] 2026-12-15  exit 0 (Auth 3 + EmptyAllowList 1 + Contract 5)
+```
+
+### AC2
+
+```
+$ ./gradlew :infrastructure:api:test --tests io.premiumspread.infrastructure.api.security.AccountPnlEndpointNotPublicTest --offline
+exit 0 (4 tests) — 경로가 처음부터 공개 목록에 없어 RED 가 날 수 없다(회귀 고정용 단언). RED 면제 사유로 기록.
+```
+
 ## 사람 확인 (T4)
 
 없음.
@@ -91,13 +183,4 @@ DoD VERDICT: issue-198-account-live-position @ <commit SHA>
   T4 사람 확인:    0개 중 0건 완료, 0건 대기
   변경 요청:       0건
   =>
-```
-
-### AC5
-
-```
-[RED] 2026-12-15 (골격 구현, 모든 값 0)
-$ ./gradlew :domain:test --tests '*PositionObservationBreakdownTest' --offline
-4 tests completed, 4 failed
-BUILD FAILED
 ```
