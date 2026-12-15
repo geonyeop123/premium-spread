@@ -56,7 +56,7 @@ batch 가 60초마다 쓰는 실계정 관측을 web(#201)이 읽을 수 있게 
 
 ### D2. 시계열: `[from, to)`, 열린 건 범위로 자르고 최대 1440점으로 줄인다
 
-- 기본 `from` = 열린 건 `opened_at`, `to` = 지금. 주어진 범위는 열린 건 구간과 교집합을 쓴다.
+- 기본 `from` = 열린 건 `opened_at`, `to` = 지금. 주어진 범위는 열린 건 구간 `[opened_at, 지금)` 과 교집합을 쓴다(미래 `to` 는 지금으로 자른다 — codex 코드 리뷰).
 - 버킷 = `max(60초, ceil((to − from) / 1440))`. 버킷마다 **마지막** 관측 한 점(MySQL 8 `ROW_NUMBER()` 윈도 함수, SQL 은 plan 에 적는다).
   응답에 `bucketSeconds` 를 준다.
 - 열린 건이 없으면 200 + `episodeId: null`, `points: []`. 점은 `observedAt, netKrw, netPercent, premiumGapPercentPoint`.
@@ -113,6 +113,8 @@ CREATE TABLE account_pnl_observation_breakdown (
 - 진행률 = `LiquidationProximityPolicy.progress(진입가, 마크, 강제청산가)` (숏, 청산가 > 진입가일 때만, 아니면 null).
   진입가는 breakdown `foreign_entry_price`(같은 관측).
 - 다음 알림 단계 = `BOUNDARIES` 중 저장된 `liquidation_level`(없으면 0)보다 큰 첫 값. 95 를 넘었으면 null.
+  저장 단계는 `liquidation_side` 가 SHORT 이고 `liquidation_entry_price` 가 표시 관측의 진입가(분해 행, 없으면 마지막 사건)와
+  compareTo 0 일 때만 쓰고, 다르면 0 으로 본다 — 포지션이 바뀐 직후 이전 포지션의 단계를 보이지 않는다(codex 코드 리뷰 high).
 - 헤지 상태 `HEDGED | UNHEDGED | BROKEN`: monitor state 의 `guard_episode_id` 가 열린 건이면 `unhedged_rounds = 0` → HEDGED,
   `hedge_broken_sent` → BROKEN, 그 밖 UNHEDGED. guard 가 다른 건이거나 비었으면 최신 event 의 `hedged` 로 HEDGED/UNHEDGED.
 

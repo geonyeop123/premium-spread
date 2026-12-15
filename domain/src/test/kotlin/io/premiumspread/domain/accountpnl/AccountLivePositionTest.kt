@@ -75,7 +75,7 @@ class AccountLivePositionTest {
         foreignLeg: ForeignLegObservation? = foreignLeg(),
         events: List<RecordedPositionEvent> = listOf(event(1, true), event(2, true)),
         guard: PositionGuardState? = PositionGuardState(EPISODE_ID, 0, false, false, null),
-        liquidationLevel: Int? = 0,
+        liquidation: LiquidationProximityState? = shortAt(0),
     ) = AccountLiveSnapshot(
         openEpisode = OpenEpisodeRef(EPISODE_ID, openedAt),
         holding = observation,
@@ -83,11 +83,15 @@ class AccountLivePositionTest {
         foreignLeg = foreignLeg,
         events = events,
         guard = guard,
-        liquidationLevel = liquidationLevel,
+        liquidation = liquidation,
         latest = null,
         reentry = null,
         lastClosed = null,
     )
+
+    /** 표시 관측과 같은 숏·진입가(45614.6, scale 만 다름)의 저장 단계. */
+    private fun shortAt(level: Int, entry: String = "45614.60000000", side: PerpSide = PerpSide.SHORT) =
+        LiquidationProximityState(side, BigDecimal(entry), level)
 
     private fun live(snapshot: AccountLiveSnapshot = holdingSnapshot(), at: Instant = now) =
         AccountLivePosition.of(snapshot, at)
@@ -182,13 +186,27 @@ class AccountLivePositionTest {
 
     @Test
     fun `다음 알림 단계는 저장 level 보다 큰 첫 경계이고 95 다음은 없다`() {
-        fun next(level: Int?) = live(holdingSnapshot(liquidationLevel = level)).holding!!.observation!!.risk!!.nextAlertLevel
+        fun next(state: LiquidationProximityState?) =
+            live(holdingSnapshot(liquidation = state)).holding!!.observation!!.risk!!.nextAlertLevel
 
         assertThat(next(null)).isEqualTo(50)
-        assertThat(next(0)).isEqualTo(50)
-        assertThat(next(50)).isEqualTo(60)
-        assertThat(next(90)).isEqualTo(95)
-        assertThat(next(95)).isNull()
+        assertThat(next(LiquidationProximityState.INITIAL)).isEqualTo(50)
+        assertThat(next(shortAt(0))).isEqualTo(50)
+        assertThat(next(shortAt(50))).isEqualTo(60)
+        assertThat(next(shortAt(90))).isEqualTo(95)
+        assertThat(next(shortAt(95))).isNull()
+    }
+
+    @Test
+    fun `저장 단계가 표시 포지션과 진입가나 방향이 다르면 이미 알린 경계를 0 으로 보고 다음 단계는 50 이다`() {
+        fun next(state: LiquidationProximityState, breakdown: PositionObservationBreakdown? = breakdown()) =
+            live(holdingSnapshot(liquidation = state, breakdown = breakdown)).holding!!.observation!!.risk!!.nextAlertLevel
+
+        assertThat(next(shortAt(95, entry = "50000"))).isEqualTo(50) // 이전 포지션의 단계
+        assertThat(next(shortAt(95, side = PerpSide.LONG))).isEqualTo(50)
+        // 분해 행이 없으면 마지막 사건의 바이낸스 진입가(45614.6)와 대조한다
+        assertThat(next(shortAt(90), breakdown = null)).isEqualTo(95)
+        assertThat(next(shortAt(90, entry = "50000"), breakdown = null)).isEqualTo(50)
     }
 
     @Test
@@ -334,6 +352,14 @@ class AccountLivePositionTest {
     fun `잘린 창이 비면 empty 다`() {
         val window = AccountLiveSeriesWindow.of(openedAt, null, openedAt.minusSeconds(60), now)
         assertThat(window.empty).isTrue()
+    }
+
+    @Test
+    fun `미래 to 는 지금으로 자르고 버킷도 잘린 길이로 계산한다`() {
+        val nowAt = openedAt.plusSeconds(3600)
+        val window = AccountLiveSeriesWindow.of(openedAt, null, nowAt.plusSeconds(864_000), nowAt)
+        assertThat(window.to).isEqualTo(nowAt)
+        assertThat(window.bucketSeconds).isEqualTo(60)
     }
 
     private companion object {

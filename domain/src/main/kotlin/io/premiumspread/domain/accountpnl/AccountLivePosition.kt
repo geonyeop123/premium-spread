@@ -14,7 +14,7 @@ data class RecordedPositionEvent(val seq: Int, val event: PositionEvent) {
  * 실계정 열린 포지션 조회의 원재료 (#198 design D6). 여러 테이블을 **한 읽기 트랜잭션**에서 읽어 infrastructure 가 조합한다.
  *
  * - [openEpisode] 가 있으면 보유 중: [holding] 은 그 건의 최신 HOLDING 관측(없을 수 있다), [breakdown]·[foreignLeg] 는 같은 관측 키의 행.
- *   [events] 는 그 건의 사건(seq 오름차순), [guard]·[liquidationLevel] 은 monitor state.
+ *   [events] 는 그 건의 사건(seq 오름차순), [guard]·[liquidation] 은 monitor state(행이 없으면 null).
  * - 없으면 보유 없음: [reentry] 는 최신 FLAT 관측, [lastClosed] 는 마지막 CLOSED 건(`closed_at DESC, id DESC`).
  * - [latest] 는 `account_pnl_latest`(현금). 보유 여부와 무관하다.
  */
@@ -25,7 +25,7 @@ data class AccountLiveSnapshot(
     val foreignLeg: ForeignLegObservation?,
     val events: List<RecordedPositionEvent>,
     val guard: PositionGuardState?,
-    val liquidationLevel: Int?,
+    val liquidation: LiquidationProximityState?,
     val latest: AccountPnlLatest?,
     val reentry: PositionObservation?,
     val lastClosed: LedgerEpisode?,
@@ -225,7 +225,7 @@ data class AccountLivePosition(
                 fxRate = o.fxRate,
                 premium = premium(o),
                 breakdown = breakdown?.let { breakdown(o, netKrw, it) },
-                risk = snapshot.foreignLeg?.let { risk(it, breakdown?.foreignEntryPrice, snapshot.liquidationLevel) },
+                risk = snapshot.foreignLeg?.let { risk(it, breakdown?.foreignEntryPrice, alertedLevel(snapshot, breakdown)) },
             )
         }
 
@@ -267,21 +267,35 @@ data class AccountLivePosition(
         }
 
         /** 진행률은 숏·청산가가 진입가 위일 때만(design D5). 진입가는 같은 관측의 분해 행에서 온다. */
-        private fun risk(leg: ForeignLegObservation, entry: BigDecimal?, storedLevel: Int?): Risk {
+        private fun risk(leg: ForeignLegObservation, entry: BigDecimal?, alertedLevel: Int): Risk {
             val mark = leg.markPrice
             val liquidation = leg.liquidationPrice
             val progress = progress(entry, mark, liquidation)
-            val level = storedLevel ?: 0
             return Risk(
                 leverage = leg.leverage,
                 marginType = leg.marginType,
                 markPrice = mark,
                 liquidationPrice = liquidation,
                 liquidationProgressPercent = progress,
-                nextAlertLevel = LiquidationProximityPolicy.BOUNDARIES.firstOrNull { it > level },
+                nextAlertLevel = LiquidationProximityPolicy.BOUNDARIES.firstOrNull { it > alertedLevel },
                 isolatedMargin = leg.isolatedMargin,
                 maintMargin = leg.maintMargin,
             )
+        }
+
+        /**
+         * 표시 중인 포지션에 대해 이미 알린 경계. 저장 단계가 **숏이고 진입가가 같을 때만**(compareTo) 그 level 을 쓰고,
+         * 다르거나 상태가 없으면 0 — 포지션이 바뀐 직후 이전 포지션의 단계(예: 95)로 "다음 단계 없음" 을 보이지 않는다.
+         * 진입가는 같은 관측의 분해 행, 없으면 마지막 사건의 바이낸스 진입가다.
+         */
+        private fun alertedLevel(snapshot: AccountLiveSnapshot, breakdown: PositionObservationBreakdown?): Int {
+            val state = snapshot.liquidation ?: return 0
+            val storedEntry = state.entryPrice ?: return 0
+            val entry = breakdown?.foreignEntryPrice
+                ?: snapshot.events.maxByOrNull { it.seq }?.event?.legs?.foreign?.entryPrice
+                ?: return 0
+            val same = state.side == PerpSide.SHORT && storedEntry.compareTo(entry) == 0
+            return if (same) state.level ?: 0 else 0
         }
 
         private fun progress(entry: BigDecimal?, mark: BigDecimal?, liquidation: BigDecimal?): BigDecimal? {
@@ -323,7 +337,7 @@ data class AccountLivePosition(
 }
 
 /**
- * 시계열 조회 창 (#198 design D2). 기본 `[openedAt, now)`, 주어진 범위는 열린 건 구간과 교집합이다.
+ * 시계열 조회 창 (#198 design D2). 기본 `[openedAt, now)`, 주어진 범위는 열린 건 구간 `[openedAt, now)` 와 교집합이다.
  * 버킷 = `max(60초, ceil(길이 / 1440))` — 최대 1440점.
  */
 data class AccountLiveSeriesWindow(val from: Instant, val to: Instant, val bucketSeconds: Long) {
@@ -335,7 +349,7 @@ data class AccountLiveSeriesWindow(val from: Instant, val to: Instant, val bucke
 
         fun of(openedAt: Instant, from: Instant?, to: Instant?, now: Instant): AccountLiveSeriesWindow {
             val start = if (from == null || from.isBefore(openedAt)) openedAt else from
-            val end = to ?: now
+            val end = if (to == null || to.isAfter(now)) now else to
             // 소수 초는 올린다 — 잘라 내면 하루를 막 넘긴 범위가 60초 버킷으로 1441점이 될 수 있다.
             val duration = Duration.between(start, end)
             val length = if (duration.isNegative) 0 else duration.seconds + if (duration.nano > 0) 1 else 0

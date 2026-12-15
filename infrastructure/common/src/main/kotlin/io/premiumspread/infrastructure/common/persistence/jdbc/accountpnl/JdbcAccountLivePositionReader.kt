@@ -11,7 +11,9 @@ import io.premiumspread.domain.accountpnl.ForeignPerpMarginType
 import io.premiumspread.domain.accountpnl.ForeignPerpPositionSource
 import io.premiumspread.domain.accountpnl.KoreaLeg
 import io.premiumspread.domain.accountpnl.LedgerEpisode
+import io.premiumspread.domain.accountpnl.LiquidationProximityState
 import io.premiumspread.domain.accountpnl.OpenEpisodeRef
+import io.premiumspread.domain.accountpnl.PerpSide
 import io.premiumspread.domain.accountpnl.PositionEvent
 import io.premiumspread.domain.accountpnl.PositionEventType
 import io.premiumspread.domain.accountpnl.PositionGuardState
@@ -86,7 +88,7 @@ class JdbcAccountLivePositionReader(
                 foreignLeg = null,
                 events = emptyList(),
                 guard = null,
-                liquidationLevel = null,
+                liquidation = null,
                 latest = latest,
                 reentry = latestFlatObservation(),
                 lastClosed = lastClosedEpisode(),
@@ -101,7 +103,7 @@ class JdbcAccountLivePositionReader(
             foreignLeg = holding?.foreignLeg,
             events = events(open.id),
             guard = monitor?.guard,
-            liquidationLevel = monitor?.liquidationLevel,
+            liquidation = monitor?.liquidation,
             latest = latest,
             reentry = null,
             lastClosed = null,
@@ -156,7 +158,7 @@ class JdbcAccountLivePositionReader(
         jdbcTemplate.query(
             """
             SELECT guard_episode_id, unhedged_rounds, hedge_broken_sent, box_timeout_sent, guard_closed_observed_at,
-                   liquidation_level
+                   liquidation_side, liquidation_entry_price, liquidation_level
             FROM account_pnl_monitor_state
             WHERE id = 1
             """.trimIndent(),
@@ -169,7 +171,7 @@ class JdbcAccountLivePositionReader(
                     boxTimeoutSent = rs.getBoolean("box_timeout_sent"),
                     closedObservedAt = rs.getTimestamp("guard_closed_observed_at")?.toInstant(),
                 ),
-                liquidationLevel = rs.getInt("liquidation_level").takeUnless { rs.wasNull() },
+                liquidation = rs.toLiquidation(),
             )
         }.singleOrNull()
 
@@ -251,7 +253,13 @@ class JdbcAccountLivePositionReader(
         val foreignLeg: ForeignLegObservation?,
     )
 
-    private class MonitorRow(val guard: PositionGuardState, val liquidationLevel: Int?)
+    private class MonitorRow(val guard: PositionGuardState, val liquidation: LiquidationProximityState)
+
+    /** V27 3열은 DB CHECK 로 전부 NULL 이거나 전부 값이 있다 — 진입가는 문자열로 읽어 표시 관측과 compareTo 한다. */
+    private fun ResultSet.toLiquidation(): LiquidationProximityState {
+        val side = getString("liquidation_side") ?: return LiquidationProximityState.INITIAL
+        return LiquidationProximityState(PerpSide.valueOf(side), BigDecimal(getString("liquidation_entry_price")), getInt("liquidation_level"))
+    }
 
     private companion object {
         const val OBSERVATION_COLUMNS =

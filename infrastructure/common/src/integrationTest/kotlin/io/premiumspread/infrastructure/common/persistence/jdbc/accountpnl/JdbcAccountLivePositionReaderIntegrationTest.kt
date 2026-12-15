@@ -15,6 +15,7 @@ import io.premiumspread.domain.accountpnl.KoreaSpotAccountSnapshot
 import io.premiumspread.domain.accountpnl.LedgerState
 import io.premiumspread.domain.accountpnl.LegObservations
 import io.premiumspread.domain.accountpnl.MarketQuote
+import io.premiumspread.domain.accountpnl.PerpSide
 import io.premiumspread.domain.accountpnl.PositionEventType
 import io.premiumspread.domain.accountpnl.PositionHistoryRound
 import io.premiumspread.domain.accountpnl.PositionLegs
@@ -91,7 +92,9 @@ class JdbcAccountLivePositionReaderIntegrationTest {
         assertThat(snapshot.events.last().event.legs.korea.quantity).isEqualByComparingTo("0.4")
         assertThat(snapshot.events.last().event.hedged).isTrue()
         assertThat(snapshot.guard!!.episodeId).isEqualTo(episodeId())
-        assertThat(snapshot.liquidationLevel).isEqualTo(50)
+        assertThat(snapshot.liquidation!!.side).isEqualTo(PerpSide.SHORT)
+        assertThat(snapshot.liquidation!!.entryPrice).isEqualByComparingTo("83549.4")
+        assertThat(snapshot.liquidation!!.level).isEqualTo(50)
         assertThat(snapshot.latest!!.cash.bithumbKrwBalance).isEqualByComparingTo("122986")
         assertThat(snapshot.reentry).isNull()
         assertThat(snapshot.lastClosed).isNull()
@@ -108,6 +111,7 @@ class JdbcAccountLivePositionReaderIntegrationTest {
         assertThat(snapshot.breakdown).isNull()
         assertThat(snapshot.foreignLeg).isNull()
         assertThat(snapshot.guard).isNull()
+        assertThat(snapshot.liquidation).isNull()
         assertThat(snapshot.latest).isNull()
     }
 
