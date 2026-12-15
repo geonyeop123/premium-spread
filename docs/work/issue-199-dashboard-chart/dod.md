@@ -160,3 +160,18 @@ Tests  6 failed | 1 passed (7)   ((g) 간격 순서는 T1 의 BOX_INTERVALS 재�
 [GREEN] 2026-12-15 T5 커밋
 Tests  7 passed (7)
 ```
+
+### AC2 보강 — 화면 확인 중 발견 (기준 변경 아님)
+
+백필 봉이 보이는 오른쪽 끝일 때 가격 축 라벨이 검정 상자로 그려졌다(lightweight-charts 5.3 `generateContrastColors` 가 몸통 색의
+알파를 버린다 — `transparent` → 검정). `paintHollowCandles` 가 `transparent` 를 방향 색의 알파 0 으로 바꿔 몸통은 비우고 라벨은 상승/하락 색으로 낸다.
+
+```
+[RED] 2026-12-15 1dc10a69 위 stub (paintHollowCandles 가 입력을 그대로 반환)
+$ npm --prefix apps/web run test -- src/lib/chart/premiumCandles.test.ts
+× 백필 봉만 상승(close ≥ open)은 up, 하락은 down 색의 알파 0 … expected [ 'transparent', 'transparent', …(2) ] to deeply equal [ 'rgba(200, 49, 47, 0)', …(3) ]
+Tests  1 failed | 8 passed (9)
+
+[GREEN] 2026-12-15
+Tests  16 passed (16)   (premiumCandles.test.ts + BoxChart.test.tsx)
+```

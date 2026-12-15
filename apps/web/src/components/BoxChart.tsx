@@ -8,6 +8,7 @@ import {
   LineStyle,
   LineType,
   type IChartApi,
+  type CandlestickData,
   type ISeriesApi,
   type LineData,
   type UTCTimestamp,
@@ -22,7 +23,7 @@ import { useTheme } from '@/lib/useTheme';
 import { usePolling } from '@/lib/usePolling';
 import { baseChartOptions, readChartTheme, type ChartTheme } from '@/lib/chart/chartTheme';
 import { toPremiumSeries } from '@/lib/chart/premiumSeries';
-import { toPremiumCandles } from '@/lib/chart/premiumCandles';
+import { paintHollowCandles, toPremiumCandles } from '@/lib/chart/premiumCandles';
 import { BackfillPrimitive } from '@/lib/chart/backfillPrimitive';
 import {
   DEFAULT_TOGGLES,
@@ -167,6 +168,8 @@ export function BoxChart({ entryPremium }: { entryPremium?: number | null } = {}
   const needsFitRef = useRef(true);
   /** 지금 그려진 패널 시각 합집합(`timeAnchor`) — 다음 그리기에서 앞에 생긴 점 수를 센다 */
   const shownTimesRef = useRef<number[]>([]);
+  /** 지금 그려진 봉(속 빈 봉 색 칠하기 전) — 테마가 바뀌면 새 색으로 다시 칠한다 */
+  const candlesRef = useRef<CandlestickData<UTCTimestamp>[]>([]);
   /** 지금 그려진 김프 시각 — 진입 값이 바뀌면 이 시각으로 가로선을 다시 그린다 */
   const premiumTimesRef = useRef<UTCTimestamp[]>([]);
   const [activeInterval, setActiveInterval] = useState<BoxInterval>('1h');
@@ -312,6 +315,7 @@ export function BoxChart({ entryPremium }: { entryPremium?: number | null } = {}
     session.switchInterval(activeInterval);
     shownTimesRef.current = [];
     premiumTimesRef.current = [];
+    candlesRef.current = [];
     needsFitRef.current = true;
     segmentsRef.current = [];
     entryLineRef.current = [];
@@ -350,7 +354,9 @@ export function BoxChart({ entryPremium }: { entryPremium?: number | null } = {}
     const overlay = toBoxOverlay(data.range ?? EMPTY_RANGE, times);
 
     charts.premium.setData(premium);
-    charts.candles.setData(candles);
+    const colors = readChartTheme();
+    candlesRef.current = candles;
+    charts.candles.setData(paintHollowCandles(candles, colors.up, colors.down));
     charts.fx.setData(fx);
     for (const key of LINE_KEYS) charts.lines[key].setData(overlay.lines[key]);
     charts.backfill.setRuns(backfillRuns);
@@ -400,6 +406,7 @@ export function BoxChart({ entryPremium }: { entryPremium?: number | null } = {}
     charts.fxChart.applyOptions(baseChartOptions(colors));
     charts.premium.applyOptions({ color: colors.premium });
     charts.candles.applyOptions(candleColors(colors));
+    if (candlesRef.current.length > 0) charts.candles.setData(paintHollowCandles(candlesRef.current, colors.up, colors.down));
     charts.fx.applyOptions({ color: colors.fx });
     charts.mine.applyOptions({ color: colors.warn });
     for (const key of LINE_KEYS) charts.lines[key].applyOptions({ color: boxLineColor(key, colors) });

@@ -1,5 +1,6 @@
 import type { CandlestickData, UTCTimestamp } from 'lightweight-charts';
 import type { AggregationRow } from './premiumSeries';
+import { withAlpha } from './boxZonesPrimitive';
 import { toKstChartTime } from './time';
 
 /**
@@ -74,4 +75,23 @@ export function toPremiumCandles(rows: AggregationRow[], unitMinutes: number): P
   }
 
   return { candles, backfillRuns, isBackfillAt: (time) => backfillTimes.has(time) };
+}
+
+/**
+ * 속 빈 봉(`color: 'transparent'`)을 방향 색의 알파 0 으로 칠한다(상승 = close ≥ open, lightweight-charts 와 같은 판정).
+ * lightweight-charts 는 가격 축 마지막 값 라벨 배경을 몸통 색에서 알파를 버리고 만든다 — `transparent` 그대로면 백필 봉이
+ * 보이는 끝일 때 라벨이 검정이 된다. 알파 0 이면 몸통은 그대로 비고 라벨은 상승/하락 색이다. 토큰 색을 해석할 수 없으면 그대로 둔다.
+ */
+export function paintHollowCandles(
+  candles: CandlestickData<UTCTimestamp>[],
+  upColor: string,
+  downColor: string,
+): CandlestickData<UTCTimestamp>[] {
+  const up = withAlpha(upColor, 0);
+  const down = withAlpha(downColor, 0);
+  return candles.map((candle) => {
+    if (candle.color !== 'transparent') return candle;
+    const color = candle.close >= candle.open ? up : down;
+    return color == null ? candle : { ...candle, color };
+  });
 }

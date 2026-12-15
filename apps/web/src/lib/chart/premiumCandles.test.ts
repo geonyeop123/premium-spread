@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AggregationRow } from './premiumSeries';
-import { toPremiumCandles } from './premiumCandles';
+import { paintHollowCandles, toPremiumCandles } from './premiumCandles';
 import { toKstChartTime } from './time';
 
 const HOUR = 3600;
@@ -73,5 +73,29 @@ describe('toPremiumCandles (#199 D4·D6)', () => {
 
   it('행이 없으면 봉·구간이 비어 있다', () => {
     expect(toPremiumCandles([], 1)).toMatchObject({ candles: [], backfillRuns: [] });
+  });
+});
+
+describe('paintHollowCandles — 속 빈 봉에 방향 색(알파 0)을 넣는다', () => {
+  // lightweight-charts 는 가격 축 라벨 배경을 봉 몸통 색에서 알파를 버리고 만든다 — 'transparent' 는 검정 라벨이 된다.
+  // 알파 0 의 상승/하락 색이면 몸통은 비고 라벨은 상승/하락 색이다.
+  it('백필 봉만 상승(close ≥ open)은 up, 하락은 down 색의 알파 0 으로 바꾸고 실시간 봉은 그대로 둔다', () => {
+    const { candles } = toPremiumCandles(
+      [row(0, 240, { open: 1, close: 2 }), row(1, 240, { open: 2, close: 2 }), row(2, 240, { open: 3, close: 2 }), row(3, 1800)],
+      60,
+    );
+    const painted = paintHollowCandles(candles, '#c8312f', '#1f5fc9');
+    expect(painted.map((c) => c.color)).toEqual([
+      'rgba(200, 49, 47, 0)',
+      'rgba(200, 49, 47, 0)',
+      'rgba(31, 95, 201, 0)',
+      undefined,
+    ]);
+    expect(candles[0].color).toBe('transparent');
+  });
+
+  it('해석할 수 없는 토큰 색이면 transparent 를 그대로 둔다', () => {
+    const { candles } = toPremiumCandles([row(0, 240)], 60);
+    expect(paintHollowCandles(candles, '', 'oklch(0.6 0.1 250)')[0].color).toBe('transparent');
   });
 });
