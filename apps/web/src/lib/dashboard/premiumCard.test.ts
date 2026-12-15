@@ -145,6 +145,11 @@ describe('막대 배치', () => {
     expect(far.entry?.align).toBe('center');
     expect(far.current?.align).toBe('center');
   });
+
+  it('막대 끝 6% 안쪽 표식은 라벨을 안쪽으로 뻗는다', () => {
+    expect(boxGauge(LEVELS, 10).current?.align).toBe('end');
+    expect(boxGauge(LEVELS, 1.5, -5).entry?.align).toBe('start');
+  });
 });
 
 const PREMIUM: CurrentPremium = {

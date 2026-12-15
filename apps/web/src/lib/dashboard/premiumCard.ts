@@ -102,6 +102,7 @@ const BASE_PAD = 0.3;
 const MARKER_PAD = 0.1;
 const MAX_EXTEND = 1;
 const CLOSE_PCT = 12;
+const EDGE_PCT = 6;
 
 const round4 = (v: number) => Math.round(v * 10_000) / 10_000;
 const num2 = (v: number) => formatPercent(v).slice(0, -1);
@@ -135,6 +136,12 @@ export function boxGauge(levels: GaugeLevels, rate: number | null, entry?: numbe
     const currentIsRight = current.pct >= entryMarker.pct;
     current.align = currentIsRight ? 'start' : 'end';
     entryMarker.align = currentIsRight ? 'end' : 'start';
+  }
+  // 막대 끝 가까이에서는 라벨이 카드 밖으로 나가지 않게 안쪽으로 뻗는다
+  for (const m of [current, entryMarker]) {
+    if (m == null) continue;
+    if (m.pct < EDGE_PCT && m.align !== 'start') m.align = 'start';
+    else if (m.pct > 100 - EDGE_PCT && m.align !== 'end') m.align = 'end';
   }
 
   return {
