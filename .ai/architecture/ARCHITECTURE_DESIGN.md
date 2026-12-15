@@ -126,7 +126,7 @@ outbox 행은 채널(EMAIL·DISCORD)별로 만들고, Discord 는 `infrastructur
 
 별도 Job `AccountObservationRetentionJob`(JobId `account_observation_retention`, 1h 주기, lock `lock:account-pnl:observation-retention`)이 Domain port `AccountObservationRetentionStore`(`JdbcAccountObservationRetentionStore`)로 `observed_at` 이 보존 기간(기본 365d)보다 오래된 `account_pnl_observation` 행과 그 leg 관측 행을 레그 먼저·관측 나중으로 한 트랜잭션에서 오래된 순 1000행씩 지운다. 건·사건 테이블은 지우지 않는다. `account-pnl-monitor.enabled`·`position-history.enabled` 와 무관하게 돌며 `position-history.retention.enabled`(기본 true)로 끈다. 보존 기간이 `realized-pnl.max-age` + 1일 이하이면 batch 가 시작하지 않는다.
 
-HOLDING 관측에는 거래소별 손익·비용 분해(`account_pnl_observation_breakdown`, V34)도 같은 트랜잭션에서 저장하고 보존 정리가 관측과 함께 지운다. API owner 전용 `GET /api/v1/account-pnl/live`·`/live/series` 는 Domain port `AccountLivePositionReadPort` 의 `JdbcAccountLivePositionReader` 가 읽기 전용 한 트랜잭션으로 조합해 낸다.
+HOLDING 관측에는 거래소별 손익·비용 분해(`account_pnl_observation_breakdown`, V34)도 같은 트랜잭션에서 저장하고 보존 정리가 관측과 함께 지운다. API owner 전용 `GET /api/v1/account-pnl/live`·`/live/series` 는 Domain port `AccountLivePositionReadPort` 의 `JdbcAccountLivePositionReader` 가 읽기 전용 한 트랜잭션으로 조합해 낸다. web 대시보드 내 포지션 카드와 거래통계 › 현재(`/stats`)가 60초마다 읽고, 대시보드는 같은 응답의 진입 김프를 김프 카드·박스 차트에 넘긴다(#202).
 
 같은 회차가 기준 포지션 단계 알림(`REFERENCE_STEP`, Discord PNL·SILENT, 메일 없음)도 판정한다. Domain `ReferenceStep` 이 기준 포지션 매수김프 대비 현재 김프 차이(실시간 환율)가 단계 폭(`ACCOUNT_PNL_REFERENCE_STEP_PERCENT`, 기본 0.5, 최소 0.01) 경계를 넘을 때 히스테리시스로 1회 알림을 정하고, 포지션이 없어도 직전 포지션을 기준으로 판정한다. 기준 leg·국면·단계는 `account_pnl_monitor_state`(V25 nullable 6열)에 outbox 와 같은 트랜잭션으로 저장하며, 상태에 기준이 없을 때만 Domain port `AccountReferencePositionReadPort`(`JdbcAccountPositionHistoryStore` 구현)로 #129 이력에서 부트스트랩한다.
 
@@ -135,7 +135,7 @@ HOLDING 관측에는 거래소별 손익·비용 분해(`account_pnl_observation
 
 별도 Job `AccountRealizedPnlJob`(JobId `account_realized_pnl`, 5분 주기, lock `lock:account-pnl:settlement`)이 종료·축소된 포지션 건의 확정 손익을 거래소 체결 내역으로 확정한다. Domain port `KoreaSpotFillReadPort`·`ForeignPerpFillReadPort`(GET 전용 `BithumbFillHistoryPrivateAccountAdapter`·`BinanceFillHistoryPrivateAccountAdapter`, 공용 서명 클라이언트 `BithumbPrivateReadClient`·`BinanceFuturesSignedReadClient`)로 체결을 읽고 Domain `RealizedPnlPolicy` 가 계산하며, `AccountRealizedPnlStore`(`JdbcAccountRealizedPnlStore`)가 `account_position_episode` 의 nullable 확정 컬럼(V26)에 저장한다. `ACCOUNT_PNL_REALIZED_PNL_ENABLED` 로 켠다(옵션). 정산 UPDATE 와 확정 알림(`REALIZED_PNL_SETTLED`, Domain `RealizedPnlSettledContent`) outbox INSERT 는 `JdbcAccountRealizedPnlStore` 가 한 트랜잭션으로 기록한다.
 
-확정 손익 장부(#183)는 owner 전용 읽기 경로다. API `AccountPnlLedgerController`(`GET /api/v1/account-pnl/episodes`·`/summary`) → `AccountPnlLedgerFacade` → Domain port `AccountPnlLedgerReadPort`(`JdbcAccountPnlLedgerReader`, 조회 전용, `account_position_episode` 만 읽음) 순이며, 합계·월별·누적 곡선은 Domain `AccountPnlLedgerPolicy`, 접근 판정은 `AccountPnlOwnerPolicy`(`account-pnl.owner.allowed-emails`)가 한다. 비로그인은 401, 비owner·허가 목록 없음은 404 로 fail-closed 이며 `account-pnl.seed-krw` 가 없으면 수익률을 내지 않는다. web `/pnl` 화면이 소비한다. migration 은 없다.
+확정 손익 장부(#183)는 owner 전용 읽기 경로다. API `AccountPnlLedgerController`(`GET /api/v1/account-pnl/episodes`·`/summary`) → `AccountPnlLedgerFacade` → Domain port `AccountPnlLedgerReadPort`(`JdbcAccountPnlLedgerReader`, 조회 전용, `account_position_episode` 만 읽음) 순이며, 합계·월별·누적 곡선은 Domain `AccountPnlLedgerPolicy`, 접근 판정은 `AccountPnlOwnerPolicy`(`account-pnl.owner.allowed-emails`)가 한다. 비로그인은 401, 비owner·허가 목록 없음은 404 로 fail-closed 이며 `account-pnl.seed-krw` 가 없으면 수익률을 내지 않는다. web 거래통계 › 기록(`/stats/history`, 옛 `/pnl` 은 이리로 이동)과 헤더 owner 판정이 소비한다. migration 은 없다.
 
 `notification_delivery`를 재사용하지 않는 전용 outbox다. 조회 전용 경계는 `PrivateAccountReadOnlyArchitectureTest`가
 강제하며 운영 절차는 [`docs/runbooks/account-pnl-alert.md`](../../docs/runbooks/account-pnl-alert.md)를 따른다.
@@ -181,7 +181,7 @@ PremiumBoxBaselineScheduler (cron 매분 30초) → PremiumBoxBaselineJob (JobEx
 
 박스 시간당 보고(#185)도 같은 Job 이 맡는다. 박스 기능이 켜졌을 때 정시마다 `BOX_HOURLY`(MARKET·SILENT·메일 없음)를 1건 enqueue 하고, 시간당 1건은 `owner_market_alert_state` 의 `market.{pairKey}.box-hourly` `lastNotifiedAt` 정시 bucket 과 eventKey 로 보장한다(migration 없음). 박스·실계정·열린 에피소드 읽기 예외면 그 회차를 보류한다. 절차는 [runbook](../../docs/runbooks/owner-market-alert.md#박스-시간당-보고)을 따른다.
 
-박스 조회 API(#172)는 API 쪽 Facade 가 맡는다. `GET /api/v1/premiums/box/{symbol}` 은 Domain port `PremiumBoxStore.findRange(pair, from, to)` 로 KST box_date `[from,to)`(최대 60일) 박스와 `missingDates` 를 돌려주고, `/today` 는 오늘(주입 Clock 의 Asia/Seoul 날짜) 박스와 현재 김프를 견줘 위치·거리를 낸다. `JdbcPremiumBoxStore` 는 행의 symbol·exchange 를 요청 pair 와 정확히 비교하고, 손상 행이 하나라도 있으면 부분 결과 없이 예외를 낸다. 쌍은 `MarketPair.default` 다.
+박스 조회 API(#172)는 API 쪽 Facade 가 맡는다. `GET /api/v1/premiums/box/{symbol}` 은 Domain port `PremiumBoxStore.findRange(pair, from, to)` 로 KST box_date `[from,to)`(최대 60일) 박스와 `missingDates` 를 돌려주고, `/today` 는 오늘(주입 Clock 의 Asia/Seoul 날짜) 박스와 현재 김프를 견줘 위치·거리를 낸다. `JdbcPremiumBoxStore` 는 행의 symbol·exchange 를 요청 pair 와 정확히 비교하고, 손상 행이 하나라도 있으면 부분 결과 없이 예외를 낸다. 쌍은 `MarketPair.default` 다. web 대시보드(`/`)의 김프 카드(`/today`)와 박스 차트(`/box/{symbol}`)가 소비한다(옛 `/box` 화면은 #202 에서 대시보드로 합쳤다).
 
 알림 문구(owner 21종과 회원 김프 메일 1종)는 `domain.alertmessage` 템플릿 계층(`MailDocument`·`EmbedDocument`)이 만들고, Discord 는 embed author·fields·footer·timestamp 로 보낸다. 칸 배치는 outbox `account_pnl_mail.discord_layout`(V23)에 JSON 으로 저장하며 `NULL`·손상 행은 제목·설명 embed 로 보낸다. 문구 정본은 [message-spec](../../docs/work/alert-message-template/message-spec.md) 이다.
 

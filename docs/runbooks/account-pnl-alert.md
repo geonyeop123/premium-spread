@@ -917,7 +917,7 @@ seed 건(2026-10-28~11-08) 또는 실제 정리 건으로 로컬 batch를 띄워
 ## 확정 손익 장부 (#183)
 
 정산이 끝난 건(위 확정 손익 #130)을 owner 만 모아 보는 읽기 전용 장부다. `account_position_episode` 만 읽고 새 테이블·migration 은 없다.
-화면은 web `/pnl`이고 헤더 "손익" 메뉴는 owner 일 때만 보인다. 호출 예는 `http/api/account-pnl.http`다.
+화면은 web 거래통계 › 기록(`/stats/history`, 옛 `/pnl`은 이리로 307 이동)이고 헤더 "거래통계" 메뉴는 owner 일 때만 보인다. 호출 예는 `http/api/account-pnl.http`다.
 
 ### endpoint
 
@@ -965,7 +965,7 @@ seed 건(2026-10-28~11-08) 또는 실제 정리 건으로 로컬 batch를 띄워
 
 | 증상 | 확인 |
 |---|---|
-| 로그인은 되는데 `/pnl`이 접근 불가 또는 API 404 | 주입된 `ACCOUNT_PNL_OWNER_EMAILS`(또는 폴백인 `TRADE_PREPARATION_OWNER_EMAILS`)와 `SELECT email FROM member`의 저장 표기를 대조한다 |
+| 로그인은 되는데 `/stats`가 접근 불가 또는 API 404 | 주입된 `ACCOUNT_PNL_OWNER_EMAILS`(또는 폴백인 `TRADE_PREPARATION_OWNER_EMAILS`)와 `SELECT email FROM member`의 저장 표기를 대조한다 |
 | 수익률이 비어 있음 | `ACCOUNT_PNL_SEED_KRW`가 주입됐는지 확인한다 |
 | api 기동 실패 | `ACCOUNT_PNL_SEED_KRW`가 0 이하이거나 숫자가 아닌지 확인한다 |
 | 합계가 건 목록의 숫자 합과 다름 | MANUAL·PENDING 은 합계에서 빠진다. 재정산으로 값이 바뀌었을 수도 있다. 표의 바이낸스 칸은 순손익(실현 − 수수료 + 펀딩)이고 빗썸·바이낸스 쪽 값은 최근 계산값이라 합계(정산 확정 시점 값)와 다를 수 있다 |
