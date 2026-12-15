@@ -13,7 +13,6 @@ import { Button } from '@/components/ui/button';
 import { ChartPanelState } from '@/components/chart/ChartPanelState';
 import { bindCrosshairSync, bindTooltip, ChartTooltip, PanelLabel } from '@/components/chart/ChartParts';
 import { formatPercent, formatUsd } from '@/lib/format';
-import { cn } from '@/lib/utils';
 import { useTheme } from '@/lib/useTheme';
 import { usePolling } from '@/lib/usePolling';
 import { baseChartOptions, readChartTheme } from '@/lib/chart/chartTheme';
@@ -30,7 +29,7 @@ import {
   type BoxLineKey,
 } from '@/lib/chart/boxLineOptions';
 import { bindHistoryTrigger, keepViewAfterPrepend, prependedCount } from '@/lib/chart/keepViewAfterPrepend';
-import { boxChartView, boxHistoryNote, boxTooltipRows, type LegendItem } from '@/lib/box/boxChartStates';
+import { boxChartView, boxHistoryNote, boxTooltipRows } from '@/lib/box/boxChartStates';
 import { BOX_INTERVALS, boxChartApi, type BoxInterval } from '@/lib/box/boxChartData';
 import { BoxChartSession } from '@/lib/box/boxChartSession';
 
@@ -41,14 +40,6 @@ const EMPTY_RANGE = { boxes: [], missingDates: [] };
 
 const LINE_KEYS = BOX_LINE_KEYS;
 type LineKey = BoxLineKey;
-
-const SWATCH_CLASS: Record<NonNullable<LegendItem['swatch']>, string> = {
-  premium: 'h-0.5 rounded-full bg-chart-premium',
-  entry: 'h-0.5 bg-entry',
-  mid: 'h-0.5 bg-chart-axis',
-  exit: 'h-0.5 bg-exit',
-  extreme: 'h-0 border-t-2 border-dotted border-chart-crosshair',
-};
 
 interface Charts {
   premiumChart: IChartApi;
@@ -77,18 +68,8 @@ function syncBoxLabels(charts: Charts, entryLine: BoxLine, shown: { current: boo
   }
 }
 
-function Legend({ items }: { items: LegendItem[] }) {
-  return (
-    <ul aria-label="범례" className="flex min-h-5 flex-wrap items-center gap-x-3 gap-y-1 px-1 pb-1 text-xs">
-      {items.map((item) => (
-        <li key={item.key} className="flex items-center gap-1.5">
-          {item.swatch && <span aria-hidden className={cn('inline-block w-3', SWATCH_CLASS[item.swatch])} />}
-          <span className={item.swatch ? 'font-medium text-foreground' : 'text-muted-foreground'}>{item.label}</span>
-          {item.key === 'premium' && <span className="text-muted-foreground">(%)</span>}
-        </li>
-      ))}
-    </ul>
-  );
+function BoxStatus({ text }: { text: string | null }) {
+  return <p className="min-h-5 px-1 pb-1 text-xs text-muted-foreground">{text}</p>;
 }
 
 /**
@@ -277,7 +258,7 @@ export function BoxChart() {
     charts.zones.setColors(colors.entry, colors.exit);
   }, [theme]);
 
-  const { panel: panelStatus, legend, note } = boxChartView(data, error);
+  const { panel: panelStatus, boxStatus, note } = boxChartView(data, error);
   // 간격을 바꾸면 세션이 진행 중 표시를 바로 내린다 — 이전 간격의 조회가 끝나기 전에도 문구가 남지 않게 함께 본다
   const historyNote = boxHistoryNote(historyLoading && session.historyLoading, data?.historyError ?? false);
 
@@ -301,7 +282,7 @@ export function BoxChart() {
       </CardHeader>
       <CardContent className="space-y-3">
         <section aria-label="김프 차트">
-          <Legend items={legend} />
+          <BoxStatus text={boxStatus} />
           <div className="relative" style={{ height: PREMIUM_HEIGHT }}>
             <div ref={premiumBoxRef} className="absolute inset-0" />
             {note && (

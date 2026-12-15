@@ -81,4 +81,13 @@ describe('zoneRects — 구간별 진입·정리 음영 사각형', () => {
       { left: 20, right: 40, entryTop: null, exitBottom: 70 },
     ]);
   });
+
+  it('P30·P80 토글을 끄면 그 쪽 음영이 null 이다(#199 D2)', () => {
+    const segments = [seg(10, 20, box(1, 3)), seg(20, 30, box(2, 4))];
+    expect(zoneRects(segments, x, y, { entry: false, exit: true })).toEqual([
+      { left: 20, right: 40, entryTop: null, exitBottom: 70 },
+      { left: 40, right: 60, entryTop: null, exitBottom: 60 },
+    ]);
+    expect(zoneRects(segments, x, y, { entry: true, exit: false }).map((r) => r.exitBottom)).toEqual([null, null]);
+  });
 });

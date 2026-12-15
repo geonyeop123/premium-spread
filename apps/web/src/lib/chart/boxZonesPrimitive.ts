@@ -48,12 +48,18 @@ export interface ZoneRect {
 
 /**
  * 박스 날 구간을 음영 사각형(미디어 좌표)으로 바꾼다(design I5). 폭 0 구간(`to <= from`, 창 끝이 그 날 00:00)과
- * 시각 좌표가 없는 구간은 건너뛴다. 결손 날은 구간이 없어 그리지 않는다.
+ * 시각 좌표가 없는 구간은 건너뛴다. 결손 날은 구간이 없어 그리지 않는다. `shown` 은 P30·P80 토글(#199 D2) — 끈 쪽은 null.
  */
+export interface ZoneShown {
+  entry: boolean;
+  exit: boolean;
+}
+
 export function zoneRects(
   segments: BoxSegment[],
   timeToX: (time: number) => number | null,
   priceToY: (price: number) => number | null,
+  shown: ZoneShown = { entry: true, exit: true },
 ): ZoneRect[] {
   const rects: ZoneRect[] = [];
   for (const { from, to, box } of segments) {
@@ -64,8 +70,8 @@ export function zoneRects(
     rects.push({
       left: Math.min(x1, x2),
       right: Math.max(x1, x2),
-      entryTop: priceToY(box.entry.value),
-      exitBottom: priceToY(box.exit.value),
+      entryTop: shown.entry ? priceToY(box.entry.value) : null,
+      exitBottom: shown.exit ? priceToY(box.exit.value) : null,
     });
   }
   return rects;
@@ -127,6 +133,7 @@ class ZonesPaneView implements IPrimitivePaneView {
       this.source.segments,
       (time) => timeScale.timeToCoordinate(time as Time),
       (price) => series.priceToCoordinate(price),
+      this.source.shown,
     );
   }
 
@@ -146,6 +153,7 @@ class ZonesPaneView implements IPrimitivePaneView {
 export class BoxZonesPrimitive implements ISeriesPrimitive<Time> {
   segments: BoxSegment[] = [];
   colors: ZoneColors = { entry: '', exit: '' };
+  shown: ZoneShown = { entry: true, exit: true };
   private attachedTo: SeriesAttachedParameter<Time> | null = null;
   private readonly views: readonly ZonesPaneView[] = [new ZonesPaneView(this)];
 
@@ -168,6 +176,12 @@ export class BoxZonesPrimitive implements ISeriesPrimitive<Time> {
 
   setSegments(segments: BoxSegment[]): void {
     this.segments = segments;
+    this.attachedTo?.requestUpdate();
+  }
+
+  /** 진입(P30)·정리(P80) 음영 표시 여부 — 토글 칩을 따른다 */
+  setShown(entry: boolean, exit: boolean): void {
+    this.shown = { entry, exit };
     this.attachedTo?.requestUpdate();
   }
 

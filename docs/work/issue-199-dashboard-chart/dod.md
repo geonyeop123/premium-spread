@@ -2,7 +2,7 @@
 feature: 대시보드 차트 통합 — 표시 토글·봉/선·1일봉·백필 봉 구분
 slug: issue-199-dashboard-chart
 status: FROZEN
-frozen_at: 2026-12-15 (승인 질문 msg_7f60c29dd4ff — 코디네이터가 답 없이 멈춰 msg_91953a4974da 가 worker 결정을 지시. 질문에 적은 기본값 '이대로 승인'으로 동결: 1일봉 56일 창, count=0 일봉도 백필 표시, 봉/선·간격 미저장. 보고에 명시)
+frozen_at: 2026-12-15 (사용자 승인 — 코디네이터 회신 msg_c29db740edd3 '이대로 승인': 기본값 (a) 1일봉 56일 창 (b) count=0 일봉도 백필 표시 — KST 11/04~05·11/21~30 은 실제 손 백필 날짜 (c) 봉/선·간격 미저장. 그 전 msg_91953a4974da 의 worker 결정 지시로 같은 기본값을 먼저 적용했다)
 verdict_commit:
 source: https://github.com/geonyeop123/premium-spread/issues/199 · 상위 #196 · 결정 요약 origin/feat/web-screen-restructure:docs/work/web-screen-restructure/README.md §대시보드 › 차트 · 이 디렉터리 design.md D1~D11
 ---
@@ -128,4 +128,21 @@ Tests  8 failed | 8 passed (16)   (통과 8 = 기본값 비교·던지지 않음
 
 [GREEN] 2026-12-15 T3 커밋
 Tests  16 passed (16)
+```
+
+### AC4(boxLineOptions·zoneRects 부분) · AC6
+
+```
+[RED] 2026-12-15 8469ca04 위 (테스트 갱신·추가, backfillRects stub 빈 배열)
+$ npm --prefix apps/web run test -- src/lib/chart/backfillPrimitive.test.ts src/lib/box/boxTooltipRows.test.ts src/lib/chart/boxLineOptions.test.ts src/lib/chart/boxZonesPrimitive.test.ts src/lib/box/boxChartStates.test.tsx
+× 다섯 줄 모두 가격 축 자동 범위 제공자가 없다 … AssertionError: expected [Function autoscaleInfoProvider] to be undefined
+× P30·P80 토글을 끄면 그 쪽 음영이 null 이다 … expected [ { left: 20, right: 40, …(2) }, …(1) ] to deeply equal …
+× 구간마다 첫 봉 왼쪽 반 칸부터 … expected [] to deeply equal [ { left: 17, right: 43 }, …(1) ]
+× 백필 봉이면 맨 앞에 백필 줄 … expected [ 'P30 0.99%', 'P50 1.50%', …(1) ] to deeply equal [ Array(4) ]
+× boxStatusText 3건 … TypeError: boxStatusText is not a function (새 함수 — 범례 → 상태 문구 전환)
+× boxChartView 4건 … expected undefined to be null / '박스 없음' (boxStatus 필드 없음)
+Tests  12 failed | 28 passed (40)
+
+[GREEN] 2026-12-15 T4 커밋
+Tests  40 passed (40)
 ```
