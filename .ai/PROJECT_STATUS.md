@@ -237,6 +237,9 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   기록해 `BATCH_JOB_FAILED` 운영 알림과 연속 실패 카운트를 건드리지 않는다. Binance/Bithumb WebSocket client도 같은 이벤트에서
   Redis lifecycle stop 전에 멈추고 이후 payload는 버린다. API·Redis·DB 무변경.
   [설계](../docs/work/issue-135-shutdown-false-alerts/design.md)와 [owner 운영 알림 runbook](../docs/runbooks/owner-ops-alert.md)을 따른다.
+- 포지션 기록 기능 삭제(#197, 구현·검증 완료, PR 대기): 포지션 기록 API·http 샘플·web 포지션 기록 화면과 기록 오류 코드 4개를 삭제하고,
+  거래 준비 prepare 응답의 직전 기록 필드와 "보유 중 기록이 있으면 거절" 검사를 제거했다. `position` 테이블과 거래 준비 무효화 사유의
+  기록 사건 값(저장된 행 로딩용)은 남기며 Flyway 는 무변경이다. 설계는 `docs/work` 아래 issue-197 디렉터리의 `design.md` 를 따른다.
 
 ## Migration 상태와 소유권
 
