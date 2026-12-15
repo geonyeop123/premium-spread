@@ -91,9 +91,13 @@ CREATE TABLE account_pnl_observation_breakdown (
 - 쓰기: `JdbcAccountPositionHistoryStore` 가 HOLDING observation INSERT 직후 같은 트랜잭션에서 `ON DUPLICATE KEY UPDATE` 무시로
   쓴다. FLAT 은 쓰지 않는다. INSERT 실패는 회차 전체 롤백(레그 행과 같은 계약). **batch Job·알림·장부 코드는 바꾸지 않는다** —
   `round.pnl` 이 이미 모든 입력을 갖고 있다.
+- **정밀도**: V28 레그 관측과 같이 DECIMAL 로 저장한다(표시·집계용, 다음 회차 비교 입력이 아니다 — V24 의 VARCHAR 는 leg 동등 비교용이었다).
+  열 scale 밑(KRW 0.0001·USDT 1e-8)은 MySQL 이 HALF_UP 반올림한다. 순손익 정본은 기존 `net_krw` 이고 세 막대의 비용은 잔차(D4)라
+  저장 반올림이 표시 합계를 깨지 않는다. round-trip(저장값 = 도메인값.setScale(열 scale, HALF_UP))을 테스트로 고정한다.
 - 보존: `JdbcAccountObservationRetentionStore` 가 레그 행과 함께 breakdown 행을 관측보다 먼저 지운다(FK).
 - 배포: additive, 롤백 SQL 없음, 이전 binary 는 테이블을 모른다. **API(Flyway) 먼저** — batch 가 먼저 뜨면 HOLDING 회차의
   INSERT 가 실패해 그 회차 이력이 롤백된다(알림·latest 는 별도라 영향 없음, Job 은 warn 로그 후 계속).
+  V31·V33 선례대로 runbook(`docs/runbooks/account-pnl-alert.md`)에 V34 배포 순서·확인 체크리스트를 둔다.
 
 ### D4. 셋을 더하면 순손익 — KRW 정수 표시 규칙
 
@@ -101,7 +105,7 @@ CREATE TABLE account_pnl_observation_breakdown (
   **`costKrw` = netKrw − koreaPnlKrw − foreignPnlKrw** (잔차). 세 막대의 합이 표시 순손익과 정확히 같다.
 - 비용 상세(진입 수수료 거래소별, 예상 정리 수수료 거래소별, 펀딩)는 각각 round0 해서 따로 준다. 그 합은 `costKrw` 와
   반올림 오차(수 원)만큼 다를 수 있다 — 막대는 `costKrw`, 상세 표는 각 값.
-- `grossKrw` = koreaPnlKrw + foreignPnlKrw. USDT 값(바이낸스 손익·수수료·펀딩)은 원래 정밀도로 함께 준다.
+- `grossKrw` = koreaPnlKrw + foreignPnlKrw. USDT 값(바이낸스 손익·수수료·펀딩)은 저장 정밀도(소수 8자리)로 함께 준다.
 - round0 = scale 0 HALF_UP (`AccountPnlLatest.computed` 와 같은 규칙). 계산은 Domain `AccountLivePosition`(순수 함수)이 한다.
 
 ### D5. 강제청산 진행률·다음 알림 단계·헤지 상태 (순수 계산, Domain)
@@ -114,14 +118,15 @@ CREATE TABLE account_pnl_observation_breakdown (
 
 ### D6. 읽기: Domain port + 한 트랜잭션 스냅샷
 
-- Domain port `AccountLivePositionReadPort { fun live(): AccountLiveSnapshot; fun series(episodeId, from, to, bucketSeconds): List<LivePoint> }`
+- Domain port `AccountLivePositionReadPort { fun live(): AccountLiveSnapshot; fun series(episodeId, from, to, bucketSeconds): List<AccountLivePoint> }`
   — 여러 테이블 조합이라 Domain `*Snapshot` 을 반환하고 조합은 infrastructure 가 한다(아키텍처 규칙).
 - 구현 `JdbcAccountLivePositionReader`(infrastructure:common, `CommonJdbcConfiguration` import 블록에만 추가).
   `live()` 의 SELECT 여러 개는 **읽기 전용 트랜잭션 하나**(InnoDB REPEATABLE READ 일관 스냅샷)에서 읽는다 — 회차 저장과
   겹쳐도 observation·breakdown·event 가 서로 다른 회차로 섞이지 않는다.
 - 보유 중인데 HOLDING 관측이 없거나(헤지 전) V34 이전 행이면 `observation: null` 또는 `observation.breakdown: null`.
-- 보유 없음의 마지막 정리 건은 기존 `AccountPnlLedgerReadPort.page(null, null, null, 1)` 을 Facade 가 읽는다
-  (`opened_at DESC` 첫 건 = 열린 건이 없으면 마지막 정리 건). 거래소별 확정 손익 막대는 장부 값으로
+- 보유 없음의 마지막 정리 건도 **같은 읽기 트랜잭션**에서 `status = 'CLOSED' ORDER BY closed_at DESC, id DESC LIMIT 1` 로
+  장부 열(`LedgerEpisode`)을 읽는다(codex 스펙 리뷰 ISSUE-2: Facade 가 장부 port 로 따로 읽으면 그 사이 새로 열린 건을
+  "마지막 정리"로 보여 줄 수 있다). 거래소별 확정 손익 막대는 장부 값으로
   `koreaKrw` = round0(korea_realized_krw), `foreignKrw` = round0(foreign_realized_pnl_usdt × fx_rate), `costKrw` = total − korea − foreign.
   CONFIRMED 가 아니면 세 값과 total 은 null.
 
@@ -164,3 +169,11 @@ flat (state=FLAT 만, 아니면 null):
 
 `ApplicationException.kt`·`GlobalExceptionHandler.kt`, `CommonInfrastructureAutoConfiguration.kt` 의 `CommonJdbcConfiguration` 밖,
 `apps/web/**`, tracking·tradeprep 관련 파일. `.ai/PROJECT_STATUS.md` 는 #198 줄과 Flyway V34 행만.
+
+## codex 스펙 리뷰 (1라운드 + REBUT 1회)
+
+| 이슈 | 판정 | 반영 |
+|---|---|---|
+| ISSUE-1 breakdown DECIMAL 저장이 정밀도를 잃는다 | 일부 수용. Codex MAINTAINED, **Claude 결정: DECIMAL 유지** | V28 선례(표시·집계용 관측은 DECIMAL), 순손익 정본은 `net_krw`, 막대 비용은 잔차라 표시 합계 불변. "원래 정밀도" 문구를 "저장 정밀도"로 고치고 round-trip 단언을 AC7 에 넣었다 |
+| ISSUE-2 FLAT lastClosed 가 스냅샷 밖에서 읽힌다 | 수용 | D6: 같은 읽기 트랜잭션에서 `status='CLOSED' ORDER BY closed_at DESC, id DESC` |
+| ISSUE-3 batch 가 V34 전에 뜨면 그 회차 이력이 롤백된다 | Codex MAINTAINED, **Claude 결정: runbook 배포 순서로 막는다** | V31·V33 선례. runbook V34 절을 AC12 에 넣었다. 대안(breakdown INSERT 만 실패를 삼켜 관측은 남기기)은 레그 행 계약(실패 = 회차 롤백)과 갈려 채택하지 않았다 |
