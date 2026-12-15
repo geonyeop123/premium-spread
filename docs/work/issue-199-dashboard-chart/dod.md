@@ -116,3 +116,16 @@ Tests  10 failed | 7 passed (17)   (통과 7 = stub 의 false·빈 값과 우연
 [GREEN] 2026-12-15 T2 커밋
 Tests  17 passed (17)
 ```
+
+### AC3 · AC4(seriesVisibility 부분)
+
+```
+[RED] 2026-12-15 dcdf54e1 위 stub (DEFAULT_TOGGLES 전부 false, parse/load/save 무동작, seriesVisibility 전부 false)
+$ npm --prefix apps/web run test -- src/lib/chart/chartToggles.test.ts src/lib/chart/chartToggles.visibility.test.ts
+× 최고/최저만 꺼져 있고 나머지 6개는 켜져 있다  × boolean 인 아는 키만 쓰고 …  × 저장한 값을 다음 방문에 그대로 읽는다
+× 봉이면 김프 봉만 …  × 김프를 끄면 …  × 최고/최저 토글이 …  × P30·P50·P80 은 …  × 내 진입 김프는 …
+Tests  8 failed | 8 passed (16)   (통과 8 = 기본값 비교·던지지 않음 단정 — stub 도 기본값을 돌려준다)
+
+[GREEN] 2026-12-15 T3 커밋
+Tests  16 passed (16)
+```
