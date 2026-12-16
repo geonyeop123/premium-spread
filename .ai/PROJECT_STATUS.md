@@ -272,6 +272,10 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   새 member 는 `{epochMs}:rate:koreaPrice:foreignPrice:fxRate` 이고 reader 는 옛 `rate:koreaPrice:foreignPrice:fxRate` 도 함께 읽는다. 새 형식은 epoch 가 score 와 정확히 같아야 하고 그 밖의 형식은 corrupt 로 본다.
   premium history ZSet(`premium:{pair}:history`)의 쓰기·읽기·key·TTL 은 제거했다. minutes 형식과 집계 Job 은 무변경이고 DB·migration 도 무변경이다.
   롤백 절차는 [runbook](../docs/runbooks/redis-contract.md)을, 설계는 [설계](../docs/work/issue-214-premium-seconds-member-epoch/design.md)를 따른다.
+- 김프 조회 REST 계약 정리(#219, 구현·검증 완료, PR 대기): history 는 `[from,to)` 최대 24h(넘으면 `to-24h`로 보정), aggregation 은 `{data}`만 반환(`hasMore` 삭제)하고 interval별 최대 범위(1m 24h·1h 30d·1d 365d)를 `to` 쪽에서 보정하며 `to`가 속한 버킷은 제외한다. `from >= to` 는 400 `INVALID_ARGUMENT`.
+  #212 후속 항목을 해소해 ApplicationError 코드(`INVALID_TICKER`·`INVALID_QUOTE`·`TICKER_NOT_FOUND`·`STALE_PREMIUM_SNAPSHOT`)와 `PremiumService`·`NotificationSubscription` 의 symbol-only 메서드를 삭제했다(MarketPair 만 identity).
+  `CacheWarmupService` 는 `ReadPathWarmupService` 로 바꿨고(캐시를 채우지 않음), `:infrastructure:api:integrationTest` 태스크를 추가했다.
+  [설계](../docs/work/issue-219-api-premium-contract/design.md)를 따른다.
 
 ## Migration 상태와 소유권
 
