@@ -9,10 +9,7 @@ import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.stereotype.Component
 
 @Component
-class PremiumCacheWriter(
-    private val redisTemplate: StringRedisTemplate,
-    private val afterCommit: AfterCommitCacheExecutor,
-) {
+class PremiumCacheWriter(private val redisTemplate: StringRedisTemplate, private val afterCommit: AfterCommitCacheExecutor) {
     /** v2만 기록한다. symbol-only legacy key는 cutover TTL 만료 후 자연 제거된다. */
     fun save(snapshot: PremiumSnapshot) {
         val pair = snapshot.pair

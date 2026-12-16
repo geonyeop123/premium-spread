@@ -174,7 +174,9 @@ class PremiumSecondsCacheOperationsImpl(
             val timestamp = timeSeriesCache.extractTimestamp(entry) ?: return corruptSeconds(key)
             val values = when (parts.size) {
                 // 새 형식 {epochMs}:rate:koreaPrice:foreignPrice:fxRate. epoch 는 score 와 같아야 한다.
-                NEW_FORMAT_SEGMENTS -> parts.drop(1).takeIf { parts[0].toLongOrNull() == timestamp.toEpochMilli() }
+                // timestamp 는 score 를 정수로 자른 값이라 소수 score 를 놓친다. 원래 score 와 비교한다.
+                NEW_FORMAT_SEGMENTS -> parts.drop(1).takeIf { parts[0].toLongOrNull()?.toDouble() == entry.score }
+
                 // 옛 형식 rate:koreaPrice:foreignPrice:fxRate. #214 배포 뒤 SECONDS_DATA(5분)가 지나면
                 // 옛 형식 member 가 남지 않으므로 이 분기를 지워도 된다(docs/runbooks/redis-contract.md).
                 else -> parts

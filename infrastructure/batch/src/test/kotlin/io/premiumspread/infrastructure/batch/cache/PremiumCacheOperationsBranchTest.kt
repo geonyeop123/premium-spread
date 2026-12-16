@@ -151,6 +151,7 @@ class PremiumCacheOperationsBranchTest {
             "fx rate not numeric" to tuple("$epochMs:1.25:100:90:x", from.plusSeconds(1)),
             "six segments" to tuple("$epochMs:1.25:100:90:1400:1", from.plusSeconds(1)),
             "missing score" to nullScoreTuple("$epochMs:1.25:100:90:1400"),
+            "fractional score" to rawScoreTuple("$epochMs:1.25:100:90:1400", epochMs + 0.5),
         )
 
         corruptMembers.forEach { (case, corrupt) ->
@@ -478,6 +479,11 @@ class PremiumCacheOperationsBranchTest {
     private fun nullScoreTuple(value: String): TypedTuple<String> = mockk<TypedTuple<String>>().also { tuple ->
         every { tuple.value } returns value
         every { tuple.score } returns null
+    }
+
+    private fun rawScoreTuple(value: String, score: Double): TypedTuple<String> = mockk<TypedTuple<String>>().also { tuple ->
+        every { tuple.value } returns value
+        every { tuple.score } returns score
     }
 
     private fun tuple(value: String, timestamp: Instant): TypedTuple<String> = mockk<TypedTuple<String>>().also { tuple ->
