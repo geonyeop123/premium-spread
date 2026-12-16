@@ -39,11 +39,11 @@ class PremiumFacadeTest {
     @Test
     fun `현재 스냅샷은 Current Result로 변환하고 미발견은 404 오류로 변환한다`() {
         val snapshot = snapshot()
-        every { premiumService.findLatestSnapshotBySymbol(Symbol("BTC")) } returns snapshot
+        every { premiumService.findLatestSnapshot(MarketPair.default(Symbol("BTC"))) } returns snapshot
         assertThat(facade.findCurrent(PremiumCriteria.FindCurrent("BTC")).premiumRate)
             .isEqualByComparingTo(BigDecimal("1.30"))
 
-        every { premiumService.findLatestSnapshotBySymbol(Symbol("ETH")) } returns null
+        every { premiumService.findLatestSnapshot(MarketPair.default(Symbol("ETH"))) } returns null
         assertApplicationError(ApplicationError.PREMIUM_NOT_FOUND) {
             facade.findCurrent(PremiumCriteria.FindCurrent("ETH"))
         }
@@ -53,7 +53,7 @@ class PremiumFacadeTest {
     fun `기간 조회는 Details로 감싸고 역전 범위는 422 오류로 변환한다`() {
         val from = Instant.parse("2024-01-01T00:00:00Z")
         val to = Instant.parse("2024-01-02T00:00:00Z")
-        every { premiumService.findAllBySymbolAndPeriod(Symbol("BTC"), from, to) } returns
+        every { premiumService.findAll(MarketPair.default(Symbol("BTC")), from, to) } returns
             listOf(PremiumFixtures.premium(id = 1L))
 
         assertThat(facade.findByPeriod(PremiumCriteria.FindHistory("BTC", from, to)).items).hasSize(1)
@@ -76,7 +76,7 @@ class PremiumFacadeTest {
             )
         } returns listOf(
             PremiumAggregationSnapshot(
-                symbol = "BTC",
+                pair = MarketPair.default(Symbol("BTC")),
                 high = BigDecimal("2"),
                 low = BigDecimal.ONE,
                 open = BigDecimal.ONE,
@@ -103,7 +103,7 @@ class PremiumFacadeTest {
 
     @Test
     fun `adapter 불변식 위반은 사용자 입력 오류로 숨기지 않는다`() {
-        every { premiumService.findLatestSnapshotBySymbol(Symbol("BTC")) } throws
+        every { premiumService.findLatestSnapshot(MarketPair.default(Symbol("BTC"))) } throws
             IllegalArgumentException("snapshot pair mismatch")
 
         assertThatThrownBy { facade.findCurrent(PremiumCriteria.FindCurrent("BTC")) }

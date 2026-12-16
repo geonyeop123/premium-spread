@@ -159,7 +159,7 @@ class PremiumRepositoryImplTest {
             val from = Instant.parse("2024-01-01T00:00:00Z")
             val to = Instant.parse("2024-01-02T00:00:00Z")
             val snapshot = PremiumAggregationSnapshot(
-                symbol = "BTC",
+                pair = MarketPair.default(Symbol("BTC")),
                 high = BigDecimal("2.50"),
                 low = BigDecimal("1.00"),
                 open = BigDecimal("1.50"),
@@ -191,7 +191,7 @@ class PremiumRepositoryImplTest {
             val middle = Instant.parse("2024-01-01T01:00:00Z")
             val to = Instant.parse("2024-01-01T02:00:00Z")
             fun snapshot(at: Instant, close: String) = PremiumAggregationSnapshot(
-                symbol = "BTC",
+                pair = MarketPair.default(Symbol("BTC")),
                 high = BigDecimal(close),
                 low = BigDecimal(close),
                 open = BigDecimal(close),
@@ -222,7 +222,7 @@ class PremiumRepositoryImplTest {
             val to = Instant.parse("2024-01-02T00:00:00Z")
             val snapshots = listOf(
                 PremiumAggregationSnapshot(
-                    symbol = "BTC",
+                    pair = MarketPair.default(Symbol("BTC")),
                     high = BigDecimal("2.50"),
                     low = BigDecimal("1.00"),
                     open = BigDecimal("1.50"),

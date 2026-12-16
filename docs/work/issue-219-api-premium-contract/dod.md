@@ -123,6 +123,11 @@ source: https://github.com/geonyeop123/premium-spread/issues/219
 - 반박 라운드: ISSUE-2(web `hasMore` 타입) ACCEPTED, ISSUE-1(history raw row writer 부재) MAINTAINED.
 - ISSUE-1은 이슈 범위 밖의 존폐 결정이라 계약 승인에서 열린 결정으로 묻는다.
 
+### 구현 RED/GREEN
+
+- T1 (AC3) RED: `./gradlew :domain:test --tests 'io.premiumspread.domain.premium.PremiumServiceTest'` → 20개 중 7개 실패. 실패 이유는 모두 기대한 단언이다: history 48h 미절단, 1h `to=02:00` 미응답, 정렬된 `to` 미제외, 1m 겹침 bucket 누락, 1d KST 자정 정규화, `5m`이 IAE(InvalidPremiumInputException 아님), 집계 48h 미절단.
+- T1 GREEN: 같은 명령 exit 0. 호출부 정리 후 `:domain:test :apps:api:test :infrastructure:api:test compileIntegrationTestKotlin` exit 0.
+
 ## 사람 확인 (T4)
 
 해당 없음 (T4 기준 없음).

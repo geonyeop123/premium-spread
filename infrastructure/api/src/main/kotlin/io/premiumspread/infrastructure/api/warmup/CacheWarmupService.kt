@@ -1,5 +1,6 @@
 package io.premiumspread.infrastructure.api.warmup
 
+import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.premium.PremiumService
 import io.premiumspread.domain.ticker.Symbol
 import io.premiumspread.domain.ticker.TickerService
@@ -41,7 +42,7 @@ class CacheWarmupService(
         var successCount = 0
         var failCount = 0
         properties.symbols.forEach { symbol ->
-            runCatching { premiumService.findLatestSnapshotBySymbol(Symbol(symbol)) }
+            runCatching { premiumService.findLatestSnapshot(MarketPair.default(Symbol(symbol))) }
                 .onSuccess { successCount++ }
                 .onFailure {
                     failCount++

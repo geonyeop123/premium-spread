@@ -2,15 +2,13 @@ package io.premiumspread.domain.premium
 
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.slot
 import io.mockk.verify
 import io.premiumspread.PremiumFixtures
-import io.premiumspread.TickerFixtures
+import io.premiumspread.domain.InvalidPremiumInputException
 import io.premiumspread.domain.aggregation.AggregationZone
 import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.ticker.Exchange
 import io.premiumspread.domain.ticker.Symbol
-import io.premiumspread.withId
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
@@ -19,7 +17,6 @@ import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
-import java.time.temporal.ChronoUnit
 
 class PremiumServiceTest {
 
@@ -30,117 +27,6 @@ class PremiumServiceTest {
     fun setUp() {
         premiumRepository = mockk()
         service = PremiumService(premiumRepository)
-    }
-
-    @Nested
-    inner class Create {
-
-        @Test
-        fun `Command로 프리미엄을 생성한다`() {
-            val koreaTicker = TickerFixtures.koreaTicker(symbol = "BTC", price = BigDecimal("129555000"))
-            val foreignTicker = TickerFixtures.foreignTicker(symbol = "BTC", price = BigDecimal("89277"))
-            val fxTicker = TickerFixtures.fxTicker(price = BigDecimal("1432.6"))
-
-            val command = PremiumCommand.Create(
-                koreaTicker = koreaTicker,
-                foreignTicker = foreignTicker,
-                fxTicker = fxTicker,
-            )
-
-            val premiumSlot = slot<Premium>()
-            every { premiumRepository.save(capture(premiumSlot)) } answers {
-                premiumSlot.captured.withId(1L)
-            }
-
-            val result = service.create(command)
-
-            assertThat(result.id).isEqualTo(1L)
-            assertThat(result.symbol.code).isEqualTo("BTC")
-            assertThat(result.koreaTickerId).isEqualTo(koreaTicker.id)
-            assertThat(result.foreignTickerId).isEqualTo(foreignTicker.id)
-            assertThat(result.fxTickerId).isEqualTo(fxTicker.id)
-            assertThat(result.premiumRate).isEqualByComparingTo(BigDecimal("1.30"))
-
-            verify(exactly = 1) { premiumRepository.save(any()) }
-        }
-    }
-
-    @Nested
-    inner class Save {
-
-        @Test
-        fun `프리미엄을 저장한다`() {
-            val premium = PremiumFixtures.premium()
-
-            every { premiumRepository.save(premium) } returns premium
-
-            val result = service.save(premium)
-
-            assertThat(result).isEqualTo(premium)
-            verify(exactly = 1) { premiumRepository.save(premium) }
-        }
-    }
-
-    @Nested
-    inner class FindLatestBySymbol {
-
-        @Test
-        fun `심볼로 최신 프리미엄을 조회한다`() {
-            val symbol = Symbol("BTC")
-            val premium = PremiumFixtures.premium(symbol = "BTC")
-
-            every { premiumRepository.findLatestByPair(MarketPair.default(symbol)) } returns premium
-
-            val result = service.findLatestBySymbol(symbol)
-
-            assertThat(result).isEqualTo(premium)
-        }
-
-        @Test
-        fun `프리미엄이 없으면 null을 반환한다`() {
-            val symbol = Symbol("BTC")
-
-            every { premiumRepository.findLatestByPair(MarketPair.default(symbol)) } returns null
-
-            val result = service.findLatestBySymbol(symbol)
-
-            assertThat(result).isNull()
-        }
-    }
-
-    @Nested
-    inner class FindLatestSnapshotBySymbol {
-
-        @Test
-        fun `심볼로 최신 프리미엄 스냅샷을 조회한다`() {
-            val symbol = Symbol("BTC")
-            val snapshot = PremiumSnapshot(
-                symbol = "BTC",
-                premiumRate = BigDecimal("1.30"),
-                koreaPrice = BigDecimal("129555000"),
-                foreignPrice = BigDecimal("89277"),
-                foreignPriceInKrw = BigDecimal("127916893.2"),
-                fxRate = BigDecimal("1432.6"),
-                observedAt = Instant.parse("2024-01-01T00:00:00Z"),
-            )
-
-            every { premiumRepository.findLatestSnapshotByPair(MarketPair.default(symbol)) } returns snapshot
-
-            val result = service.findLatestSnapshotBySymbol(symbol)
-
-            assertThat(result).isEqualTo(snapshot)
-        }
-
-        @Test
-        fun `스냅샷이 없으면 null을 반환한다`() {
-            val symbol = Symbol("BTC")
-
-            every { premiumRepository.findLatestSnapshotByPair(MarketPair.default(symbol)) } returns null
-
-            val result = service.findLatestSnapshotBySymbol(symbol)
-
-            assertThat(result).isNull()
-        }
     }
 
     @Nested
@@ -217,53 +103,57 @@ class PremiumServiceTest {
     }
 
     @Nested
-    inner class FindAllBySymbolAndPeriod {
+    inner class FindAll {
+
+        private val pair = MarketPair.default(Symbol("BTC"))
+        private val to = Instant.parse("2024-01-03T00:00:00Z")
 
         @Test
-        fun `심볼과 기간으로 프리미엄 목록을 조회한다`() {
-            val symbol = Symbol("BTC")
-            val from = Instant.parse("2024-01-01T00:00:00Z")
-            val to = Instant.parse("2024-01-02T00:00:00Z")
-            val premiums = listOf(
-                PremiumFixtures.premium(symbol = "BTC", id = 1L),
-                PremiumFixtures.premium(symbol = "BTC", id = 2L),
-            )
+        fun `기간 안의 프리미엄 목록을 그대로 조회한다`() {
+            val from = to.minus(Duration.ofHours(1))
+            val premiums = listOf(PremiumFixtures.premium(symbol = "BTC", id = 1L))
+            every { premiumRepository.findAllByPair(pair, from, to) } returns premiums
 
-            every { premiumRepository.findAllByPair(MarketPair.default(symbol), from, to) } returns premiums
-
-            val result = service.findAllBySymbolAndPeriod(symbol, from, to)
-
-            assertThat(result).hasSize(2)
-            assertThat(result[0].id).isEqualTo(1L)
-            assertThat(result[1].id).isEqualTo(2L)
+            assertThat(service.findAll(pair, from, to)).isEqualTo(premiums)
         }
 
         @Test
-        fun `프리미엄이 없으면 빈 목록을 반환한다`() {
-            val symbol = Symbol("BTC")
-            val from = Instant.parse("2024-01-01T00:00:00Z")
-            val to = Instant.parse("2024-01-02T00:00:00Z")
+        fun `history 범위가 24시간을 넘으면 최근 24시간만 조회한다`() {
+            every { premiumRepository.findAllByPair(any(), any(), any()) } returns emptyList()
 
-            every { premiumRepository.findAllByPair(MarketPair.default(symbol), from, to) } returns emptyList()
+            service.findAll(pair, to.minus(Duration.ofHours(48)), to)
 
-            val result = service.findAllBySymbolAndPeriod(symbol, from, to)
+            verify(exactly = 1) { premiumRepository.findAllByPair(pair, to.minus(Duration.ofHours(24)), to) }
+        }
 
-            assertThat(result).isEmpty()
+        @Test
+        fun `history 범위가 정확히 24시간이면 자르지 않는다`() {
+            val from = to.minus(Duration.ofHours(24))
+            every { premiumRepository.findAllByPair(any(), any(), any()) } returns emptyList()
+
+            service.findAll(pair, from, to)
+
+            verify(exactly = 1) { premiumRepository.findAllByPair(pair, from, to) }
         }
     }
 
     @Nested
     inner class FindAggregation {
 
+        private val pair = MarketPair.default(Symbol("BTC"))
+        private val kst = AggregationZone.of("Asia/Seoul")
+
+        private fun stubEmpty() {
+            every { premiumRepository.findAggregationByPair(any(), any(), any(), any()) } returns emptyList()
+        }
+
         @Test
-        fun `심볼, 인터벌, 기간으로 집계 데이터를 조회한다`() {
-            // given — from/to가 이미 정렬된 시간 (정규화 후에도 동일)
-            val symbol = Symbol("BTC")
+        fun `pair, 인터벌, 기간으로 집계 데이터를 조회한다`() {
             val from = Instant.parse("2024-01-01T00:00:00Z")
             val to = Instant.parse("2024-01-01T01:00:00Z")
             val snapshots = listOf(
                 PremiumAggregationSnapshot(
-                    symbol = "BTC",
+                    pair = pair,
                     high = BigDecimal("2.50"),
                     low = BigDecimal("1.00"),
                     open = BigDecimal("1.50"),
@@ -273,103 +163,119 @@ class PremiumServiceTest {
                     observedAt = from,
                 ),
             )
+            every { premiumRepository.findAggregationByPair(pair, "1h", from, to) } returns snapshots
 
-            // 정규화 후: from=00:00, to=02:00 (1h truncate + 1)
-            every {
-                premiumRepository.findAggregationByPair(
-                    MarketPair.default(symbol),
-                    "1h",
-                    from,
-                    Instant.parse("2024-01-01T02:00:00Z"),
-                )
-            } returns snapshots
+            val result = service.findAggregation(pair, "1h", from, to, kst)
 
-            // when
-            val result = service.findAggregation(symbol, "1h", from, to)
-
-            // then
             assertThat(result).hasSize(1)
             assertThat(result[0].high).isEqualByComparingTo(BigDecimal("2.50"))
         }
 
         @Test
-        fun `집계 데이터가 없으면 빈 목록을 반환한다`() {
-            val symbol = Symbol("BTC")
-            val from = Instant.parse("2024-01-01T00:00:00Z")
-            val to = Instant.parse("2024-01-01T00:05:00Z")
+        fun `경계에 맞은 to의 버킷은 범위에 넣지 않는다`() {
+            stubEmpty()
 
-            // 정규화 후: from=00:00, to=00:06 (1m truncate + 1)
-            every {
+            service.findAggregation(
+                pair,
+                "1h",
+                Instant.parse("2024-01-01T00:00:00Z"),
+                Instant.parse("2024-01-01T01:00:00Z"),
+                kst,
+            )
+
+            verify(exactly = 1) {
                 premiumRepository.findAggregationByPair(
-                    MarketPair.default(symbol),
-                    "1m",
-                    from,
-                    Instant.parse("2024-01-01T00:06:00Z"),
-                )
-            } returns emptyList()
-
-            val result = service.findAggregation(symbol, "1m", from, to)
-
-            assertThat(result).isEmpty()
-        }
-
-        @Test
-        fun `from이 최대 범위를 초과하면 clamp된다`() {
-            // given
-            val to = Instant.parse("2026-03-03T10:00:00Z")
-            val from = to.minus(Duration.ofHours(48)) // 1m 최대 24시간 초과
-
-            every { premiumRepository.findAggregationByPair(any(), any(), any(), any()) } returns emptyList()
-
-            // when
-            service.findAggregation(Symbol("BTC"), "1m", from, to)
-
-            // then — from이 24시간 이내로 clamp됨
-            verify {
-                premiumRepository.findAggregationByPair(
-                    MarketPair.default(Symbol("BTC")),
-                    "1m",
-                    match { it >= to.minus(Duration.ofHours(24)) },
-                    any(),
-                )
-            }
-        }
-
-        @Test
-        fun `from과 to가 interval 단위로 정규화된다`() {
-            // given
-            val to = Instant.parse("2026-03-03T10:30:45Z")
-            val from = to.minus(Duration.ofHours(1))
-
-            every { premiumRepository.findAggregationByPair(any(), any(), any(), any()) } returns emptyList()
-
-            // when
-            service.findAggregation(Symbol("BTC"), "1h", from, to)
-
-            // then — from은 시간 단위 truncate, to는 다음 시간
-            verify {
-                premiumRepository.findAggregationByPair(
-                    MarketPair.default(Symbol("BTC")),
+                    pair,
                     "1h",
-                    Instant.parse("2026-03-03T09:00:00Z"),
-                    Instant.parse("2026-03-03T11:00:00Z"),
+                    Instant.parse("2024-01-01T00:00:00Z"),
+                    Instant.parse("2024-01-01T01:00:00Z"),
                 )
             }
         }
 
         @Test
-        fun `지원하지 않는 interval이면 IllegalArgumentException`() {
-            val now = Instant.parse("2026-03-03T10:30:45Z")
-            assertThatThrownBy {
-                service.findAggregation(Symbol("BTC"), "5m", now, now)
-            }.isInstanceOf(IllegalArgumentException::class.java)
+        fun `경계 사이의 to는 그 시각이 든 버킷까지 넣는다`() {
+            stubEmpty()
+
+            service.findAggregation(
+                pair,
+                "1h",
+                Instant.parse("2024-01-01T00:00:00Z"),
+                Instant.parse("2024-01-01T01:30:00Z"),
+                kst,
+            )
+
+            verify(exactly = 1) {
+                premiumRepository.findAggregationByPair(
+                    pair,
+                    "1h",
+                    Instant.parse("2024-01-01T00:00:00Z"),
+                    Instant.parse("2024-01-01T02:00:00Z"),
+                )
+            }
+        }
+
+        @Test
+        fun `1분 집계도 겹치는 버킷만 넣는다`() {
+            stubEmpty()
+
+            service.findAggregation(
+                pair,
+                "1m",
+                Instant.parse("2024-01-01T00:00:30Z"),
+                Instant.parse("2024-01-01T00:05:00Z"),
+                kst,
+            )
+
+            verify(exactly = 1) {
+                premiumRepository.findAggregationByPair(
+                    pair,
+                    "1m",
+                    Instant.parse("2024-01-01T00:00:00Z"),
+                    Instant.parse("2024-01-01T00:05:00Z"),
+                )
+            }
+        }
+
+        @Test
+        fun `from이 최대 범위를 초과하면 to에서 거꾸로 잘린다`() {
+            val to = Instant.parse("2026-03-03T10:00:00Z")
+            stubEmpty()
+
+            service.findAggregation(pair, "1m", to.minus(Duration.ofHours(48)), to, kst)
+
+            verify(exactly = 1) {
+                premiumRepository.findAggregationByPair(pair, "1m", to.minus(Duration.ofHours(24)), to)
+            }
+        }
+
+        @Test
+        fun `상한을 단위 미만만큼 넘는 web 첫 로드는 창 시작 버킷을 잃지 않는다`() {
+            val now = Instant.parse("2026-03-03T10:00:42Z")
+            val windowStart = Instant.parse("2026-03-02T10:00:00Z")
+            stubEmpty()
+
+            service.findAggregation(pair, "1m", windowStart, now, kst)
+
+            verify(exactly = 1) {
+                premiumRepository.findAggregationByPair(pair, "1m", windowStart, Instant.parse("2026-03-03T10:01:00Z"))
+            }
+        }
+
+        @Test
+        fun `지원하지 않는 interval이면 InvalidPremiumInputException`() {
+            val to = Instant.parse("2026-03-03T10:30:45Z")
+
+            assertThatThrownBy { service.findAggregation(pair, "5m", to.minusSeconds(60), to, kst) }
+                .isInstanceOf(InvalidPremiumInputException::class.java)
+                .hasMessageContaining("5m")
         }
 
         @Test
         fun `from과 to가 같으면 조회를 거부한다`() {
             val at = Instant.parse("2026-03-03T10:30:45Z")
 
-            assertThatThrownBy { service.findAggregation(Symbol("BTC"), "1h", at, at) }
+            assertThatThrownBy { service.findAggregation(pair, "1h", at, at, kst) }
                 .isInstanceOf(IllegalArgumentException::class.java)
                 .hasMessageContaining("from < to")
         }
@@ -377,23 +283,48 @@ class PremiumServiceTest {
         @Test
         fun `from이 to보다 늦으면 조회를 거부한다`() {
             val to = Instant.parse("2026-03-03T10:30:45Z")
-            val from = to.plusSeconds(1)
 
-            assertThatThrownBy { service.findAggregation(Symbol("BTC"), "1h", from, to) }
+            assertThatThrownBy { service.findAggregation(pair, "1h", to.plusSeconds(1), to, kst) }
                 .isInstanceOf(IllegalArgumentException::class.java)
                 .hasMessageContaining("from < to")
         }
 
         @Test
-        fun `일 집계는 KST 업무 일자의 시작과 끝으로 정규화한다`() {
-            val pair = MarketPair.default(Symbol("BTC"))
-            val from = Instant.parse("2024-01-01T16:00:00Z")
-            val to = Instant.parse("2024-01-02T01:00:00Z")
-            every { premiumRepository.findAggregationByPair(any(), any(), any(), any()) } returns emptyList()
+        fun `반환 snapshot pair가 요청과 다르면 IllegalArgumentException이다`() {
+            val from = Instant.parse("2024-01-01T00:00:00Z")
+            val other = MarketPair(Symbol("BTC"), Exchange.UPBIT, Exchange.BINANCE)
+            every { premiumRepository.findAggregationByPair(any(), any(), any(), any()) } returns listOf(
+                PremiumAggregationSnapshot(
+                    pair = other,
+                    high = BigDecimal.ONE,
+                    low = BigDecimal.ONE,
+                    open = BigDecimal.ONE,
+                    close = BigDecimal.ONE,
+                    avg = BigDecimal.ONE,
+                    count = 1,
+                    observedAt = from,
+                ),
+            )
 
-            service.findAggregation(pair, "1d", from, to, AggregationZone.of("Asia/Seoul"))
+            assertThatThrownBy { service.findAggregation(pair, "1h", from, from.plusSeconds(3600), kst) }
+                .isInstanceOf(IllegalArgumentException::class.java)
+                .isNotInstanceOf(InvalidPremiumInputException::class.java)
+                .hasMessageContaining("pair")
+        }
 
-            verify {
+        @Test
+        fun `일 집계는 KST 업무 일자 경계로 정규화한다`() {
+            stubEmpty()
+
+            service.findAggregation(
+                pair,
+                "1d",
+                Instant.parse("2024-01-01T16:00:00Z"),
+                Instant.parse("2024-01-02T01:00:00Z"),
+                kst,
+            )
+
+            verify(exactly = 1) {
                 premiumRepository.findAggregationByPair(
                     pair,
                     "1d",
@@ -404,15 +335,40 @@ class PremiumServiceTest {
         }
 
         @Test
+        fun `일 집계의 to가 KST 자정이면 그 날짜는 넣지 않는다`() {
+            stubEmpty()
+
+            service.findAggregation(
+                pair,
+                "1d",
+                Instant.parse("2024-01-01T15:00:00Z"),
+                Instant.parse("2024-01-03T15:00:00Z"),
+                kst,
+            )
+
+            verify(exactly = 1) {
+                premiumRepository.findAggregationByPair(
+                    pair,
+                    "1d",
+                    Instant.parse("2024-01-01T15:00:00Z"),
+                    Instant.parse("2024-01-03T15:00:00Z"),
+                )
+            }
+        }
+
+        @Test
         fun `같은 구간도 UTC 일 집계 경계는 KST와 다르다`() {
-            val pair = MarketPair.default(Symbol("BTC"))
-            val from = Instant.parse("2024-01-01T16:00:00Z")
-            val to = Instant.parse("2024-01-02T01:00:00Z")
-            every { premiumRepository.findAggregationByPair(any(), any(), any(), any()) } returns emptyList()
+            stubEmpty()
 
-            service.findAggregation(pair, "1d", from, to, AggregationZone.of("UTC"))
+            service.findAggregation(
+                pair,
+                "1d",
+                Instant.parse("2024-01-01T16:00:00Z"),
+                Instant.parse("2024-01-02T01:00:00Z"),
+                AggregationZone.of("UTC"),
+            )
 
-            verify {
+            verify(exactly = 1) {
                 premiumRepository.findAggregationByPair(
                     pair,
                     "1d",

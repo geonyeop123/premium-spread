@@ -32,7 +32,7 @@ class PremiumFacade(
 ) {
     @Transactional(readOnly = true)
     fun findCurrent(criteria: PremiumCriteria.FindCurrent): PremiumResult.Current = translateInvalidInput {
-        premiumService.findLatestSnapshotBySymbol(parseSymbol(criteria.symbol))
+        premiumService.findLatestSnapshot(MarketPair.default(parseSymbol(criteria.symbol)))
             ?.let(::toCurrent)
             ?: throw ApplicationException(ApplicationError.PREMIUM_NOT_FOUND)
     }
@@ -41,7 +41,7 @@ class PremiumFacade(
     fun findByPeriod(criteria: PremiumCriteria.FindHistory): PremiumResult.Details = translateInvalidInput {
         requireValidRange(criteria.from <= criteria.to)
         PremiumResult.Details(
-            premiumService.findAllBySymbolAndPeriod(parseSymbol(criteria.symbol), criteria.from, criteria.to)
+            premiumService.findAll(MarketPair.default(parseSymbol(criteria.symbol)), criteria.from, criteria.to)
                 .map(::toDetail),
         )
     }
