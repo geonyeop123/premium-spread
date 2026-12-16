@@ -72,6 +72,28 @@ source: https://github.com/geonyeop123/premium-spread/issues/211
 
 > 구현 중 append only.
 
+### T1 api.test.ts (AC1·AC2·AC3 api·AC4·AC6·AC7·AC8·AC9·AC15)
+
+```
+[RED] 2026-12-16 9a4d1b57 (테스트만 추가, api.ts 미변경)
+$ npx vitest run src/lib/api.test.ts
+× 401 을 받으면 refresh 뒤 새 토큰으로 원 요청을 한 번 다시 보낸다 — promise rejected "Error: 로그인이 필요합니다. { status: 401 }" instead of resolving
+× 동시에 401 이 3건 나도 refresh 는 1회만 한다 — expected +0 to be 1
+× refresh 가 401 이면 토큰을 지우고 세션 만료를 알린다 — api.onSessionExpired is not a function
+✓ %s 요청의 401 은 재시도하지 않는다 ×4 — 현재도 재시도가 없어 통과(회귀 방어 성격, RED 면제)
+× 재요청도 401 이면 다시 refresh 하지 않는다 — expected +0 to be 1
+× refresh 가 일시 장애면 토큰을 유지한다 (500)·(네트워크 오류) — onSessionExpired is not a function
+× 이미 갱신된 토큰이 있으면 refresh 없이 재요청한다 — promise rejected 401 instead of resolving
+× refresh 중 로그아웃되면 refresh 결과를 버린다 — expected +0 to be 1
+× Web Locks 가 있으면 탭 간 락 안에서 refresh 한다 — expected [] to deeply equal [ 'premium-spread.auth-refresh' ]
+Tests 9 failed | 4 passed (13)
+
+[GREEN] 2026-12-16 (api.ts 구현 후)
+$ npx vitest run src/lib/api.test.ts
+✓ src/lib/api.test.ts (13 tests)
+Tests 13 passed (13)
+```
+
 ## 사람 확인 (T4)
 
 | # | 확인 사항 | 확인자 | 날짜 | 앵커 |
