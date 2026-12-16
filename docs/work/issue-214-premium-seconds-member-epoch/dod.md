@@ -96,6 +96,41 @@ source: https://github.com/geonyeop123/premium-spread/issues/214
 - 구현: `docs/runbooks/redis-contract.md` seconds 행 member를 새 형식으로, history 행과 legacy `premium:{symbol}:history` 줄 삭제, `### Premium seconds member (#214)` 절 추가(같은 score 마지막 값, 두 형식 읽기·corrupt 조건, 옛 분기 삭제 시점, 롤백 절차 `DEL premium:bithumb:binance:btc:seconds` 후 옛 batch 기동, history 제거 사유).
 - GREEN 같은 명령 3/3 PASS (exit 0). `bash docs/check-documentation.sh` exit 0 — `documentation check passed (20 files, 15 required paths)`.
 
+### 리뷰 수정 (2026-12-16)
+
+- codex 표준 리뷰 0건.
+- codex 집중 리뷰 2건:
+  - [medium] 소수 score 통과 → ACCEPT.
+    - RED: `PremiumCacheOperationsBranchTest`에 `fractional score` 케이스를 추가하고 실행 → `[fractional score] Expecting empty but was: [SecondsEntry(...)]`.
+    - 수정: `parseSeconds`가 epoch를 잘린 timestamp가 아니라 원래 `entry.score`와 비교한다. 이 케이스는 AC4 (b) "epoch가 score와 다름"에 속하므로 기준 변경은 없다.
+    - GREEN: `:infrastructure:batch:test` 303건, 실패 0. 2라운드에서 codex가 VERIFIED로 확인했다.
+  - [high] `TimeSeriesCacheSupport.add`의 ZREMRANGEBYSCORE→ZADD 비원자성 → REBUT 뒤에도 codex가 MAINTAINED. 보류했다.
+    - 근거: 이번 변경 전부터 있던 경쟁이고 이번 변경으로 커지지 않는다. `modules:redis` 공용 코드라 범위에서 제외했다.
+    - 코디네이터가 보류를 승인했고, #221에 댓글로 남겼다: https://github.com/geonyeop123/premium-spread/issues/221#issuecomment-7760210526
+- Claude 새 컨텍스트 리뷰 6건:
+  - 정본 문서 2줄(`.ai/rules/batch.md:51`, `ARCHITECTURE_DESIGN.md:82`): 코디네이터 승인을 받아 수정했다.
+  - 소수 score: codex 지적과 같아 함께 수정했다.
+  - `PremiumSchedulerE2ETest` 줄 끝: dev의 CRLF로 되돌려 diff를 실제 변경분(+9/−14)만 남겼다.
+  - 보류 2건: `PremiumAggregationE2ETest` seed를 새 형식으로 바꾸는 것과 옛 분기 삭제를 추적하는 것. 둘 다 옛 분기를 지우는 후속 작업(#221 범위)에서 한다.
+- ktlint(`java -jar .ci-tools/ktlint.jar '**/src/**/*.kt' '!**/build/**'`) exit 0. detekt(quality-gate.yml 명령 그대로) exit 0.
+
+### 최종 전체 실행 (2026-12-16, origin/dev 78bb967f 위로 rebase 뒤)
+
+- `./gradlew test architectureTest :infrastructure:common:integrationTest :apps:batch:integrationTest --offline --no-daemon` → `BUILD SUCCESSFUL in 7m 17s`, exit 0. 실행한 코드 트리는 `f713110b`이고, 그 뒤 커밋은 `.md` 파일만 바꿨다.
+  - test: apps/api 177, apps/batch 516, domain 888, infrastructure/api 37, infrastructure/batch 303, infrastructure/common 62, modules/jpa 7, modules/redis 18, supports 42건. 실패 0.
+  - architectureTest 36건, 실패 0.
+  - integrationTest: infrastructure/common 217건, apps/batch 151건. 실패 0.
+- 기준별 결과:
+  - AC1~AC3 `PremiumSecondsCacheIntegrationTest` 3/3:
+    - `same rate observed again at a later time keeps every second and minute bar counts it`
+    - `legacy and epoch members mixed in one key are both read in score order`
+    - `second snapshot with the same observed time replaces the first`
+  - AC4 `PremiumCacheOperationsBranchTest` 18/18 (`seconds corrupt epoch members are rejected atomically and never record hit` 포함)
+  - AC5 `PremiumSchedulerE2ETest$CalculatePremium` 4/4 (`실행 후 프리미엄 초당 ZSet에 데이터가 저장된다`, `실행 후 premium 히스토리 ZSet은 만들어지지 않는다` 포함)
+  - AC6·AC7 `PremiumRedisContractTest` 3/3
+  - R1 architectureTest 36/36, R3 `PremiumAggregationE2ETest` 9/9, R4 `PremiumRealtimeJobTest` 3/3
+  - R2 ktlint·detekt exit 0
+
 ## 사람 확인 (T4)
 
 해당 없음 (T4 기준 없음).
@@ -108,4 +143,12 @@ source: https://github.com/geonyeop123/premium-spread/issues/214
 
 ## 최종 판정
 
-(Gate 2 에서 작성)
+```
+DoD VERDICT: issue-214-premium-seconds-member-epoch @ f713110b (코드 트리; 이후 커밋은 .md 만 변경)
+  수용기준 표:     8개  (T1 8 · T2 0 · T3 0 · T4 0)
+  T1/T2 자동:      8개 중 8개 PASS
+  T3 기록 제출:    0개 중 0건
+  T4 사람 확인:    0개 중 0건 완료, 0건 대기
+  변경 요청:       1건
+  => VERIFIED
+```
