@@ -21,21 +21,20 @@ fun interface CriticalIngestionHealth {
  */
 class DependencyReadinessHealthIndicator(
     private val availability: ApplicationAvailability,
+    private val application: ApplicationPolicy,
     private val environment: Environment,
     private val dataSources: ObjectProvider<DataSource>,
     private val redisTemplates: ObjectProvider<StringRedisTemplate>,
     private val ingestionHealth: ObjectProvider<CriticalIngestionHealth>,
 ) : HealthIndicator {
     override fun health(): Health {
-        val application by lazy(::applicationPolicy)
         val orderedChecks = sequenceOf<() -> Health?>(
             ::checkAvailability,
-            { checkApplication(application) },
             { checkDatabase(dataSources.getIfAvailable()) },
             { checkRedis(redisTemplates.getIfAvailable()) },
-            { checkIngestion(application) },
+            ::checkIngestion,
         )
-        return orderedChecks.mapNotNull { check -> check() }.firstOrNull() ?: ready(application)
+        return orderedChecks.mapNotNull { check -> check() }.firstOrNull() ?: ready()
     }
 
     private fun checkAvailability(): Health? =
@@ -43,19 +42,6 @@ class DependencyReadinessHealthIndicator(
             null
         } else {
             Health.outOfService().withDetail("application", "refusing_traffic").build()
-        }
-
-    private fun applicationPolicy(): ApplicationPolicy = when (environment.getProperty("spring.application.name", "unknown")) {
-        "api" -> ApplicationPolicy.API
-        "premium-spread-batch" -> ApplicationPolicy.BATCH
-        else -> ApplicationPolicy.AVAILABILITY_ONLY
-    }
-
-    private fun checkApplication(application: ApplicationPolicy): Health? =
-        if (application == ApplicationPolicy.AVAILABILITY_ONLY) {
-            Health.up().withDetail("policy", "availability_only").build()
-        } else {
-            null
         }
 
     private fun checkDatabase(dataSource: DataSource?): Health? {
@@ -79,7 +65,7 @@ class DependencyReadinessHealthIndicator(
         }.getOrElse { error -> dependencyFailure("redis", error) }
     }
 
-    private fun checkIngestion(application: ApplicationPolicy): Health? {
+    private fun checkIngestion(): Health? {
         if (application != ApplicationPolicy.BATCH || !isBatchSchedulingEnabled()) return null
 
         val contributors = ingestionHealth.orderedStream().iterator()
@@ -94,7 +80,7 @@ class DependencyReadinessHealthIndicator(
     private fun isBatchSchedulingEnabled(): Boolean =
         environment.getProperty("batch.scheduling.enabled", Boolean::class.java, true)
 
-    private fun ready(application: ApplicationPolicy): Health = Health.up()
+    private fun ready(): Health = Health.up()
         .withDetail(
             "policy",
             if (application == ApplicationPolicy.API) "db_redis" else "db_redis_ingestion",
@@ -110,9 +96,19 @@ class DependencyReadinessHealthIndicator(
         const val DB_VALIDATION_TIMEOUT_SECONDS = 2
     }
 
-    private enum class ApplicationPolicy {
-        API,
-        BATCH,
-        AVAILABILITY_ONLY,
+    /** 앱별 readiness 대상. 앱 이름과 1:1이며 모르는 이름은 기동 실패다. */
+    enum class ApplicationPolicy(private val applicationName: String) {
+        API("api"),
+        BATCH("premium-spread-batch"),
+        ;
+
+        companion object {
+            fun fromApplicationName(name: String?): ApplicationPolicy =
+                entries.firstOrNull { policy -> policy.applicationName == name }
+                    ?: throw IllegalStateException(
+                        "spring.application.name '$name' has no readiness policy. " +
+                            "Expected one of ${entries.map { policy -> policy.applicationName }}",
+                    )
+        }
     }
 }

@@ -24,5 +24,5 @@ dependencies {
     // ApplicationContextRunner 가 Kotlin data class(SlackAlertProperties)를 생성자 바인딩하려면 필요하다.
     // 앱 런타임에는 jackson-module-kotlin 경유로 이미 있다.
     testRuntimeOnly("org.jetbrains.kotlin:kotlin-reflect")
-    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    testImplementation("com.squareup.okhttp3:mockwebserver")
 }
