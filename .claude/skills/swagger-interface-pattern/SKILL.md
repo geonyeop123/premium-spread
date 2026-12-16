@@ -18,7 +18,7 @@ Kotlin 코드도 **없다.** springdoc 의존만 `apps/api/build.gradle.kts`에 
 ## 1. endpoint를 추가·변경할 때 (지금 지켜야 하는 것)
 
 - `http/api/{domain}.http`를 함께 갱신한다. 현재 파일: `account-pnl`, `auth`, `members`, `notification`,
-  `premiums`, `tickers`, `trade-preparations`. 형식은 `http/README.md`를 따른다.
+  `premiums`, `trade-preparations`. 형식은 `http/README.md`를 따른다.
 - contract/integration 테스트를 함께 갱신한다.
 - 공개 여부는 **method + path 조합**이다. path만 공개하지 않는다. 공개 목록의 단일 출처는
   `PublicEndpointPolicy`이며, 이것이 Spring Security matcher와 contract test가 함께 보는 목록이다.
