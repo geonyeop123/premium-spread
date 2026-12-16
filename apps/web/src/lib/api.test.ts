@@ -350,3 +350,30 @@ describe('apiClient 401 재시도', () => {
     expect(lockNames).toEqual(['premium-spread.auth-refresh', 'premium-spread.auth-refresh']);
   });
 });
+
+describe('서버 시각 기록', () => {
+  it.each([
+    ['성공', 200],
+    ['실패', 500],
+  ])('응답 Date 헤더로 서버 시각을 기록한다 (%s 응답)', async (_label, status) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-16T05:00:00.000Z') });
+    try {
+      const clock = await import('./serverClock');
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () =>
+          new Response(JSON.stringify({ ok: true }), {
+            status,
+            headers: { 'Content-Type': 'application/json', Date: 'Wed, 16 Dec 2026 05:00:30 GMT' },
+          }),
+        ),
+      );
+
+      await api.apiClient('/premiums/current/BTC').catch(() => undefined);
+
+      expect(clock.serverNow()).toBe(Date.parse('2026-12-16T05:00:30.000Z'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

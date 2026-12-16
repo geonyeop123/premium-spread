@@ -1,3 +1,5 @@
+import { recordServerDate } from './serverClock';
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || '/api/v1';
 const ACCESS_TOKEN_STORAGE_KEY = 'premium-spread.access-token';
 
@@ -193,6 +195,7 @@ async function send<T>(path: string, options: RequestInit | undefined, token: st
     credentials: 'include',
     headers,
   });
+  recordServerDate(res);
 
   const responseText = res.status === 204 ? '' : await res.text();
   if (!res.ok) {
