@@ -287,6 +287,10 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
 - batch Job 실행 정책 정리(#220, 구현·검증 완료, PR 리뷰 대기): Slack `BATCH_JOB_FAILED`를 JobId × 예외 클래스 단위로 억제하고 `BATCH_JOB_RECOVERED` 복구 알림을 추가했다.
   Job lock 기본값은 `DefaultJobConfigProvider` 한 곳으로, FX pair 는 `batch.market.fx-base/fx-quote` 한 곳으로 모았고 bare `scheduling.enabled` 지원과 테스트 전용 경로를 제거했다.
   규칙은 [owner 운영 알림 runbook](../docs/runbooks/owner-ops-alert.md)을 따른다.
+- 김프 조회 REST 계약 정리(#219, 구현·검증 완료, PR 대기): history 는 `[from,to)` 최대 24h(넘으면 `to-24h`로 보정), aggregation 은 `{data}`만 반환(`hasMore` 삭제)하고 interval별 최대 범위(1m 24h·1h 30d·1d 365d)를 `to` 쪽에서 보정하며 `to`가 속한 버킷은 제외한다. `from >= to` 는 400 `INVALID_ARGUMENT`.
+  #212 후속 항목을 해소해 ApplicationError 코드(`INVALID_TICKER`·`INVALID_QUOTE`·`TICKER_NOT_FOUND`·`STALE_PREMIUM_SNAPSHOT`)와 `PremiumService`·`NotificationSubscription` 의 symbol-only 메서드를 삭제했다(MarketPair 만 identity).
+  `CacheWarmupService` 는 `ReadPathWarmupService` 로 바꿨고(캐시를 채우지 않음), `:infrastructure:api:integrationTest` 태스크를 추가했다.
+  [설계](../docs/work/issue-219-api-premium-contract/design.md)를 따른다.
 
 ## Migration 상태와 소유권
 

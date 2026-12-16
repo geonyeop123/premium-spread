@@ -5,6 +5,25 @@ plugins {
 // apps/api와 동일한 project.name("api")을 사용하므로 런타임 의존성 충돌을 피한다.
 group = "${rootProject.group}.infrastructure"
 
+// Docker 가 필요한 테스트는 `@Tag("integration")` 을 달고 같은 test source set 에 둔다.
+// unit `test` 는 그 태그를 빼고, `integrationTest` 가 그 태그만 고른다.
+tasks.named<Test>("test") {
+    useJUnitPlatform {
+        excludeTags("integration")
+    }
+}
+
+tasks.register<Test>("integrationTest") {
+    description = "Runs api infrastructure integration tests (requires Docker)"
+    group = "verification"
+    useJUnitPlatform {
+        includeTags("integration")
+    }
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    shouldRunAfter(tasks.named("test"))
+}
+
 dependencies {
     implementation(project(":domain"))
     implementation(project(":infrastructure:common"))
@@ -27,4 +46,5 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers")
     testImplementation("org.testcontainers:junit-jupiter")
     testImplementation(testFixtures(project(":modules:redis")))
+    testImplementation("com.ninja-squad:springmockk:${project.properties["springMockkVersion"]}")
 }

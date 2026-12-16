@@ -47,7 +47,7 @@ class PremiumResult private constructor() {
         val fxRate: BigDecimal?,
     )
 
-    data class AggregationPage(val data: List<Aggregation>, val hasMore: Boolean)
+    data class AggregationPage(val data: List<Aggregation>)
 
     data class BoxRange(val boxes: List<Box>, val missingDates: List<LocalDate>)
 

@@ -300,7 +300,7 @@ api_job="$(workflow_job_block api-integration)"
 batch_job="$(workflow_job_block batch-integration)"
 common_job="$(workflow_job_block common-integration)"
 unit_command='run: ./gradlew test jacocoTestReport jacocoTestCoverageVerification --parallel --dependency-verification strict --no-daemon'
-api_integration_command='run: ./gradlew :apps:api:integrationTest --dependency-verification strict --no-daemon'
+api_integration_command='run: ./gradlew :apps:api:integrationTest :infrastructure:api:integrationTest --dependency-verification strict --no-daemon'
 batch_integration_command='run: ./gradlew :apps:batch:integrationTest --dependency-verification strict --no-daemon'
 common_integration_command='run: ./gradlew :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest --dependency-verification strict --no-daemon'
 grep -Fq "${unit_command}" <<< "${unit_job}" ||

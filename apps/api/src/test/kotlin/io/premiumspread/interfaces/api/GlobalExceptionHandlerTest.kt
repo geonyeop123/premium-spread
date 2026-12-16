@@ -45,18 +45,43 @@ class GlobalExceptionHandlerTest {
 
     @Test
     fun `도메인 유효성 Application 오류는 422를 반환한다`() {
-        val response = handler.handleApplicationException(ApplicationException(ApplicationError.INVALID_TICKER))
+        val response = handler.handleApplicationException(ApplicationException(ApplicationError.INVALID_PREMIUM_INPUT))
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY)
-        assertThat(response.body!!.code).isEqualTo("INVALID_TICKER")
+        assertThat(response.body!!.code).isEqualTo("INVALID_PREMIUM_INPUT")
+    }
+
+    @Test
+    fun `범위 계약 위반 Application 오류는 400 INVALID_ARGUMENT를 반환한다`() {
+        val response = handler.handleApplicationException(ApplicationException(ApplicationError.INVALID_ARGUMENT))
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(response.body!!.code).isEqualTo("INVALID_ARGUMENT")
     }
 
     @Test
     fun `미발견 Application 오류는 404를 반환한다`() {
-        val response = handler.handleApplicationException(ApplicationException(ApplicationError.TICKER_NOT_FOUND))
+        val response = handler.handleApplicationException(ApplicationException(ApplicationError.PREMIUM_NOT_FOUND))
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
-        assertThat(response.body!!.message).isEqualTo("티커를 찾을 수 없습니다.")
+        assertThat(response.body!!.message).isEqualTo("프리미엄 정보를 찾을 수 없습니다.")
+    }
+
+    @Test
+    fun `쓰는 곳이 없는 Application 오류 코드는 남아 있지 않다`() {
+        assertThat(ApplicationError.entries.map { it.name })
+            .doesNotContain("INVALID_TICKER", "INVALID_QUOTE", "TICKER_NOT_FOUND", "STALE_PREMIUM_SNAPSHOT")
+    }
+
+    @Test
+    fun `모든 Application 오류 코드는 status와 비어 있지 않은 메시지로 응답한다`() {
+        ApplicationError.entries.forEach { error ->
+            val response = handler.handleApplicationException(ApplicationException(error))
+
+            assertThat(response.statusCode.is4xxClientError).describedAs(error.name).isTrue()
+            assertThat(response.body!!.code).isEqualTo(error.name)
+            assertThat(response.body!!.message).describedAs(error.name).isNotBlank()
+        }
     }
 
     @Test

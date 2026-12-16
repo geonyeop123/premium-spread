@@ -1,7 +1,6 @@
 package io.premiumspread.domain.premium
 
 import io.premiumspread.domain.market.MarketPair
-import io.premiumspread.domain.ticker.Symbol
 import java.math.BigDecimal
 import java.time.Instant
 
@@ -19,26 +18,4 @@ data class PremiumAggregationSnapshot(
 ) {
     val symbol: String
         get() = pair.symbol.code
-
-    constructor(
-        symbol: String,
-        high: BigDecimal,
-        low: BigDecimal,
-        open: BigDecimal,
-        close: BigDecimal,
-        avg: BigDecimal,
-        count: Int,
-        observedAt: Instant,
-        fxRate: BigDecimal? = null,
-    ) : this(
-        pair = MarketPair.default(Symbol(symbol)),
-        high = high,
-        low = low,
-        open = open,
-        close = close,
-        avg = avg,
-        count = count,
-        observedAt = observedAt,
-        fxRate = fxRate,
-    )
 }

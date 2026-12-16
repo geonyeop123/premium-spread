@@ -34,7 +34,7 @@ class NotificationSubscriptionControllerTest {
 
     @Test
     fun `create는 문자열 Criteria로 변환하고 201을 반환한다`() {
-        every { facade.create(NotificationSubscriptionCriteria.Create(1L, "BTC", "ABOVE", BigDecimal("5"))) } returns detail()
+        every { facade.create(NotificationSubscriptionCriteria.Create(1L, "BTC", "ABOVE", BigDecimal("5"), "BITHUMB", "BINANCE")) } returns detail()
         mockMvc.post("/api/v1/notifications/subscriptions") {
             principal = this@NotificationSubscriptionControllerTest.principal
             contentType = MediaType.APPLICATION_JSON
@@ -135,7 +135,6 @@ class NotificationSubscriptionControllerTest {
         foreignExchange: String = "BINANCE",
     ) = NotificationSubscriptionResult.Detail(
         10L,
-        1L,
         "BTC",
         "ABOVE",
         BigDecimal("5"),

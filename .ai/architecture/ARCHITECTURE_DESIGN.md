@@ -25,7 +25,7 @@ premium-spread/
 ├── domain/                     # Entity, Value, Policy, Service, Port; 기술 adapter 없음
 ├── infrastructure/
 │   ├── common/                 # JPA/JDBC, Redis cache, Flyway V1~V14
-│   ├── api/                    # Security/JWT/refresh session, cache warmup
+│   ├── api/                    # Security/JWT/refresh session, read-path warmup
 │   └── batch/                  # 거래소/FX/WebSocket, cache orchestration, lock/metric/email adapter
 ├── modules/
 │   ├── jpa/                    # DataSource/JPA foundation, auditing

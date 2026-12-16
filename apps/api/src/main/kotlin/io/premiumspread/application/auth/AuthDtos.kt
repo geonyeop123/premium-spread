@@ -6,7 +6,7 @@ object AuthCookieContract {
     const val NAME_PLACEHOLDER = RefreshCookieConfiguration.NAME_PLACEHOLDER
 }
 
-object AuthCriteria {
+class AuthCriteria private constructor() {
     data class Login(val email: String, val password: String)
 
     data class Refresh(val refreshToken: String?)
@@ -14,7 +14,7 @@ object AuthCriteria {
     data class Logout(val refreshToken: String?)
 }
 
-object AuthResult {
+class AuthResult private constructor() {
     data class Login(val accessToken: String, val id: Long, val email: String, val nickname: String, val refreshCookie: Cookie)
 
     data class Refresh(val accessToken: String, val refreshCookie: Cookie)

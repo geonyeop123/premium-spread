@@ -2,6 +2,7 @@ package io.premiumspread.interfaces.api.member
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.premiumspread.config.TestConfig
+import io.premiumspread.interfaces.api.E2EFixtures
 import io.premiumspread.domain.member.Member
 import io.premiumspread.domain.member.PasswordEncoder
 import io.premiumspread.domain.member.MemberRepository
@@ -68,12 +69,6 @@ class MemberControllerE2ETest @Autowired constructor(
             contentType = MediaType.APPLICATION_JSON
             content = objectMapper.writeValueAsString(request)
         }.andExpect { status { isOk() } }.andReturn()
-    }
-
-    private fun login(email: String, password: String): String {
-        val result = loginResult(email, password)
-        val body = objectMapper.readTree(result.response.contentAsString)
-        return body["accessToken"].asText()
     }
 
     private fun loginRefreshCookie(email: String, password: String): Cookie {
@@ -264,7 +259,7 @@ class MemberControllerE2ETest @Autowired constructor(
         @Test
         fun `access token을 refresh cookie로 제출하면 거부한다`() {
             createMember(email = "access-as-refresh@example.com")
-            val accessToken = login("access-as-refresh@example.com", "password123")
+            val accessToken = E2EFixtures.login(mockMvc, objectMapper, "access-as-refresh@example.com", "password123")
 
             mockMvc.post("/api/v1/auth/refresh") {
                 cookie(Cookie(REFRESH_COOKIE_NAME, accessToken))
@@ -433,7 +428,7 @@ class MemberControllerE2ETest @Autowired constructor(
         fun `로그인 후 내 정보 조회 성공`() {
             createMember(email = "me@example.com", rawPassword = "password123")
 
-            val accessToken = login("me@example.com", "password123")
+            val accessToken = E2EFixtures.login(mockMvc, objectMapper, "me@example.com", "password123")
 
             mockMvc.get("/api/v1/members/me") {
                 header("Authorization", "Bearer $accessToken")

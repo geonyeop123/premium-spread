@@ -41,10 +41,7 @@ class PremiumController(private val premiumFacade: PremiumFacade) {
     ): ResponseEntity<PremiumResponse.AggregationPage> {
         val result = premiumFacade.findAggregation(PremiumCriteria.FindAggregation(symbol, interval, from, to))
         return ResponseEntity.ok(
-            PremiumResponse.AggregationPage(
-                data = result.data.map { PremiumResponse.Aggregation.from(it) },
-                hasMore = result.hasMore,
-            ),
+            PremiumResponse.AggregationPage(data = result.data.map { PremiumResponse.Aggregation.from(it) }),
         )
     }
 

@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.time.Instant
 
-class TickerRepositoryImplTest {
+class JpaTickerRepositoryAdapterTest {
 
     private lateinit var tickerJpaRepository: SpringDataTickerRepository
     private lateinit var tickerCacheReader: TickerCacheReader

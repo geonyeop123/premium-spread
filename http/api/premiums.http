@@ -1,10 +1,24 @@
+# 범위 계약
+# - from·to 는 timezone 이 있는 ISO-8601 Instant 이고, 범위는 [from,to) 다. to 시각의 행·버킷은 빠진다.
+# - from >= to 이면 400 INVALID_ARGUMENT 다. 지원하지 않는 interval 은 422 INVALID_PREMIUM_INPUT 이다.
+# - interval별 최대 범위: history 24h · 1m 24h · 1h 30d · 1d 365d.
+#   요청 범위가 최대를 넘으면 오류 없이 to 쪽 최근 구간 [to-최대, to) 로 잘라서 돌려준다.
+# - 집계는 [from,to) 와 겹치는 버킷만 돌려준다. 성공 body 는 {"data": [...]} 다.
+# - 박스 구간은 날짜 [from,to) 이고, from >= to 이거나 60일을 넘으면 400 INVALID_ARGUMENT 다.
+
 ### 현재 프리미엄 조회
 GET {{premium-api}}/api/v1/premiums/current/BTC
 
-### 프리미엄 히스토리 조회
-GET {{premium-api}}/api/v1/premiums/history/BTC?from=2024-01-01T00:00:00Z&to=2024-12-31T23:59:59Z
+### 프리미엄 히스토리 조회 (24시간 이내)
+GET {{premium-api}}/api/v1/premiums/history/BTC?from=2024-01-01T00:00:00Z&to=2024-01-02T00:00:00Z
 
-### 프리미엄 집계 데이터 조회 (1분)
+### 프리미엄 히스토리 조회 (24시간 초과 → 최근 24시간 [2024-01-02T00:00Z, 2024-01-03T00:00Z) 로 잘림)
+GET {{premium-api}}/api/v1/premiums/history/BTC?from=2024-01-01T00:00:00Z&to=2024-01-03T00:00:00Z
+
+### 프리미엄 히스토리 조회 (from == to → 400 INVALID_ARGUMENT)
+GET {{premium-api}}/api/v1/premiums/history/BTC?from=2024-01-01T00:00:00Z&to=2024-01-01T00:00:00Z
+
+### 프리미엄 집계 데이터 조회 (1분, 01:00 버킷은 빠짐)
 GET {{premium-api}}/api/v1/premiums/aggregation/BTC?interval=1m&from=2024-01-01T00:00:00Z&to=2024-01-01T01:00:00Z
 
 ### 프리미엄 집계 데이터 조회 (1시간)
@@ -12,6 +26,9 @@ GET {{premium-api}}/api/v1/premiums/aggregation/BTC?interval=1h&from=2024-01-01T
 
 ### 프리미엄 집계 데이터 조회 (1일)
 GET {{premium-api}}/api/v1/premiums/aggregation/BTC?interval=1d&from=2024-01-01T00:00:00Z&to=2024-02-01T00:00:00Z
+
+### 프리미엄 집계 데이터 조회 (from > to → 400 INVALID_ARGUMENT)
+GET {{premium-api}}/api/v1/premiums/aggregation/BTC?interval=1m&from=2024-01-01T01:00:00Z&to=2024-01-01T00:00:00Z
 
 ### 박스 구간 조회
 GET {{premium-api}}/api/v1/premiums/box/BTC?from=2026-11-01&to=2026-12-01

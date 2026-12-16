@@ -1,5 +1,6 @@
 package io.premiumspread.infrastructure.api.warmup
 
+import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.premium.PremiumService
 import io.premiumspread.domain.ticker.Symbol
 import io.premiumspread.domain.ticker.TickerService
@@ -27,7 +28,11 @@ data class WarmupProperties(
     data class ExchangePair(val exchange: String = "", val symbol: String = "")
 }
 
-class CacheWarmupService(
+/**
+ * 기동 직후 김프·ticker 최신 조회를 한 번씩 불러 읽기 경로(DB pool·Redis 연결·JIT)를 데운다.
+ * 캐시를 채우지 않는다 — 캐시 writer 는 batch 하나다. 실패는 로그만 남기고 기동을 막지 않는다.
+ */
+class ReadPathWarmupService(
     private val premiumService: PremiumService,
     private val tickerService: TickerService,
     private val properties: WarmupProperties,
@@ -41,7 +46,7 @@ class CacheWarmupService(
         var successCount = 0
         var failCount = 0
         properties.symbols.forEach { symbol ->
-            runCatching { premiumService.findLatestSnapshotBySymbol(Symbol(symbol)) }
+            runCatching { premiumService.findLatestSnapshot(MarketPair.default(Symbol(symbol))) }
                 .onSuccess { successCount++ }
                 .onFailure {
                     failCount++
@@ -57,7 +62,7 @@ class CacheWarmupService(
                 }
         }
         log.info(
-            "Cache warmup completed in {}ms (success={}, fail={})",
+            "Read path warmup completed in {}ms (success={}, fail={})",
             TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt),
             successCount,
             failCount,

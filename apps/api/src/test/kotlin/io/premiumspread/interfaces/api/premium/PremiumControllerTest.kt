@@ -40,9 +40,9 @@ class PremiumControllerTest {
     }
 
     @Test
-    fun `aggregation은 Facade의 data와 hasMore Result만 Response로 옮긴다`() {
+    fun `aggregation 응답의 최상위 키는 data 하나뿐이다`() {
         every { facade.findAggregation(PremiumCriteria.FindAggregation("BTC", "1m", from, to)) } returns
-            PremiumResult.AggregationPage(emptyList(), true)
+            PremiumResult.AggregationPage(emptyList())
         mockMvc.get("/api/v1/premiums/aggregation/BTC") {
             param("interval", "1m")
             param("from", from.toString())
@@ -50,16 +50,27 @@ class PremiumControllerTest {
         }.andExpect {
             status { isOk() }
             jsonPath("$.data") { isArray() }
-            jsonPath("$.hasMore") { value(true) }
+            jsonPath("$.length()") { value(1) }
+            jsonPath("$.hasMore") { doesNotExist() }
         }
     }
 
     @Test
-    fun `semantic 범위 오류는 422다`() {
-        every { facade.findByPeriod(any()) } throws ApplicationException(ApplicationError.INVALID_PREMIUM_INPUT)
+    fun `범위 오류는 400 INVALID_ARGUMENT 이고 입력 의미 오류는 422 다`() {
+        every { facade.findByPeriod(any()) } throws ApplicationException(ApplicationError.INVALID_ARGUMENT)
         mockMvc.get("/api/v1/premiums/history/BTC") {
             param("from", to.toString())
             param("to", from.toString())
+        }.andExpect {
+            status { isBadRequest() }
+            jsonPath("$.code") { value("INVALID_ARGUMENT") }
+        }
+
+        every { facade.findAggregation(any()) } throws ApplicationException(ApplicationError.INVALID_PREMIUM_INPUT)
+        mockMvc.get("/api/v1/premiums/aggregation/BTC") {
+            param("interval", "5m")
+            param("from", from.toString())
+            param("to", to.toString())
         }.andExpect { status { isUnprocessableEntity() } }
     }
 

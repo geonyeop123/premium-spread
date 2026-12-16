@@ -31,7 +31,7 @@ class TradePreparationOwnerScopeContractTest : TradePreparationContractTestBase(
     @BeforeEach
     fun installOtherMember() {
         otherMemberId = newMember(OTHER_EMAIL)
-        otherToken = login(OTHER_EMAIL)
+        otherToken = tokenFor(OTHER_EMAIL)
     }
 
     @Test

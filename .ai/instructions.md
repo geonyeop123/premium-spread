@@ -66,7 +66,7 @@ HTTP/Schedule → apps interfaces → apps application → domain ← infrastruc
 
 ```bash
 ./gradlew compileKotlin --offline --no-daemon
-./gradlew test architectureTest :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest :apps:api:integrationTest :apps:batch:integrationTest --parallel --continue --offline --no-daemon
+./gradlew test architectureTest :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest :apps:api:integrationTest :apps:batch:integrationTest :infrastructure:api:integrationTest --parallel --continue --offline --no-daemon
 bash docs/check-documentation.sh
 ```
 

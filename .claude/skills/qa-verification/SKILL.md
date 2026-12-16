@@ -10,7 +10,7 @@ description: "QA 검증 스킬. 빌드·테스트·마이그레이션·문서 �
 명령을 **실제로 돌린다.** 돌리지 않은 것을 통과로 적지 않는다.
 
 ```bash
-./gradlew test architectureTest :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest :apps:api:integrationTest :apps:batch:integrationTest --parallel --continue --offline --no-daemon
+./gradlew test architectureTest :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest :apps:api:integrationTest :apps:batch:integrationTest :infrastructure:api:integrationTest --parallel --continue --offline --no-daemon
 bash docs/check-documentation.sh
 ```
 

@@ -154,49 +154,53 @@ class PremiumControllerE2ETest @Autowired constructor(
         }
     }
 
-    // -- findAllBySymbolAndPeriod --
+    // -- history: 24시간 상한, [from,to) --
 
     @Test
-    fun `기간 내 데이터 2건 반환 - 기간 밖 1건 제외`() {
-        // given
-        saveAllTickersAndPremium(observedAt = Instant.parse("2024-01-01T00:00:00Z"))
+    fun `history 는 요청 범위가 24시간을 넘으면 to 기준 최근 24시간만 오름차순으로 준다`() {
+        // given: to 기준 25시간 전(상한 밖), 23시간 전, 1초 전
+        listOf(HISTORY_TO.minusSeconds(25 * 3600), HISTORY_TO.minusSeconds(23 * 3600), HISTORY_TO.minusSeconds(1))
+            .forEach { saveAllTickersAndPremium(observedAt = it) }
 
-        // ticker를 다시 저장하여 2번째 premium 생성
-        val koreaTicker2 = saveKoreaTicker(observedAt = Instant.parse("2024-01-02T00:00:00Z"))
-        val foreignTicker2 = saveForeignTicker(observedAt = Instant.parse("2024-01-02T00:00:00Z"))
-        val fxTicker2 = saveFxTicker(observedAt = Instant.parse("2024-01-02T00:00:00Z"))
-        premiumRepository.save(Premium.create(koreaTicker2, foreignTicker2, fxTicker2))
-
-        val koreaTicker3 = saveKoreaTicker(observedAt = Instant.parse("2024-02-01T00:00:00Z"))
-        val foreignTicker3 = saveForeignTicker(observedAt = Instant.parse("2024-02-01T00:00:00Z"))
-        val fxTicker3 = saveFxTicker(observedAt = Instant.parse("2024-02-01T00:00:00Z"))
-        premiumRepository.save(Premium.create(koreaTicker3, foreignTicker3, fxTicker3))
-
-        // when & then
+        // when & then: 48시간을 요청해도 상한 밖 1건은 빠진다
         mockMvc.get("/api/v1/premiums/history/BTC") {
-            param("from", "2024-01-01T00:00:00Z")
-            param("to", "2024-01-31T23:59:59Z")
+            param("from", HISTORY_TO.minusSeconds(48 * 3600).toString())
+            param("to", HISTORY_TO.toString())
         }.andExpect {
             status { isOk() }
             jsonPath("$.length()") { value(2) }
-            // observedAt 오름차순 정렬 확인 (2024-01-01 < 2024-01-02)
-            jsonPath("$[0].observedAt") { value(org.hamcrest.Matchers.containsString("2024-01-01")) }
-            jsonPath("$[1].observedAt") { value(org.hamcrest.Matchers.containsString("2024-01-02")) }
+            jsonPath("$[0].observedAt") { value(HISTORY_TO.minusSeconds(23 * 3600).toString()) }
+            jsonPath("$[1].observedAt") { value(HISTORY_TO.minusSeconds(1).toString()) }
+        }
+    }
+
+    @Test
+    fun `history 의 from 과 to 가 같으면 400 INVALID_ARGUMENT 다`() {
+        mockMvc.get("/api/v1/premiums/history/BTC") {
+            param("from", HISTORY_TO.toString())
+            param("to", HISTORY_TO.toString())
+        }.andExpect {
+            status { isBadRequest() }
+            jsonPath("$.code") { value("INVALID_ARGUMENT") }
         }
     }
 
     @Test
     fun `기간 내 데이터 없으면 빈 배열 반환`() {
-        // given: 2024-01-01 데이터만 존재
-        saveAllTickersAndPremium(observedAt = Instant.parse("2024-01-01T00:00:00Z"))
+        // given: 조회 범위보다 이른 데이터만 존재
+        saveAllTickersAndPremium(observedAt = HISTORY_TO.minusSeconds(30 * 3600))
 
-        // when & then: 2024-03월 기간으로 조회
+        // when & then
         mockMvc.get("/api/v1/premiums/history/BTC") {
-            param("from", "2024-03-01T00:00:00Z")
-            param("to", "2024-03-31T23:59:59Z")
+            param("from", HISTORY_TO.minusSeconds(3600).toString())
+            param("to", HISTORY_TO.toString())
         }.andExpect {
             status { isOk() }
             jsonPath("$.length()") { value(0) }
         }
+    }
+
+    private companion object {
+        val HISTORY_TO: Instant = Instant.parse("2024-01-02T00:00:00Z")
     }
 }

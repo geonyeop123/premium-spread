@@ -1,9 +1,8 @@
 package io.premiumspread.interfaces.api.premium
 
 import io.premiumspread.config.TestConfig
+import io.premiumspread.interfaces.api.E2EFixtures
 import io.premiumspread.domain.market.MarketPair
-import io.premiumspread.domain.ownermarket.BoxLevel
-import io.premiumspread.domain.ownermarket.PremiumBox
 import io.premiumspread.domain.ownermarket.PremiumBoxStore
 import io.premiumspread.domain.ticker.Exchange
 import io.premiumspread.domain.ticker.Symbol
@@ -22,8 +21,6 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
-import java.math.BigDecimal
-import java.time.Instant
 import java.time.LocalDate
 
 @Tag("integration")
@@ -48,9 +45,9 @@ class PremiumBoxE2ETest @Autowired constructor(
 
     @Test
     fun `인증 없이 box 구간을 조회하면 기본 쌍 행만 반환하고 빈 날짜는 missingDates 로 알린다`() {
-        boxStore.saveIfAbsent(box(DEFAULT_PAIR, D1))
-        boxStore.saveIfAbsent(box(DEFAULT_PAIR, D3))
-        boxStore.saveIfAbsent(box(UPBIT_PAIR, D2))
+        boxStore.saveIfAbsent(E2EFixtures.premiumBox(DEFAULT_PAIR, D1))
+        boxStore.saveIfAbsent(E2EFixtures.premiumBox(DEFAULT_PAIR, D3))
+        boxStore.saveIfAbsent(E2EFixtures.premiumBox(UPBIT_PAIR, D2))
 
         mockMvc.get("/api/v1/premiums/box/BTC") {
             param("from", "2026-11-01")
@@ -72,21 +69,6 @@ class PremiumBoxE2ETest @Autowired constructor(
             jsonPath("$.boxDate") { exists() }
         }
     }
-
-    private fun box(pair: MarketPair, boxDate: LocalDate) = PremiumBox(
-        pair = pair,
-        boxDate = boxDate,
-        windowFrom = Instant.parse("2026-10-01T00:00:00Z"),
-        windowTo = Instant.parse("2026-10-31T00:00:00Z"),
-        entry = BoxLevel(BigDecimal("0.300"), BigDecimal("1.000000")),
-        mid = BoxLevel(BigDecimal("0.500"), BigDecimal("2.000000")),
-        exit = BoxLevel(BigDecimal("0.800"), BigDecimal("3.000000")),
-        high = BigDecimal("4.0000"),
-        low = BigDecimal("0.5000"),
-        sampleCount = 40000,
-        expectedCount = 43200,
-        computedAt = Instant.parse("2026-10-31T00:05:00Z"),
-    )
 
     private companion object {
         val D1: LocalDate = LocalDate.parse("2026-11-01")

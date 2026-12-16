@@ -1,5 +1,7 @@
 package io.premiumspread.domain.notification
 
+import io.premiumspread.domain.ticker.Symbol
+import io.premiumspread.domain.market.MarketPair
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -16,13 +18,13 @@ class NotificationSubscriptionServiceTest {
 
     @Test
     fun `create는 ACTIVE 상태로 저장한다`() {
-        val saved = NotificationSubscription.create(1L, "BTC", ThresholdDirection.ABOVE, BigDecimal("5.00"))
+        val saved = NotificationSubscription.create(1L, MarketPair.default(Symbol("BTC")), ThresholdDirection.ABOVE, BigDecimal("5.00"))
         every { repository.save(any()) } returns saved
 
         val result = sut.create(
             NotificationSubscriptionCommand.Create(
                 memberId = 1L,
-                symbol = "btc",
+                pair = MarketPair.default(Symbol("btc")),
                 direction = ThresholdDirection.ABOVE,
                 threshold = BigDecimal("5.00"),
             ),
@@ -34,7 +36,7 @@ class NotificationSubscriptionServiceTest {
 
     @Test
     fun `findByIdAndMemberId는 본인 구독을 반환한다`() {
-        val sub = NotificationSubscription.create(1L, "BTC", ThresholdDirection.ABOVE, BigDecimal("5.00"))
+        val sub = NotificationSubscription.create(1L, MarketPair.default(Symbol("BTC")), ThresholdDirection.ABOVE, BigDecimal("5.00"))
         every { repository.findById(10L) } returns sub
 
         val result = sut.findByIdAndMemberId(10L, 1L)
@@ -43,7 +45,7 @@ class NotificationSubscriptionServiceTest {
 
     @Test
     fun `findByIdAndMemberId는 다른 회원 구독이면 null을 반환한다`() {
-        val sub = NotificationSubscription.create(1L, "BTC", ThresholdDirection.ABOVE, BigDecimal("5.00"))
+        val sub = NotificationSubscription.create(1L, MarketPair.default(Symbol("BTC")), ThresholdDirection.ABOVE, BigDecimal("5.00"))
         every { repository.findById(10L) } returns sub
 
         val result = sut.findByIdAndMemberId(10L, 2L)
@@ -59,7 +61,7 @@ class NotificationSubscriptionServiceTest {
 
     @Test
     fun `update는 동일 인스턴스의 status, direction, threshold를 부분 갱신한다 (새 인스턴스 생성 금지)`() {
-        val sub = NotificationSubscription.create(1L, "BTC", ThresholdDirection.ABOVE, BigDecimal("5.00"))
+        val sub = NotificationSubscription.create(1L, MarketPair.default(Symbol("BTC")), ThresholdDirection.ABOVE, BigDecimal("5.00"))
         every { repository.findById(10L) } returns sub
         every { repository.save(sub) } returns sub
 
@@ -82,7 +84,7 @@ class NotificationSubscriptionServiceTest {
 
     @Test
     fun `update는 본인 구독이 아니면 NotFound 예외를 던진다`() {
-        val sub = NotificationSubscription.create(1L, "BTC", ThresholdDirection.ABOVE, BigDecimal("5.00"))
+        val sub = NotificationSubscription.create(1L, MarketPair.default(Symbol("BTC")), ThresholdDirection.ABOVE, BigDecimal("5.00"))
         every { repository.findById(10L) } returns sub
 
         assertThatThrownBy {
@@ -92,7 +94,7 @@ class NotificationSubscriptionServiceTest {
 
     @Test
     fun `delete는 본인 구독을 삭제한다`() {
-        val sub = NotificationSubscription.create(1L, "BTC", ThresholdDirection.ABOVE, BigDecimal("5.00"))
+        val sub = NotificationSubscription.create(1L, MarketPair.default(Symbol("BTC")), ThresholdDirection.ABOVE, BigDecimal("5.00"))
         every { repository.findById(10L) } returns sub
         val deletedAt = Instant.parse("2026-07-14T08:30:00Z")
 
@@ -103,7 +105,7 @@ class NotificationSubscriptionServiceTest {
 
     @Test
     fun `delete는 본인 구독이 아니면 NotFound를 던진다`() {
-        val sub = NotificationSubscription.create(1L, "BTC", ThresholdDirection.ABOVE, BigDecimal("5.00"))
+        val sub = NotificationSubscription.create(1L, MarketPair.default(Symbol("BTC")), ThresholdDirection.ABOVE, BigDecimal("5.00"))
         every { repository.findById(10L) } returns sub
 
         assertThatThrownBy { sut.delete(10L, memberId = 2L, deletedAt = Instant.EPOCH) }

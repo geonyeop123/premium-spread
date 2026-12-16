@@ -8,6 +8,7 @@ rename한 뒤 게이트가 소급 실패하면 안 된다. 게이트는 이 파�
 
 | 날짜 | 변경 내용 | 대상 | 사유 |
 |------|----------|------|------|
+| 2026-12-16 | 전체 검증 명령에 `:infrastructure:api:integrationTest` 를 더하고 재실행 목록과 태그 규칙을 적음 | `.ai/rules/testing.md`, `.ai/instructions.md`, `AGENTS.md`, `.claude/agents/qa-agent.md`, `.claude/skills/orchestrator/SKILL.md`, `.claude/skills/qa-verification/SKILL.md`, `.claude/skills/test-strategy/SKILL.md` | issue #219 — infrastructure/api 의 Redis 통합 테스트가 태그 없이 unit `test` 에서 Docker 를 띄우고 있었다. `integration` 태그를 달고 `integrationTest` 태스크로 옮겼으므로, 전체 검증 명령에 그 태스크가 없으면 로컬 최종 검증에서 빠진다 |
 | 2026-12-16 | swagger-interface-pattern 스킬의 현재 http 샘플 파일 목록에서 삭제된 `tickers` 를 뺌 | `.claude/skills/swagger-interface-pattern/SKILL.md` | issue #212 — 티커 적재 POST endpoint 와 그 http 샘플을 삭제했다. 목록이 없는 파일을 가리키면 다음 endpoint 변경 때 잘못된 파일을 찾는다 |
 | 2026-12-15 | swagger-interface-pattern 스킬의 현재 http 샘플 파일 목록에서 삭제된 포지션 기록 파일을 빼고 빠져 있던 `account-pnl`·`trade-preparations` 를 넣음 | `.claude/skills/swagger-interface-pattern/SKILL.md` | issue #197 — 포지션 기록 기능과 그 http 샘플을 삭제했다. 목록이 없는 파일을 가리키면 다음 endpoint 변경 때 잘못된 파일을 찾는다 |
 | 2026-11-09 | Quick Commands 의 api·batch 동시 기동을 api readiness 대기 뒤 batch 기동으로 변경 | `CLAUDE.md` | local 프로필의 `ddl-auto` 를 `create-drop` 에서 공통 `validate` 상속으로 바꿨다(`modules/jpa/.../jpa.yml`). batch 는 Flyway 를 실행하지 않으므로, 빈 DB 나 migration 대기 DB 에서 batch 가 api 보다 먼저 뜨면 schema 검증에 실패한다. 이전에는 create-drop 이 테이블을 대신 만들어 순서 문제가 가려졌다 |
