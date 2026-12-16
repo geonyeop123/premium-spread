@@ -131,6 +131,7 @@ source: https://github.com/geonyeop123/premium-spread/issues/220
 
 | 대상 | 변경 전 | 변경 후 | 사유 | 승인 |
 |---|---|---|---|---|
+| AC2·AC3 (plan T3 테스트) | 비기본 FX pair 를 `fx-base=EUR`·`fx-quote=KRW` 로 주고 `findLatest(EUR, KRW)` 를 단언 | 비기본 pair 를 역방향 `fx-base=KRW`·`fx-quote=USD` 로 주고 `findLatest(KRW, USD)` 를 단언. 기본값 `USD/KRW` 를 하드코딩하면 실패한다는 판별력은 같다 | domain `Currency` enum 이 `KRW`·`USD` 둘뿐이라 `EUR` 은 바인딩·생성 자체가 안 된다. EUR 추가는 승인된 domain 변경 범위(Cancellation·MarketTickerStream·TickerSink) 밖이다 | 대기 |
 
 ## 최종 판정
 
