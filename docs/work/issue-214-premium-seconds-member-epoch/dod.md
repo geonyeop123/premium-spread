@@ -89,6 +89,13 @@ source: https://github.com/geonyeop123/premium-spread/issues/214
 - GREEN `PremiumRedisContractTest` 2/2 PASS, `PremiumSchedulerE2ETest` 4/4 PASS, `PremiumCacheTransactionIntegrationTest` 2/2 PASS (exit 0).
 - 모듈 `./gradlew :domain:test :modules:redis:test :infrastructure:common:test :infrastructure:batch:test :apps:batch:test --parallel --continue` exit 0 — domain 884·redis 18·common 62·infra batch 302·apps batch 507건, 실패 0.
 
+### T3 — runbook 갱신 (2026-12-16)
+
+- RED `./gradlew :infrastructure:batch:test --tests '*PremiumRedisContractTest'` → 3건 중 1건 실패.
+  - `runbook documents the seconds member written by the code and drops history`: `expected: "{epochMs}:rate:koreaPrice:foreignPrice:fxRate" but was: "rate:koreaPrice:foreignPrice:fxRate"`.
+- 구현: `docs/runbooks/redis-contract.md` seconds 행 member를 새 형식으로, history 행과 legacy `premium:{symbol}:history` 줄 삭제, `### Premium seconds member (#214)` 절 추가(같은 score 마지막 값, 두 형식 읽기·corrupt 조건, 옛 분기 삭제 시점, 롤백 절차 `DEL premium:bithumb:binance:btc:seconds` 후 옛 batch 기동, history 제거 사유).
+- GREEN 같은 명령 3/3 PASS (exit 0). `bash docs/check-documentation.sh` exit 0 — `documentation check passed (20 files, 15 required paths)`.
+
 ## 사람 확인 (T4)
 
 해당 없음 (T4 기준 없음).
