@@ -117,29 +117,4 @@ class ExchangeRateSchedulerE2ETest : BatchIntegrationTestBase() {
             assertThat(results).isEmpty()
         }
     }
-
-    @Nested
-    @DisplayName("fetchExchangeRateOnStartup")
-    inner class FetchExchangeRateOnStartup {
-
-        @Test
-        fun `실행 시 fetchExchangeRate와 동일하게 캐시와 DB가 저장된다`() {
-            // given
-            enqueueSuccessResponse()
-
-            // when
-            exchangeRateJob.run()
-
-            // then - 캐시 검증
-            val hash = redisTemplate.opsForHash<String, String>().entries("fx:usd:krw")
-            assertThat(hash).isNotEmpty
-            assertThat(BigDecimal(hash["rate"])).isEqualByComparingTo(BigDecimal("1234.5678"))
-
-            // then - DB 검증
-            val results = jdbcTemplate.queryForList(
-                "SELECT * FROM exchange_rate WHERE base_currency = 'USD' AND quote_currency = 'KRW'",
-            )
-            assertThat(results).hasSize(1)
-        }
-    }
 }

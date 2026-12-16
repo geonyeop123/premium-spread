@@ -1,29 +1,18 @@
 package io.premiumspread.interfaces.scheduling
 
 import io.premiumspread.application.job.fx.FxIngestionJob
-import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 
+/** 기동 후 `startup-delay` 뒤 1회, 그 뒤로 `fixed-rate` 주기로 환율을 수집한다. 트리거는 하나다(#215). */
 @Component
 @ConditionalOnBatchScheduling
-class ExchangeRateScheduler(
-    private val job: FxIngestionJob,
-    @Suppress("unused") private val scheduling: BatchSchedulingProperties,
-) {
-    private val log = LoggerFactory.getLogger(javaClass)
-
-    @Scheduled(fixedRateString = "\${batch.scheduling.exchange-rate.fixed-rate:300000}")
-    fun fetchExchangeRate() {
-        job.run()
-    }
-
+class ExchangeRateScheduler(private val job: FxIngestionJob) {
     @Scheduled(
+        fixedRateString = "\${batch.scheduling.exchange-rate.fixed-rate:300000}",
         initialDelayString = "\${batch.scheduling.exchange-rate.startup-delay:5000}",
-        fixedDelay = Long.MAX_VALUE,
     )
-    fun fetchExchangeRateOnStartup() {
-        log.info("Fetching initial exchange rate...")
+    fun fetchExchangeRate() {
         job.run()
     }
 }

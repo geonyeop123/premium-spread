@@ -20,7 +20,7 @@ class ThinSchedulerTest {
     fun `exchange rate scheduler는 application job만 호출한다`() {
         val job = mockk<FxIngestionJob>()
         every { job.run() } returns JobResult.Success
-        ExchangeRateScheduler(job, scheduling).fetchExchangeRate()
+        ExchangeRateScheduler(job).fetchExchangeRate()
         verify(exactly = 1) { job.run() }
     }
 
