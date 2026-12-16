@@ -5,7 +5,7 @@
 로컬은 기존 cache만 사용한다. 전체 검증은 Gradle을 한 번만 부른다.
 
 ```bash
-./gradlew test architectureTest :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest :apps:api:integrationTest :apps:batch:integrationTest --parallel --continue --offline --no-daemon
+./gradlew test architectureTest :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest :apps:api:integrationTest :apps:batch:integrationTest :infrastructure:api:integrationTest --parallel --continue --offline --no-daemon
 ```
 
 실패한 task만 다시 돌릴 때:
@@ -15,12 +15,14 @@
 ./gradlew :infrastructure:common:integrationTest --offline --no-daemon
 ./gradlew :apps:api:integrationTest --offline --no-daemon
 ./gradlew :apps:batch:integrationTest --offline --no-daemon
+./gradlew :infrastructure:api:integrationTest --offline --no-daemon
 ./gradlew :infrastructure:common:verifyMigrations --offline --no-daemon
 ```
 
 - 각 모듈 `test`: unit/context/contract test, `integration` tag 제외
 - root `architectureTest`: 독립 architecture source set의 모듈 dependency, source/import, bytecode 경계
 - `*:integrationTest`: `@Tag("integration")`, Docker/Testcontainers 필요
+  - `:infrastructure:api:integrationTest`는 별도 source set 없이 같은 `test` source set에서 `integration` 태그만 고른다. unit `test`는 그 태그를 뺀다.
 - `--parallel`이면 서로 다른 모듈의 unit·통합 task가 동시에 돈다. task끼리 컨테이너·DB·포트를 공유한다고 가정하지 않는다.
 - `--continue`는 실패한 task가 있어도 나머지를 끝까지 실행해 실패 전체를 한 번에 보여 준다.
 

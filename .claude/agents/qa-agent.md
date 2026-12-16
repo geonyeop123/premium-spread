@@ -18,7 +18,7 @@ model: sonnet
 ## 실행 명령
 
 ```bash
-./gradlew test architectureTest :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest :apps:api:integrationTest :apps:batch:integrationTest --parallel --continue --offline --no-daemon
+./gradlew test architectureTest :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest :apps:api:integrationTest :apps:batch:integrationTest :infrastructure:api:integrationTest --parallel --continue --offline --no-daemon
 ./gradlew :{module}:test --offline --no-daemon            # 점진 검증
 bash docs/check-documentation.sh
 ```

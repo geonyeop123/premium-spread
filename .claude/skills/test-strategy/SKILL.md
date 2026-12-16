@@ -16,7 +16,7 @@ description: "테스트 전략 스킬. unit/architectureTest/integrationTest 태
 로컬은 기존 캐시만 쓴다.
 
 ```bash
-./gradlew test architectureTest :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest :apps:api:integrationTest :apps:batch:integrationTest --parallel --continue --offline --no-daemon
+./gradlew test architectureTest :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest :apps:api:integrationTest :apps:batch:integrationTest :infrastructure:api:integrationTest --parallel --continue --offline --no-daemon
 ```
 
 실패한 task 만 `.ai/rules/testing.md` 의 개별 명령으로 다시 돌린다.

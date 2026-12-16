@@ -3,22 +3,20 @@ package io.premiumspread.infrastructure.api.security
 import io.premiumspread.domain.auth.RefreshRotationResult
 import io.premiumspread.domain.auth.RefreshSession
 import io.premiumspread.domain.auth.RefreshSessionProof
+import io.premiumspread.testcontainers.RedisTestContainersConfig
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory
 import org.springframework.data.redis.core.StringRedisTemplate
-import org.testcontainers.containers.GenericContainer
-import org.testcontainers.junit.jupiter.Container
-import org.testcontainers.junit.jupiter.Testcontainers
-import org.testcontainers.utility.DockerImageName
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 
-@Testcontainers
+@Tag("integration")
 class RedisRefreshSessionStoreIntegrationTest {
     private lateinit var connectionFactory: LettuceConnectionFactory
     private lateinit var redisTemplate: StringRedisTemplate
@@ -28,7 +26,7 @@ class RedisRefreshSessionStoreIntegrationTest {
     @BeforeEach
     fun setUp() {
         connectionFactory = LettuceConnectionFactory(
-            RedisStandaloneConfiguration(REDIS.host, REDIS.getMappedPort(6379)),
+            RedisStandaloneConfiguration(RedisTestContainersConfig.host(), RedisTestContainersConfig.port()),
         ).apply { afterPropertiesSet() }
         redisTemplate = StringRedisTemplate(connectionFactory).apply { afterPropertiesSet() }
         redisTemplate.execute { it.serverCommands().flushAll() }
@@ -213,10 +211,5 @@ class RedisRefreshSessionStoreIntegrationTest {
             concurrentGraceMs = 2_000,
             keyPrefix = "auth:refresh",
         )
-
-        @Container
-        @JvmField
-        val REDIS: GenericContainer<*> = GenericContainer(DockerImageName.parse("redis:7-alpine"))
-            .withExposedPorts(6379)
     }
 }
