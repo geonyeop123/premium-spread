@@ -3,7 +3,7 @@ feature: 티커 적재·김프 계산 POST endpoint 제거와 공개 경로 정�
 slug: issue-212-remove-ticker-premium-post
 status: FROZEN
 frozen_at: 2026-12-16 (코디네이터 승인 msg_a7ca36917e5c)
-verdict_commit:
+verdict_commit: 45a04176
 source: https://github.com/geonyeop123/premium-spread/issues/212
 ---
 
@@ -71,6 +71,13 @@ tests="3" failures="3"
 인증 회원의 김프 계산 POST는 404 또는 405이고 premium 행이 생기지 않는다() | AssertionError: Expecting actual: 200 to be in: [404, 405]
 OpenAPI 문서에 삭제된 두 경로가 없다() | AssertionError: ... not to contain ["/api/v1/tickers", "/api/v1/premiums/calculate/{symbol}"] but found [...]
 BUILD FAILED
+
+[GREEN] 2026-12-16 9d37c207 (T2 커밋 직후), 45a04176 (최종 HEAD 재실행)
+$ ./gradlew :apps:api:integrationTest --tests io.premiumspread.interfaces.api.RemovedWriteEndpointE2ETest --offline --no-daemon -q
+exit=0 · tests="3" skipped="0" failures="0" errors="0"
+OpenAPI 문서에 삭제된 두 경로가 없다()
+인증 회원의 김프 계산 POST는 404 또는 405이고 premium 행이 생기지 않는다()
+인증 회원의 티커 적재 POST는 404 또는 405이고 ticker 행이 생기지 않는다()
 ```
 
 ### AC2
@@ -82,6 +89,10 @@ $ ./gradlew :infrastructure:api:test --tests '*PublicEndpointPolicyTest' --offli
 운영 filter chain과 같은 PathPattern matcher로 판정한다() | AssertionFailedError: Expecting value to be false but was true
 존재하지 않는 tickers 경로는 공개하지 않는다() | AssertionFailedError: Expecting value to be false but was true
 BUILD FAILED
+
+[GREEN] 2026-12-16 aeec6928 (T3 커밋, 이후 이 모듈 변경 없음)
+$ ./gradlew :infrastructure:api:test --offline --no-daemon -q
+exit=0 · PublicEndpointPolicyTest tests="6" failures="0" errors="0" · AccountPnlEndpointNotPublicTest tests="4" failures="0"
 ```
 
 ### AC3
@@ -92,6 +103,25 @@ $ git grep -n -e "/api/v1/tickers" -- <같은 경로>
 README.md:166, TickerController.kt:14, docs/runbooks/auth-security.md:53, http/api/tickers.http:2,14, PublicEndpointPolicy.kt:19   (exit 0)
 $ git grep -n -e "premiums/calculate" -- <같은 경로>
 README.md:148, http/api/premiums.http:2   (exit 0)
+
+[GREEN] 2026-12-16 45a04176
+$ git grep -n -e /api/v1/tickers -e premiums/calculate -- http .ai/rules .ai/architecture .ai/context .ai/PROJECT_STATUS.md README.md docs/runbooks apps/api/src/main infrastructure/api/src/main
+(출력 없음) exit=1
+```
+
+### 회귀 방어선
+
+```
+[R1] 2026-12-16 1804087f
+$ ./gradlew test architectureTest :apps:api:integrationTest :infrastructure:common:integrationTest --offline --no-daemon --continue
+BUILD SUCCESSFUL in 8m 39s · 2426 tests, skipped 0, failures 0, errors 0
+  apps/api test 169 · integrationTest 151 · apps/batch test 508 · architectureTest 36 · domain 884
+  infrastructure/api 37 · infrastructure/batch 298 · infrastructure/common test 64 · integrationTest 217
+  modules/jpa 7 · modules/redis 18 · supports email 12 · logging 9 · monitoring 16
+1804087f..45a04176 의 Kotlin 변경은 PremiumControllerE2ETest 줄바꿈 복원뿐 → 45a04176 에서 해당 클래스 재실행 tests="5" failures="0"
+[R2] R1 에 포함 — AccountPnlEndpointNotPublicTest 4건 통과
+[R3] 45a04176 ktlint exit=0 · 1804087f detekt exit=0 (이후 Kotlin 변경은 줄바꿈뿐, ktlint 재실행 exit=0)
+     harnessCheck "하네스 검사 통과: 파일 22개" · docs/check-documentation.sh "documentation check passed (20 files, 15 required paths)"
 ```
 
 ## 사람 확인 (T4)
@@ -108,11 +138,11 @@ README.md:148, http/api/premiums.http:2   (exit 0)
 ## 최종 판정
 
 ```
-DoD VERDICT: issue-212-remove-ticker-premium-post @ <commit SHA>
+DoD VERDICT: issue-212-remove-ticker-premium-post @ 45a04176
   수용기준 표:     3개  (T1 2 · T2 1 · T3 0 · T4 0)
-  T1/T2 자동:      3개 중 <p>개 PASS
+  T1/T2 자동:      3개 중 3개 PASS
   T3 기록 제출:    0개 중 0건
   T4 사람 확인:    0개 중 0건 완료, 0건 대기
   변경 요청:       0건
-  =>
+  => VERIFIED
 ```
