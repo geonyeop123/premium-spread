@@ -122,9 +122,24 @@ ready             = ¬recipientMissing ∧ ¬discordMisconfigured ∧ (emailEffe
 | Redis 장애(모든 JobExecutor Job 이 lock 획득 실패) | 운영 신호 Job 도 lock 을 못 잡아 실패한다. 장애 동안은 이 경로로 알릴 수 없다 | Slack `BATCH_JOB_FAILED` |
 | MySQL 장애 | 운영 신호 Job 의 조회·저장 예외로 실패한다. 알림을 저장할 수 없다 | Slack `BATCH_JOB_FAILED` |
 
-- Slack `BATCH_JOB_FAILED`(기존 `OperatorAlert`)는 그대로다. 그쪽은 순간 이벤트용이고, 이 기능은 **지속 상태와 복구**용이다. 같은 Job 실패가 양쪽에서 올 수 있다.
+- Slack `BATCH_JOB_FAILED`(기존 `OperatorAlert`)는 아래 "Slack Job 실패 알림의 억제와 복구" 규칙으로 보낸다. 그쪽은 순간 이벤트용이고, 이 기능은 **지속 상태와 복구**용이다. 같은 Job 실패가 양쪽에서 올 수 있다.
 - FX 수집 실패는 `JOB_CONSECUTIVE_FAILURES(fx_ingestion)`(5분 주기라 3번째 실패 = 약 10분)와 `FX_INGESTION_DELAYED`(30분)가 함께 올 수 있다. 원인 Job 의 실패와 환율 값 신뢰 불가라는 다른 정보라 둘 다 보낸다.
 - Job 메트릭 tag(`job=owner_alert_delivery`, `job=owner_ops_signal`)의 outcome·last-success age 로 이 두 Job 자체를 본다.
+
+### Slack Job 실패 알림의 억제와 복구
+
+`BATCH_JOB_FAILED`(CRITICAL)는 Job 이 Failure 로 끝날 때마다 보내지 않는다. `JobFailureAlertPolicy`가 JobId × 예외 클래스(FQN) 단위로 묶어 판정한다.
+
+- **즉시 알림:** 연속 실패(streak)의 첫 실패, 그리고 그 streak 에서 처음 보는 원인(예외 클래스)이다.
+- **억제:** 같은 원인은 마지막으로 알린 뒤 10분(cooldown)이 지나야 다시 알린다.
+- **재알림 attributes:** 2회째 이상 알림에는 `consecutive_failures`와 `suppressed`(직전 알림 뒤 억제 건수)가 붙는다.
+- **복구:** streak 뒤 첫 Success 에 `BATCH_JOB_RECOVERED`(INFO)를 1회 보낸다. attributes 는 `job`, `consecutive_failures`, `suppressed`(streak 전체 억제 수), `failing_since`다.
+- **Skipped:** lock 미획득 등 Skipped 는 streak 을 시작하지도 끝내지도 않는다.
+- **종료:** 종료 신호(`ContextClosedEvent`) 뒤에는 정책을 거치지 않고 알림이 없다(위 "종료 중 결과" 규칙 그대로).
+- **재시작:** 상태는 프로세스 메모리다. 재시작하면 진행 중인 장애의 첫 실패를 다시 알린다.
+- **만료 없음:** Success 가 오기 전까지 streak 은 만료되지 않는다. 오래 이어진 장애도 cooldown 마다만 재알림한다.
+- **전달 실패:** 알림을 넘기다 예외가 나면 그 결정을 되돌려 다음 실패 회차가 다시 알린다. 못 보낸 회차는 `suppressed`에 들어간다.
+  단 `BoundedOperatorAlertAdapter`가 큐 포화로 예외 없이 버린 알림(metric `outcome=dropped`)은 되돌리지 못한다.
 
 ## 알림 메시지 예
 
