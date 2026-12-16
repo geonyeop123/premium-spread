@@ -37,12 +37,6 @@ object PremiumPolicy {
 
     fun normalizeDisplay(premiumRate: BigDecimal): BigDecimal =
         premiumRate.setScale(API_DISPLAY_SCALE, RoundingMode.HALF_UP)
-
-    fun calculateRate(
-        koreaPrice: BigDecimal,
-        foreignPriceUsd: BigDecimal,
-        fxRate: BigDecimal,
-    ): BigDecimal = calculate(koreaPrice, foreignPriceUsd, fxRate).storagePremiumRate
 }
 
 data class PremiumCalculation(

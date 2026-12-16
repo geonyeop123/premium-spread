@@ -5,13 +5,6 @@ import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
 
-enum class DeliveryStatus {
-    PENDING,
-    PROCESSING,
-    SENT,
-    FAILED,
-}
-
 enum class NotificationDeliveryEnqueueResult {
     ENQUEUED,
     DUPLICATE,

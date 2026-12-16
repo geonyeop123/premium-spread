@@ -4,7 +4,6 @@ import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.premium.PremiumAggregationSnapshot
 import io.premiumspread.domain.ticker.Exchange
 import io.premiumspread.domain.ticker.Quote
-import io.premiumspread.domain.ticker.TickerSnapshot
 import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
@@ -36,20 +35,8 @@ class AggregationZone private constructor(val zoneId: ZoneId) {
     }
 }
 
-interface TickerAggregationReadPort {
-    fun read(exchange: Exchange, window: AggregationWindow, unit: AggregationUnit): List<TickerSnapshot>
-}
-
-interface TickerAggregationWritePort {
-    fun save(exchange: Exchange, snapshot: TickerSnapshot, window: AggregationWindow, unit: AggregationUnit)
-}
-
 interface PremiumAggregationReadPort {
     fun read(pair: MarketPair, window: AggregationWindow, unit: AggregationUnit): List<PremiumAggregationSnapshot>
-}
-
-interface PremiumAggregationWritePort {
-    fun save(snapshot: PremiumAggregationSnapshot, window: AggregationWindow, unit: AggregationUnit)
 }
 
 /** ticker OHLC 집계의 domain DTO. infrastructure 전용 JDBC/Redis DTO를 application에 노출하지 않는다. */
