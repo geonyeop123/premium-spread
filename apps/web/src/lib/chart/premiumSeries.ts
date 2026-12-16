@@ -1,5 +1,5 @@
 import type { LineData, UTCTimestamp, WhitespaceData } from 'lightweight-charts';
-import { toKstChartTime } from './time';
+import { toKstChartTime } from '@/lib/time';
 
 /**
  * 집계 API 행(`PremiumResponse.Aggregation`) 중 차트가 쓰는 필드. 봉·백필 판정 필드(#199)는 옛 대시보드 차트가 쓰지 않아 선택이다.

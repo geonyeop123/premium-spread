@@ -7,9 +7,6 @@ import {
   formatQuantity,
   hedgeText,
   holdingDuration,
-  kstClock,
-  kstDate,
-  kstShort,
   legBars,
   liveStatus,
   marginTypeText,
@@ -89,14 +86,6 @@ describe('상태와 문구', () => {
     expect(marginTypeText('ISOLATED')).toBe('격리');
     expect(marginTypeText('CROSSED')).toBe('교차');
     expect(marginTypeText(null)).toBe('—');
-  });
-
-  it('KST 시각 표기는 시스템 시간대와 무관하다', () => {
-    expect(kstClock('2026-12-15T01:12:30Z')).toBe('10:12:30');
-    expect(kstShort('2026-12-15T01:12:30Z')).toBe('12/15 10:12');
-    expect(kstDate('2026-11-14T02:30:00Z')).toBe('11/14');
-    // UTC 15시 이후는 KST 다음 날
-    expect(kstDate('2026-11-14T15:30:00Z')).toBe('11/15');
   });
 
   it('수량·비용·진행률·버킷 표기', () => {

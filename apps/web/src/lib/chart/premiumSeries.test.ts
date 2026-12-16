@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { mergeAggregationRows, toPremiumSeries, type AggregationRow } from './premiumSeries';
-import { KST_OFFSET_SEC, toKstChartTime } from './time';
+import { KST_OFFSET_SEC, toKstChartTime } from '@/lib/time';
 
 function row(observedAt: string, close: number, fxRate: number | null): AggregationRow {
   return { observedAt, close, fxRate };

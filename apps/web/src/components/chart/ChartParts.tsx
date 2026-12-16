@@ -1,5 +1,5 @@
 import type { IChartApi, ISeriesApi, LineData, MouseEventParams, Time } from 'lightweight-charts';
-import { formatChartTime } from '@/lib/chart/time';
+import { formatChartTime } from '@/lib/time';
 
 /**
  * 차트 공용 부품 — 박스 차트(`BoxChart`)·손익 곡선(`PnlCurveChart`)·순손익 추이(`NetPnlChart`)가 쓴다 (design #174 I9).

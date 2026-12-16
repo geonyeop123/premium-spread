@@ -1,5 +1,5 @@
-import { EMPTY_AMOUNT, formatSignedKrw, formatSignedPercent, toneOf, type Tone } from '@/lib/format';
-import { KST_OFFSET_SEC, toKstChartTime } from '@/lib/chart/time';
+import { formatSignedKrw, formatSignedPercent, toneOf, type Tone } from '@/lib/format';
+import { kstMonthOf, toKstChartTime } from '@/lib/time';
 import type { PnlEpisode, PnlSummary } from './pnlApi';
 
 /** 순수 변환(design D8). 금액이 없으면(null) 0 이 아니라 "—"(`EMPTY_AMOUNT`) 로 보인다. */
@@ -28,12 +28,6 @@ export interface Badge {
   tone: Tone;
   /** 배지 색(토큰 클래스). 색만으로 뜻을 전하지 않도록 라벨을 함께 보인다 */
   className: string;
-}
-
-/** `now` 의 KST 달력 월 `YYYY-MM`. */
-export function kstMonthOf(now: Date): string {
-  const shifted = new Date(now.getTime() + KST_OFFSET_SEC * 1000);
-  return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
 export function summaryTiles(summary: PnlSummary, now: Date): Tile[] {
@@ -100,14 +94,6 @@ const BADGES: Record<PnlEpisode['ledgerState'], Badge> = {
 
 export function settlementBadge(episode: Pick<PnlEpisode, 'ledgerState'>): Badge {
   return BADGES[episode.ledgerState];
-}
-
-/** 건별 표 시각. ISO(UTC) 를 KST `YYYY-MM-DD HH:mm` 로 보인다. 없으면 "—". */
-export function formatKstDateTime(iso: string | null): string {
-  if (!iso) return EMPTY_AMOUNT;
-  const d = new Date(toKstChartTime(iso) * 1000);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
 }
 
 /** 바이낸스 순손익(USDT) = 실현 − 수수료 + 펀딩. Discord 알림과 같은 식이며 하나라도 null 이면 null. */

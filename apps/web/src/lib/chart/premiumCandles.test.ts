@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AggregationRow } from './premiumSeries';
 import { paintHollowCandles, toPremiumCandles } from './premiumCandles';
-import { toKstChartTime } from './time';
+import { toKstChartTime } from '@/lib/time';
 
 const HOUR = 3600;
 const iso = (h: number) => new Date(Date.UTC(2026, 11, 9, h)).toISOString();

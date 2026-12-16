@@ -1,5 +1,5 @@
 import { EMPTY_AMOUNT, formatSignedAmount, formatSignedKrw, toneOf, type Tone } from '@/lib/format';
-import { toKstChartTime } from '@/lib/chart/time';
+import { toKstChartTime } from '@/lib/time';
 import type { AccountLive, HedgeStatus, LiveSeriesPoint } from './accountLiveApi';
 
 /**
@@ -93,28 +93,6 @@ export function eventTypeText(type: string): string {
 export function marginTypeText(type: string | null): string {
   if (type == null) return EMPTY_AMOUNT;
   return type === 'ISOLATED' ? '격리' : type === 'CROSSED' ? '교차' : type;
-}
-
-/** ISO(UTC) 를 KST 로 보정한 Date — UTC getter 로만 읽는다(시스템 시간대 무관). */
-function kst(iso: string): Date {
-  return new Date(toKstChartTime(iso) * 1000);
-}
-
-const p2 = (n: number) => String(n).padStart(2, '0');
-
-export function kstClock(iso: string): string {
-  const d = kst(iso);
-  return `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())}`;
-}
-
-export function kstDate(iso: string): string {
-  const d = kst(iso);
-  return `${p2(d.getUTCMonth() + 1)}/${p2(d.getUTCDate())}`;
-}
-
-export function kstShort(iso: string): string {
-  const d = kst(iso);
-  return `${kstDate(iso)} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`;
 }
 
 /** BTC 수량: 소수 최대 8자리, 뒤 0 없음. */

@@ -28,9 +28,6 @@ import {
   formatQuantity,
   fundingText,
   hedgeText,
-  kstClock,
-  kstDate,
-  kstShort,
   liveStatus,
   marginTypeText,
   netPnlPoints,
@@ -55,6 +52,7 @@ import { settlementBadge } from '@/lib/pnl/pnlView';
 import type { LedgerState } from '@/lib/pnl/pnlApi';
 import { usePolling } from '@/lib/usePolling';
 import { cn } from '@/lib/utils';
+import { kstClock, kstMonthDay, kstShort } from '@/lib/time';
 
 function Notice({ children }: { children: ReactNode }) {
   return (
@@ -104,7 +102,7 @@ function StatusLine({ status, at, atLabel }: { status: LiveStatus | null; at: st
       <LiveStatusMark status={status} withOkLabel />
       <span aria-hidden>·</span>
       <span>
-        {atLabel} {kstDate(at)} {kstClock(at)}
+        {atLabel} {kstMonthDay(at)} {kstClock(at)}
       </span>
       <span aria-hidden>·</span>
       <span>60초 갱신</span>

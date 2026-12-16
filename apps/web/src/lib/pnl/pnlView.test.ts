@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { curvePoints, foreignNetPnlUsdt, formatKstDateTime, monthRows, settlementBadge, summaryTiles } from './pnlView';
-import { toKstChartTime } from '@/lib/chart/time';
+import { curvePoints, foreignNetPnlUsdt, monthRows, settlementBadge, summaryTiles } from './pnlView';
+import { toKstChartTime } from '@/lib/time';
 import type { PnlEpisode, PnlSummary } from './pnlApi';
 
 const summary: PnlSummary = {
@@ -82,17 +82,6 @@ describe('settlementBadge', () => {
     expect(settlementBadge({ ...base, ledgerState: 'MANUAL' }).label).toBe('수동(합계 제외)');
     expect(settlementBadge({ ...base, ledgerState: 'PENDING' }).label).toBe('미확정');
     expect(settlementBadge({ ...base, ledgerState: 'NONE' }).label).toBe('보유 중');
-  });
-});
-
-describe('formatKstDateTime', () => {
-  it('UTC 월 경계를 KST 로 바꿔 보인다', () => {
-    expect(formatKstDateTime('2026-01-31T15:00:00Z')).toBe('2026-02-01 00:00');
-    expect(formatKstDateTime('2026-12-01T00:00:00.900Z')).toBe('2026-12-01 09:00');
-  });
-
-  it('null 이면 대시', () => {
-    expect(formatKstDateTime(null)).toBe('—');
   });
 });
 

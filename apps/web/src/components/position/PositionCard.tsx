@@ -9,8 +9,6 @@ import {
   entryPremiumOf,
   hedgeText,
   holdingDuration,
-  kstClock,
-  kstDate,
   legBars,
   liveStatus,
   progressText,
@@ -23,6 +21,7 @@ import { usePolling } from '@/lib/usePolling';
 import { cn } from '@/lib/utils';
 import { LegBars } from './LegBars';
 import { LiveStatusMark, STATUS_TEXT_CLASS } from './LiveStatusMark';
+import { kstClock, kstMonthDay } from '@/lib/time';
 
 const LEDGER_TEXT: Record<string, string> = { MANUAL: '수동', PENDING: '미확정', NONE: '미정리' };
 
@@ -182,7 +181,7 @@ function FlatCard({ flat, summary, status }: { flat: LiveFlat | null; summary: P
           </>
         )}
         <span className="whitespace-nowrap">
-          {last == null ? '정리 기록 없음' : last.closedAt ? `마지막 정리 ${kstDate(last.closedAt)}` : '마지막 정리'}
+          {last == null ? '정리 기록 없음' : last.closedAt ? `마지막 정리 ${kstMonthDay(last.closedAt)}` : '마지막 정리'}
         </span>
       </div>
 

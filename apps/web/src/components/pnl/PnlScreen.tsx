@@ -20,11 +20,11 @@ import { reportPnlAccess } from '@/lib/pnl/usePnlAccess';
 import {
   curvePoints,
   foreignNetPnlUsdt,
-  formatKstDateTime,
   monthRows,
   settlementBadge,
   summaryTiles,
 } from '@/lib/pnl/pnlView';
+import { formatKstDateTime } from '@/lib/time';
 
 export const PNL_FOOTNOTE =
   '전용 계좌 전제 — 같은 계좌의 다른 BTC 거래도 건 손익에 섞입니다 · 이체 비용(테더 프리미엄·출금 수수료)은 반영하지 않습니다.';

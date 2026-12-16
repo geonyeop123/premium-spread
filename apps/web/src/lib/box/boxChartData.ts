@@ -1,6 +1,7 @@
 import { apiClient } from '@/lib/api';
 import { mergeAggregationRows, type AggregationRow } from '@/lib/chart/premiumSeries';
-import { DAY_MS, fetchBoxRange, kstBoxDateRange, kstDate, type BoxRange } from './boxApi';
+import { fetchBoxRange, kstBoxDateRange, type BoxRange } from './boxApi';
+import { DAY_MS, KST_OFFSET_MS, kstDay } from '@/lib/time';
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -72,8 +73,6 @@ export interface BoxChartDeps {
   fetchAggregation(interval: BoxInterval, from: Date, to: Date): Promise<AggregationRow[]>;
   fetchBoxRange(from: string, to: string): Promise<BoxRange>;
 }
-
-const KST_OFFSET_MS = 9 * HOUR_MS;
 
 /**
  * 봉 단위로 내린다(KST 기준). 1분·1시간은 KST 오프셋(9시간)이 단위의 배수라 UTC 내림과 같고, 1일만 KST 자정으로 내려간다
@@ -170,7 +169,7 @@ export async function loadBoxChart(
   const cutoff = historyLoaded ? new Date(prev!.windowFrom) : windowStart;
   const range =
     box.status === 'fulfilled'
-      ? dropBoxDatesBefore(mergeBoxRange(prev?.range ?? null, box.value, boxDates.from, boxDates.to), kstDate(cutoff))
+      ? dropBoxDatesBefore(mergeBoxRange(prev?.range ?? null, box.value, boxDates.from, boxDates.to), kstDay(cutoff))
       : (prev?.range ?? null);
 
   return {
