@@ -53,9 +53,12 @@ export function fetchPnlSummary(): Promise<PnlSummary> {
   return apiClient<PnlSummary>('/account-pnl/summary');
 }
 
+/** 건 목록 한 페이지 크기 */
+export const EPISODE_PAGE_SIZE = 20;
+
 /** cursor 가 없으면 파라미터를 통째로 뺀다(빈 `cursor=` 는 400). */
 export function fetchPnlEpisodes(cursor?: string | null): Promise<PnlEpisodePage> {
-  const params = new URLSearchParams({ size: '20' });
+  const params = new URLSearchParams({ size: String(EPISODE_PAGE_SIZE) });
   if (cursor) params.set('cursor', cursor);
   return apiClient<PnlEpisodePage>(`/account-pnl/episodes?${params.toString()}`);
 }

@@ -1,12 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { StatTile } from '@/components/StatTile';
+import { AuthGate, ScreenMessage } from '@/components/ScreenNotice';
 import { PnlLineChart } from '@/components/chart/PnlLineChart';
 import { toLinePoints } from '@/lib/chart/linePoints';
 import { formatFxRate, formatKrw, formatSignedKrw, formatUsd, orDash, TONE_TEXT_CLASS, toneOf } from '@/lib/format';
@@ -39,15 +38,6 @@ type View =
   | { kind: 'error' }
   | { kind: 'ready'; summary: PnlSummary };
 
-function Notice({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="mx-auto max-w-6xl px-4 py-4">
-      <Card>
-        <CardContent className="py-12 text-center">{children}</CardContent>
-      </Card>
-    </div>
-  );
-}
 
 function EpisodeTable({ episodes }: { episodes: PnlEpisode[] }) {
   if (episodes.length === 0) return <p className="py-6 text-center text-sm text-muted-foreground">기록 없음</p>;
@@ -102,19 +92,7 @@ function EpisodeTable({ episodes }: { episodes: PnlEpisode[] }) {
 
 /** 확정 손익 장부 화면(#183 design D8). 사용자가 바뀌면 key 로 상태를 통째로 새로 시작한다. */
 export function PnlScreen() {
-  const { user, loading: authLoading } = useAuth();
-  if (authLoading) return <Notice><p className="text-muted-foreground">로딩 중...</p></Notice>;
-  if (!user) {
-    return (
-      <Notice>
-        <p className="mb-4 text-muted-foreground">손익 장부를 보려면 로그인이 필요합니다.</p>
-        <Button asChild>
-          <Link href="/login">로그인</Link>
-        </Button>
-      </Notice>
-    );
-  }
-  return <PnlLedger key={user.id} userId={user.id} />;
+  return <AuthGate subject="손익 장부">{(userId) => <PnlLedger key={userId} userId={userId} />}</AuthGate>;
 }
 
 /** 상태: 로딩 · 404(owner 아님) · 오류 · 표시. */
@@ -178,11 +156,7 @@ function PnlLedger({ userId }: { userId: number }) {
   const months = useMemo(() => (summary ? monthRows(summary) : []), [summary]);
   const points = useMemo(() => toLinePoints(summary?.curve ?? [], (c) => c.at, (c) => c.cumulativeKrw), [summary]);
 
-  if (view.kind === 'loading') return <Notice><p className="text-muted-foreground">로딩 중...</p></Notice>;
-  if (view.kind === 'denied') return <Notice><p className="text-muted-foreground">볼 수 없는 화면입니다</p></Notice>;
-  if (view.kind === 'error') {
-    return <Notice><p className="text-muted-foreground">불러올 수 없습니다 — 잠시 뒤 다시 시도해 주세요.</p></Notice>;
-  }
+  if (view.kind !== 'ready') return <ScreenMessage kind={view.kind} />;
 
   return (
     <div className="mx-auto max-w-6xl space-y-3 px-4 py-4">

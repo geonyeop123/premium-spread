@@ -53,6 +53,9 @@ export function liveStatus(hasData: boolean, error: boolean, stale: boolean): Li
   return { kind: 'ok', label: '실시간' };
 }
 
+/** 보유 기간 표시(`holdingDuration`)를 다시 그리는 주기 */
+export const HOLDING_CLOCK_MS = 30_000;
+
 /** 보유 기간: `n일 n시간` / `n시간 n분` / `n분` / `1분 미만`. */
 export function holdingDuration(openedAt: string, now: number): string {
   const minutes = Math.floor(Math.max(0, now - Date.parse(openedAt)) / 60000);

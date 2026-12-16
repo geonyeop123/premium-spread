@@ -8,6 +8,7 @@ import { POSITION_POLL_MS, useAccountLive } from '@/lib/account/useAccountLive';
 import {
   entryPremiumOf,
   hedgeText,
+  HOLDING_CLOCK_MS,
   holdingDuration,
   legBars,
   liveStatus,
@@ -23,8 +24,9 @@ import { LegBars } from './LegBars';
 import { STATUS_TEXT_CLASS } from '@/lib/status';
 import { LiveStatusMark } from './LiveStatusMark';
 import { kstClock, kstMonthDay } from '@/lib/time';
+import type { LedgerState } from '@/lib/pnl/pnlApi';
 
-const LEDGER_TEXT: Record<string, string> = { MANUAL: '수동', PENDING: '미확정', NONE: '미정리' };
+const LEDGER_TEXT: Record<LedgerState, string> = { CONFIRMED: '확정', MANUAL: '수동', PENDING: '미확정', NONE: '미정리' };
 
 export interface PositionCardViewProps {
   /** `/account-pnl/live` 마지막 응답 */
@@ -198,18 +200,18 @@ function FlatCard({ flat, summary, status }: { flat: LiveFlat | null; summary: P
       )}
       {last != null && confirmed == null && (
         <div className="mt-2.5 font-mono text-xs text-muted-foreground">
-          마지막 정리 손익 {LEDGER_TEXT[last.ledgerState] ?? last.ledgerState}
+          마지막 정리 손익 {LEDGER_TEXT[last.ledgerState]}
         </div>
       )}
     </CardShell>
   );
 }
 
-/** 보유 기간을 위해 30초마다 흐르는 시계 */
+/** 보유 기간을 위해 `HOLDING_CLOCK_MS` 마다 흐르는 시계 */
 function useMinuteClock(): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 30_000);
+    const id = setInterval(() => setNow(Date.now()), HOLDING_CLOCK_MS);
     return () => clearInterval(id);
   }, []);
   return now;
@@ -219,7 +221,7 @@ function useMinuteClock(): number {
 type EntryPremiumListener = (entry: number | undefined) => void;
 
 /**
- * 내 포지션 카드 — 로그인한 owner 에게만 보인다(design D2). `/account-pnl/live` 를 60초마다 읽고,
+ * 내 포지션 카드 — 로그인한 owner 에게만 보인다(design D2). `/account-pnl/live` 를 `POSITION_POLL_MS` 마다 읽고,
  * 404(비 owner)면 아무것도 그리지 않는다. `onEntryPremium` 으로 같은 응답의 진입 김프를 대시보드에 알린다 —
  * 김프 카드·차트가 같은 API 를 따로 폴링하지 않게(#202). 폴링이 내려가면(404·로그아웃·사용자 변경) undefined 를 알린다.
  */
