@@ -48,7 +48,7 @@ infrastructure:common              # 공유 JDBC/JPA/Redis adapter와 migration
 
 - FX write는 MySQL 성공 후 Redis를 갱신한다. DB 실패 시 cache-only 값을 발행하지 않는다.
 - Premium 계산은 Domain `PremiumPolicy`만 사용하고 `MarketPair`/FX source/observedAt을 보존한다.
-- current/seconds는 필수 경로다. history 실패는 현재 계산을 실패시키지 않는 명시적 non-critical 경로다.
+- current/seconds는 필수 경로다.
 - threshold 평가는 premium snapshot 저장 뒤 실행되며 활성 구독 조회와 enqueue는 같은 DB transaction이다.
 
 ## Durable notification
