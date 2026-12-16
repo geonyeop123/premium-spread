@@ -4,10 +4,15 @@ import io.premiumspread.application.common.ApplicationError
 import io.premiumspread.application.common.ApplicationException
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.web.HttpMediaTypeNotAcceptableException
+import org.springframework.web.HttpMediaTypeNotSupportedException
 import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.servlet.resource.NoResourceFoundException
+import org.springframework.web.bind.MissingPathVariableException
+import org.springframework.web.bind.MissingRequestHeaderException
 import org.springframework.web.bind.MissingServletRequestParameterException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
@@ -42,19 +47,30 @@ class GlobalExceptionHandler(private val clock: Clock = Clock.systemUTC()) {
             .status(HttpStatus.METHOD_NOT_ALLOWED)
             .body(error("METHOD_NOT_ALLOWED"))
 
+    @ExceptionHandler(HttpMediaTypeNotSupportedException::class)
+    fun handleMediaTypeNotSupported(ex: HttpMediaTypeNotSupportedException): ResponseEntity<ErrorResponse> = ResponseEntity
+            .status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+            .body(error("UNSUPPORTED_MEDIA_TYPE"))
+
+    /**
+     * 클라이언트 Accept로는 ErrorResponse를 쓸 수 없으므로 Content-Type을 JSON으로 고정한다.
+     * 고정하지 않으면 본문 쓰기가 다시 406으로 실패해 코드 없이 응답된다.
+     */
+    @ExceptionHandler(HttpMediaTypeNotAcceptableException::class)
+    fun handleMediaTypeNotAcceptable(ex: HttpMediaTypeNotAcceptableException): ResponseEntity<ErrorResponse> = ResponseEntity
+            .status(HttpStatus.NOT_ACCEPTABLE)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(error("NOT_ACCEPTABLE"))
+
     @ExceptionHandler(NoResourceFoundException::class)
     fun handleNoResourceFound(ex: NoResourceFoundException): ResponseEntity<ErrorResponse> = ResponseEntity
             .status(HttpStatus.NOT_FOUND)
             .body(error("NOT_FOUND"))
 
     @ExceptionHandler(ResponseStatusException::class)
-    fun handleResponseStatusException(ex: ResponseStatusException): ResponseEntity<ErrorResponse> {
-        val status = HttpStatus.valueOf(ex.statusCode.value())
-        val code = if (status == HttpStatus.UNAUTHORIZED) "UNAUTHORIZED" else "INVALID_ARGUMENT"
-        return ResponseEntity
-            .status(status)
-            .body(error(code, ERROR_MESSAGES[code] ?: ex.reason.orEmpty()))
-    }
+    fun handleResponseStatusException(ex: ResponseStatusException): ResponseEntity<ErrorResponse> = ResponseEntity
+            .status(ex.statusCode)
+            .body(error(codeOf(ex.statusCode.value())))
 
     @ExceptionHandler(Exception::class)
     fun handleUnexpected(ex: Exception): ResponseEntity<ErrorResponse> {
@@ -99,9 +115,15 @@ class GlobalExceptionHandler(private val clock: Clock = Clock.systemUTC()) {
         -> HttpStatus.UNPROCESSABLE_ENTITY
     }
 
+    /** status에 대응하는 코드. 코드가 status와 어긋나지 않게 하고, 대응이 없으면 4xx·5xx 공통 코드로 묶는다. */
+    private fun codeOf(status: Int): String = STATUS_CODES[status]
+        ?: if (status >= HttpStatus.INTERNAL_SERVER_ERROR.value()) "INTERNAL_ERROR" else "REQUEST_REJECTED"
+
     @ExceptionHandler(
         MethodArgumentTypeMismatchException::class,
         MissingServletRequestParameterException::class,
+        MissingRequestHeaderException::class,
+        MissingPathVariableException::class,
     )
     fun handleRequestBinding(ex: Exception): ResponseEntity<ErrorResponse> = ResponseEntity
             .status(HttpStatus.BAD_REQUEST)
@@ -133,7 +155,19 @@ class GlobalExceptionHandler(private val clock: Clock = Clock.systemUTC()) {
             "INVALID_ARGUMENT" to "잘못된 요청 값입니다.",
             "METHOD_NOT_ALLOWED" to "해당 경로에서 지원하지 않는 메서드입니다.",
             "NOT_FOUND" to "요청한 경로를 찾을 수 없습니다.",
+            "UNSUPPORTED_MEDIA_TYPE" to "지원하지 않는 요청 형식입니다.",
+            "NOT_ACCEPTABLE" to "요청한 응답 형식을 제공할 수 없습니다.",
+            "REQUEST_REJECTED" to "요청을 처리할 수 없습니다.",
             "INTERNAL_ERROR" to "서버 내부 오류가 발생했습니다.",
+        )
+
+        private val STATUS_CODES = mapOf(
+            HttpStatus.BAD_REQUEST.value() to "INVALID_ARGUMENT",
+            HttpStatus.UNAUTHORIZED.value() to "UNAUTHORIZED",
+            HttpStatus.NOT_FOUND.value() to "NOT_FOUND",
+            HttpStatus.METHOD_NOT_ALLOWED.value() to "METHOD_NOT_ALLOWED",
+            HttpStatus.NOT_ACCEPTABLE.value() to "NOT_ACCEPTABLE",
+            HttpStatus.UNSUPPORTED_MEDIA_TYPE.value() to "UNSUPPORTED_MEDIA_TYPE",
         )
     }
 }
