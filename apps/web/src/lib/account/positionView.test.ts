@@ -5,7 +5,6 @@ import {
   fundingText,
   eventTypeText,
   formatQuantity,
-  formatUsdtPrice,
   hedgeText,
   holdingDuration,
   kstClock,
@@ -15,7 +14,6 @@ import {
   liveStatus,
   marginTypeText,
   netPnlPoints,
-  signedAmount,
   progressText,
 } from './positionView';
 
@@ -101,12 +99,10 @@ describe('상태와 문구', () => {
     expect(kstDate('2026-11-14T15:30:00Z')).toBe('11/15');
   });
 
-  it('수량·USDT 가격·비용·진행률·버킷 표기', () => {
+  it('수량·비용·진행률·버킷 표기', () => {
     expect(formatQuantity(0.441)).toBe('0.441');
     expect(formatQuantity(-0.44099)).toBe('-0.44099');
     expect(formatQuantity(0.12345678)).toBe('0.12345678');
-    expect(formatUsdtPrice(45614.6)).toBe('45,614.6');
-    expect(formatUsdtPrice(45490.574)).toBe('45,490.57');
     // 수수료는 크기(양수)로 오므로 −로 보인다
     expect(feeText(10852, false)).toBe('-10,852');
     expect(feeText(0, false)).toBe('0');
@@ -140,11 +136,5 @@ describe('추이 점과 금액', () => {
       { time: base, value: 100 },
       { time: base + 60, value: 350 },
     ]);
-  });
-
-  it('signedAmount: 원 없이 부호와 천 단위', () => {
-    expect(signedAmount(86163)).toBe('+86,163');
-    expect(signedAmount(-1200)).toBe('-1,200');
-    expect(signedAmount(0)).toBe('0');
   });
 });

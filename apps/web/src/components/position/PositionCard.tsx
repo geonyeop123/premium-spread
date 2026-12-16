@@ -16,9 +16,8 @@ import {
   progressText,
   type LiveStatus,
 } from '@/lib/account/positionView';
-import { formatSignedPercent, TONE_TEXT_CLASS, toneOf, type Tone } from '@/lib/format';
+import { formatSignedKrw, formatSignedPercent, TONE_TEXT_CLASS, toneOf } from '@/lib/format';
 import { fetchPnlSummary, type PnlSummary } from '@/lib/pnl/pnlApi';
-import { formatSignedKrw } from '@/lib/pnl/pnlView';
 import { usePnlAccess } from '@/lib/pnl/usePnlAccess';
 import { usePolling } from '@/lib/usePolling';
 import { cn } from '@/lib/utils';
@@ -26,10 +25,6 @@ import { LegBars } from './LegBars';
 import { LiveStatusMark, STATUS_TEXT_CLASS } from './LiveStatusMark';
 
 const LEDGER_TEXT: Record<string, string> = { MANUAL: '수동', PENDING: '미확정', NONE: '미정리' };
-
-function krwTone(v: number): Tone {
-  return v > 0 ? 'up' : v < 0 ? 'down' : 'neutral';
-}
 
 export interface PositionCardViewProps {
   /** `/account-pnl/live` 마지막 응답 */
@@ -106,7 +101,7 @@ function HoldingCard({ holding, status, now }: { holding: LiveHolding; status: L
           <>
             <span
               data-testid="net-krw"
-              className={cn('font-mono text-xl font-semibold whitespace-nowrap tabular-nums', TONE_TEXT_CLASS[krwTone(obs.netKrw)])}
+              className={cn('font-mono text-xl font-semibold whitespace-nowrap tabular-nums', TONE_TEXT_CLASS[toneOf(obs.netKrw, 0)])}
             >
               {formatSignedKrw(obs.netKrw)}
             </span>
@@ -174,7 +169,7 @@ function FlatCard({ flat, summary, status }: { flat: LiveFlat | null; summary: P
           <>
             <span className="whitespace-nowrap">
               누적 확정{' '}
-              <span className={cn('font-medium', TONE_TEXT_CLASS[krwTone(summary.confirmedTotalKrw)])}>
+              <span className={cn('font-medium', TONE_TEXT_CLASS[toneOf(summary.confirmedTotalKrw, 0)])}>
                 {formatSignedKrw(summary.confirmedTotalKrw)}
               </span>
               {summary.returnPercent != null && (

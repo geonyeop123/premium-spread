@@ -16,7 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ChartPanelState } from '@/components/chart/ChartPanelState';
 import { bindCrosshairSync, bindTooltip, ChartTooltip, PanelLabel } from '@/components/chart/ChartParts';
-import { formatPercent, formatUsd } from '@/lib/format';
+import { formatFxRate, formatPercent } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useTheme } from '@/lib/useTheme';
 import { usePolling } from '@/lib/usePolling';
@@ -257,7 +257,7 @@ export function BoxChart({ entryPremium }: { entryPremium?: number | null } = {}
         backfillShownRef.current && backfillAtRef.current(time),
       ),
     );
-    const unbindFxTip = bindTooltip(fxChart, fx, fxTipRef.current, (v) => `${formatUsd(v)} KRW`);
+    const unbindFxTip = bindTooltip(fxChart, fx, fxTipRef.current, (v) => `${formatFxRate(v)} KRW`);
     const unbindCrosshair = bindCrosshairSync({ chart: premiumChart, series: premium }, { chart: fxChart, series: fx });
 
     const onTimeRange = () => {

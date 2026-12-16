@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { StatTile } from '@/components/StatTile';
 import { PnlCurveChart } from './PnlCurveChart';
-import { TONE_TEXT_CLASS, formatKrw } from '@/lib/format';
+import { formatFxRate, formatKrw, formatSignedKrw, formatUsd, orDash, TONE_TEXT_CLASS, toneOf } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import {
   fetchPnlEpisodes,
@@ -18,10 +18,8 @@ import {
 } from '@/lib/pnl/pnlApi';
 import { reportPnlAccess } from '@/lib/pnl/usePnlAccess';
 import {
-  EMPTY_AMOUNT,
   curvePoints,
   foreignNetPnlUsdt,
-  formatKrwOrDash,
   formatKstDateTime,
   monthRows,
   settlementBadge,
@@ -45,10 +43,6 @@ function Notice({ children }: { children: React.ReactNode }) {
       </Card>
     </div>
   );
-}
-
-function num(v: number | null, digits = 2): string {
-  return v == null ? EMPTY_AMOUNT : v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 function EpisodeTable({ episodes }: { episodes: PnlEpisode[] }) {
@@ -82,16 +76,16 @@ function EpisodeTable({ episodes }: { episodes: PnlEpisode[] }) {
                 <td className="py-1.5 pr-3">
                   <span className={cn('rounded-sm border px-1.5 py-0.5 text-xs', badge.className)}>{badge.label}</span>
                 </td>
-                <td className="py-1.5 pr-3 text-right">{formatKrwOrDash(e.koreaRealizedKrw)}</td>
-                <td className="py-1.5 pr-3 text-right">{num(foreignNetPnlUsdt(e))}</td>
-                <td className="py-1.5 pr-3 text-right">{num(e.fxRate)}</td>
+                <td className="py-1.5 pr-3 text-right">{orDash(e.koreaRealizedKrw, formatSignedKrw)}</td>
+                <td className="py-1.5 pr-3 text-right">{orDash(foreignNetPnlUsdt(e), formatUsd)}</td>
+                <td className="py-1.5 pr-3 text-right">{orDash(e.fxRate, formatFxRate)}</td>
                 <td
                   className={cn(
                     'py-1.5 text-right font-mono',
-                    total == null ? '' : TONE_TEXT_CLASS[total > 0 ? 'up' : total < 0 ? 'down' : 'neutral'],
+                    total == null ? '' : TONE_TEXT_CLASS[toneOf(total, 0)],
                   )}
                 >
-                  {formatKrwOrDash(total)}
+                  {orDash(total, formatSignedKrw)}
                 </td>
               </tr>
             );

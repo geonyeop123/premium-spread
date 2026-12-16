@@ -1,9 +1,8 @@
-import { formatKrw, formatSignedPercent, toneOf, type Tone } from '@/lib/format';
+import { EMPTY_AMOUNT, formatSignedKrw, formatSignedPercent, toneOf, type Tone } from '@/lib/format';
 import { KST_OFFSET_SEC, toKstChartTime } from '@/lib/chart/time';
 import type { PnlEpisode, PnlSummary } from './pnlApi';
 
-/** 순수 변환(design D8). 금액이 없으면(null) 0 이 아니라 "—" 로 보인다. */
-export const EMPTY_AMOUNT = '—';
+/** 순수 변환(design D8). 금액이 없으면(null) 0 이 아니라 "—"(`EMPTY_AMOUNT`) 로 보인다. */
 
 export interface Tile {
   label: string;
@@ -31,22 +30,6 @@ export interface Badge {
   className: string;
 }
 
-/** 부호 있는 원화. 0 은 부호 없이 `0원`. */
-export function formatSignedKrw(v: number): string {
-  const body = formatKrw(Math.abs(v));
-  if (v > 0) return `+${body}원`;
-  if (v < 0) return `-${body}원`;
-  return '0원';
-}
-
-export function formatKrwOrDash(v: number | null | undefined): string {
-  return v == null ? EMPTY_AMOUNT : formatSignedKrw(v);
-}
-
-function krwTone(v: number): Tone {
-  return v > 0 ? 'up' : v < 0 ? 'down' : 'neutral';
-}
-
 /** `now` 의 KST 달력 월 `YYYY-MM`. */
 export function kstMonthOf(now: Date): string {
   const shifted = new Date(now.getTime() + KST_OFFSET_SEC * 1000);
@@ -71,10 +54,10 @@ export function summaryTiles(summary: PnlSummary, now: Date): Tile[] {
     {
       label: '누적 확정 손익',
       value: formatSignedKrw(summary.confirmedTotalKrw),
-      tone: krwTone(summary.confirmedTotalKrw),
+      tone: toneOf(summary.confirmedTotalKrw, 0),
     },
     seedTile,
-    { label: '이번 달', value: formatSignedKrw(thisMonth), tone: krwTone(thisMonth) },
+    { label: '이번 달', value: formatSignedKrw(thisMonth), tone: toneOf(thisMonth, 0) },
     {
       label: '미확정',
       value: `${pending}건`,
@@ -92,7 +75,7 @@ export function monthRows(summary: PnlSummary): MonthRow[] {
       month: m.month,
       total: formatSignedKrw(m.totalKrw),
       count: m.count,
-      tone: krwTone(m.totalKrw),
+      tone: toneOf(m.totalKrw, 0),
     }));
 }
 

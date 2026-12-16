@@ -6,7 +6,7 @@ import { bindTooltip, ChartTooltip } from '@/components/chart/ChartParts';
 import { ChartPanelState } from '@/components/chart/ChartPanelState';
 import { baseChartOptions, readChartTheme } from '@/lib/chart/chartTheme';
 import type { NetPnlPoint } from '@/lib/account/positionView';
-import { formatSignedKrw } from '@/lib/pnl/pnlView';
+import { formatSignedKrw } from '@/lib/format';
 import { useTheme } from '@/lib/useTheme';
 
 const HEIGHT = 180;

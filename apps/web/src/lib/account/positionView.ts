@@ -1,6 +1,5 @@
-import { formatKrw, type Tone } from '@/lib/format';
+import { EMPTY_AMOUNT, formatSignedAmount, formatSignedKrw, toneOf, type Tone } from '@/lib/format';
 import { toKstChartTime } from '@/lib/chart/time';
-import { EMPTY_AMOUNT, formatSignedKrw } from '@/lib/pnl/pnlView';
 import type { AccountLive, HedgeStatus, LiveSeriesPoint } from './accountLiveApi';
 
 /**
@@ -26,17 +25,13 @@ export interface LiveStatus {
 
 export type StatusKind = 'ok' | 'warn' | 'crit';
 
-function signTone(v: number): Tone {
-  return v > 0 ? 'up' : v < 0 ? 'down' : 'neutral';
-}
-
 /** 거래소별 손익 막대. 길이 = |값| / 최대 |값|, 색 = 부호(D4). 0 을 가운데 두지 않는다(시안 legsHtml). */
 export function legBars(rows: { label: string; value: number | null }[]): LegBar[] {
   const max = Math.max(0, ...rows.map((r) => (r.value == null ? 0 : Math.abs(r.value))));
   return rows.map(({ label, value }) => {
     if (value == null) return { label, text: EMPTY_AMOUNT, tone: 'neutral', widthPct: 0 };
     const widthPct = max === 0 ? 0 : Math.round((Math.abs(value) / max) * 10000) / 100;
-    return { label, text: formatSignedKrw(value), tone: signTone(value), widthPct };
+    return { label, text: formatSignedKrw(value), tone: toneOf(value, 0), widthPct };
   });
 }
 
@@ -127,28 +122,16 @@ export function formatQuantity(v: number): string {
   return v.toLocaleString('en-US', { maximumFractionDigits: 8 });
 }
 
-/** USDT 가격: 소수 최대 2자리. */
-export function formatUsdtPrice(v: number): string {
-  return v.toLocaleString('en-US', { maximumFractionDigits: 2 });
-}
-
-/** 원 없이 부호와 천 단위(`+86,163`). 표 제목에 단위를 쓰는 칸에 쓴다. */
-export function signedAmount(v: number): string {
-  const body = formatKrw(Math.abs(v));
-  if (body === '0') return '0';
-  return v > 0 ? `+${body}` : `-${body}`;
-}
-
 /** 수수료(크기, 양수)는 나간 돈이라 −로 보인다. 미확보면 "미확보". */
 export function feeText(fee: number | null, unrecovered: boolean): string {
   if (unrecovered || fee == null) return '미확보';
-  return signedAmount(-fee);
+  return formatSignedAmount(-fee);
 }
 
 /** 펀딩은 받은 돈이 + 라 부호 그대로. 미확보면 "미확보". */
 export function fundingText(funding: number | null, unrecovered: boolean): string {
   if (unrecovered || funding == null) return '미확보';
-  return signedAmount(funding);
+  return formatSignedAmount(funding);
 }
 
 /**

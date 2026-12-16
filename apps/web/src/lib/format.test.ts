@@ -1,6 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import {
+  EMPTY_AMOUNT,
+  formatFxRate,
   formatKrw,
+  formatSignedAmount,
+  formatSignedKrw,
+  formatSignedUsdt,
+  formatUsdtPrice,
+  orDash,
   formatPercent,
   formatSignedPercent,
   formatSignedPercentPoint,
@@ -42,5 +49,54 @@ describe('format', () => {
     expect(toneOf(0.004)).toBe('neutral');
     expect(toneOf(-0.004)).toBe('neutral');
     expect(toneOf(0.006)).toBe('up');
+  });
+
+  it('toneOf 는 보이는 자릿수로 반올림해 판정한다', () => {
+    expect(toneOf(0.004)).toBe('neutral');
+    expect(toneOf(-0.006)).toBe('down');
+    expect(toneOf(0.4, 0)).toBe('neutral');
+    expect(toneOf(-0.6, 0)).toBe('down');
+    expect(toneOf(0.5, 0)).toBe('up');
+    expect(toneOf(null)).toBe('neutral');
+    expect(toneOf(undefined, 0)).toBe('neutral');
+  });
+
+  it('formatSignedKrw 는 정수로 반올림한 뒤 부호를 붙인다', () => {
+    expect(formatSignedKrw(86163)).toBe('+86,163원');
+    expect(formatSignedKrw(-1200)).toBe('-1,200원');
+    expect(formatSignedKrw(0)).toBe('0원');
+    expect(formatSignedKrw(0.4)).toBe('0원');
+    expect(formatSignedKrw(-0.4)).toBe('0원');
+    expect(formatSignedKrw(-0.6)).toBe('-1원');
+  });
+
+  it('formatSignedAmount: 원 없이 부호와 천 단위', () => {
+    expect(formatSignedAmount(86163)).toBe('+86,163');
+    expect(formatSignedAmount(-1200)).toBe('-1,200');
+    expect(formatSignedAmount(0)).toBe('0');
+    expect(formatSignedAmount(-0.4)).toBe('0');
+  });
+
+  it('formatSignedUsdt: 반올림해 0 이면 부호 없음, 천 단위', () => {
+    expect(formatSignedUsdt(56.91)).toBe('+56.91 USDT');
+    expect(formatSignedUsdt(-2.85)).toBe('-2.85 USDT');
+    expect(formatSignedUsdt(-0.004)).toBe('0.00 USDT');
+    expect(formatSignedUsdt(1234.5)).toBe('+1,234.50 USDT');
+  });
+
+  it('formatUsdtPrice: 소수 최대 2자리', () => {
+    expect(formatUsdtPrice(45614.6)).toBe('45,614.6');
+    expect(formatUsdtPrice(45490.574)).toBe('45,490.57');
+  });
+
+  it('formatFxRate 는 원/달러 환율을 소수 둘째 자리로 보인다', () => {
+    expect(formatFxRate(1339.63625)).toBe('1,339.64');
+    expect(formatFxRate(1380.5)).toBe('1,380.50');
+  });
+
+  it('orDash 는 값이 없으면 대시를 보인다', () => {
+    expect(orDash(null, formatSignedKrw)).toBe(EMPTY_AMOUNT);
+    expect(orDash(undefined, formatFxRate)).toBe('—');
+    expect(orDash(0, formatSignedKrw)).toBe('0원');
   });
 });

@@ -26,7 +26,6 @@ import {
   eventTypeText,
   feeText,
   formatQuantity,
-  formatUsdtPrice,
   fundingText,
   hedgeText,
   kstClock,
@@ -36,26 +35,26 @@ import {
   marginTypeText,
   netPnlPoints,
   progressText,
-  signedAmount,
   type LiveStatus,
 } from '@/lib/account/positionView';
-import { formatKrw, formatPercent, formatSignedPercentPoint, formatUsd, TONE_TEXT_CLASS, toneOf, type Tone } from '@/lib/format';
-import { EMPTY_AMOUNT, formatKrwOrDash, formatSignedKrw, settlementBadge } from '@/lib/pnl/pnlView';
+import {
+  EMPTY_AMOUNT,
+  formatKrw,
+  formatPercent,
+  formatSignedAmount,
+  formatSignedKrw,
+  formatSignedPercentPoint,
+  formatSignedUsdt,
+  formatUsd,
+  formatUsdtPrice,
+  orDash,
+  TONE_TEXT_CLASS,
+  toneOf,
+} from '@/lib/format';
+import { settlementBadge } from '@/lib/pnl/pnlView';
 import type { LedgerState } from '@/lib/pnl/pnlApi';
 import { usePolling } from '@/lib/usePolling';
 import { cn } from '@/lib/utils';
-
-function krwTone(v: number | null): Tone {
-  if (v == null) return 'neutral';
-  return v > 0 ? 'up' : v < 0 ? 'down' : 'neutral';
-}
-
-/** 부호 있는 USDT 금액. 소수 2자리로 반올림해 0 이면 부호 없이 `0.00`(−0.004 가 "-0.00" 이 되지 않게). */
-export function signedUsdt(v: number): string {
-  const cents = Math.round(v * 100);
-  if (cents === 0) return `${formatUsd(0)} USDT`;
-  return `${cents > 0 ? '+' : '-'}${formatUsd(Math.abs(cents) / 100)} USDT`;
-}
 
 function Notice({ children }: { children: ReactNode }) {
   return (
@@ -266,16 +265,16 @@ function LegsPanel({ breakdown }: { breakdown: LiveBreakdown }) {
             <td className="py-1.5 pr-2 text-right">{formatQuantity(korea.quantity)}</td>
             <td className="py-1.5 pr-2 text-right">{formatKrw(korea.averagePrice)}</td>
             <td className="py-1.5 pr-2 text-right">{formatKrw(korea.exitPrice)}</td>
-            <td className={cn('py-1.5 text-right', TONE_TEXT_CLASS[krwTone(korea.pnlKrw)])}>{formatSignedKrw(korea.pnlKrw)}</td>
+            <td className={cn('py-1.5 text-right', TONE_TEXT_CLASS[toneOf(korea.pnlKrw, 0)])}>{formatSignedKrw(korea.pnlKrw)}</td>
           </tr>
           <tr>
             <td className="py-1.5 pr-2 font-sans">바이낸스 숏</td>
             <td className="py-1.5 pr-2 text-right">{formatQuantity(-foreign.quantity)}</td>
             <td className="py-1.5 pr-2 text-right">{formatUsdtPrice(foreign.entryPrice)}</td>
             <td className="py-1.5 pr-2 text-right">{formatUsdtPrice(foreign.exitPrice)}</td>
-            <td className={cn('py-1.5 text-right', TONE_TEXT_CLASS[krwTone(foreign.pnlKrw)])}>
+            <td className={cn('py-1.5 text-right', TONE_TEXT_CLASS[toneOf(foreign.pnlKrw, 0)])}>
               {formatSignedKrw(foreign.pnlKrw)}
-              <div className="text-xs text-muted-foreground">{signedUsdt(foreign.pnlUsdt)}</div>
+              <div className="text-xs text-muted-foreground">{formatSignedUsdt(foreign.pnlUsdt)}</div>
             </td>
           </tr>
         </tbody>
@@ -294,9 +293,9 @@ function CostsPanel({ breakdown, netKrw }: { breakdown: LiveBreakdown; netKrw: n
         rows={[
           {
             label: 'gross (수수료 전)',
-            value: signedAmount(breakdown.grossKrw),
+            value: formatSignedAmount(breakdown.grossKrw),
             testId: 'cost-gross',
-            className: TONE_TEXT_CLASS[krwTone(breakdown.grossKrw)],
+            className: TONE_TEXT_CLASS[toneOf(breakdown.grossKrw, 0)],
           },
           {
             label: '진입 수수료 빗썸 / 바이낸스',
@@ -311,10 +310,10 @@ function CostsPanel({ breakdown, netKrw }: { breakdown: LiveBreakdown; netKrw: n
           { label: '펀딩', value: fundingText(c.fundingKrw, c.fundingUnrecovered), testId: 'cost-funding' },
           {
             label: '순손익',
-            value: signedAmount(netKrw),
+            value: formatSignedAmount(netKrw),
             testId: 'cost-net',
             strong: true,
-            className: TONE_TEXT_CLASS[krwTone(netKrw)],
+            className: TONE_TEXT_CLASS[toneOf(netKrw, 0)],
           },
         ]}
       />
@@ -341,8 +340,6 @@ function RiskPanel({ risk, hedge }: { risk: LiveRisk | null; hedge: LiveHolding[
       </Panel>
     );
   }
-  const usdt = (v: number | null) => (v == null ? EMPTY_AMOUNT : formatUsdtPrice(v));
-  const usdtAmount = (v: number | null) => (v == null ? EMPTY_AMOUNT : formatUsd(v));
   return (
     <Panel title="바이낸스 위험">
       <Kv
@@ -352,12 +349,12 @@ function RiskPanel({ risk, hedge }: { risk: LiveRisk | null; hedge: LiveHolding[
             value: `${risk.leverage == null ? EMPTY_AMOUNT : `${risk.leverage}배`} · ${marginTypeText(risk.marginType)}`,
             testId: 'risk-leverage',
           },
-          { label: '마크 가격', value: usdt(risk.markPrice), testId: 'risk-mark' },
-          { label: '강제청산가', value: usdt(risk.liquidationPrice), testId: 'risk-liquidation' },
+          { label: '마크 가격', value: orDash(risk.markPrice, formatUsdtPrice), testId: 'risk-mark' },
+          { label: '강제청산가', value: orDash(risk.liquidationPrice, formatUsdtPrice), testId: 'risk-liquidation' },
           { label: '진행률', value: alertText(risk), testId: 'risk-progress' },
           {
             label: '증거금 · 유지증거금',
-            value: `${usdtAmount(risk.isolatedMargin)} · ${usdtAmount(risk.maintMargin)} USDT`,
+            value: `${orDash(risk.isolatedMargin, formatUsd)} · ${orDash(risk.maintMargin, formatUsd)} USDT`,
             testId: 'risk-margin',
           },
           { label: '헤지', value: hedgeBadge, testId: 'risk-hedge' },
@@ -400,7 +397,7 @@ function FlatDetail({ flat, cash }: { flat: LiveFlat | null; cash: LiveCash | nu
   const last = flat?.lastClosed ?? null;
   const reentry = flat?.reentryPremium ?? null;
   const badge = last ? settlementBadge({ ledgerState: last.ledgerState as LedgerState }) : null;
-  const amount = (v: number | null) => ({ value: formatKrwOrDash(v), className: TONE_TEXT_CLASS[krwTone(v)] });
+  const amount = (v: number | null) => ({ value: orDash(v, formatSignedKrw), className: TONE_TEXT_CLASS[toneOf(v, 0)] });
   return (
     <>
       <Card>

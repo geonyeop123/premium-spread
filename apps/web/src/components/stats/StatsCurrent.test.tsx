@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, within } from '@testing-library/react';
-import { signedUsdt, StatsCurrent } from './StatsCurrent';
+import { StatsCurrent } from './StatsCurrent';
 import { ApiError } from '@/lib/api';
 import { resetPnlAccess } from '@/lib/pnl/usePnlAccess';
 import { FIXTURE_OBSERVED_AT, FIXTURE_SERIES, flatLive, holdingLive } from '@/lib/account/liveFixtures';
@@ -338,14 +338,5 @@ describe('보유 없음', () => {
     await renderWith(live);
     expect(screen.getByTestId('last-total')).toHaveTextContent('—');
     expect(within(panel('마지막 정리')).getByText('미확정')).toBeTruthy();
-  });
-});
-
-describe('USDT 표기', () => {
-  it('signedUsdt: 반올림해 0 이면 부호 없음, 천 단위', () => {
-    expect(signedUsdt(56.91)).toBe('+56.91 USDT');
-    expect(signedUsdt(-2.85)).toBe('-2.85 USDT');
-    expect(signedUsdt(-0.004)).toBe('0.00 USDT');
-    expect(signedUsdt(1234.5)).toBe('+1,234.50 USDT');
   });
 });
