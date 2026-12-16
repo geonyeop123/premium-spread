@@ -80,6 +80,19 @@ class AlertFormatTest {
     }
 
     @Test
+    fun `percent 와 percentPoint 는 반올림한 뒤 부호를 정해 -0_00 을 내지 않는다`() {
+        val cases = listOf(
+            "-0.004" to ("+0.00%" to "+0.00%p"),
+            "-0.005" to ("-0.01%" to "-0.01%p"),
+            "0.004" to ("+0.00%" to "+0.00%p"),
+        )
+        cases.forEach { (input, expected) ->
+            assertThat(AlertFormat.percent(bd(input))).`as`(input).isEqualTo(expected.first)
+            assertThat(AlertFormat.percentPoint(bd(input))).`as`(input).isEqualTo(expected.second)
+        }
+    }
+
+    @Test
     fun `가격 서식`() {
         assertThat(AlertFormat.krwPrice(bd("158500000"))).isEqualTo("158,500,000원")
         assertThat(AlertFormat.usdtPrice(bd("111200"))).isEqualTo("111,200 USDT")
