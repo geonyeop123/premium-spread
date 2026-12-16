@@ -32,6 +32,7 @@ import io.premiumspread.domain.owneralert.OwnerAlertRouteOverride
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.domain.ticker.Currency
 import io.premiumspread.support.BatchIntegrationTestBase
+import io.premiumspread.testing.MutableClock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -41,7 +42,6 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
-import java.time.ZoneOffset
 import java.util.Collections
 
 /**
@@ -74,6 +74,7 @@ class OwnerAccountAlertIntegrationTest : BatchIntegrationTestBase() {
             korea,
             foreign,
             fx,
+            testBatchMarket(),
             lastSuccess,
             store,
             mailSender,
@@ -89,6 +90,7 @@ class OwnerAccountAlertIntegrationTest : BatchIntegrationTestBase() {
             ),
             discordSender = discordSender,
             accountAlerts = AccountAlertSettings(),
+            zone = ZoneId.of("Asia/Seoul"),
         )
     }
 
@@ -178,16 +180,6 @@ class OwnerAccountAlertIntegrationTest : BatchIntegrationTestBase() {
         val BID_BASE = BigDecimal("100000000")
         val BID_UP = BigDecimal("100800000") // 기준선보다 약 +0.8%p (임계값 0.50 에 여유)
         val FX_RATE = BigDecimal("1400")
-    }
-
-    class MutableClock(private var now: Instant) : Clock() {
-        @Synchronized fun set(instant: Instant) {
-            now = instant
-        }
-
-        @Synchronized override fun instant(): Instant = now
-        override fun getZone(): ZoneId = ZoneOffset.UTC
-        override fun withZone(zone: ZoneId?): Clock = this
     }
 
     /** 빗썸 0.5 BTC · 평단 1억, 진입 수수료 미확인(null) — 리마인더 항목 1개. 순수익률은 매수호가로 정해진다. */

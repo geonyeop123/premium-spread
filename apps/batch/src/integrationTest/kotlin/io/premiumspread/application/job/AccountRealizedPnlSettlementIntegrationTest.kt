@@ -18,6 +18,7 @@ import io.premiumspread.domain.ticker.Currency
 import io.premiumspread.infrastructure.batch.exchange.binance.BinanceFillHistoryPrivateAccountAdapter
 import io.premiumspread.infrastructure.batch.exchange.bithumb.BithumbFillHistoryPrivateAccountAdapter
 import io.premiumspread.support.BatchIntegrationTestBase
+import io.premiumspread.testing.MutableClock
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -30,7 +31,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.web.reactive.function.client.WebClient
 import java.math.BigDecimal
 import java.sql.Timestamp
-import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -56,7 +56,7 @@ class AccountRealizedPnlSettlementIntegrationTest : BatchIntegrationTestBase() {
 
     private lateinit var bithumbServer: MockWebServer
     private lateinit var binanceServer: MockWebServer
-    private val clock = MutableClock(Instant.parse("2026-11-10T00:00:00Z"))
+    private val clock = MutableClock(Instant.parse("2026-11-10T00:00:00Z"), ZONE)
     private val executors = mutableListOf<JobExecutor>()
 
     /** 빗썸 주문(목록 행 + 상세). 목록은 created_at 내림차순으로 돌려준다. */
@@ -459,6 +459,7 @@ class AccountRealizedPnlSettlementIntegrationTest : BatchIntegrationTestBase() {
             foreign = foreign,
             store = store,
             fx = NoLatestFx,
+            market = testBatchMarket(),
             // 사건 시각 관측 행이 있으므로 최신 FX 경로는 타지 않는다
             lastSuccess = JobLastSuccessReadPort { clock.instant() },
             executor = executor,
@@ -529,22 +530,6 @@ class AccountRealizedPnlSettlementIntegrationTest : BatchIntegrationTestBase() {
         fun json() =
             """{"symbol":"$symbol","incomeType":"FUNDING_FEE","income":"$income","asset":"USDT",""" +
                 """"info":"FUNDING_FEE","time":$timeMillis,"tranId":$tranId,"tradeId":""}"""
-    }
-
-    private class MutableClock(private var now: Instant) : Clock() {
-        @Synchronized fun set(instant: Instant) {
-            now = instant
-        }
-
-        @Synchronized fun advance(duration: Duration) {
-            now = now.plus(duration)
-        }
-
-        @Synchronized override fun instant(): Instant = now
-
-        override fun getZone(): ZoneId = ZONE
-
-        override fun withZone(zone: ZoneId?): Clock = this
     }
 
     private object AlwaysLock : JobLock {

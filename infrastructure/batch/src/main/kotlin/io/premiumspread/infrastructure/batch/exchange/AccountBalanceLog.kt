@@ -1,8 +1,8 @@
 package io.premiumspread.infrastructure.batch.exchange
 
 import io.premiumspread.domain.accountpnl.AccountReadFailureCategory
+import io.premiumspread.domain.job.isCancellation
 import org.slf4j.LoggerFactory
-import java.util.concurrent.CancellationException
 
 internal enum class BalanceItem {
     BITHUMB_KRW,
@@ -46,10 +46,9 @@ internal object AccountBalanceLog {
         )
     }
 
-    /** 원인 체인에 인터럽트·취소가 있거나 현재 스레드가 인터럽트 상태이면 true. */
-    fun isCancellation(error: Throwable): Boolean =
-        Thread.currentThread().isInterrupted ||
-            chain(error).any { it is InterruptedException || it is CancellationException }
+    /** 원인 체인에 인터럽트·취소가 있거나([isCancellation]) 현재 스레드가 인터럽트 상태이면 true. */
+    fun isCancelledOrInterrupted(error: Throwable): Boolean =
+        Thread.currentThread().isInterrupted || error.isCancellation()
 
     /** 원인 체인 맨 끝 예외의 simpleName. */
     fun rootErrorClass(error: Throwable): String = chain(error).last().javaClass.simpleName

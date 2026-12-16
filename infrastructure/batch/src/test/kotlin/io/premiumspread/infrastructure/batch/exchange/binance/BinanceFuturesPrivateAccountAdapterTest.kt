@@ -4,6 +4,7 @@ import io.premiumspread.domain.accountpnl.AccountReadException
 import io.premiumspread.domain.accountpnl.AccountReadFailureCategory
 import io.premiumspread.domain.accountpnl.ForeignPerpMarginType
 import io.premiumspread.domain.accountpnl.ForeignPerpPositionRisk
+import io.premiumspread.testing.MutableClock
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -18,6 +19,7 @@ import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.web.reactive.function.client.WebClient
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.concurrent.CopyOnWriteArrayList
@@ -270,7 +272,7 @@ class BinanceFuturesPrivateAccountAdapterTest {
         assertThat(adapter.read().entryCommissionUsdt).isNull()
         assertThat(userTradeCalls()).hasSize(13)
         requests.clear()
-        clock.advance(60_000)
+        clock.advance(Duration.ofMillis(60_000))
 
         val second = adapter.read()
 
@@ -287,7 +289,7 @@ class BinanceFuturesPrivateAccountAdapterTest {
         val adapter = adapter(clock)
         assertThat(adapter.read().entryCommissionUsdt).isNull()
         requests.clear()
-        clock.advance(60_000)
+        clock.advance(Duration.ofMillis(60_000))
 
         adapter.read()
 
@@ -305,7 +307,7 @@ class BinanceFuturesPrivateAccountAdapterTest {
         assertThat(adapter.read().entryCommissionUsdt).isNull()
         trades += T(2, now + 30_000, "BUY", "0.001")
         trades += T(3, now + 40_000, "SELL", "0.001", fee = "0.03")
-        clock.advance(60_000)
+        clock.advance(Duration.ofMillis(60_000))
         requests.clear()
 
         adapter.read()
@@ -787,16 +789,6 @@ class BinanceFuturesPrivateAccountAdapterTest {
     )
 
     private fun userTradeCalls() = requests.filter { it.requestUrl!!.encodedPath == "/fapi/v1/userTrades" }
-
-    private class MutableClock(private var instant: Instant) : Clock() {
-        fun advance(millis: Long) {
-            instant = instant.plusMillis(millis)
-        }
-
-        override fun instant(): Instant = instant
-        override fun getZone(): java.time.ZoneId = ZoneOffset.UTC
-        override fun withZone(zone: java.time.ZoneId?): Clock = this
-    }
 
     private fun catchRead(adapter: BinanceFuturesPrivateAccountAdapter = adapter()): AccountReadException {
         var thrown: Throwable? = null

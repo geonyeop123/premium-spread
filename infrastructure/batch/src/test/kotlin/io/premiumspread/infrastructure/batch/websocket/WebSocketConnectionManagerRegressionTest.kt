@@ -95,10 +95,11 @@ class WebSocketConnectionManagerRegressionTest {
             },
             )
         }
+        val initialBackoff = Duration.ofMillis(500)
         val candidate = manager(
             firstMessageTimeout = Duration.ofSeconds(10),
             idleTimeout = Duration.ofSeconds(20),
-            initialBackoff = Duration.ofMillis(500),
+            initialBackoff = initialBackoff,
             maxBackoff = Duration.ofSeconds(2),
             onMessage = {},
         )
@@ -107,11 +108,16 @@ class WebSocketConnectionManagerRegressionTest {
         await().atMost(Duration.ofSeconds(2)).until { connections.get() == 1 }
 
         candidate.stop()
-        Thread.sleep(100)
         candidate.start()
-        Thread.sleep(700)
 
-        assertThat(connections.get()).isLessThanOrEqualTo(3)
+        // 기대 연결 수는 정확히 2다. 첫 연결이 첫 메시지 없이 끊겨 backoff 가 500ms -> 1000ms 로 두 배가 됐고(reset 은 첫 메시지에서만),
+        // stop/start 가 만든 두 번째 연결도 즉시 끊기므로 세 번째 연결은 1000ms 뒤다. 첫 연결의 500ms 재연결 timer 가
+        // stop 에서 취소되지 않고 남았다면 그 timer 가 500ms 안에 세 번째 연결을 만든다.
+        // 따라서 보존 구간은 initialBackoff(500ms) 를 넘기고 두 배 backoff(1000ms) 보다 짧은 1.5 * initialBackoff(750ms) 다.
+        await().atMost(Duration.ofSeconds(2)).until { connections.get() == 2 }
+        holdsFor(initialBackoff.plus(initialBackoff.dividedBy(2))) {
+            assertThat(connections.get()).isEqualTo(2)
+        }
     }
 
     @Test
@@ -129,7 +135,6 @@ class WebSocketConnectionManagerRegressionTest {
         val before = reconnectCount()
 
         candidate.stop()
-        Thread.sleep(250)
 
         assertThat(reconnectCount()).isEqualTo(before)
     }
@@ -155,18 +160,21 @@ class WebSocketConnectionManagerRegressionTest {
 
     @Test
     fun `first frame before timeout cancels timeout alert`() {
+        val firstMessageTimeout = Duration.ofMillis(300)
         server.enqueue(webSocketResponse { webSocket -> webSocket.send("hello") })
         manager = manager(
-            firstMessageTimeout = Duration.ofMillis(300),
+            firstMessageTimeout = firstMessageTimeout,
             idleTimeout = Duration.ofSeconds(5),
             onMessage = {},
         ).also { it.start() }
 
         await().atMost(Duration.ofSeconds(2)).until { messageCount() >= 1.0 }
-        Thread.sleep(500)
 
-        assertThat(firstMessageTimeoutCount()).isZero()
-        assertThat(alerts).isEmpty()
+        // timeout timer 는 연결 시점부터 돌므로 남은 시간은 firstMessageTimeout 이하다. 2배 구간이면 취소 실패를 충분히 드러낸다.
+        holdsFor(firstMessageTimeout.multipliedBy(2)) {
+            assertThat(firstMessageTimeoutCount()).isZero()
+            assertThat(alerts).isEmpty()
+        }
     }
 
     @Test
@@ -306,8 +314,9 @@ class WebSocketConnectionManagerRegressionTest {
             }
         }),
         )
+        val firstMessageTimeout = Duration.ofMillis(140)
         manager = manager(
-            firstMessageTimeout = Duration.ofMillis(140),
+            firstMessageTimeout = firstMessageTimeout,
             idleTimeout = Duration.ofSeconds(5),
             initialBackoff = Duration.ofMillis(60),
             maxBackoff = Duration.ofMillis(250),
@@ -320,10 +329,12 @@ class WebSocketConnectionManagerRegressionTest {
             assertThat(messageCount()).isGreaterThanOrEqualTo(3.0)
         }
         val reconnectsBefore = reconnectCount()
-        Thread.sleep(700)
 
-        assertThat(reconnectCount()).isEqualTo(reconnectsBefore)
-        assertThat(connectionState()).isEqualTo(1.0)
+        // stale timeout/watchdog 이 남았다면 firstMessageTimeout 단위로 발동한다. 그 5배 구간 동안 재연결이 늘지 않아야 한다.
+        holdsFor(firstMessageTimeout.multipliedBy(5)) {
+            assertThat(reconnectCount()).isEqualTo(reconnectsBefore)
+            assertThat(connectionState()).isEqualTo(1.0)
+        }
     }
 
     @Test
@@ -368,10 +379,12 @@ class WebSocketConnectionManagerRegressionTest {
             },
             )
         }
+        val idleTimeout = Duration.ofMillis(180)
+        val initialBackoff = Duration.ofMillis(500)
         val candidate = manager(
             firstMessageTimeout = Duration.ofSeconds(2),
-            idleTimeout = Duration.ofMillis(180),
-            initialBackoff = Duration.ofMillis(500),
+            idleTimeout = idleTimeout,
+            initialBackoff = initialBackoff,
             maxBackoff = Duration.ofMillis(500),
             watchdogCheckInterval = Duration.ofMillis(40),
             onMessage = {},
@@ -381,11 +394,22 @@ class WebSocketConnectionManagerRegressionTest {
         await().atMost(Duration.ofSeconds(2)).until { messageCount() >= 1.0 }
 
         candidate.stop()
-        Thread.sleep(650)
 
-        assertThat(opens.get()).isEqualTo(1)
-        assertThat(alerts).noneMatch { it.message.contains("idle") }
-        assertThat(reconnectCount()).isZero()
+        // idle watchdog 알림과 대기 중 재연결이 모두 발동할 수 있는 시간(idleTimeout + initialBackoff) 동안 아무 일도 없어야 한다.
+        holdsFor(idleTimeout.plus(initialBackoff)) {
+            assertThat(opens.get()).isEqualTo(1)
+            assertThat(alerts).noneMatch { it.message.contains("idle") }
+            assertThat(reconnectCount()).isZero()
+        }
+    }
+
+    /** "일어나지 않아야 하는 일" 단언을 [window] 동안 계속 유지하는지 확인한다. */
+    private fun holdsFor(window: Duration, assertion: () -> Unit) {
+        await()
+            .pollInterval(Duration.ofMillis(20))
+            .during(window)
+            .atMost(window.plus(Duration.ofSeconds(2)))
+            .untilAsserted(assertion)
     }
 
     private fun manager(

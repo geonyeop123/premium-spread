@@ -90,7 +90,7 @@ class BinanceFuturesPrivateAccountAdapter(
             throw AccountReadException(AccountReadFailureCategory.NETWORK, "Binance $path timestamp rejected", e)
         }
     } catch (e: AccountReadException) {
-        if (AccountBalanceLog.isCancellation(e)) throw e
+        if (AccountBalanceLog.isCancelledOrInterrupted(e)) throw e
         AccountBalanceLog.unavailable(
             item,
             BalanceUnavailableReason.REQUEST_FAILED,

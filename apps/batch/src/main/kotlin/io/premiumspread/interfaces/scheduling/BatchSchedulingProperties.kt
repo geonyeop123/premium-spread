@@ -8,7 +8,13 @@ import org.springframework.scheduling.support.CronExpression
 import org.springframework.validation.annotation.Validated
 import java.time.Duration
 
-/** 모든 scheduler trigger 값을 한 곳에서 검증하는 typed configuration contract. */
+/**
+ * `batch.scheduling.*` trigger 값을 기동 시점에 검증하는 typed configuration contract.
+ *
+ * `@Scheduled` 의 trigger 키 중 prefix 가 다른 세 개(`notification.delivery.poll-interval`·`scrub-interval`,
+ * `account-pnl-monitor.position-history.retention.interval`)는 운영 env·runbook 키를 옮기지 않으려고 각자 소유
+ * properties 가 검증한다. 모든 trigger 가 어느 한쪽에서 검증되는지는 `ScheduledTriggerValidationContractTest` 가 본다.
+ */
 @Validated
 @ConfigurationProperties(prefix = "batch.scheduling")
 data class BatchSchedulingProperties(
@@ -30,6 +36,8 @@ data class BatchSchedulingProperties(
     @field:Valid val ownerAlertDelivery: FixedRate = FixedRate(Duration.ofSeconds(60)),
     @field:Valid val ownerOpsSignal: FixedRate = FixedRate(Duration.ofSeconds(30)),
     @field:Valid val ownerMarketSignal: OwnerMarketSignal = OwnerMarketSignal(),
+    @field:Valid val accountPnlMonitor: FixedRate = FixedRate(Duration.ofSeconds(60)),
+    @field:Valid val accountRealizedPnl: FixedRate = FixedRate(Duration.ofSeconds(300)),
     /** 박스 기준선(#159 design B8) — 매분 30초. 분 집계(`0 * * * * *`)와 겹치지 않는다. */
     @field:Valid val premiumBox: Cron = Cron("30 * * * * *"),
     @field:NotBlank val zone: String = "Asia/Seoul",

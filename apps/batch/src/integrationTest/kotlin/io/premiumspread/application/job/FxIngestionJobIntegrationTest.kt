@@ -1,4 +1,4 @@
-package io.premiumspread.interfaces.scheduling
+package io.premiumspread.application.job
 
 import io.premiumspread.application.job.fx.FxIngestionJob
 import io.premiumspread.support.BatchIntegrationTestBase
@@ -14,8 +14,8 @@ import java.sql.Timestamp
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 
-@DisplayName("ExchangeRateScheduler E2E")
-class ExchangeRateSchedulerE2ETest : BatchIntegrationTestBase() {
+@DisplayName("FxIngestionJob 통합")
+class FxIngestionJobIntegrationTest : BatchIntegrationTestBase() {
 
     @Autowired
     lateinit var exchangeRateJob: FxIngestionJob
@@ -29,13 +29,6 @@ class ExchangeRateSchedulerE2ETest : BatchIntegrationTestBase() {
                 .setBody("""{"symbol":"USD/KRW","rate":1234.5678,"timestamp":1767225600}""")
                 .addHeader("Content-Type", "application/json"),
         )
-    }
-
-    // 공유 mock server 에 이전 테스트의 미소비 요청이 남아 있을 수 있어 enqueue 전에 비운다.
-    private fun drainRecordedRequests() {
-        while (exchangeRateMockServer.takeRequest(0, TimeUnit.MILLISECONDS) != null) {
-            // drain
-        }
     }
 
     @Nested
@@ -87,7 +80,6 @@ class ExchangeRateSchedulerE2ETest : BatchIntegrationTestBase() {
         @Test
         fun `요청은 Authorization 헤더에 apikey 를 싣는다`() {
             // given
-            drainRecordedRequests()
             enqueueSuccessResponse()
 
             // when

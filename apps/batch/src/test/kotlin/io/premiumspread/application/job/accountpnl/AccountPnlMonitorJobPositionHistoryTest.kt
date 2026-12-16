@@ -10,7 +10,7 @@ import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.Fake
 import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.FakeLastSuccess
 import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.FakeSender
 import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.FakeStore
-import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.MutableClock
+import io.premiumspread.domain.accountpnl.AccountAlertSettings
 import io.premiumspread.domain.accountpnl.AccountPnlLatest
 import io.premiumspread.domain.accountpnl.AccountPnlLatestStore
 import io.premiumspread.domain.accountpnl.AccountPositionHistoryStore
@@ -23,6 +23,7 @@ import io.premiumspread.domain.accountpnl.LegObservations
 import io.premiumspread.domain.accountpnl.PositionHistoryRound
 import io.premiumspread.domain.accountpnl.PositionLegs
 import io.premiumspread.domain.accountpnl.PriceLevel
+import io.premiumspread.testing.MutableClock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -33,6 +34,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension
 import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 
 /** 실계정 모니터의 포지션 이력 기록 계약 (dod AC4·AC5, design D5). */
 @ExtendWith(OutputCaptureExtension::class)
@@ -71,12 +73,16 @@ class AccountPnlMonitorJobPositionHistoryTest {
         korea,
         foreign,
         FakeFx(clock),
+        testBatchMarket(),
         FakeLastSuccess(clock),
         store,
         sender,
         executor,
         clock,
         positionHistory = positionHistory,
+        zone = ZoneId.of("Asia/Seoul"),
+        hourlyReportEnabled = false,
+        accountAlerts = AccountAlertSettings(),
     )
 
     private val expectedLegs = PositionLegs(
@@ -128,8 +134,11 @@ class AccountPnlMonitorJobPositionHistoryTest {
         }
         history.onRecord = { log += "history" }
         val job = AccountPnlMonitorJob(
-            korea, foreign, FakeFx(clock), FakeLastSuccess(clock), store, sender, executor, clock,
+            korea, foreign, FakeFx(clock), testBatchMarket(), FakeLastSuccess(clock), store, sender, executor, clock,
             latestPnl = latest, positionHistory = history,
+            zone = ZoneId.of("Asia/Seoul"),
+            hourlyReportEnabled = false,
+            accountAlerts = AccountAlertSettings(),
         )
 
         assertThat(job.run()).isEqualTo(JobResult.Success)
@@ -147,8 +156,11 @@ class AccountPnlMonitorJobPositionHistoryTest {
             override fun find(): AccountPnlLatest? = null
         }
         val job = AccountPnlMonitorJob(
-            korea, foreign, FakeFx(clock), FakeLastSuccess(clock), store, sender, executor, clock,
+            korea, foreign, FakeFx(clock), testBatchMarket(), FakeLastSuccess(clock), store, sender, executor, clock,
             latestPnl = latest, positionHistory = history,
+            zone = ZoneId.of("Asia/Seoul"),
+            hourlyReportEnabled = false,
+            accountAlerts = AccountAlertSettings(),
         )
 
         job.run()

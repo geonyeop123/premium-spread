@@ -50,7 +50,6 @@ class OwnerAlertPropertiesTest {
         ).run { context ->
             assertThat(context).hasNotFailed()
             val webhook = context.getBean(OwnerAlertProperties::class.java).discord.webhook
-            assertThat(webhook.isAnyConfigured()).isTrue()
             val webhooks = webhook.toDiscordWebhooks()
             assertThat(webhooks.describe(DiscordTarget.OPS)).isEqualTo("set")
             assertThat(webhooks.describe(DiscordTarget.PNL)).isEqualTo("fallback(OPS)")
@@ -58,7 +57,10 @@ class OwnerAlertPropertiesTest {
         runner.withPropertyValues("owner-alert.discord.webhook.pnl=", "owner-alert.discord.webhook.ops=  ")
             .run { context ->
                 assertThat(context).hasNotFailed()
-                assertThat(context.getBean(OwnerAlertProperties::class.java).discord.webhook.isAnyConfigured()).isFalse()
+                val webhook = context.getBean(OwnerAlertProperties::class.java).discord.webhook
+                assertThatThrownBy { webhook.toDiscordWebhooks() }
+                    .isInstanceOf(IllegalStateException::class.java)
+                    .hasMessage("owner-alert.discord.webhook requires at least one URL")
             }
     }
 
@@ -67,7 +69,8 @@ class OwnerAlertPropertiesTest {
         runner.withPropertyValues("owner-alert.discord.webhook.pnl=HTTPS://discord.example.test/api/webhooks/1/TOKENupperQ7")
             .run { context ->
                 assertThat(context).hasNotFailed()
-                assertThat(context.getBean(OwnerAlertProperties::class.java).discord.webhook.isAnyConfigured()).isTrue()
+                val webhooks = context.getBean(OwnerAlertProperties::class.java).discord.webhook.toDiscordWebhooks()
+                assertThat(webhooks.describe(DiscordTarget.PNL)).isEqualTo("set")
             }
     }
 

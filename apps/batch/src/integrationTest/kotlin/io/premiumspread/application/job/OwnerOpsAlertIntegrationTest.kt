@@ -33,6 +33,7 @@ import io.premiumspread.domain.ticker.Exchange
 import io.premiumspread.domain.ticker.Quote
 import io.premiumspread.domain.ticker.Symbol
 import io.premiumspread.support.BatchIntegrationTestBase
+import io.premiumspread.testing.MutableClock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -42,8 +43,6 @@ import java.math.BigDecimal
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
-import java.time.ZoneId
-import java.time.ZoneOffset
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -217,16 +216,6 @@ class OwnerOpsAlertIntegrationTest : BatchIntegrationTestBase() {
     }
 
     // integrationTest source set 은 test source set 의 fake 를 쓸 수 없어 필요한 최소분을 복제한다.
-
-    class MutableClock(private var now: Instant) : Clock() {
-        @Synchronized fun advance(duration: Duration) {
-            now = now.plus(duration)
-        }
-
-        @Synchronized override fun instant(): Instant = now
-        override fun getZone(): ZoneId = ZoneOffset.UTC
-        override fun withZone(zone: ZoneId?): Clock = this
-    }
 
     /** 기본값은 호출 시점 `clock - 1분`(정상). [overrides] 의 값(null 포함)이 우선한다. */
     class RelativeLastSuccess(private val clock: Clock) : JobLastSuccessReadPort {

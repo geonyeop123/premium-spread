@@ -8,10 +8,14 @@ import io.premiumspread.domain.job.JobId
 import io.premiumspread.domain.job.JobLock
 import io.premiumspread.domain.job.JobRunOutcome
 import io.premiumspread.domain.job.JobRunRecorder
+import io.premiumspread.domain.job.AlertSeverity
 import io.premiumspread.domain.job.OperatorAlert
+import io.premiumspread.domain.job.OperatorAlertMessage
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.springframework.context.event.ContextClosedEvent
+import org.springframework.context.support.GenericApplicationContext
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -174,5 +178,102 @@ class JobExecutorTest {
         verify(exactly = 1) {
             recorder.completed(JobId.FX_INGESTION, any(), JobRunOutcome.FAILED, clock.instant(), "JobExecutionTimeoutException")
         }
+    }
+
+    @Test
+    fun `같은 원인 연속 실패 5회는 BATCH_JOB_FAILED 를 1회 보내고 복구 성공은 BATCH_JOB_RECOVERED 를 1회 보낸다`() {
+        every { lock.tryAcquire(any(), any(), any(), any()) } returns true
+        every { lock.release(any(), any()) } returns Unit
+        val sent = captureAlerts()
+
+        repeat(5) { executor.execute(config) { JobResult.Failure(IllegalStateException("redis down $it")) } }
+        executor.execute(config) { JobResult.Success }
+        executor.execute(config) { JobResult.Success }
+
+        assertThat(sent.map { it.code }).containsExactly("BATCH_JOB_FAILED", "BATCH_JOB_RECOVERED")
+        val recovered = sent.last()
+        assertThat(recovered.severity).isEqualTo(AlertSeverity.INFO)
+        assertThat(recovered.attributes)
+            .containsEntry("job", JobId.FX_INGESTION.tag)
+            .containsEntry("consecutive_failures", "5")
+            .containsEntry("suppressed", "4")
+            .containsEntry("failing_since", clock.instant().toString())
+    }
+
+    @Test
+    fun `lock 미획득 skipped 는 실패 streak 을 끊지도 시작하지도 않는다`() {
+        every { lock.release(any(), any()) } returns Unit
+        val sent = captureAlerts()
+        every { lock.tryAcquire(any(), any(), any(), any()) } returns true
+        executor.execute(config) { JobResult.Failure(IllegalStateException("boom")) }
+
+        every { lock.tryAcquire(any(), any(), any(), any()) } returns false
+        executor.execute(config) { JobResult.Success }
+        every { lock.tryAcquire(any(), any(), any(), any()) } returns true
+        executor.execute(config) { JobResult.Failure(IllegalStateException("boom again")) }
+
+        assertThat(sent.map { it.code }).containsExactly("BATCH_JOB_FAILED")
+    }
+
+    @Test
+    fun `timeout 회차는 실패 알림을 1회 내고 다음 회차 성공이 복구 알림을 낸다`() {
+        every { lock.tryAcquire(any(), any(), any(), any()) } returns true
+        every { lock.release(any(), any()) } returns Unit
+        val sent = captureAlerts()
+        val shortConfig = config.copy(lease = Duration.ofMillis(200), executionTimeout = Duration.ofMillis(20))
+        val never = CountDownLatch(1)
+
+        val timedOut = executor.execute(shortConfig) {
+            never.await()
+            JobResult.Success
+        }
+        executor.execute(shortConfig) { JobResult.Success }
+
+        assertThat((timedOut as JobResult.Failure).exception).isInstanceOf(JobExecutionTimeoutException::class.java)
+        assertThat(sent.map { it.code }).containsExactly("BATCH_JOB_FAILED", "BATCH_JOB_RECOVERED")
+    }
+
+    @Test
+    fun `종료 신호 뒤 끝난 성공은 복구 알림을 내지 않는다`() {
+        every { lock.tryAcquire(any(), any(), any(), any()) } returns true
+        every { lock.release(any(), any()) } returns Unit
+        val sent = captureAlerts()
+        executor.execute(config) { JobResult.Failure(IllegalStateException("boom")) }
+
+        executor.execute(config) {
+            executor.onApplicationEvent(ContextClosedEvent(GenericApplicationContext()))
+            JobResult.Success
+        }
+
+        assertThat(sent.map { it.code }).containsExactly("BATCH_JOB_FAILED")
+    }
+
+    @Test
+    fun `첫 실패 알림 enqueue 가 거절되면 다음 실패 회차가 BATCH_JOB_FAILED 를 다시 보내고 결과는 바뀌지 않는다`() {
+        every { lock.tryAcquire(any(), any(), any(), any()) } returns true
+        every { lock.release(any(), any()) } returns Unit
+        val sent = java.util.concurrent.CopyOnWriteArrayList<OperatorAlertMessage>()
+        every { alert.send(any()) } throws IllegalStateException("alert queue down") andThenAnswer {
+            sent += firstArg<OperatorAlertMessage>()
+        }
+        val first = IllegalStateException("redis down 1")
+        val second = IllegalStateException("redis down 2")
+
+        val firstResult = executor.execute(config) { JobResult.Failure(first) }
+        val secondResult = executor.execute(config) { JobResult.Failure(second) }
+
+        assertThat(firstResult).isEqualTo(JobResult.Failure(first))
+        assertThat(secondResult).isEqualTo(JobResult.Failure(second))
+        assertThat(sent.map { it.code }).containsExactly("BATCH_JOB_FAILED")
+        assertThat(sent.single().severity).isEqualTo(AlertSeverity.CRITICAL)
+        assertThat(sent.single().attributes)
+            .containsEntry("consecutive_failures", "2")
+            .containsEntry("suppressed", "1")
+    }
+
+    private fun captureAlerts(): MutableList<OperatorAlertMessage> {
+        val sent = java.util.concurrent.CopyOnWriteArrayList<OperatorAlertMessage>()
+        every { alert.send(capture(sent)) } returns Unit
+        return sent
     }
 }

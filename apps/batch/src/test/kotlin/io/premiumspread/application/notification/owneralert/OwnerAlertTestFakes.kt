@@ -8,22 +8,9 @@ import io.premiumspread.domain.accountpnl.ClaimedAccountPnlMail
 import io.premiumspread.domain.owneralert.DiscordMessage
 import io.premiumspread.domain.owneralert.DiscordRoute
 import io.premiumspread.domain.owneralert.OwnerAlertDiscordSender
-import java.time.Clock
 import java.time.Duration
 import java.time.Instant
-import java.time.ZoneId
-import java.time.ZoneOffset
 import java.util.UUID
-
-class MutableClock(private var now: Instant) : Clock() {
-    fun advance(duration: Duration) {
-        now = now.plus(duration)
-    }
-
-    override fun instant(): Instant = now
-    override fun getZone(): ZoneId = ZoneOffset.UTC
-    override fun withZone(zone: ZoneId?): Clock = this
-}
 
 /**
  * 단일 스레드 in-memory owner 알림 outbox. 의미는 `AccountPnlAlertStore` 계약과 JDBC 구현을 따른다:

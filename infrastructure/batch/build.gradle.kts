@@ -1,5 +1,6 @@
 plugins {
     id("premiumspread.spring-library")
+    `java-test-fixtures`
 }
 
 group = "${rootProject.group}.infrastructure"

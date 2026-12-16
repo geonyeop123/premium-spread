@@ -59,28 +59,29 @@ batch:
     premium-box:
       cron: ${PREMIUM_BOX_CRON:30 * * * * *}
     zone: ${AGGREGATION_ZONE:Asia/Seoul}
+  # Job lock override. 기본값은 DefaultJobConfigProvider 가 정본이다 — env 를 비우면 그 값을 쓴다.
   jobs:
-    fx-ingestion: { lock-key: "${FX_JOB_LOCK_KEY:lock:fx}", lease: "${FX_JOB_LEASE:35s}", execution-timeout: "${FX_JOB_TIMEOUT:30s}" }
-    premium-realtime: { lock-key: "${PREMIUM_JOB_LOCK_KEY:lock:premium}", lease: "${PREMIUM_JOB_LEASE:5s}", execution-timeout: "${PREMIUM_JOB_TIMEOUT:3s}" }
-    premium-summary: { lock-key: "${PREMIUM_SUMMARY_LOCK_KEY:lock:aggregation:summary}", lease: "${PREMIUM_SUMMARY_LEASE:30s}", execution-timeout: "${PREMIUM_SUMMARY_TIMEOUT:20s}" }
-    premium-minute: { lock-key: "${PREMIUM_MINUTE_LOCK_KEY:lock:aggregation:minute}", lease: "${PREMIUM_MINUTE_LEASE:30s}", execution-timeout: "${PREMIUM_MINUTE_TIMEOUT:20s}" }
-    premium-hour: { lock-key: "${PREMIUM_HOUR_LOCK_KEY:lock:aggregation:hour}", lease: "${PREMIUM_HOUR_LEASE:60s}", execution-timeout: "${PREMIUM_HOUR_TIMEOUT:45s}" }
-    premium-day: { lock-key: "${PREMIUM_DAY_LOCK_KEY:lock:aggregation:day}", lease: "${PREMIUM_DAY_LEASE:120s}", execution-timeout: "${PREMIUM_DAY_TIMEOUT:90s}" }
-    ticker-minute: { lock-key: "${TICKER_MINUTE_LOCK_KEY:lock:ticker:aggregation:minute}", lease: "${TICKER_MINUTE_LEASE:30s}", execution-timeout: "${TICKER_MINUTE_TIMEOUT:20s}" }
-    ticker-hour: { lock-key: "${TICKER_HOUR_LOCK_KEY:lock:ticker:aggregation:hour}", lease: "${TICKER_HOUR_LEASE:60s}", execution-timeout: "${TICKER_HOUR_TIMEOUT:45s}" }
-    ticker-day: { lock-key: "${TICKER_DAY_LOCK_KEY:lock:ticker:aggregation:day}", lease: "${TICKER_DAY_LEASE:120s}", execution-timeout: "${TICKER_DAY_TIMEOUT:90s}" }
-    binance-flush: { lock-key: "${BINANCE_FLUSH_LOCK_KEY:lock:ticker:flush:binance}", lease: "${BINANCE_FLUSH_LEASE:5s}", execution-timeout: "${BINANCE_FLUSH_TIMEOUT:3s}" }
-    bithumb-flush: { lock-key: "${BITHUMB_FLUSH_LOCK_KEY:lock:ticker:flush:bithumb}", lease: "${BITHUMB_FLUSH_LEASE:5s}", execution-timeout: "${BITHUMB_FLUSH_TIMEOUT:3s}" }
-    trade-preparation-evaluation: { lock-key: "${TRADE_PREP_EVALUATION_LOCK_KEY:lock:trade-preparation:evaluation}", lease: "${TRADE_PREP_EVALUATION_LEASE:5s}", execution-timeout: "${TRADE_PREP_EVALUATION_TIMEOUT:3s}" }
-    trade-preparation-reconcile: { lock-key: "${TRADE_PREP_RECONCILE_LOCK_KEY:lock:trade-preparation:reconcile}", lease: "${TRADE_PREP_RECONCILE_LEASE:30s}", execution-timeout: "${TRADE_PREP_RECONCILE_TIMEOUT:20s}" }
+    fx-ingestion: { lock-key: "${FX_JOB_LOCK_KEY:}", lease: "${FX_JOB_LEASE:}", execution-timeout: "${FX_JOB_TIMEOUT:}" }
+    premium-realtime: { lock-key: "${PREMIUM_JOB_LOCK_KEY:}", lease: "${PREMIUM_JOB_LEASE:}", execution-timeout: "${PREMIUM_JOB_TIMEOUT:}" }
+    premium-summary: { lock-key: "${PREMIUM_SUMMARY_LOCK_KEY:}", lease: "${PREMIUM_SUMMARY_LEASE:}", execution-timeout: "${PREMIUM_SUMMARY_TIMEOUT:}" }
+    premium-minute: { lock-key: "${PREMIUM_MINUTE_LOCK_KEY:}", lease: "${PREMIUM_MINUTE_LEASE:}", execution-timeout: "${PREMIUM_MINUTE_TIMEOUT:}" }
+    premium-hour: { lock-key: "${PREMIUM_HOUR_LOCK_KEY:}", lease: "${PREMIUM_HOUR_LEASE:}", execution-timeout: "${PREMIUM_HOUR_TIMEOUT:}" }
+    premium-day: { lock-key: "${PREMIUM_DAY_LOCK_KEY:}", lease: "${PREMIUM_DAY_LEASE:}", execution-timeout: "${PREMIUM_DAY_TIMEOUT:}" }
+    ticker-minute: { lock-key: "${TICKER_MINUTE_LOCK_KEY:}", lease: "${TICKER_MINUTE_LEASE:}", execution-timeout: "${TICKER_MINUTE_TIMEOUT:}" }
+    ticker-hour: { lock-key: "${TICKER_HOUR_LOCK_KEY:}", lease: "${TICKER_HOUR_LEASE:}", execution-timeout: "${TICKER_HOUR_TIMEOUT:}" }
+    ticker-day: { lock-key: "${TICKER_DAY_LOCK_KEY:}", lease: "${TICKER_DAY_LEASE:}", execution-timeout: "${TICKER_DAY_TIMEOUT:}" }
+    binance-flush: { lock-key: "${BINANCE_FLUSH_LOCK_KEY:}", lease: "${BINANCE_FLUSH_LEASE:}", execution-timeout: "${BINANCE_FLUSH_TIMEOUT:}" }
+    bithumb-flush: { lock-key: "${BITHUMB_FLUSH_LOCK_KEY:}", lease: "${BITHUMB_FLUSH_LEASE:}", execution-timeout: "${BITHUMB_FLUSH_TIMEOUT:}" }
+    trade-preparation-evaluation: { lock-key: "${TRADE_PREP_EVALUATION_LOCK_KEY:}", lease: "${TRADE_PREP_EVALUATION_LEASE:}", execution-timeout: "${TRADE_PREP_EVALUATION_TIMEOUT:}" }
+    trade-preparation-reconcile: { lock-key: "${TRADE_PREP_RECONCILE_LOCK_KEY:}", lease: "${TRADE_PREP_RECONCILE_LEASE:}", execution-timeout: "${TRADE_PREP_RECONCILE_TIMEOUT:}" }
 
-    account-pnl-monitor: { lock-key: "${ACCOUNT_PNL_MONITOR_LOCK_KEY:lock:account-pnl:monitor}", lease: "${ACCOUNT_PNL_MONITOR_LEASE:50s}", execution-timeout: "${ACCOUNT_PNL_MONITOR_TIMEOUT:40s}" }
-    owner-alert-delivery: { lock-key: "${OWNER_ALERT_DELIVERY_LOCK_KEY:lock:owner-alert:delivery}", lease: "${OWNER_ALERT_DELIVERY_LEASE:50s}", execution-timeout: "${OWNER_ALERT_DELIVERY_TIMEOUT:40s}" }
-    owner-ops-signal: { lock-key: "${OWNER_OPS_SIGNAL_LOCK_KEY:lock:owner-ops:signal}", lease: "${OWNER_OPS_SIGNAL_LEASE:20s}", execution-timeout: "${OWNER_OPS_SIGNAL_TIMEOUT:10s}" }
-    owner-market-signal: { lock-key: "${OWNER_MARKET_SIGNAL_LOCK_KEY:lock:owner-market:signal}", lease: "${OWNER_MARKET_SIGNAL_LEASE:20s}", execution-timeout: "${OWNER_MARKET_SIGNAL_TIMEOUT:10s}" }
-    account-realized-pnl: { lock-key: "${ACCOUNT_REALIZED_PNL_LOCK_KEY:lock:account-pnl:settlement}", lease: "${ACCOUNT_REALIZED_PNL_LEASE:150s}", execution-timeout: "${ACCOUNT_REALIZED_PNL_TIMEOUT:120s}" }
-    account-observation-retention: { lock-key: "${ACCOUNT_OBSERVATION_RETENTION_LOCK_KEY:lock:account-pnl:observation-retention}", lease: "${ACCOUNT_OBSERVATION_RETENTION_LEASE:150s}", execution-timeout: "${ACCOUNT_OBSERVATION_RETENTION_TIMEOUT:120s}" }
-    premium-box-baseline: { lock-key: "${PREMIUM_BOX_BASELINE_LOCK_KEY:lock:owner-market:box-baseline}", lease: "${PREMIUM_BOX_BASELINE_LEASE:50s}", execution-timeout: "${PREMIUM_BOX_BASELINE_TIMEOUT:40s}" }
+    account-pnl-monitor: { lock-key: "${ACCOUNT_PNL_MONITOR_LOCK_KEY:}", lease: "${ACCOUNT_PNL_MONITOR_LEASE:}", execution-timeout: "${ACCOUNT_PNL_MONITOR_TIMEOUT:}" }
+    owner-alert-delivery: { lock-key: "${OWNER_ALERT_DELIVERY_LOCK_KEY:}", lease: "${OWNER_ALERT_DELIVERY_LEASE:}", execution-timeout: "${OWNER_ALERT_DELIVERY_TIMEOUT:}" }
+    owner-ops-signal: { lock-key: "${OWNER_OPS_SIGNAL_LOCK_KEY:}", lease: "${OWNER_OPS_SIGNAL_LEASE:}", execution-timeout: "${OWNER_OPS_SIGNAL_TIMEOUT:}" }
+    owner-market-signal: { lock-key: "${OWNER_MARKET_SIGNAL_LOCK_KEY:}", lease: "${OWNER_MARKET_SIGNAL_LEASE:}", execution-timeout: "${OWNER_MARKET_SIGNAL_TIMEOUT:}" }
+    account-realized-pnl: { lock-key: "${ACCOUNT_REALIZED_PNL_LOCK_KEY:}", lease: "${ACCOUNT_REALIZED_PNL_LEASE:}", execution-timeout: "${ACCOUNT_REALIZED_PNL_TIMEOUT:}" }
+    account-observation-retention: { lock-key: "${ACCOUNT_OBSERVATION_RETENTION_LOCK_KEY:}", lease: "${ACCOUNT_OBSERVATION_RETENTION_LEASE:}", execution-timeout: "${ACCOUNT_OBSERVATION_RETENTION_TIMEOUT:}" }
+    premium-box-baseline: { lock-key: "${PREMIUM_BOX_BASELINE_LOCK_KEY:}", lease: "${PREMIUM_BOX_BASELINE_LEASE:}", execution-timeout: "${PREMIUM_BOX_BASELINE_TIMEOUT:}" }
 
 # 실계정 순손익 알림 (기본 꺼짐). credential 은 환경변수로만 주입하며 기본값을 두지 않는다.
 account-pnl-monitor:
@@ -158,7 +159,7 @@ owner-alert:
     extreme-day-cooldown: ${OWNER_ALERT_MARKET_EXTREME_DAY_COOLDOWN:2h}
     summary-hour: ${OWNER_ALERT_MARKET_SUMMARY_HOUR:9}
     summary-pnl-max-age: ${OWNER_ALERT_MARKET_SUMMARY_PNL_MAX_AGE:10m}
-    # 30일 김프 박스 기준선(#159). 매일 compute-at(aggregation.zone) 부터 매분 계산하고, compute-deadline 까지 못 하면 BOX_UNAVAILABLE 을 한 번 낸다.
+    # 30일 김프 박스 기준선(#159). 매일 compute-at(PremiumBoxBaselineJob.BOX_ZONE, KST 고정 — aggregation.zone 을 따르지 않는다) 부터 매분 계산하고, compute-deadline 까지 못 하면 BOX_UNAVAILABLE 을 한 번 낸다.
     box:
       enabled: ${OWNER_ALERT_BOX_ENABLED:true}
       window-days: ${OWNER_ALERT_BOX_WINDOW_DAYS:30}
@@ -313,8 +314,6 @@ market-streams:
 exchange-rate:
   endpoint: ${EXCHANGE_RATE_ENDPOINT:https://api.twelvedata.com}
   api-key: ${EXCHANGE_RATE_API_KEY}
-  base: ${EXCHANGE_RATE_BASE:USD}
-  quote: ${EXCHANGE_RATE_QUOTE:KRW}
   connect-timeout: ${EXCHANGE_RATE_CONNECT_TIMEOUT:2s}
   read-timeout: ${EXCHANGE_RATE_READ_TIMEOUT:3s}
   max-retries: ${EXCHANGE_RATE_MAX_RETRIES:1}

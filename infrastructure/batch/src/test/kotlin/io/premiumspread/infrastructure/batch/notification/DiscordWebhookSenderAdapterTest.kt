@@ -2,6 +2,7 @@ package io.premiumspread.infrastructure.batch.notification
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import io.premiumspread.domain.job.isCancellation
 import io.premiumspread.domain.owneralert.DiscordMessage
 import io.premiumspread.domain.owneralert.DiscordPush
 import io.premiumspread.domain.owneralert.DiscordRoute
@@ -279,11 +280,9 @@ class DiscordWebhookSenderAdapterTest {
 
     @Test
     fun `취소 판정은 원인 체인을 본다`() {
-        assertThat(DiscordWebhookSenderAdapter.isCancellation(RuntimeException(InterruptedException()))).isTrue()
-        assertThat(
-            DiscordWebhookSenderAdapter.isCancellation(IllegalStateException(RuntimeException(CancellationException()))),
-        ).isTrue()
-        assertThat(DiscordWebhookSenderAdapter.isCancellation(IOException())).isFalse()
+        assertThat(RuntimeException(InterruptedException()).isCancellation()).isTrue()
+        assertThat(IllegalStateException(RuntimeException(CancellationException())).isCancellation()).isTrue()
+        assertThat(IOException().isCancellation()).isFalse()
     }
 
     @Test
@@ -292,7 +291,7 @@ class DiscordWebhookSenderAdapterTest {
         val b = RuntimeException("b", a)
         a.initCause(b)
 
-        assertThat(DiscordWebhookSenderAdapter.isCancellation(a)).isFalse()
+        assertThat(a.isCancellation()).isFalse()
     }
 
     private fun assertNoSecret(e: Throwable) {

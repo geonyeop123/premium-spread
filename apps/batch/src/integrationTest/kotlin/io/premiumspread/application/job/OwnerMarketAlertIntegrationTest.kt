@@ -39,6 +39,7 @@ import io.premiumspread.domain.ticker.Symbol
 import io.premiumspread.redis.AggregationTimeUnit
 import io.premiumspread.redis.RedisKeyGenerator
 import io.premiumspread.support.BatchIntegrationTestBase
+import io.premiumspread.testing.MutableClock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -313,16 +314,6 @@ class OwnerMarketAlertIntegrationTest : BatchIntegrationTestBase() {
     }
 
     // integrationTest source set 은 test source set 의 fake 를 쓸 수 없어 필요한 최소분을 복제한다.
-
-    class MutableClock(private var now: Instant) : Clock() {
-        @Synchronized fun advance(duration: Duration) {
-            now = now.plus(duration)
-        }
-
-        @Synchronized override fun instant(): Instant = now
-        override fun getZone(): ZoneId = ZoneOffset.UTC
-        override fun withZone(zone: ZoneId?): Clock = this
-    }
 
     /** 호출 시점 `clock - 1초` 에 관측된 현재 김프. */
     class FakeCurrent(private val clock: Clock) : PremiumReadPort {

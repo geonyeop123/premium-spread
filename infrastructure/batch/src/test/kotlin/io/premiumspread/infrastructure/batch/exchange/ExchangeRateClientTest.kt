@@ -35,7 +35,7 @@ class ExchangeRateClientTest {
     fun `요청은 exchange_rate 경로와 symbol 쿼리, 헤더 인증을 쓴다`() {
         server.enqueue(success())
 
-        client(maxRetries = 0).fetchConfiguredRate()
+        client(maxRetries = 0).fetch("USD", "KRW")
 
         val request = server.takeRequest()
         assertThat(request.method).isEqualTo("GET")
@@ -50,7 +50,7 @@ class ExchangeRateClientTest {
     fun `정상 응답은 snapshot 으로 변환된다`() {
         server.enqueue(success())
 
-        val snapshot = client(maxRetries = 0).fetchConfiguredRate()
+        val snapshot = client(maxRetries = 0).fetch("USD", "KRW")
 
         assertThat(snapshot.baseCurrency).isEqualTo("USD")
         assertThat(snapshot.quoteCurrency).isEqualTo("KRW")
@@ -134,7 +134,7 @@ class ExchangeRateClientTest {
     fun `maxRetries=1 이면 503 은 2회 요청 후 RetryableExchangeRateException 이다`() {
         repeat(2) { server.enqueue(MockResponse().setResponseCode(503)) }
 
-        assertThatThrownBy { client().fetchConfiguredRate() }
+        assertThatThrownBy { client().fetch("USD", "KRW") }
             .isInstanceOf(RetryableExchangeRateException::class.java)
         assertThat(server.requestCount).isEqualTo(2)
     }
@@ -143,7 +143,7 @@ class ExchangeRateClientTest {
     fun `429 는 재시도하지 않는다`() {
         server.enqueue(MockResponse().setResponseCode(429))
 
-        assertThatThrownBy { client(maxRetries = 3).fetchConfiguredRate() }
+        assertThatThrownBy { client(maxRetries = 3).fetch("USD", "KRW") }
             .isInstanceOf(ExchangeRateHttpException::class.java)
             .isNotInstanceOf(RetryableExchangeRateException::class.java)
         assertThat(server.requestCount).isEqualTo(1)
@@ -153,7 +153,7 @@ class ExchangeRateClientTest {
     fun `401 은 재시도하지 않는다`() {
         server.enqueue(MockResponse().setResponseCode(401))
 
-        assertThatThrownBy { client(maxRetries = 3).fetchConfiguredRate() }
+        assertThatThrownBy { client(maxRetries = 3).fetch("USD", "KRW") }
             .isInstanceOf(ExchangeRateHttpException::class.java)
         assertThat(server.requestCount).isEqualTo(1)
     }
@@ -169,7 +169,7 @@ class ExchangeRateClientTest {
             )
         }
 
-        assertThatThrownBy { client(maxRetries = 1, readTimeout = Duration.ofMillis(200)).fetchConfiguredRate() }
+        assertThatThrownBy { client(maxRetries = 1, readTimeout = Duration.ofMillis(200)).fetch("USD", "KRW") }
             // Reactor timeout() 과 Netty ReadTimeout 이 경합한다. 운영 isTimeoutType 과 같이 둘 다 timeout 으로 본다.
             .isInstanceOfAny(TimeoutException::class.java, io.netty.handler.timeout.TimeoutException::class.java)
         assertThat(server.requestCount).isEqualTo(2)
@@ -181,7 +181,7 @@ class ExchangeRateClientTest {
             server.enqueue(success().setHeadersDelay(1, TimeUnit.SECONDS))
         }
 
-        assertThatThrownBy { client(maxRetries = 1, readTimeout = Duration.ofMillis(200)).fetchConfiguredRate() }
+        assertThatThrownBy { client(maxRetries = 1, readTimeout = Duration.ofMillis(200)).fetch("USD", "KRW") }
             .isInstanceOf(WebClientRequestException::class.java)
         assertThat(server.requestCount).isEqualTo(2)
     }
@@ -202,7 +202,7 @@ class ExchangeRateClientTest {
         )
         val properties = properties(maxRetries = 3)
 
-        assertThatThrownBy { client(properties).fetchConfiguredRate() }
+        assertThatThrownBy { client(properties).fetch("USD", "KRW") }
             .isInstanceOf(ExchangeRateHttpException::class.java)
             .hasMessage("Exchange rate HTTP 401")
         val request = server.takeRequest()
@@ -219,7 +219,7 @@ class ExchangeRateClientTest {
         }
         val properties = properties(maxRetries = 1)
 
-        assertThatThrownBy { client(properties).fetchConfiguredRate() }
+        assertThatThrownBy { client(properties).fetch("USD", "KRW") }
             .isInstanceOf(RetryableExchangeRateException::class.java)
             .hasMessage("Exchange rate HTTP 503")
 
@@ -239,7 +239,7 @@ class ExchangeRateClientTest {
     private fun assertRejected(body: String, message: String) {
         server.enqueue(success(body))
 
-        assertThatThrownBy { client(maxRetries = 3).fetchConfiguredRate() }
+        assertThatThrownBy { client(maxRetries = 3).fetch("USD", "KRW") }
             .isExactlyInstanceOf(ExchangeRateApiException::class.java)
             .hasMessage(message)
         assertThat(server.requestCount).isEqualTo(1)
