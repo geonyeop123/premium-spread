@@ -49,7 +49,7 @@ source: https://github.com/geonyeop123/premium-spread/issues/223
 | AC10 | `StatTile`에 `href`·`status` prop이 없고, `mergeAggregationRows`에 `mode` 인자가 없고, `hasMore`가 `src`에 없고, `liveFixtures.ts`가 `src/test/`에만 있다 | D8 | `요구` | T1 | `신규스크립트` grep | `! grep -nE "href\|status" src/components/StatTile.tsx && ! grep -rn "'prepend'\|hasMore" src && test -e src/test/liveFixtures.ts && test ! -e src/lib/account/liveFixtures.ts` | exit 0 |
 | AC11 | 옛 대시보드 주석이 없고 README가 create-next-app 기본 문구가 아니며 실행·standalone 배포·`/api` rewrite를 설명한다 | D9 | `요구` | T1 | `신규스크립트` grep | `! grep -rn "옛 대시보드" src && ! grep -n "create-next-app\|vercel" README.md && grep -n "standalone" README.md && grep -n "/api" README.md` | exit 0 |
 | AC12 | 부호 색 판정이 `toneOf` 하나다. 원화는 정수 반올림 뒤 판정·표시한다(0.4 → `0원`·flat, −0.6 → `-1원`·down) | D10 | `요구` | T1 | `신규테스트` `src/lib/format.test.ts` › `toneOf 는 보이는 자릿수로 반올림해 판정한다`, `formatSignedKrw 는 정수로 반올림한 뒤 부호를 붙인다` + grep | `npx vitest run src/lib/format.test.ts && ! grep -rnE "function (krwTone\|signTone)\|const krwTone" src` | exit 0 |
-| AC13 | 금액 포맷터가 `format.ts`에 모이고 로컬 `num`·`usdt`·`usdtAmount`·`formatKrwOrDash`가 없다. 환율 표시(BoxChart 툴팁, 김프 카드 환율)가 `formatFxRate`를 쓴다 | D11 | `요구` | T1 | `신규테스트` `src/lib/format.test.ts` › `formatFxRate`·`orDash` + grep | `npx vitest run src/lib/format.test.ts && ! grep -rnE "function (num\|usdt\|usdtAmount\|formatKrwOrDash)\b\|const (num\|usdt\|usdtAmount) =" src && ! grep -n "formatUsd" src/components/BoxChart.tsx src/lib/dashboard/premiumCard.ts` | exit 0 |
+| AC13 | 금액 포맷터가 `format.ts`에 모이고 로컬 `num`·`usdt`·`usdtAmount`·`formatKrwOrDash`가 없다. 환율 표시(BoxChart 툴팁, 김프 카드 환율)가 `formatFxRate`를 쓴다 (CR1로 개정) | D11 | `요구` | T1 | `신규테스트` `src/lib/format.test.ts` › `formatFxRate`·`orDash`, `src/lib/dashboard/premiumCard.test.ts` › `환율 줄은 원/달러 환율을 소수 둘째 자리 원 단위로 보인다` + grep | `npx vitest run src/lib/format.test.ts src/lib/dashboard/premiumCard.test.ts && ! grep -rnE "function (num\|usdt\|usdtAmount\|formatKrwOrDash)\b\|const (num\|usdt\|usdtAmount) =" src && ! grep -n "formatUsd" src/components/BoxChart.tsx` | exit 0 |
 | AC14 | KST 오프셋 상수가 `lib/time.ts` 한 곳에만 있고, `kstDate`라는 이름이 없으며 `kstDay`·`kstMonthDay`가 있다 | D12 | `요구` | T1 | `신규테스트` `src/lib/time.test.ts` + grep | `npx vitest run src/lib/time.test.ts && [ "$(grep -rnE '9 \* (60 \* 60\|HOUR_MS\|3600)' src --include=*.ts --include=*.tsx \| grep -v test \| wc -l)" = 1 ] && ! grep -rn "kstDate\b" src` | exit 0 |
 | AC15 | `StatusKind`·`STATUS_DOT_CLASS`가 `lib/status.ts`에만 정의되고 `src/lib`가 `@/components`를 import하지 않는다 | D13 | `요구` | T1 | `신규스크립트` grep | `[ "$(grep -rnE '(type StatusKind\|STATUS_DOT_CLASS)\s*[=:]' src \| wc -l)" = 2 ] && ! grep -rn "@/components" src/lib --include=*.ts --include=*.tsx \| grep -v "\.test\."` | exit 0 |
 | AC16 | 화면 알림·인증 흐름이 `ScreenNotice`로 모이고, `StatsCurrent.tsx`·`BoxChart.tsx`가 각 300줄 이하이며, 매직 넘버(`'BTC'`·`size: '20'`·`30_000`·"60초" 문구 리터럴)가 상수로 바뀌고, `as LedgerState` 캐스트가 없다 | D14~D17 | `요구` | T1 | `신규스크립트` wc·grep | `[ $(wc -l < src/components/stats/StatsCurrent.tsx) -le 300 ] && [ $(wc -l < src/components/BoxChart.tsx) -le 300 ] && ! grep -rn "as LedgerState\|size: '20'\|function Notice" src && ! grep -n "'BTC'" src/components/BoxChart.tsx && ! grep -n "30_000" src/components/position/PositionCard.tsx && ! grep -rn "60초" src --include=*.tsx \| grep -v test` | exit 0 |
@@ -77,7 +77,7 @@ source: https://github.com/geonyeop123/premium-spread/issues/223
 
 ## 변경 요청
 
-### CR1 — AC13 판정 명령의 `premiumCard.ts` grep 범위 (2026-12-16, 승인 대기)
+### CR1 — AC13 판정 명령의 `premiumCard.ts` grep 범위 (2026-12-16, 승인됨)
 
 - **문제:** AC13 판정 명령 끝의 `! grep -n "formatUsd" ... src/lib/dashboard/premiumCard.ts`는 부분 문자열 검사라서 환율 줄뿐 아니라
   같은 파일의 바이낸스 가격 줄(`바이낸스 ${formatUsd(premium.foreignPrice)} USDT`)에도 걸린다. 이 줄은 원/달러 환율이 아니라
@@ -87,6 +87,9 @@ source: https://github.com/geonyeop123/premium-spread/issues/223
   - 기존: `! grep -n "formatUsd" src/components/BoxChart.tsx src/lib/dashboard/premiumCard.ts`
   - 변경: `! grep -n "formatUsd" src/components/BoxChart.tsx && grep -n "formatFxRate(premium.fxRate)" src/lib/dashboard/premiumCard.ts && ! grep -n "formatUsd(premium.fxRate)" src/lib/dashboard/premiumCard.ts`
 - **대안:** 바이낸스 가격 줄을 다른 이름의 포맷터로 바꾸는 것은 grep을 피하려는 이름 바꾸기일 뿐이라 택하지 않는다.
+- **승인:** 코디네이터 msg_be1b84478f44(2026-12-16). 이슈가 고치라고 한 것은 KRW 환율을 USD 포맷터로 그리는 오류이고 바이낸스
+  USDT 가격 표시는 대상이 아니다. 조건: `premiumCard.ts` 부분은 grep 대신 환율 줄 표시값을 단언하는 단위 테스트로 판정한다.
+  → AC13 행을 `premiumCard.test.ts` › `환율 줄은 원/달러 환율을 소수 둘째 자리 원 단위로 보인다`로 개정했다(`BoxChart.tsx` grep은 유지).
 
 ## 증거 로그
 
