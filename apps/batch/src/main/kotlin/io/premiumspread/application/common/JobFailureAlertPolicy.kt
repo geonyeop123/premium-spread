@@ -15,9 +15,7 @@ import java.util.concurrent.ConcurrentHashMap
  * 상태는 프로세스 메모리다. 재기동하면 진행 중 장애의 첫 실패를 다시 알린다.
  * Skipped 결과는 호출하지 않는다(lock 미획득·종료는 건강 신호도 장애도 아니다).
  */
-class JobFailureAlertPolicy(
-    private val cooldown: Duration = DEFAULT_COOLDOWN,
-) {
+class JobFailureAlertPolicy(private val cooldown: Duration = DEFAULT_COOLDOWN) {
     data class FailureAlert(val consecutiveFailures: Int, val suppressed: Int)
 
     data class Recovery(val consecutiveFailures: Int, val suppressed: Int, val failingSince: Instant)

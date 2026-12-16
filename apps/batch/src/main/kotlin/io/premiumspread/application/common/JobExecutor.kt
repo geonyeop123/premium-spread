@@ -254,12 +254,14 @@ class JobExecutor(
                 }
                 enqueueFailureAlert(config, result, lockRetained, decision)
             }
+
             JobResult.Success -> {
                 val recovery = runCatching { alertPolicy.onSuccess(config.jobId) }
                     .onFailure { log.warn("{} failure alert policy failed on success", config.jobId.tag, it) }
                     .getOrNull()
                 if (recovery != null) enqueueRecoveryAlert(config, recovery)
             }
+
             is JobResult.Skipped -> Unit
         }
     }

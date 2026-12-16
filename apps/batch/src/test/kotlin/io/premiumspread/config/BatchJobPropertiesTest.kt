@@ -54,9 +54,11 @@ class BatchJobPropertiesTest {
 
     @Test
     fun `빈 lock key env 는 미지정으로 본다`() {
-        assertThat(bind(mapOf("FX_JOB_LOCK_KEY" to "", "PREMIUM_JOB_LOCK_KEY" to "  ")).let {
+        assertThat(
+            bind(mapOf("FX_JOB_LOCK_KEY" to "", "PREMIUM_JOB_LOCK_KEY" to "  ")).let {
             listOf(it.get(JobId.FX_INGESTION), it.get(JobId.PREMIUM_REALTIME))
-        }).containsExactly(DefaultJobConfigProvider.get(JobId.FX_INGESTION), DefaultJobConfigProvider.get(JobId.PREMIUM_REALTIME))
+        },
+        ).containsExactly(DefaultJobConfigProvider.get(JobId.FX_INGESTION), DefaultJobConfigProvider.get(JobId.PREMIUM_REALTIME))
     }
 
     @Test

@@ -7,6 +7,7 @@ import io.premiumspread.application.common.JobResult
 import io.premiumspread.domain.accountpnl.AccountOpenEpisodeReadPort
 import io.premiumspread.domain.accountpnl.AccountPnlLatest
 import io.premiumspread.domain.accountpnl.AccountPnlLatestStore
+import io.premiumspread.domain.accountpnl.AccountPnlMail
 import io.premiumspread.domain.accountpnl.OpenEpisodeRef
 import io.premiumspread.domain.accountpnl.OwnerAlertRows
 import io.premiumspread.domain.aggregation.AggregationUnit
@@ -20,18 +21,15 @@ import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.owneralert.OwnerAlertKind
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.domain.ownermarket.BoxExtremeInput
-import io.premiumspread.domain.ownermarket.BoxHourlyInput
-import io.premiumspread.domain.ownermarket.BoxHourlyPolicy
 import io.premiumspread.domain.ownermarket.BoxExtremePolicy
 import io.premiumspread.domain.ownermarket.BoxExtremeStates
+import io.premiumspread.domain.ownermarket.BoxHourlyInput
+import io.premiumspread.domain.ownermarket.BoxHourlyPolicy
 import io.premiumspread.domain.ownermarket.BoxSignalInput
 import io.premiumspread.domain.ownermarket.BoxSignalPolicy
 import io.premiumspread.domain.ownermarket.BoxSignalSettings
 import io.premiumspread.domain.ownermarket.BoxStates
 import io.premiumspread.domain.ownermarket.BoxTransferPlanner
-import io.premiumspread.domain.ownermarket.MarketNotice
-import io.premiumspread.domain.ownermarket.PremiumBox
-import io.premiumspread.domain.ownermarket.PremiumBoxStore
 import io.premiumspread.domain.ownermarket.DailySummaryInput
 import io.premiumspread.domain.ownermarket.DailySummaryPolicy
 import io.premiumspread.domain.ownermarket.ExtremeStates
@@ -42,10 +40,13 @@ import io.premiumspread.domain.ownermarket.MarketDecision
 import io.premiumspread.domain.ownermarket.MarketDirection
 import io.premiumspread.domain.ownermarket.MarketEvidence
 import io.premiumspread.domain.ownermarket.MarketKeys
+import io.premiumspread.domain.ownermarket.MarketNotice
 import io.premiumspread.domain.ownermarket.MarketObservation
 import io.premiumspread.domain.ownermarket.MarketWindows
 import io.premiumspread.domain.ownermarket.OwnerMarketAlertContent
 import io.premiumspread.domain.ownermarket.OwnerMarketAlertStore
+import io.premiumspread.domain.ownermarket.PremiumBox
+import io.premiumspread.domain.ownermarket.PremiumBoxStore
 import io.premiumspread.domain.ownermarket.PremiumExtremePolicy
 import io.premiumspread.domain.ownermarket.PremiumSwingPolicy
 import io.premiumspread.domain.ownermarket.PremiumThresholdPolicy
@@ -56,8 +57,8 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 /** 박스 신호에 필요한 박스 저장소와 설정(#161 design B13). 박스 기능이 꺼지면 Job 에 null 로 넘긴다. */
 data class BoxSignalSource(val boxes: PremiumBoxStore, val settings: BoxSignalSettings)
@@ -219,7 +220,14 @@ class OwnerMarketSignalJob(
             log.warn("Owner market signal was cancelled before saving state")
             return JobResult.Skipped(CANCELLED)
         }
+        return enqueue(changed, rows, notices)
+    }
 
+    private fun enqueue(
+        changed: List<MarketAlertState>,
+        rows: List<AccountPnlMail>,
+        notices: List<MarketNotice>,
+    ): JobResult {
         val saved = try {
             store.enqueue(changed, rows)
         } catch (exception: Exception) {
