@@ -145,6 +145,13 @@ source: https://github.com/geonyeop123/premium-spread/issues/219
 - T12 (AC14 일부): RED — `http/api/premiums.http` history 샘플이 `2024-01-01T00:00:00Z`→`2024-12-31T23:59:59Z`(약 1년)이고 범위·400 설명이 없었다. `rest-contract.md`에 `POST /api/v1/premiums/calculate/{symbol}` 행과 aggregation `{data,hasMore}`가 남아 있었다. GREEN — premiums.http 머리에 `[from,to)`·400/422·interval별 최대 범위·잘림·`{data}`를 적고 24h 이내 샘플, 24h 초과 잘림 샘플, from==to·from>to 400 샘플을 더했다. rest-contract.md는 calculate 행과 #212에서 지운 `POST /api/v1/tickers` 행을 빼고 aggregation을 `{data}`로, 범위 계약 문단을 더했다. `bash docs/check-documentation.sh` exit 0. 둘째 grep에 history·400·`[from,to)` 줄이 나오고 `hasMore` 없음, 셋째 grep에 aggregation `{data}` 행과 400 서술이 나오고 `hasMore`·`calculate` 없음. PROJECT_STATUS·ARCHITECTURE_DESIGN은 tech-docs 단계에서 맞춘다.
 - 리뷰 수정 (Claude 리뷰 R2·N4·N5·N6·N7, AC 변경 없음): RED — `PremiumFacadeTest` `to 가 지원 범위 밖이면 ...` 실패(`MockKException: no answer found` — Facade가 `to=Instant.MIN+1s`를 domain에 넘겼다), `NotificationSubscriptionFacadeTest` `저장된 구독의 symbol 불변식 위반은 ...` 실패(IAE 대신 `ApplicationException: DOMAIN_ERROR`), `PremiumServiceTest` `history도 from과 to가 같으면 ...` 실패(저장소가 `from==to`로 불림). 1h 정확히 30일·warmup (c) 보강은 회귀 방어선이라 처음부터 통과. GREEN — Facade history·aggregation에 `to ∈ [EPOCH, 9999-12-31T00:00Z]` 검사(400 `INVALID_ARGUMENT`), `PremiumService.findAll`에 `require(from < to)`, 저장된 symbol을 `parseInput` 밖에서 만든다. integration test의 옛 이름(`FindLatestBySymbol`·`FindAllBySymbolAndPeriod`·`FindLatestSnapshotBySymbol`)을 pair 기반으로 바꿨다. `./gradlew :domain:test :apps:api:test :infrastructure:api:test :apps:api:compileIntegrationTestKotlin` exit 0, ktlint·detekt exit 0.
 
+- 최종 전체 실행 (f38a2d22): `./gradlew test architectureTest :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest :apps:api:integrationTest :apps:batch:integrationTest :infrastructure:api:integrationTest --parallel --continue --offline --no-daemon` → `BUILD SUCCESSFUL`, exit 0. test-results XML 합계 2601건, 실패 0·오류 0·건너뜀 0. `:domain:test`·`:apps:api:test`·`:infrastructure:api:test`는 같은 SHA의 커밋 직전 실행(exit 0) 결과라 UP-TO-DATE였다. AC1~AC10·AC12·AC15와 R1·R4·R5·R6이 이 실행에 포함된다.
+- 커버리지: `./gradlew jacocoTestReport jacocoTestCoverageVerification --offline --no-daemon` exit 0 (overall·domain·application 기준 통과). Redis 테스트를 unit에서 뺀 영향(리뷰 R1)은 기준 미달을 만들지 않았다.
+- AC11: 첫 명령 exit 1 `No tests found for given includes: [...RedisRefreshSessionStoreIntegrationTest]`, 둘째 grep `quality-gate.yml:105`·`testing.md:8,18,25`.
+- AC13: 첫 명령 출력 없음, 둘째 명령 `apps/api/src/integrationTest/kotlin/io/premiumspread/interfaces/api/E2EFixtures.kt` 1개.
+- AC14: `bash docs/check-documentation.sh` exit 0. premiums.http grep에 `[from,to)`·400·interval별 최대 범위·history 24h 샘플이 있고 `hasMore` 없음. rest-contract.md grep에 aggregation `{data}` 행(14)과 400 서술(29~32)이 있고 `hasMore`·`calculate` 없음. PROJECT_STATUS #219 행과 ARCHITECTURE_DESIGN:28은 41e07fea에서 맞췄다.
+- R2: ktlint·detekt exit 0 (f38a2d22 커밋 직전). R3·R7: `./gradlew harnessCheck harnessCheckTest verifyTestIsolationPolicy --offline --no-daemon` exit 0.
+
 ## 사람 확인 (T4)
 
 해당 없음 (T4 기준 없음).
@@ -159,11 +166,11 @@ source: https://github.com/geonyeop123/premium-spread/issues/219
 ## 최종 판정
 
 ```
-DoD VERDICT: issue-219-api-premium-contract @ <commit SHA>
+DoD VERDICT: issue-219-api-premium-contract @ f38a2d22
   수용기준 표:     15개  (T1 12 · T2 3 · T3 0 · T4 0)
-  T1/T2 자동:      15개 중 <p>개 PASS
+  T1/T2 자동:      15개 중 15개 PASS
   T3 기록 제출:    0개 중 0건
   T4 사람 확인:    0개 중 0건 완료, 0건 대기
-  변경 요청:       <k>건
-  =>
+  변경 요청:       0건
+  => VERIFIED
 ```
