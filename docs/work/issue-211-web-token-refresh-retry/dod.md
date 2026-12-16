@@ -1,8 +1,8 @@
 ---
 feature: web access token 만료 뒤 401 → 재발급 후 재시도
 slug: issue-211-web-token-refresh-retry
-status: DRAFT
-frozen_at:
+status: FROZEN
+frozen_at: 2026-12-16 (코디네이터 승인 msg_7c3be0626d0c, Q1=B)
 verdict_commit:
 source: https://github.com/geonyeop123/premium-spread/issues/211
 ---
@@ -47,14 +47,15 @@ source: https://github.com/geonyeop123/premium-spread/issues/211
 | AC9 | refresh 진행 중 `setAccessToken(null)`(로그아웃)이 불리면, refresh가 200으로 끝나도 토큰은 `null`로 남고 원 요청은 401 `ApiError`로 끝난다 | D8 | `추론` | T1 | `신규테스트` `src/lib/api.test.ts` › `refresh 중 로그아웃되면 refresh 결과를 버린다` | `npx vitest run src/lib/api.test.ts -t "refresh 중 로그아웃되면"` | exit 0, 1 passed |
 | AC14 | refresh가 진행 중일 때 `login()`을 부르면 `/members/login` 요청은 그 refresh 응답이 끝난 뒤에 나간다 | D10 | `리뷰` | T1 | `신규테스트` `src/lib/auth.test.tsx` › `로그인은 진행 중인 refresh 가 끝난 뒤 보낸다` | `npx vitest run src/lib/auth.test.tsx -t "로그인은 진행 중인 refresh"` | exit 0, 1 passed |
 | AC15 | `navigator.locks`가 있으면 refresh 요청은 `premium-spread.auth-refresh` 락을 잡은 콜백 안에서 나가고, 락이 풀리기 전에는 refresh fetch가 시작되지 않는다 | D11 | `리뷰` | T1 | `신규테스트` `src/lib/api.test.ts` › `Web Locks 가 있으면 탭 간 락 안에서 refresh 한다` | `npx vitest run src/lib/api.test.ts -t "Web Locks 가 있으면"` | exit 0, 1 passed |
+| AC16 | 복원 재시도가 대기 중일 때 `AuthProvider` 언마운트·`login()`·`logout()` 중 하나가 일어나면 대기 타이머가 취소되어, 백오프 시간이 지나도 `/members/me`가 다시 호출되지 않는다 | D7, 계약 승인 조건 | `리뷰` | T1 | `신규테스트` `src/lib/auth.test.tsx` › `복원 재시도 타이머는 %s 때 정리된다` (3건) | `npx vitest run src/lib/auth.test.tsx -t "복원 재시도 타이머는"` | exit 0, 3 passed |
 | AC10 | web lint가 통과한다 | 이슈 완료 기준 | `요구` | T1 | `기존` `npm run lint` | `npm run lint` | exit 0 |
 | AC11 | web 테스트 전체가 통과한다 | 이슈 완료 기준 | `요구` | T1 | `기존` `npm test` | `npm test` | exit 0 |
 | AC12 | web 빌드가 통과한다 | 이슈 완료 기준 | `요구` | T1 | `기존` `npm run build` | `npm run build` | exit 0 |
 | AC13 | 짧은 access 수명(20초)으로 로그인한 브라우저에서 만료 뒤 포지션 카드 폴링이 `401 → POST /auth/refresh 200 → 재요청 200` 순서로 이어지고, 카드가 "갱신 실패" 없이 새 값을 그리며 헤더가 로그인 상태로 남는다 | 이슈 완료 기준 | `요구` | T3 | `신규스크립트` 범위 밖 — 기록된 관찰: mock api 요청 로그 + 브라우저 스크린샷 (`docs/work/issue-211-web-token-refresh-retry/evidence/`) | 실행 절차는 증거 로그에 기록 | 로그에 순서가 보이고 스크린샷에 갱신 값·로그인 헤더 |
 
-**기준 개수**: 15개
+**기준 개수**: 16개
 
-**분할하지 않는 이유**: 이슈 하나(#211)가 정한 다섯 단위 테스트·세 명령·화면 확인이 9개이고, 나머지 6개(AC6~AC9, AC14, AC15)는 같은 흐름(`apiClient`의 재시도·refresh 분기)의 경계이고 AC14·AC15는 codex 스펙 리뷰가 찾은 세션 유실 경로다. 두 파일·한 흐름이라 나누면 같은 코드를 두 PR이 고친다.
+**분할하지 않는 이유**: 이슈 하나(#211)가 정한 다섯 단위 테스트·세 명령·화면 확인이 9개이고, 나머지 7개(AC6~AC9, AC14~AC16)는 같은 흐름(`apiClient`의 재시도·refresh 분기)의 경계이고 AC14·AC15는 codex 스펙 리뷰가 찾은 세션 유실 경로다. AC16은 계약 승인 조건(타이머 누수 없음)이다. 두 파일·한 흐름이라 나누면 같은 코드를 두 PR이 고친다.
 
 **티어 강등 사유**
 
