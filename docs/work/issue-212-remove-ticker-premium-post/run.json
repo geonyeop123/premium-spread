@@ -1,6 +1,1 @@
-{"workflow": "feature-track", "version": 2, "mode": "orca-worker", "track": "M",
- "track_reason": "소비자 없는 endpoint 2개 삭제 + 공개 규칙 1개 축소, apps:api·infrastructure:api 2모듈·8파일 초과, 인가 matcher 불변",
- "upgraded_from": null, "user_override": false, "delegated_tasks": 0,
- "codex": {"mode": "standard", "spec_rounds": 0, "findings": 0, "fixed": 0, "held": 0, "timeout": false},
- "claude_review": {"findings": 4, "fixed": 3},
- "dod_verdict": "PASS", "mr_url": null}
+{"workflow": "feature-track", "version": 2, "mode": "orca-worker", "track": "M", "track_reason": "소비자 없는 endpoint 2개 삭제 + 공개 규칙 1개 축소, apps:api·infrastructure:api 2모듈·8파일 초과, 인가 matcher 불변", "upgraded_from": null, "user_override": false, "delegated_tasks": 0, "codex": {"mode": "standard", "spec_rounds": 0, "findings": 0, "fixed": 0, "held": 0, "timeout": false}, "claude_review": {"findings": 4, "fixed": 3}, "dod_verdict": "PASS", "mr_url": "https://github.com/geonyeop123/premium-spread/pull/229"}
