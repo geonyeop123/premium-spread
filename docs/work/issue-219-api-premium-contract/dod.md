@@ -132,6 +132,8 @@ source: https://github.com/geonyeop123/premium-spread/issues/219
 - T3 GREEN: 같은 명령 exit 0. AC6 (c)(d)도 통과로 바뀌었다. `:domain:test :apps:api:test` → 186개 중 실패 1개. 그 1개는 AC6 (e)로, T4에서 GREEN이 된다.
 - T4 (AC4·AC5·AC6(e)) RED: 생성자·설정만 바꾼 상태에서 `./gradlew :apps:api:test --tests 'io.premiumspread.application.premium.*' --tests '*PremiumControllerTest' --tests '*MarketPairEntryPointContractTest'` → 37개 중 8개 실패. box·history·aggregation 범위 오류가 400 대신 422를 냈고, `from == to`가 통과했고, `AggregationPage`에 `hasMore` 필드가 있었고, 응답 최상위 키가 `data` 하나가 아니었다. AC6 (e)는 이 단계에서 통과로 바뀌었다.
 - T4 GREEN: 같은 명령 exit 0. AC6 (a)~(e) 5개가 모두 통과한다. `:domain:test :apps:api:test :infrastructure:api:test :apps:api:compileIntegrationTestKotlin :infrastructure:common:compileIntegrationTestKotlin` → exit 0.
+- T5 (AC8) RED: `./gradlew :apps:api:test --tests 'io.premiumspread.interfaces.api.GlobalExceptionHandlerTest'` → 18개 중 1개 실패. `ApplicationError.entries`에 `INVALID_TICKER`·`INVALID_QUOTE`·`TICKER_NOT_FOUND`·`STALE_PREMIUM_SNAPSHOT`이 남아 있었다. 모든 코드의 status·메시지 단언과 400/422 단언은 처음부터 통과했다(현 매핑이 이미 맞다).
+- T5 GREEN: 네 코드를 enum·status 매핑·메시지 표에서 지운 뒤 같은 명령 exit 0. 지우기 전 main 코드 참조는 enum·GlobalExceptionHandler뿐이었다(grep). `:apps:api:test` exit 0.
 
 ## 사람 확인 (T4)
 

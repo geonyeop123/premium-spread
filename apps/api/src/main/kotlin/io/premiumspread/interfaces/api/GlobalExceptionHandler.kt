@@ -89,7 +89,6 @@ class GlobalExceptionHandler(private val clock: Clock = Clock.systemUTC()) {
         -> HttpStatus.UNAUTHORIZED
 
         ApplicationError.MEMBER_NOT_FOUND,
-        ApplicationError.TICKER_NOT_FOUND,
         ApplicationError.PREMIUM_NOT_FOUND,
         ApplicationError.NOTIFICATION_SUBSCRIPTION_NOT_FOUND,
         ApplicationError.TRADE_PREPARATION_NOT_FOUND,
@@ -100,14 +99,11 @@ class GlobalExceptionHandler(private val clock: Clock = Clock.systemUTC()) {
 
         ApplicationError.DUPLICATE_EMAIL,
         ApplicationError.PREMIUM_SNAPSHOT_NOT_AVAILABLE,
-        ApplicationError.STALE_PREMIUM_SNAPSHOT,
         ApplicationError.WATCHING_ALREADY_EXISTS,
         ApplicationError.ARMED_PLAN_EXISTS,
         ApplicationError.STALE_BALANCE_FOR_EXPOSURE,
         -> HttpStatus.CONFLICT
 
-        ApplicationError.INVALID_TICKER,
-        ApplicationError.INVALID_QUOTE,
         ApplicationError.INVALID_PREMIUM_INPUT,
         ApplicationError.DOMAIN_ERROR,
         ApplicationError.CAP_VIOLATED,
@@ -135,14 +131,10 @@ class GlobalExceptionHandler(private val clock: Clock = Clock.systemUTC()) {
             "INVALID_REFRESH_TOKEN" to "유효하지 않은 리프레시 토큰입니다.",
             "DUPLICATE_EMAIL" to "이미 사용 중인 이메일입니다.",
             "MEMBER_NOT_FOUND" to "회원을 찾을 수 없습니다.",
-            "INVALID_TICKER" to "유효하지 않은 티커입니다.",
-            "INVALID_QUOTE" to "유효하지 않은 시세입니다.",
             "INVALID_PREMIUM_INPUT" to "유효하지 않은 프리미엄 입력값입니다.",
             "DOMAIN_ERROR" to "요청을 처리할 수 없습니다.",
-            "TICKER_NOT_FOUND" to "티커를 찾을 수 없습니다.",
             "PREMIUM_NOT_FOUND" to "프리미엄 정보를 찾을 수 없습니다.",
             "PREMIUM_SNAPSHOT_NOT_AVAILABLE" to "해당 종목의 최신 프리미엄 스냅샷이 없습니다.",
-            "STALE_PREMIUM_SNAPSHOT" to "프리미엄 스냅샷이 오래되어 사용할 수 없습니다. 잠시 후 다시 시도해주세요.",
             "NOTIFICATION_SUBSCRIPTION_NOT_FOUND" to "알림 구독을 찾을 수 없습니다.",
             "TRADE_PREPARATION_NOT_FOUND" to "거래 준비 계획을 찾을 수 없습니다.",
             "WATCHING_ALREADY_EXISTS" to "이미 감시 중인 거래 준비 계획이 있습니다.",
