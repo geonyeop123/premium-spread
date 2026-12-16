@@ -102,18 +102,6 @@ class NotificationSubscription protected constructor(
     companion object {
         fun create(
             memberId: Long,
-            symbol: String,
-            direction: ThresholdDirection,
-            threshold: BigDecimal,
-        ): NotificationSubscription = create(
-            memberId = memberId,
-            pair = MarketPair.default(Symbol(symbol)),
-            direction = direction,
-            threshold = threshold,
-        )
-
-        fun create(
-            memberId: Long,
             pair: MarketPair,
             direction: ThresholdDirection,
             threshold: BigDecimal,

@@ -42,7 +42,7 @@ class NotificationSubscriptionRepositoryImplTest @Autowired constructor(
     @Test
     fun `저장 후 ID로 조회 가능`() {
         val member = memberRepository.save(Member.create(email = "a@a.com", encodedPassword = "x"))
-        val saved = sut.save(NotificationSubscription.create(member.id, "BTC", ThresholdDirection.ABOVE, BigDecimal("5.00")))
+        val saved = sut.save(NotificationSubscription.create(member.id, MarketPair.default(Symbol("BTC")), ThresholdDirection.ABOVE, BigDecimal("5.00")))
 
         val found = sut.findById(saved.id)
 
@@ -65,8 +65,8 @@ class NotificationSubscriptionRepositoryImplTest @Autowired constructor(
     @Test
     fun `findAllByMemberId는 멤버의 활성 구독을 반환한다`() {
         val member = memberRepository.save(Member.create(email = "b@b.com", encodedPassword = "x"))
-        sut.save(NotificationSubscription.create(member.id, "BTC", ThresholdDirection.ABOVE, BigDecimal("5.00")))
-        sut.save(NotificationSubscription.create(member.id, "ETH", ThresholdDirection.BELOW, BigDecimal("-1.00")))
+        sut.save(NotificationSubscription.create(member.id, MarketPair.default(Symbol("BTC")), ThresholdDirection.ABOVE, BigDecimal("5.00")))
+        sut.save(NotificationSubscription.create(member.id, MarketPair.default(Symbol("ETH")), ThresholdDirection.BELOW, BigDecimal("-1.00")))
 
         val list = sut.findAllByMemberId(member.id)
 
@@ -76,7 +76,7 @@ class NotificationSubscriptionRepositoryImplTest @Autowired constructor(
     @Test
     fun `soft delete된 구독을 저장하면 member 목록에서 제외된다`() {
         val member = memberRepository.save(Member.create(email = "c@c.com", encodedPassword = "x"))
-        val sub = sut.save(NotificationSubscription.create(member.id, "BTC", ThresholdDirection.ABOVE, BigDecimal("5.00")))
+        val sub = sut.save(NotificationSubscription.create(member.id, MarketPair.default(Symbol("BTC")), ThresholdDirection.ABOVE, BigDecimal("5.00")))
 
         sub.delete(Instant.parse("2026-07-14T10:00:00Z"))
         sut.delete(sub)
@@ -87,7 +87,7 @@ class NotificationSubscriptionRepositoryImplTest @Autowired constructor(
     @Test
     fun `soft delete된 구독은 ID로 조회되지 않는다`() {
         val member = memberRepository.save(Member.create(email = "deleted-id@a.com", encodedPassword = "x"))
-        val sub = sut.save(NotificationSubscription.create(member.id, "BTC", ThresholdDirection.ABOVE, BigDecimal("5.00")))
+        val sub = sut.save(NotificationSubscription.create(member.id, MarketPair.default(Symbol("BTC")), ThresholdDirection.ABOVE, BigDecimal("5.00")))
 
         sub.delete(Instant.parse("2026-07-14T10:00:00Z"))
         sut.delete(sub)
@@ -98,7 +98,7 @@ class NotificationSubscriptionRepositoryImplTest @Autowired constructor(
     @Test
     fun `change 후 save는 새 row를 만들지 않는다 (UPDATE)`() {
         val member = memberRepository.save(Member.create(email = "d@d.com", encodedPassword = "x"))
-        val sub = sut.save(NotificationSubscription.create(member.id, "BTC", ThresholdDirection.ABOVE, BigDecimal("5.00")))
+        val sub = sut.save(NotificationSubscription.create(member.id, MarketPair.default(Symbol("BTC")), ThresholdDirection.ABOVE, BigDecimal("5.00")))
         val originalId = sub.id
 
         sub.changeStatus(SubscriptionStatus.INACTIVE)

@@ -127,6 +127,9 @@ source: https://github.com/geonyeop123/premium-spread/issues/219
 
 - T1 (AC3) RED: `./gradlew :domain:test --tests 'io.premiumspread.domain.premium.PremiumServiceTest'` → 20개 중 7개 실패. 실패 이유는 모두 기대한 단언이다: history 48h 미절단, 1h `to=02:00` 미응답, 정렬된 `to` 미제외, 1m 겹침 bucket 누락, 1d KST 자정 정규화, `5m`이 IAE(InvalidPremiumInputException 아님), 집계 48h 미절단.
 - T1 GREEN: 같은 명령 exit 0. 호출부 정리 후 `:domain:test :apps:api:test :infrastructure:api:test compileIntegrationTestKotlin` exit 0.
+- T2 (AC6) RED: `./gradlew :apps:api:test --tests 'io.premiumspread.application.MarketPairEntryPointContractTest'` → 5개 중 3개 실패. (c) `NotificationSubscription` create 파라미터에 `java.lang.String`이 있다. (d) `Command.Create` 파라미터에 `MarketPair`가 없고 `String`·`DefaultConstructorMarker`가 있다. (e) `PremiumFacade` 생성자에 `io.premiumspread.config.AggregationProperties`가 있다. (a)(b)는 T1 커밋 뒤에 테스트를 써서 처음부터 통과했다. T1 이전 코드에서는 `findAllBySymbolAndPeriod`와 `String` 생성자가 있었다(T1 RED 참조).
+- T3 (AC7) RED: `./gradlew :apps:api:test --tests 'io.premiumspread.application.notification.NotificationSubscriptionFacadeTest'` → 10개 중 4개 실패. (b) service IAE가 `ApplicationException: DOMAIN_ERROR`로 바뀌었다. (c)(d) Facade가 구독을 먼저 읽지 않고 `service.update`를 바로 불렀다(mock 응답 없음). (e) `Result.Detail` 필드에 `memberId`가 있다.
+- T3 GREEN: 같은 명령 exit 0. AC6 (c)(d)도 통과로 바뀌었다. `:domain:test :apps:api:test` → 186개 중 실패 1개. 그 1개는 AC6 (e)로, T4에서 GREEN이 된다.
 
 ## 사람 확인 (T4)
 

@@ -8,8 +8,8 @@ class NotificationSubscriptionCriteria private constructor() {
         val symbol: String,
         val direction: String,
         val threshold: BigDecimal,
-        val koreaExchange: String = "BITHUMB",
-        val foreignExchange: String = "BINANCE",
+        val koreaExchange: String,
+        val foreignExchange: String,
     )
 
     data class Find(val id: Long, val memberId: Long)
@@ -21,8 +21,8 @@ class NotificationSubscriptionCriteria private constructor() {
         val status: String?,
         val direction: String?,
         val threshold: BigDecimal?,
-        val koreaExchange: String? = null,
-        val foreignExchange: String? = null,
+        val koreaExchange: String?,
+        val foreignExchange: String?,
     )
 
     data class Delete(val id: Long, val memberId: Long)
@@ -31,7 +31,6 @@ class NotificationSubscriptionCriteria private constructor() {
 class NotificationSubscriptionResult private constructor() {
     data class Detail(
         val id: Long,
-        val memberId: Long,
         val symbol: String,
         val direction: String,
         val threshold: BigDecimal,

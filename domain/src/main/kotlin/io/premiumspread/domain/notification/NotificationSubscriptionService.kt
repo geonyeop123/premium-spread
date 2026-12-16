@@ -13,11 +13,7 @@ class NotificationSubscriptionService(private val repository: NotificationSubscr
     fun create(command: NotificationSubscriptionCommand.Create): NotificationSubscription {
         val sub = NotificationSubscription.create(
             memberId = command.memberId,
-            pair = MarketPair(
-                symbol = Symbol(command.symbol),
-                koreaExchange = command.koreaExchange,
-                foreignExchange = command.foreignExchange,
-            ),
+            pair = command.pair,
             direction = command.direction,
             threshold = command.threshold,
         )
