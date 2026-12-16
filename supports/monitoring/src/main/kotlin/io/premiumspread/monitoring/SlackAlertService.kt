@@ -11,7 +11,8 @@ import org.springframework.web.client.RestTemplate
 /**
  * Slack Webhook 기반 알림 서비스
  *
- * alert.slack.webhook-url 설정이 존재할 때 활성화된다.
+ * alert.slack.webhook-url 이 공백이 아닌 값일 때 활성화된다([OnSlackWebhookConfiguredCondition]).
+ * 빈 값이면 자동 설정은 이 빈을 만들지 않고 [LogAlertService] 를 쓴다.
  */
 class SlackAlertService(private val properties: SlackAlertProperties, private val objectMapper: ObjectMapper) : AlertService {
     init {

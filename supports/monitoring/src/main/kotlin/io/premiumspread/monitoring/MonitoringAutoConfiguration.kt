@@ -9,9 +9,9 @@ import org.springframework.boot.actuate.autoconfigure.availability.AvailabilityH
 import org.springframework.boot.availability.ApplicationAvailability
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Conditional
 import org.springframework.context.annotation.Import
 import org.springframework.core.env.Environment
 import org.springframework.data.redis.core.StringRedisTemplate
@@ -53,7 +53,7 @@ class MonitoringAutoConfiguration {
     )
 
     @Bean
-    @ConditionalOnProperty(name = ["alert.slack.webhook-url"])
+    @Conditional(OnSlackWebhookConfiguredCondition::class)
     fun slackAlertService(
         properties: SlackAlertProperties,
         objectMapper: ObjectMapper,
