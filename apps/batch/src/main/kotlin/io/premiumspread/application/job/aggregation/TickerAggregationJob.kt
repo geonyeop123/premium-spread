@@ -56,24 +56,21 @@ class TickerAggregationJob(
         config: JobConfig,
     ): JobResult = executor.execute(config) {
         val window = windowPolicy.previous(clock.instant(), chronoUnit)
-        var anySuccess = false
         val market = marketProvider.defaultMarket()
         val targets = listOf(
             Target(market.pair.koreaExchange, market.koreaQuote),
             Target(market.pair.foreignExchange, market.foreignQuote),
         )
-        for (target in targets) {
-            val result = runCatching {
-                aggregatePort.aggregate(target.exchange, target.quote, sourceUnit, window)?.also { snapshot ->
-                    aggregatePort.save(unit, window, snapshot)
-                }
-            }.getOrElse { exception ->
+        aggregateEachTarget(
+            targets = targets,
+            onFailure = { target, exception ->
                 log.error("Ticker {} aggregation failed for {} {}", unit, target.exchange, target.quote, exception)
-                return@execute JobResult.Failure(exception as? Exception ?: RuntimeException(exception))
-            }
-            anySuccess = anySuccess || result != null
+            },
+        ) { target ->
+            val snapshot = aggregatePort.aggregate(target.exchange, target.quote, sourceUnit, window)
+            snapshot?.let { aggregatePort.save(unit, window, it) }
+            snapshot != null
         }
-        if (anySuccess) JobResult.Success else JobResult.Skipped("no_data")
     }
 
     private data class Target(val exchange: Exchange, val quote: Quote)

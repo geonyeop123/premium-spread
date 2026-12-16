@@ -29,14 +29,15 @@ class PremiumAggregationJob(
 
     fun updateSummary(): JobResult = executor.execute(jobConfigs.get(JobId.PREMIUM_SUMMARY)) {
         val now = clock.instant()
-        PremiumSummaryPeriod.entries.forEach { period ->
-            runCatching {
-                val window = windowPolicy.between(now.minus(period.duration), now)
-                aggregatePort.calculateSummary(marketProvider.defaultMarket().pair, period, window)
-                    ?.let { aggregatePort.saveSummary(period, it) }
-            }.onFailure { log.error("Failed to update {} premium summary", period, it) }
+        aggregateEachTarget(
+            targets = PremiumSummaryPeriod.entries,
+            onFailure = { period, exception -> log.error("Failed to update {} premium summary", period, exception) },
+        ) { period ->
+            val window = windowPolicy.between(now.minus(period.duration), now)
+            val summary = aggregatePort.calculateSummary(marketProvider.defaultMarket().pair, period, window)
+            summary?.let { aggregatePort.saveSummary(period, it) }
+            summary != null
         }
-        JobResult.Success
     }
 
     fun aggregateMinute(): JobResult = aggregate(
@@ -69,7 +70,7 @@ class PremiumAggregationJob(
         try {
             val window = windowPolicy.previous(clock.instant(), chronoUnit)
             val snapshot = aggregatePort.aggregate(marketProvider.defaultMarket().pair, sourceUnit, window)
-                ?: return@execute JobResult.Skipped("no_data")
+                ?: return@execute JobResult.Skipped(NO_DATA)
             aggregatePort.save(unit, window, snapshot)
             JobResult.Success
         } catch (exception: Exception) {
