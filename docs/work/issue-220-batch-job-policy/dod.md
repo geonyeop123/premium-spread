@@ -1,8 +1,8 @@
 ---
 feature: batch Job 실행 정책(알림 억제·zone·FX 주입) · 테스트 전용 경로 제거 · 중복 통합 · 테스트 정리
 slug: issue-220-batch-job-policy
-status: DRAFT
-frozen_at:
+status: FROZEN
+frozen_at: 2026-12-16 (코디네이터 승인 msg_34e69e779169)
 verdict_commit:
 source: https://github.com/geonyeop123/premium-spread/issues/220
 ---
@@ -21,7 +21,7 @@ source: https://github.com/geonyeop123/premium-spread/issues/220
 
 **제외** *(scope creep 차단선)*
 
-- `infrastructure/batch/.../cache/**`(#221), `PremiumService.kt`(#219), domain 의 그 밖의 파일(#218·#219). domain 은 열린 결정 Q1 의 2건만
+- `infrastructure/batch/.../cache/**`(#221), `PremiumService.kt`(#219), domain 의 그 밖의 파일(#218·#219). domain 은 Q1 의 2건(`domain/job/Cancellation.kt` 신설, `domain/market/MarketPorts.kt` 의 `MarketTickerStream`·`TickerSink` 삭제)만
 - 알림 cooldown 을 운영 property 로 노출하는 것, 알림 억제 상태의 Redis/DB 영속화
 - lock 기본값 **값** 변경, 신선도 10초 **값** 변경, 스케줄 키 이름 변경(Q2 대안이 승인되지 않는 한)
 - `WebSocketConnectionManager` 동작 변경(테스트만 고친다), mock 서버 메시지 간격용 sleep(:273, :302)
@@ -46,7 +46,7 @@ source: https://github.com/geonyeop123/premium-spread/issues/220
 | AC3 | `AccountRealizedPnlJob` 이 `BatchMarketProvider` 의 fxBase/fxQuote(EUR/KRW 로 준 경우)로 `findLatest` 를 호출한다. `AccountRealizedPnlConfiguration` 은 `OwnerAlertRouting` bean 이 없으면 Job bean 을 만들지 못하고(context 실패), companion 에 `NO_CHANNEL_ROUTING` 이 없다 | 정해진 것 "FX pair 설정", "NO_CHANNEL_ROUTING 삭제" | `요구` | T1 | `신규테스트` `io.premiumspread.application.job.accountpnl.AccountRealizedPnlJobTest`(FX pair 케이스), `io.premiumspread.config.AccountRealizedPnlWiringTest`(routing 케이스) | `./gradlew :apps:batch:test --tests 'io.premiumspread.application.job.accountpnl.AccountRealizedPnlJobTest' --tests 'io.premiumspread.config.AccountRealizedPnlWiringTest' --offline --no-daemon` | exit 0 |
 | AC4 | (a) `scheduling.enabled=false` 만 준 context 에는 스케줄러 bean 이 **있고**, `batch.scheduling.enabled=false` 를 준 context 에는 없다(apps 스케줄러, infra owner-alert 채널, account-pnl adapter 설정 3곳). (b) `batch.scheduling.account-pnl-monitor.fixed-rate=0s` 또는 `account-realized-pnl.fixed-rate=0s` 이면 `BatchSchedulingProperties` 바인딩이 실패한다. (c) apps 의 모든 `@Scheduled` placeholder 키가 `BatchSchedulingProperties` 필드 또는 소유 properties(poll·scrub·retention 3개)에 매핑되고, 매핑된 키에 0 을 주면 바인딩이 실패한다 | 정해진 것 "bare scheduling.enabled 정리", "빠진 trigger 검증 추가". (c) 의 방식은 Q2 | `요구` | T1 | `신규테스트` `io.premiumspread.interfaces.scheduling.SchedulingDisabledContextTest`, `io.premiumspread.config.BatchConfigurationContractTest`, `io.premiumspread.interfaces.scheduling.ScheduledTriggerValidationContractTest`, `io.premiumspread.infrastructure.batch.owneralert.OwnerAlertChannelConfigurationTest` | `./gradlew :apps:batch:test --tests 'io.premiumspread.interfaces.scheduling.*' --tests 'io.premiumspread.config.BatchConfigurationContractTest' :infrastructure:batch:test --tests 'io.premiumspread.infrastructure.batch.owneralert.OwnerAlertChannelConfigurationTest' --offline --no-daemon` | exit 0 |
 | AC5 | 리플렉션으로 확인했을 때 다음이 없다: `AggregationJob` 클래스, `NotificationDeliveryTransactionService.scrubSentPii`·`redriveFailed`, `ExchangeRateClient.fetchConfiguredRate`, `ExchangeRateClientProperties.base`·`quote`, `OwnerAlertProperties.isAnyConfigured`, Binance/Bithumb WebSocket client 의 `start(TickerSink)` 와 `externalSink` 필드, `AccountRealizedPnlConfiguration.NO_CHANNEL_ROUTING`. `application.yml` 에 `exchange-rate.base`·`exchange-rate.quote` 키가 없다. `ExchangeRateClientTest` 는 `fetch(base, quote)` 로 통과한다 | 정해진 것 "삭제 (운영 사용 0, 테스트만 사용)" | `요구` | T1 | `신규테스트` `io.premiumspread.TestOnlyPathRemovalTest`(apps/batch test), `io.premiumspread.infrastructure.batch.exchange.ExchangeRateClientTest` | `./gradlew :apps:batch:test --tests 'io.premiumspread.TestOnlyPathRemovalTest' :infrastructure:batch:test --tests 'io.premiumspread.infrastructure.batch.exchange.ExchangeRateClientTest' --offline --no-daemon` | exit 0 |
-| AC6 | `batch.jobs.*` 를 하나도 주지 않고 `application.yml` 로 바인딩한 `BatchJobProperties.get(jobId)` 가 20개 JobId 전부에서 `DefaultJobConfigProvider.get(jobId)` 와 같다. `FX_JOB_LEASE=40s`·`FX_JOB_LOCK_KEY=lock:fx2` 처럼 env 로 준 override 는 그 필드만 바꾼다. `BatchJobProperties` 소스와 yml `batch.jobs` 블록에 lease·timeout 숫자 기본값이 없다 | 정해진 것 "Job lock 기본값을 한 곳에서 정의" | `요구` | T1 | `신규테스트` `io.premiumspread.config.BatchJobPropertiesTest` | `./gradlew :apps:batch:test --tests 'io.premiumspread.config.BatchJobPropertiesTest' --offline --no-daemon` | exit 0 |
+| AC6 | `batch.jobs.*` 를 하나도 주지 않고 `application.yml` 로 바인딩한 `BatchJobProperties.get(jobId)` 가 20개 JobId 전부에서 `DefaultJobConfigProvider.get(jobId)` 와 같다. `FX_JOB_LEASE=40s`·`FX_JOB_LOCK_KEY=lock:fx2` 처럼 env 로 준 override 는 그 필드만 바꾸고 나머지 필드는 `DefaultJobConfigProvider` 값이다(승인 조건 1: env 를 비웠을 때와 설정했을 때 각각의 실효값이 변경 전과 같다). `BatchJobProperties` 소스와 yml `batch.jobs` 블록에 lease·timeout 숫자 기본값이 없다 | 정해진 것 "Job lock 기본값을 한 곳에서 정의" | `요구` | T1 | `신규테스트` `io.premiumspread.config.BatchJobPropertiesTest` | `./gradlew :apps:batch:test --tests 'io.premiumspread.config.BatchJobPropertiesTest' --offline --no-daemon` | exit 0 |
 | AC7 | 박스 신호·hourly·summary 가 모두 평가되는 회차에서 `OwnerMarketSignalJob.evaluate()` 1회가 `AccountPnlLatestStore.find()` 를 정확히 1회, `AccountOpenEpisodeReadPort.findOpenEpisode()` 를 정확히 1회 호출한다. `find()` 가 예외를 내면 박스 관측은 null 로 진행하고 hourly·summary 결정은 보류된다(기존 의미) | 정해진 것 "회차당 한 번만 읽게, 함수 분할" | `요구` | T1 | `신규테스트` `io.premiumspread.application.job.ownermarket.OwnerMarketSignalJobTest`(읽기 횟수·실패 의미 케이스) | `./gradlew :apps:batch:test --tests 'io.premiumspread.application.job.ownermarket.OwnerMarketSignalJobTest' --offline --no-daemon` | exit 0 |
 | AC8 | 하나로 모은 `isCancellation` 이 (a) 체인 어디든 `InterruptedException`/`CancellationException` 이 있으면 true, (b) 없으면 false, (c) 2개 이상 원소의 cause 순환에서 끝나고 false, (d) 깊이 16 을 넘는 위치의 취소 예외는 false 를 낸다. `DiscordWebhookSenderAdapterTest` 의 기존 순환 케이스가 통과한다 | 정해진 것 "isCancellation 8벌을 하나로, 의미 차이 확인" | `요구` | T1 | `신규테스트` `io.premiumspread.domain.job.CancellationTest`(Q1 대안이면 apps `io.premiumspread.application.common.CancellationTest`·infra 동명 테스트), `io.premiumspread.infrastructure.batch.notification.DiscordWebhookSenderAdapterTest` | `./gradlew :domain:test --tests 'io.premiumspread.domain.job.CancellationTest' :infrastructure:batch:test --tests 'io.premiumspread.infrastructure.batch.notification.DiscordWebhookSenderAdapterTest' --offline --no-daemon` | exit 0 |
 | AC9 | 중복·잔재 카운트가 아래 "AC9 재현 명령" 표의 기대값과 같다(isCancellation 정의 1, `class MutableClock` 1, 10초 리터럴 3곳 0, bare `${scheduling.enabled` 0, client·ingestion 파일의 공통부 0, 대상 4개 테스트의 `Instant.now()` 0, 대상 2개 테스트의 대기용 sleep 0, `scheduler/` 디렉터리 없음, `NotificationDeliveryPropertiesTest` "default timing relation is valid" 에 assert 있음) | 정해진 것 "중복 통합", "테스트" 항목 | `요구` | T2 | 아래 표의 grep 명령(재현 가능, 기대 출력 명시) | AC9 재현 명령 표 | 표의 기대값과 일치 |
@@ -103,6 +103,14 @@ source: https://github.com/geonyeop123/premium-spread/issues/220
 - [high] AC2 의 `aggregation.zone=UTC` 단독 설정은 `BatchZoneConsistencyValidator` 로 기동 실패 → ACCEPT. AC2·D2 에 `batch.scheduling.zone=UTC` 동시 설정을 적었다.
 - [medium] AC9 9e·9f placeholder, 9i 육안 → ACCEPT. 실제 경로와 기대 출력으로 바꿨다. 바꾼 명령을 그 자리에서 다시 실행해 기준선을 확인했다(9e 4개 파일, 9f 10줄 — 초안의 11줄은 셈 착오, 9i 3줄·assert 없음. 9i 초안의 `grep -A8` 은 다음 테스트의 `assertThatThrownBy` 까지 잡아 쓸 수 없어 함수 범위 `sed` 로 바꿨다).
 - REBUT 0건이라 재디스패치하지 않았다.
+
+### 계약 승인 (2026-12-16)
+
+- 코디네이터 답(msg_34e69e779169): 이대로 승인, Q1·Q2 모두 제안안. 조건 3가지:
+  1. lock 기본값을 빈 env placeholder 로 바꿔도 env 를 비웠을 때·설정했을 때 실효값이 기존과 같음을 테스트로 보인다 → AC6 문구에 반영.
+  2. 실패 알림 억제·회복 정책의 전후 동작을 PR 본문에 표로 적는다.
+  3. `ObservedNotificationDeliveryPort` 를 고쳤다면 PR 본문에 적는다(#221 과 겹칠 수 있음).
+- #218 이 먼저 머지되면 dev 에 rebase 하고 domain 컴파일·테스트를 다시 돌린다.
 
 ## 사람 확인 (T4)
 

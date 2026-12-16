@@ -144,5 +144,5 @@ apps `application/common/MarketDataFreshness.MAX_OBSERVATION_AGE = 10s` 하나�
 
 ## 6. 열린 결정 (계약 승인에서 묻는다)
 
-- **Q1 domain 최소 변경 2건**: (a) 새 파일 `domain/job/Cancellation.kt`(isCancellation 1벌), (b) `MarketPorts.kt` 의 미사용 `MarketTickerStream`·`TickerSink` 삭제. 대안: domain 무변경 — isCancellation 은 apps 1벌 + infra 1벌(8→2), domain interface 는 구현 없이 남김.
-- **Q2 poll·scrub·retention trigger 검증**: 키를 옮기지 않고 소유 properties 검증 유지 + 모든 `@Scheduled` 키 커버리지 계약 테스트. 대안: `batch.scheduling.*` 아래로 키 이동(운영 env·runbook 변경).
+- **(승인: 제안안) Q1 domain 최소 변경 2건**: (a) 새 파일 `domain/job/Cancellation.kt`(isCancellation 1벌), (b) `MarketPorts.kt` 의 미사용 `MarketTickerStream`·`TickerSink` 삭제. 대안: domain 무변경 — isCancellation 은 apps 1벌 + infra 1벌(8→2), domain interface 는 구현 없이 남김.
+- **(승인: 제안안, env 키 유지) Q2 poll·scrub·retention trigger 검증**: 키를 옮기지 않고 소유 properties 검증 유지 + 모든 `@Scheduled` 키 커버리지 계약 테스트. 대안: `batch.scheduling.*` 아래로 키 이동(운영 env·runbook 변경).
