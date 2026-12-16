@@ -256,7 +256,6 @@ class TradePreparationEvaluationJobIntegrationTest : BatchIntegrationTestBase() 
             desiredEntryPremiumRate = DESIRED_ENTRY_PREMIUM_RATE,
             boundBalanceSnapshotId = "snap-1",
             boundBalanceBasis = basis,
-            at = NOW,
         )
         return planRepository.save(plan).id
     }

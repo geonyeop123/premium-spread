@@ -18,8 +18,8 @@ object AccountAlertPolicy {
         round: AccountRound?,
         settings: AccountAlertSettings,
         zone: ZoneId,
-        gap: ReferenceGap? = null,
-        episode: OpenEpisodeRef? = null,
+        gap: ReferenceGap?,
+        episode: OpenEpisodeRef?,
     ): AccountAlertDecision {
         if (round == null) return AccountAlertDecision(state, emptyList())
 

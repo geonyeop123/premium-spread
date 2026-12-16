@@ -6,8 +6,7 @@ import java.math.RoundingMode
 object PremiumPolicy {
     const val CALCULATION_SCALE = 10
     const val STORAGE_SCALE = 4
-    const val ENTITY_SCALE = 2
-    const val API_DISPLAY_SCALE = 2
+    const val DISPLAY_SCALE = 2
     private val HUNDRED = BigDecimal("100")
 
     fun calculate(
@@ -27,21 +26,16 @@ object PremiumPolicy {
         return PremiumCalculation(
             foreignPriceInKrw = foreignPriceInKrw,
             storagePremiumRate = calculatedRate.setScale(STORAGE_SCALE, RoundingMode.HALF_UP),
-            entityPremiumRate = normalizeEntity(calculatedRate),
-            apiDisplayPremiumRate = normalizeDisplay(calculatedRate),
+            displayPremiumRate = normalizeDisplay(calculatedRate),
         )
     }
 
-    fun normalizeEntity(premiumRate: BigDecimal): BigDecimal =
-        premiumRate.setScale(ENTITY_SCALE, RoundingMode.HALF_UP)
-
     fun normalizeDisplay(premiumRate: BigDecimal): BigDecimal =
-        premiumRate.setScale(API_DISPLAY_SCALE, RoundingMode.HALF_UP)
+        premiumRate.setScale(DISPLAY_SCALE, RoundingMode.HALF_UP)
 }
 
 data class PremiumCalculation(
     val foreignPriceInKrw: BigDecimal,
     val storagePremiumRate: BigDecimal,
-    val entityPremiumRate: BigDecimal,
-    val apiDisplayPremiumRate: BigDecimal,
+    val displayPremiumRate: BigDecimal,
 )

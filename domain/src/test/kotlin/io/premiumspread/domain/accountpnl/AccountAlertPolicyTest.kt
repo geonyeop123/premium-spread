@@ -63,7 +63,7 @@ class AccountAlertPolicyTest {
     )
 
     private fun decide(state: AccountAlertState, round: AccountRound?) =
-        AccountAlertPolicy.decide(state, round, settings, zone)
+        AccountAlertPolicy.decide(state, round, settings, zone, null, null)
 
     @Test
     fun `실패 회차는 상태를 그대로 두고 알림이 없다`() {
@@ -190,7 +190,7 @@ class AccountAlertPolicyTest {
         val gap = stepGap("0.60")
         val state = AccountAlertState.INITIAL.copy(step = ReferenceStepState(gap.reference, ReferencePhase.HOLDING, 0))
 
-        val decision = AccountAlertPolicy.decide(state, round(roundLegs = otherLegs, unrecovered = true), settings, zone, gap)
+        val decision = AccountAlertPolicy.decide(state, round(roundLegs = otherLegs, unrecovered = true), settings, zone, gap, null)
 
         assertThat(decision.alerts.map { it.kind }).last().isEqualTo(OwnerAlertKind.REFERENCE_STEP)
         assertThat(decision.next.step.level).isEqualTo(1)
@@ -211,7 +211,7 @@ class AccountAlertPolicyTest {
         )
         val liquidationRound = round(source = ForeignPerpPositionSource.EXCHANGE_API).copy(foreignRisk = risk)
 
-        val decision = AccountAlertPolicy.decide(state, liquidationRound, settings, zone, gap)
+        val decision = AccountAlertPolicy.decide(state, liquidationRound, settings, zone, gap, null)
 
         assertThat(decision.alerts.map { it.kind })
             .endsWith(OwnerAlertKind.REFERENCE_STEP, OwnerAlertKind.LIQUIDATION_PROXIMITY)
@@ -234,7 +234,7 @@ class AccountAlertPolicyTest {
     fun `실패 회차는 gap 이 있어도 단계 상태를 건드리지 않는다`() {
         val state = AccountAlertState.INITIAL
 
-        val decision = AccountAlertPolicy.decide(state, null, settings, zone, stepGap("0.60"))
+        val decision = AccountAlertPolicy.decide(state, null, settings, zone, stepGap("0.60"), null)
 
         assertThat(decision.next).isSameAs(state)
         assertThat(decision.alerts).isEmpty()
