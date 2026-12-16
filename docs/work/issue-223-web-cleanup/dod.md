@@ -75,6 +75,19 @@ source: https://github.com/geonyeop123/premium-spread/issues/223
 | R1 | 기존 web 테스트(409건, 이 작업에서 지우거나 옮긴 테스트 제외)가 통과한다. 화면 분할(D15) 뒤에도 `StatsCurrent.test.tsx`·`BoxChart.test.tsx`·`PnlScreen.test.tsx`·`Dashboard.test.tsx`가 같은 단언으로 통과한다 | `npm test` (AC18과 같은 실행) |
 | R2 | 색 토큰 검사(hex·팔레트 금지)가 새 파일에도 통과한다 | `npx vitest run src/lib/noHexColors.test.ts src/lib/noPaletteColors.test.ts` |
 
+## 변경 요청
+
+### CR1 — AC13 판정 명령의 `premiumCard.ts` grep 범위 (2026-12-16, 승인 대기)
+
+- **문제:** AC13 판정 명령 끝의 `! grep -n "formatUsd" ... src/lib/dashboard/premiumCard.ts`는 부분 문자열 검사라서 환율 줄뿐 아니라
+  같은 파일의 바이낸스 가격 줄(`바이낸스 ${formatUsd(premium.foreignPrice)} USDT`)에도 걸린다. 이 줄은 원/달러 환율이 아니라
+  USDT 가격이라 D11의 의도(환율 표시는 `formatFxRate`)와 무관하다. USDT 포맷터 이름은 모두 `formatUsd`로 시작해(`formatUsdtPrice`
+  포함) 어떤 USDT 포맷터로 바꿔도 이 grep은 실패한다. 환율 줄은 이미 `formatFxRate(premium.fxRate)`를 쓴다.
+- **제안:** `premiumCard.ts` 부분을 환율 줄 단언으로 좁힌다. 바이낸스 가격 표시(`44,429.15 USDT`, 소수 2자리 고정)는 그대로 둔다.
+  - 기존: `! grep -n "formatUsd" src/components/BoxChart.tsx src/lib/dashboard/premiumCard.ts`
+  - 변경: `! grep -n "formatUsd" src/components/BoxChart.tsx && grep -n "formatFxRate(premium.fxRate)" src/lib/dashboard/premiumCard.ts && ! grep -n "formatUsd(premium.fxRate)" src/lib/dashboard/premiumCard.ts`
+- **대안:** 바이낸스 가격 줄을 다른 이름의 포맷터로 바꾸는 것은 grep을 피하려는 이름 바꾸기일 뿐이라 택하지 않는다.
+
 ## 증거 로그
 
 > 구현 중 append only.
