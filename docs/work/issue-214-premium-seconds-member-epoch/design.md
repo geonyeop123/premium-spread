@@ -16,8 +16,8 @@ member에 없다. `TimeSeriesCacheSupport.add`는 같은 score만 지우고 `ZAD
 | # | 결정 | 근거 |
 |---|---|---|
 | D1 | seconds member를 `{epochMs}:{rate}:{koreaPrice}:{foreignPrice}:{fxRate}`로 쓴다. `epochMs`는 `snapshot.observedAt`이고 score와 같은 값이다 | 이슈 "정해진 것". ticker seconds(`{epochMs}:{price}`)와 같은 방식 |
-| D2 | 쓰기는 계속 `TimeSeriesCacheSupport.add`(같은 score 삭제 후 ZADD)를 쓴다 | 같은 `observedAt`이 다시 저장되면(ticker가 갱신되지 않은 채 Job이 돈 경우) 한 건으로 남아야 count가 부풀지 않는다. 지금 동작 그대로다 |
-| D3 | reader(`parseSeconds`)는 segment 수로 형식을 가른다. 4개 = 옛 형식(`rate:korea:foreign:fx`), 5개 = 새 형식(첫 segment가 `Long`인 epoch, 나머지 4개가 숫자). 그 밖은 corrupt. 시각은 두 형식 모두 score에서 읽는다 | 옛 형식 member는 배포 직후 TTL(5분) 동안 남는다. 둘 다 숫자 segment라 4·5개가 섞일 여지가 없다. member epoch와 score 일치 검사는 ticker reader와 맞춰 하지 않는다 |
+| D2 | 쓰기는 계속 `TimeSeriesCacheSupport.add`(같은 score 삭제 후 ZADD)를 쓴다. 규칙은 **관측 시각당 1표본, 마지막 쓰기가 이긴다**이다. 같은 `observedAt`으로 값이 다른 snapshot이 두 번 오면 뒤의 값 1건만 남는다 | 같은 `observedAt`이 다시 저장되면(ticker가 갱신되지 않은 채 Job이 돈 경우) 한 건으로 남아야 count가 부풀지 않는다. `observedAt`은 세 입력의 max라, 최신 소스 시각이 그대로인 채 다른 소스만 갱신되면 값이 달라도 시각이 같다. 그때 뒤의 snapshot이 그 시각을 더 최신 입력으로 본 값이다. score를 샘플링 시각으로 바꾸는 것은 사용자 결정("관측 epoch")과 어긋나고 분봉 경계 의미를 바꾼다. dev 의 현재 동작 그대로다 |
+| D3 | reader(`parseSeconds`)는 segment 수로 형식을 가른다. 4개 = 옛 형식(`rate:korea:foreign:fx`), 5개 = 새 형식. 새 형식은 첫 segment가 `Long` epoch이고 **그 값이 score(epoch ms)와 같아야** 하며, 나머지 4개가 숫자여야 한다. 그 밖(segment 수 다름, 숫자 아님, epoch≠score, score 없음)은 corrupt이고 범위 전체를 버린다. 시각은 score에서 읽는다 | 옛 형식 member는 배포 직후 TTL(5분) 동안 남는다. 모든 segment가 숫자라 4·5개가 섞일 여지가 없다. epoch≠score 는 member 와 score 가 서로 다른 관측을 가리키는 손상이라 runbook "payload identity가 요청과 다르면 corrupt"에 맞춰 corrupt로 본다(codex 스펙 리뷰 ISSUE-3) |
 | D4 | 옛 형식(4 segment) 분기에 "#214 배포 후 `RedisTtl.SECONDS_DATA`(5분)가 지나면 삭제 가능" 주석을 달고 runbook에도 적는다 | 이슈 "정해진 것" |
 | D5 | premium history 쓰기·읽기를 모두 지운다: `PremiumRealtimeJob`의 `saveHistory` 호출, `PremiumRealtimeWritePort.saveHistory`, `PremiumCacheService.saveHistory`, `PremiumCacheWriter.saveHistory`·`saveHistoryAfterCommit`, `PremiumCacheReader.findAllArchived`·`getBtcHistory`와 그 private helper·`PremiumHistoryEntry`·`premium_history` metric 이름, `RedisKeyGenerator.premiumHistoryKey`·`premiumV2HistoryKey`, `RedisTtl.PREMIUM_HISTORY` | 이슈 "정해진 것". 운영에서 읽는 곳이 없는데 tick마다 Redis를 4회 왕복했다. API `/history`는 DB를 읽는다(`PremiumController.findAllArchived` → `premiumFacade.findByPeriod`) |
 | D6 | 이미 Redis에 있는 history key는 지우지 않는다. 마지막 쓰기 뒤 TTL 1시간이 지나면 사라진다 | 손으로 지울 이유가 없고, 로컬 Redis에 쓰지 않는다는 작업 제약과도 맞다 |
@@ -30,8 +30,13 @@ member에 없다. `TimeSeriesCacheSupport.add`는 같은 score만 지우고 `ZAD
   멈춘 뒤 새 batch가 쓰기를 시작한다. 새 batch는 두 형식을 다 읽으므로 배포 직후 5분 동안 옛 member가 섞여도
   분봉이 끊기지 않는다(통합 테스트로 확인).
 - **롤백**(새→옛 batch)하면 옛 reader는 5-segment member를 corrupt로 보고 해당 구간 seconds 전체를 버린다.
-  롤백 직후 최대 5분 동안 분봉 집계가 비거나 summary 1m·10m가 없을 수 있다. 옛 코드는 이미 배포돼 있어 이
-  PR로 막을 수 없으므로 runbook에 적는다.
+  그대로 두면 최대 5분 동안 분봉 집계가 비고 summary 1m·10m가 없을 수 있다. 옛 코드는 이미 배포돼 있어 이 PR로
+  옛 reader를 바꿀 수 없고, 이슈의 사용자 결정은 forward 호환(옛 형식 읽기)만 요구한다. dual-write는 key·TTL·reader
+  계약을 늘려 이번 범위를 넘는다.
+- 대신 runbook에 롤백 절차를 적는다: 새 batch 정지 → v2 seconds key(`premium:*:*:*:seconds`) `DEL` → 옛 batch 기동.
+  옛 reader가 5-segment를 만나지 않으므로 공백은 롤백 시점의 진행 중 분봉(최대 1분 + 정지 시간)으로 준다.
+  빠진 분봉은 #195 백필 절차로 메운다. 옛 바이너리를 테스트에서 돌릴 수 없어 롤백 자체의 자동 검증은 두지 않는다
+  (codex 스펙 리뷰 ISSUE-2 MAINTAINED → Claude 결정, 계약 승인에서 보고).
 
 ## 영향 밖
 
