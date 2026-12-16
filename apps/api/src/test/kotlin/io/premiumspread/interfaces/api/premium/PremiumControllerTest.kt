@@ -15,7 +15,6 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
-import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath as jp
 import java.math.BigDecimal
 import java.time.Instant
@@ -29,15 +28,6 @@ class PremiumControllerTest {
     @MockkBean lateinit var facade: PremiumFacade
     private val from = Instant.parse("2024-01-01T00:00:00Z")
     private val to = Instant.parse("2024-01-01T01:00:00Z")
-
-    @Test
-    fun `calculate는 기존 200 계약을 유지한다`() {
-        every { facade.calculateAndSave(PremiumCriteria.Create("BTC")) } returns detail()
-        mockMvc.post("/api/v1/premiums/calculate/BTC").andExpect {
-            status { isOk() }
-            jsonPath("$.symbol") { value("BTC") }
-        }
-    }
 
     @Test
     fun `current 미발견은 안정된 404 envelope를 반환한다`() {
@@ -185,15 +175,5 @@ class PremiumControllerTest {
         sampleCount = 97,
         expectedCount = 120,
         computedAt = Instant.parse("2026-11-01T17:05:00Z"),
-    )
-
-    private fun detail() = PremiumResult.Detail(
-        1L,
-        "BTC",
-        1L,
-        2L,
-        3L,
-        BigDecimal("1.3"),
-        from,
     )
 }

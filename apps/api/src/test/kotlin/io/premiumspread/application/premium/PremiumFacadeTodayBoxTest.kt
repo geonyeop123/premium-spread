@@ -10,7 +10,6 @@ import io.premiumspread.domain.ownermarket.PremiumBoxStore
 import io.premiumspread.domain.premium.PremiumService
 import io.premiumspread.domain.premium.PremiumSnapshot
 import io.premiumspread.domain.ticker.Symbol
-import io.premiumspread.domain.ticker.TickerService
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
@@ -28,7 +27,6 @@ class PremiumFacadeTodayBoxTest {
 
     private fun today(at: Instant = now): PremiumResult.BoxToday =
         PremiumFacade(
-            mockk<TickerService>(),
             premiumService,
             AggregationProperties("UTC"),
             store,

@@ -5,7 +5,6 @@ import java.time.Instant
 import java.time.LocalDate
 
 class PremiumCriteria private constructor() {
-    data class Create(val symbol: String)
     data class FindCurrent(val symbol: String)
     data class FindHistory(val symbol: String, val from: Instant, val to: Instant)
     data class FindAggregation(val symbol: String, val interval: String, val from: Instant, val to: Instant)
