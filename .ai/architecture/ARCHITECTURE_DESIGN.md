@@ -79,7 +79,7 @@ Twelve Data FX API (5분)
 PremiumRealtimeJob (1초)
   → Domain TickerReadPort + FxRateReadPort
   → Domain PremiumPolicy
-  → pair-aware Premium current/seconds/history cache
+  → pair-aware Premium current/seconds cache
   → PremiumThresholdEvaluator
 ```
 

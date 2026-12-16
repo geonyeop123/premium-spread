@@ -9,8 +9,6 @@ class RedisKeyGeneratorTest {
     fun `premium v2 key는 거래소 쌍과 symbol을 포함한다`() {
         assertThat(RedisKeyGenerator.premiumV2Key("BITHUMB", "BINANCE", "BTC"))
             .isEqualTo("premium:bithumb:binance:btc")
-        assertThat(RedisKeyGenerator.premiumV2HistoryKey("BITHUMB", "BINANCE", "BTC"))
-            .isEqualTo("premium:bithumb:binance:btc:history")
         assertThat(RedisKeyGenerator.premiumV2SecondsKey("BITHUMB", "BINANCE", "BTC"))
             .isEqualTo("premium:bithumb:binance:btc:seconds")
     }

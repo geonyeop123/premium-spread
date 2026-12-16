@@ -103,7 +103,9 @@ class PremiumSecondsCacheOperationsImpl(
     override fun saveToSeconds(snapshot: PremiumSnapshot) {
         val pair = snapshot.pair
         val key = RedisKeyGenerator.premiumV2SecondsKey(pair.koreaExchange.name, pair.foreignExchange.name, pair.symbol.code)
-        val value = "${snapshot.premiumRate}:${snapshot.koreaPrice}:${snapshot.foreignPrice}:${snapshot.fxRate}"
+        // member 앞에 관측 epoch ms 를 둔다. 같은 값이 다른 시각에 다시 관측돼도 ZSet member 가 겹쳐 덮어써지지 않는다(#214).
+        val value = "${snapshot.observedAt.toEpochMilli()}:${snapshot.premiumRate}:${snapshot.koreaPrice}:" +
+            "${snapshot.foreignPrice}:${snapshot.fxRate}"
         timeSeriesCache.add(key, value, snapshot.observedAt, RedisTtl.SECONDS_DATA)
         log.debug("Saved premium to seconds ZSet: {} = {}%", key, snapshot.premiumRate)
     }
@@ -168,9 +170,19 @@ class PremiumSecondsCacheOperationsImpl(
     private fun parseSeconds(key: String, entries: List<TypedTuple<String>>): List<PremiumCacheService.SecondsEntry>? {
         val parsed = entries.map { entry ->
             val parts = entry.value?.split(":") ?: return corruptSeconds(key)
-            if (parts.size != 4 || parts.any { it.toBigDecimalOrNull() == null }) return corruptSeconds(key)
+            if (parts.size != NEW_FORMAT_SEGMENTS && parts.size != LEGACY_FORMAT_SEGMENTS) return corruptSeconds(key)
             val timestamp = timeSeriesCache.extractTimestamp(entry) ?: return corruptSeconds(key)
-            PremiumCacheService.SecondsEntry(timestamp, parts[0].toBigDecimal(), parts[3].toBigDecimal())
+            val values = when (parts.size) {
+                // 새 형식 {epochMs}:rate:koreaPrice:foreignPrice:fxRate. epoch 는 score 와 같아야 한다.
+                // timestamp 는 score 를 정수로 자른 값이라 소수 score 를 놓친다. 원래 score 와 비교한다.
+                NEW_FORMAT_SEGMENTS -> parts.drop(1).takeIf { parts[0].toLongOrNull()?.toDouble() == entry.score }
+
+                // 옛 형식 rate:koreaPrice:foreignPrice:fxRate. #214 배포 뒤 SECONDS_DATA(5분)가 지나면
+                // 옛 형식 member 가 남지 않으므로 이 분기를 지워도 된다(docs/runbooks/redis-contract.md).
+                else -> parts
+            } ?: return corruptSeconds(key)
+            val numbers = values.map { it.toBigDecimalOrNull() ?: return corruptSeconds(key) }
+            PremiumCacheService.SecondsEntry(timestamp, numbers[0], numbers[3])
         }
         return parsed
     }
@@ -183,6 +195,8 @@ class PremiumSecondsCacheOperationsImpl(
 
     private companion object {
         const val CACHE_NAME = "premium_seconds"
+        const val NEW_FORMAT_SEGMENTS = 5
+        const val LEGACY_FORMAT_SEGMENTS = 4
     }
 }
 

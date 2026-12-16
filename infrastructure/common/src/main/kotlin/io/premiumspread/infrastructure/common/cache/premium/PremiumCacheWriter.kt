@@ -5,16 +5,11 @@ import io.premiumspread.infrastructure.common.cache.AfterCommitCacheExecutor
 import io.premiumspread.infrastructure.common.cache.BUSINESS_PAYLOAD_VERSION
 import io.premiumspread.redis.RedisKeyGenerator
 import io.premiumspread.redis.RedisTtl
-import io.premiumspread.redis.support.TimeSeriesCacheSupport
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.stereotype.Component
 
 @Component
-class PremiumCacheWriter(
-    private val redisTemplate: StringRedisTemplate,
-    private val timeSeriesCache: TimeSeriesCacheSupport,
-    private val afterCommit: AfterCommitCacheExecutor,
-) {
+class PremiumCacheWriter(private val redisTemplate: StringRedisTemplate, private val afterCommit: AfterCommitCacheExecutor) {
     /** v2만 기록한다. symbol-only legacy key는 cutover TTL 만료 후 자연 제거된다. */
     fun save(snapshot: PremiumSnapshot) {
         val pair = snapshot.pair
@@ -39,14 +34,5 @@ class PremiumCacheWriter(
         redisTemplate.expire(key, RedisTtl.PREMIUM)
     }
 
-    fun saveHistory(snapshot: PremiumSnapshot) {
-        val pair = snapshot.pair
-        val key = RedisKeyGenerator.premiumV2HistoryKey(pair.koreaExchange.name, pair.foreignExchange.name, pair.symbol.code)
-        val value = "${snapshot.premiumRate}:${snapshot.koreaPrice}:${snapshot.foreignPrice}"
-        timeSeriesCache.add(key, value, snapshot.observedAt, RedisTtl.PREMIUM_HISTORY)
-    }
-
     fun saveAfterCommit(snapshot: PremiumSnapshot) = afterCommit.execute { save(snapshot) }
-
-    fun saveHistoryAfterCommit(snapshot: PremiumSnapshot) = afterCommit.execute { saveHistory(snapshot) }
 }

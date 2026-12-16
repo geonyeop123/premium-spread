@@ -46,8 +46,7 @@ miss/corrupt로 처리하고 현재 시각이나 기본 pair를 합성하지 않
 | `ticker:seconds:{exchange}:{symbol}` | 5분 | `{epochMs}:{price}` | sampled epoch ms |
 | `ticker:minutes:{exchange}:{symbol}` | 25시간 | `high:low:open:close:avg:count` | bucket epoch ms |
 | `ticker:hours:{exchange}:{symbol}` | 31일 | `high:low:open:close:avg:count` | bucket epoch ms |
-| `premium:{korea}:{foreign}:{symbol}:history` | 1시간 | `rate:koreaPrice:foreignPrice` | observed epoch ms |
-| `premium:{korea}:{foreign}:{symbol}:seconds` | 5분 | `rate:koreaPrice:foreignPrice:fxRate` | observed epoch ms |
+| `premium:{korea}:{foreign}:{symbol}:seconds` | 5분 | `{epochMs}:rate:koreaPrice:foreignPrice:fxRate` | observed epoch ms |
 | `premium:{korea}:{foreign}:{symbol}:minutes` | 25시간 | `high:low:open:close:avg:count:fxRate` | bucket epoch ms |
 | `premium:{korea}:{foreign}:{symbol}:hours` | 31일 | 같은 형식 | bucket epoch ms |
 | `premium:{korea}:{foreign}:{symbol}:days` | 366일 | 같은 형식 | bucket epoch ms |
@@ -55,6 +54,25 @@ miss/corrupt로 처리하고 현재 시각이나 기본 pair를 합성하지 않
 Ticker day 집계는 DB에만 저장한다. flat price가 반복돼도 ticker seconds member에 epoch ms가 포함되므로
 ZSet member collision로 관측값이 사라지지 않는다. Premium aggregation의 nullable `fxRate`는 마지막 빈 segment로
 표현할 수 있으며 reader는 `null`로 복원한다.
+
+### Premium seconds member (#214)
+
+Premium seconds member도 첫 segment에 관측 epoch ms를 둔다. 같은 김프 값이 다른 초에 다시 관측돼도 member가
+겹치지 않아 분봉 open·count·avg가 모든 초를 센다. 같은 관측 시각(score)에 두 번 쓰면 writer가 그 score의 기존
+member를 지우고 새로 넣으므로 마지막 값 하나만 남는다.
+
+- reader는 5 segment(새 형식)와 4 segment(옛 형식 `rate:koreaPrice:foreignPrice:fxRate`)를 모두 읽는다.
+  새 형식의 epoch는 그 member의 score와 같아야 한다.
+- epoch가 정수가 아니거나 score와 다르거나, 숫자가 아닌 segment가 있거나, segment 수가 4·5가 아니거나,
+  score가 없으면 corrupt다. 범위 전체를 버리고 `corrupt`를 기록한다.
+- 옛 4 segment 분기는 #214 배포 뒤 `SECONDS_DATA`(5분)가 지나면 key 안에 옛 member가 남지 않으므로 그 뒤
+  배포에서 지워도 된다.
+- 롤백: #214 이전 batch는 5 segment member를 corrupt로 보고 그 key의 seconds 범위 전체를 버린다. 새 batch를 내린
+  뒤 `DEL premium:bithumb:binance:btc:seconds`(운영 pair마다 실제 key)로 새 형식 member를 지우고 옛 batch 를 기동한다.
+  그 사이 비는 분봉은 premium 백필(#195)로 채운다.
+
+Premium history ZSet은 #214에서 제거했다. 운영에서 읽는 곳이 없었고, API 이력 조회는 DB를 읽는다. 배포 전에
+쓰인 key는 TTL(1시간)이 지나면 사라진다.
 
 ## Summary Hash
 
@@ -77,7 +95,6 @@ Legacy symbol-only key는 다음 형태다.
 
 ```text
 premium:{symbol}
-premium:{symbol}:history
 premium:seconds:{symbol}
 premium:minutes:{symbol}
 premium:hours:{symbol}

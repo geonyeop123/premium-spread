@@ -65,7 +65,7 @@ class PremiumRealtimeJobTest {
     }
 
     @Test
-    fun `계산 결과를 current seconds history에 쓰고 evaluator에 전달한다`() {
+    fun `계산 결과를 current seconds에 쓰고 evaluator에 전달한다`() {
         every { tickerReader.findLatest(Exchange.BITHUMB, any()) } returns ticker(Exchange.BITHUMB, "129555000")
         every { tickerReader.findLatest(Exchange.BINANCE, any()) } returns ticker(Exchange.BINANCE, "89277")
         every { fxReader.findLatest(any(), any()) } returns fx()
@@ -75,21 +75,9 @@ class PremiumRealtimeJobTest {
 
         verify { writer.saveCurrent(capture(captured)) }
         verify { writer.saveSecond(captured.captured) }
-        verify { writer.saveHistory(captured.captured) }
         verify { evaluator.evaluate(captured.captured) }
         assertThat(captured.captured.pair.koreaExchange).isEqualTo(Exchange.BITHUMB)
         assertThat(captured.captured.pair.foreignExchange).isEqualTo(Exchange.BINANCE)
-    }
-
-    @Test
-    fun `history 저장 실패는 current 계산을 실패시키지 않는다`() {
-        every { tickerReader.findLatest(Exchange.BITHUMB, any()) } returns ticker(Exchange.BITHUMB, "129555000")
-        every { tickerReader.findLatest(Exchange.BINANCE, any()) } returns ticker(Exchange.BINANCE, "89277")
-        every { fxReader.findLatest(any(), any()) } returns fx()
-        every { writer.saveHistory(any()) } throws IllegalStateException("history")
-
-        assertThat(job.run()).isEqualTo(JobResult.Success)
-        verify { evaluator.evaluate(any()) }
     }
 
     private fun ticker(exchange: Exchange, price: String) = TickerSnapshot(

@@ -86,12 +86,6 @@ class PremiumRealtimeJob(
             premiumWriter.saveCurrent(premium)
             premiumWriter.saveSecond(premium)
 
-            runCatching {
-                premiumWriter.saveHistory(premium)
-            }.onFailure { e ->
-                log.warn("saveHistory failed (non-critical): {}", e.message)
-            }
-
             thresholdEvaluator.evaluate(premium)
 
             log.debug(

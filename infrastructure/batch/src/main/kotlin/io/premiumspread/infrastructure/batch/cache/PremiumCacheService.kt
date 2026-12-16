@@ -67,10 +67,6 @@ class PremiumCacheService(
 
     override fun saveCurrent(snapshot: PremiumSnapshot) = save(snapshot)
 
-    override fun saveHistory(snapshot: PremiumSnapshot) {
-        cacheWriter.saveHistory(snapshot)
-    }
-
     fun get(symbol: String): PremiumCacheData? = get(MarketPair.default(Symbol(symbol)))
 
     fun get(pair: MarketPair): PremiumCacheData? {

@@ -268,6 +268,10 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   공개 규칙 `GET /api/v1/tickers/**`도 `PublicEndpointPolicy`에서 지웠다. `PublicEndpointPolicy.isPublic(request)`는 보안 필터 체인과 같은 `PublicEndpoint.requestMatcher()`로 판정한다.
   DB·Redis schema 와 batch·web 은 무변경이며, 남은 ApplicationError 코드(`TICKER_NOT_FOUND`·`INVALID_TICKER`·`INVALID_QUOTE`)와 도메인 `TickerService`·`PremiumService` 메서드는 후속 작업으로 남긴다.
   [설계](../docs/work/issue-212-remove-ticker-premium-post/design.md)를 따른다.
+- premium seconds member 에 관측 epoch 추가·history ZSet 제거(#214, 구현·검증 완료, PR 대기): 같은 값의 초 단위 김프가 같은 member 로 덮여 분봉 open·count·avg 가 틀어지던 버그를 고쳤다.
+  새 member 는 `{epochMs}:rate:koreaPrice:foreignPrice:fxRate` 이고 reader 는 옛 `rate:koreaPrice:foreignPrice:fxRate` 도 함께 읽는다. 새 형식은 epoch 가 score 와 정확히 같아야 하고 그 밖의 형식은 corrupt 로 본다.
+  premium history ZSet(`premium:{pair}:history`)의 쓰기·읽기·key·TTL 은 제거했다. minutes 형식과 집계 Job 은 무변경이고 DB·migration 도 무변경이다.
+  롤백 절차는 [runbook](../docs/runbooks/redis-contract.md)을, 설계는 [설계](../docs/work/issue-214-premium-seconds-member-epoch/design.md)를 따른다.
 
 ## Migration 상태와 소유권
 

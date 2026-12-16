@@ -96,27 +96,22 @@ class PremiumSchedulerE2ETest : BatchIntegrationTestBase() {
 
             val members = redisTemplate.opsForZSet().rangeWithScores("premium:bithumb:binance:btc:seconds", 0, -1)
             assertThat(members).isNotEmpty
-            // value format: "rate:koreaPrice:foreignPrice:fxRate"
+            // value format: "{epochMs}:rate:koreaPrice:foreignPrice:fxRate" — epochMs 는 score 와 같다 (#214)
             val entry = members!!.first()
             val parts = entry.value!!.split(":")
-            assertThat(parts).hasSize(4)
-            assertThat(BigDecimal(parts[0])).isPositive() // premiumRate
+            assertThat(parts).hasSize(5)
+            assertThat(parts[0].toLong()).isEqualTo(entry.score!!.toLong())
+            assertThat(BigDecimal(parts[1])).isPositive() // premiumRate
         }
 
         @Test
-        fun `실행 후 히스토리 ZSet에 데이터가 항상 저장된다`() {
-            // when - 실행할 때마다 히스토리 저장
+        fun `실행 후 premium 히스토리 ZSet은 만들어지지 않는다`() {
+            // when
             premiumJob.run()
 
-            // then
-            val zsetSize = redisTemplate.opsForZSet().size("premium:bithumb:binance:btc:history")
-            assertThat(zsetSize).isGreaterThanOrEqualTo(1)
-
-            val members = redisTemplate.opsForZSet().rangeWithScores("premium:bithumb:binance:btc:history", 0, -1)
-            assertThat(members).isNotEmpty
-            // value format: "premiumRate:koreaPrice:foreignPrice"
-            val parts = members!!.first().value!!.split(":")
-            assertThat(parts).hasSize(3)
+            // then - history ZSet 은 #214 에서 제거됐다. seconds 는 저장돼야 history 부재가 실행 실패 탓이 아니다
+            assertThat(redisTemplate.hasKey("premium:bithumb:binance:btc:seconds")).isTrue()
+            assertThat(redisTemplate.hasKey("premium:bithumb:binance:btc:history")).isFalse()
         }
 
         @Test

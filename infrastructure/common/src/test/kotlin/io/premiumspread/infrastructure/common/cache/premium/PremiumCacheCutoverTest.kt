@@ -11,13 +11,11 @@ import io.premiumspread.infrastructure.common.cache.AfterCommitCacheExecutor
 import io.premiumspread.infrastructure.common.cache.CacheReadMetrics
 import io.premiumspread.infrastructure.common.cache.CacheReadOutcome
 import io.premiumspread.redis.RedisTtl
-import io.premiumspread.redis.support.TimeSeriesCacheSupport
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.data.redis.core.HashOperations
 import org.springframework.data.redis.core.StringRedisTemplate
-import org.springframework.data.redis.core.ZSetOperations
 import org.springframework.data.redis.RedisConnectionFailureException
 import java.math.BigDecimal
 import java.time.Duration
@@ -81,21 +79,6 @@ class PremiumCacheCutoverTest {
     }
 
     @Test
-    fun `legacy history hit은 cutover TTL로 축소한다`() {
-        val zSetOps = mockk<ZSetOperations<String, String>>()
-        val tuple = mockk<ZSetOperations.TypedTuple<String>>().also {
-            every { it.value } returns "1.5:100:90"
-            every { it.score } returns 1_706_500_000_000.0
-        }
-        every { redisTemplate.opsForZSet() } returns zSetOps
-        every { zSetOps.reverseRangeWithScores("premium:bithumb:binance:btc:history", 0, 99) } returns emptySet()
-        every { zSetOps.reverseRangeWithScores("premium:btc:history", 0, 99) } returns setOf(tuple)
-
-        assertThat(reader.findAllArchived(defaultPair)).hasSize(1)
-        verify { redisTemplate.expire("premium:btc:history", RedisTtl.PREMIUM_LEGACY_READ_WINDOW) }
-    }
-
-    @Test
     fun `legacy 반복 조회는 cutover TTL을 연장하지 않는다`() {
         every { hashOps.entries("premium:bithumb:binance:btc") } returns emptyMap()
         every { hashOps.entries("premium:btc") } returns legacyPayload()
@@ -108,27 +91,6 @@ class PremiumCacheCutoverTest {
     }
 
     @Test
-    fun `history row 하나라도 손상되면 부분 결과를 반환하지 않는다`() {
-        val zSetOps = mockk<ZSetOperations<String, String>>()
-        every { redisTemplate.opsForZSet() } returns zSetOps
-        every {
-            zSetOps.reverseRangeWithScores("premium:bithumb:binance:btc:history", 0, 99)
-        } returns setOf(
-            mockk<ZSetOperations.TypedTuple<String>>().also {
-                every { it.value } returns "1.5:100:90"
-                every { it.score } returns 1_706_500_000_000.0
-            },
-            mockk<ZSetOperations.TypedTuple<String>>().also {
-                every { it.value } returns "corrupt"
-                every { it.score } returns 1_706_500_001_000.0
-            },
-        )
-
-        assertThat(reader.findAllArchived(defaultPair)).isEmpty()
-        verify { metrics.record("premium_history", CacheReadOutcome.CORRUPT) }
-    }
-
-    @Test
     fun `Redis 장애는 error로 기록하고 DB fallback을 위해 null을 반환한다`() {
         every { hashOps.entries("premium:bithumb:binance:btc") } throws RedisConnectionFailureException("down")
 
@@ -138,11 +100,7 @@ class PremiumCacheCutoverTest {
 
     @Test
     fun `writer는 versioned v2 key만 갱신한다`() {
-        val writer = PremiumCacheWriter(
-            redisTemplate,
-            mockk<TimeSeriesCacheSupport>(relaxed = true),
-            AfterCommitCacheExecutor(),
-        )
+        val writer = PremiumCacheWriter(redisTemplate, AfterCommitCacheExecutor())
 
         writer.save(snapshot(defaultPair))
 
