@@ -11,7 +11,6 @@ http/
     ├── members.http              # 회원 API
     ├── notification.http         # 알림 구독 API
     ├── premiums.http             # Premium API
-    ├── tickers.http              # Ticker API
     └── trade-preparations.http   # 거래 준비 API (주문 제출 아님)
 ```
 

@@ -50,7 +50,6 @@ origin/header를 사용하지 않는다.
 | POST | `/api/v1/auth/refresh` | cookie refresh |
 | POST | `/api/v1/auth/logout` | cookie logout |
 | GET | `/api/v1/premiums/**` | 공개 프리미엄 조회 |
-| GET | `/api/v1/tickers/**` | 공개 시세 조회 |
 | GET | `/actuator/health/liveness` | 내부 management probe |
 | GET | `/actuator/health/readiness` | 내부 management probe |
 | GET | `/actuator/prometheus` | 내부 Prometheus scrape |
