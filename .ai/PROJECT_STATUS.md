@@ -259,6 +259,10 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
 - 포지션 기록 기능 삭제(#197, 구현·검증 완료, PR 대기): 포지션 기록 API·http 샘플·web 포지션 기록 화면과 기록 오류 코드 4개를 삭제하고,
   거래 준비 prepare 응답의 직전 기록 필드와 "보유 중 기록이 있으면 거절" 검사를 제거했다. `position` 테이블과 거래 준비 무효화 사유의
   기록 사건 값(저장된 행 로딩용)은 남기며 Flyway 는 무변경이다. 설계는 `docs/work` 아래 issue-197 디렉터리의 `design.md` 를 따른다.
+- 티커 적재·김프 계산 POST endpoint 삭제(#212, 구현·검증 완료, PR 대기): `POST /api/v1/tickers`와 `POST /api/v1/premiums/calculate/{symbol}`(Controller·Facade·Criteria/Result/Request/Response)을 삭제하고,
+  공개 규칙 `GET /api/v1/tickers/**`도 `PublicEndpointPolicy`에서 지웠다. `PublicEndpointPolicy.isPublic(request)`는 보안 필터 체인과 같은 `PublicEndpoint.requestMatcher()`로 판정한다.
+  DB·Redis schema 와 batch·web 은 무변경이며, 남은 ApplicationError 코드(`TICKER_NOT_FOUND`·`INVALID_TICKER`·`INVALID_QUOTE`)와 도메인 `TickerService`·`PremiumService` 메서드는 후속 작업으로 남긴다.
+  [설계](../docs/work/issue-212-remove-ticker-premium-post/design.md)를 따른다.
 
 ## Migration 상태와 소유권
 
