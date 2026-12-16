@@ -107,3 +107,22 @@ Tests 13 passed (13)
 ## 최종 판정
 
 (구현 후 작성)
+
+### T2 auth.test.tsx (R1·AC3 auth·AC5·AC14·AC16)
+
+```
+[RED] 2026-12-16 7c3ad60a (테스트만 추가, auth.tsx 미변경)
+$ npx vitest run src/lib/auth.test.tsx
+✓ 복원 중 401 이면 refresh 로 세션을 되살린다 — 기존 동작(R1, 회귀 방어라 RED 면제)
+× 로그인 상태에서 refresh 가 401 이면 로그아웃 상태가 된다 — expected { Object (id, email, ...) } to be null
+× 복원 중 500 이 나도 토큰을 지우지 않고 다시 복원한다 — expected false to be true (loading)
+× 로그인은 진행 중인 refresh 가 끝난 뒤 보낸다 — expected 1 to be +0 (login 이 refresh 전에 나감)
+× 복원 재시도 타이머는 언마운트·로그인·로그아웃 때 정리된다 ×3 — expected +0 to be 1 (재시도 타이머 없음)
+Tests 6 failed | 1 passed (7)
+
+[GREEN] 2026-12-16 (auth.tsx 구현 후)
+$ npx vitest run src/lib/auth.test.tsx src/lib/api.test.ts
+✓ src/lib/api.test.ts (13 tests)
+✓ src/lib/auth.test.tsx (7 tests)
+Tests 20 passed (20)
+```
