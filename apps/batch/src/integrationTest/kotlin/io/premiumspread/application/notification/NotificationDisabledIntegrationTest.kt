@@ -12,15 +12,17 @@ import io.premiumspread.infrastructure.batch.BatchInfrastructureAutoConfiguratio
 import io.premiumspread.infrastructure.common.persistence.jdbc.notification.ActiveSubscriptionReadRepository
 import io.premiumspread.infrastructure.common.persistence.jdbc.notification.JdbcNotificationDeliveryRepository
 import io.premiumspread.support.BatchIntegrationTestBase
+import io.premiumspread.support.FixedClockTestConfig
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.ApplicationContext
 import org.springframework.mail.javamail.JavaMailSender
+import org.springframework.context.annotation.Import
 import org.springframework.test.context.TestPropertySource
 import java.math.BigDecimal
-import java.time.Instant
 
+@Import(FixedClockTestConfig::class)
 @TestPropertySource(properties = ["notification.email.enabled=false"])
 class NotificationDisabledIntegrationTest : BatchIntegrationTestBase() {
     @Autowired lateinit var evaluator: PremiumThresholdEvaluator
@@ -77,6 +79,6 @@ class NotificationDisabledIntegrationTest : BatchIntegrationTestBase() {
         foreignPrice = BigDecimal("90"),
         foreignPriceInKrw = BigDecimal("94"),
         fxRate = BigDecimal("1400"),
-        observedAt = Instant.now(),
+        observedAt = FixedClockTestConfig.FIXED_INSTANT,
     )
 }

@@ -13,23 +13,25 @@ import io.premiumspread.email.EmailDeliveryException
 import io.premiumspread.email.EmailMessage
 import io.premiumspread.email.EmailSender
 import io.premiumspread.support.BatchIntegrationTestBase
+import io.premiumspread.support.FixedClockTestConfig
 import io.micrometer.core.instrument.MeterRegistry
 import org.assertj.core.api.Assertions.assertThat
 import org.awaitility.Awaitility.await
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.context.annotation.Import
 import org.springframework.test.context.TestPropertySource
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
 import java.math.BigDecimal
 import java.time.Duration
-import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
+@Import(FixedClockTestConfig::class)
 @TestPropertySource(
     properties = [
         "notification.email.enabled=true",
@@ -96,7 +98,6 @@ class DurableNotificationDeliveryIntegrationTest : BatchIntegrationTestBase() {
         every { emailSender.send(any()) } throws EmailDeliveryException("smtp unavailable")
         evaluator.evaluate(snapshot())
 
-        val failureStartedAt = Instant.now()
         job.poll()
 
         await().atMost(2, TimeUnit.SECONDS).untilAsserted {
@@ -106,10 +107,8 @@ class DurableNotificationDeliveryIntegrationTest : BatchIntegrationTestBase() {
         }
         val retrying = deliveryRow()
         val nextAttemptAt = (retrying["next_attempt_at"] as LocalDateTime).toInstant(ZoneOffset.UTC)
-        assertThat(nextAttemptAt).isBetween(
-            failureStartedAt.plusSeconds(2),
-            Instant.now().plusSeconds(2),
-        )
+        // 고정 Clock 과 jitter 0 이므로 다음 시도는 정확히 재시도 지연 2초 뒤다.
+        assertThat(nextAttemptAt).isEqualTo(FixedClockTestConfig.FIXED_INSTANT.plusSeconds(2))
         makeReady()
 
         await().atMost(2, TimeUnit.SECONDS).untilAsserted {
@@ -208,7 +207,7 @@ class DurableNotificationDeliveryIntegrationTest : BatchIntegrationTestBase() {
             assertThat(row["status"]).isEqualTo("PROCESSING")
             assertThat(row["claim_token"]).isEqualTo(current.claimToken)
         }
-        assertThat(transactions.markSent(current, Instant.now())).isTrue()
+        assertThat(transactions.markSent(current, FixedClockTestConfig.FIXED_INSTANT)).isTrue()
         assertThat(deliveryRow()["status"]).isEqualTo("SENT")
     }
 
@@ -223,8 +222,10 @@ class DurableNotificationDeliveryIntegrationTest : BatchIntegrationTestBase() {
                 """
                 UPDATE notification_delivery
                 SET status='PENDING', locked_at=NULL, locked_by=NULL, claim_token=NULL,
-                    next_attempt_at=UTC_TIMESTAMP(6), updated_at=UTC_TIMESTAMP(6)
+                    next_attempt_at=?, updated_at=?
                 """.trimIndent(),
+                fixedNow(),
+                fixedNow(),
             )
         }
 
@@ -264,10 +265,14 @@ class DurableNotificationDeliveryIntegrationTest : BatchIntegrationTestBase() {
     }
 
     private fun makeReady() {
+        // job 이 쓰는 고정 Clock 기준으로 이미 도래한 시각으로 되돌린다.
         jdbcTemplate.update(
-            "UPDATE notification_delivery SET next_attempt_at=UTC_TIMESTAMP(6) - INTERVAL 1 SECOND",
+            "UPDATE notification_delivery SET next_attempt_at=?",
+            fixedNow().minusSeconds(1),
         )
     }
+
+    private fun fixedNow(): LocalDateTime = LocalDateTime.ofInstant(FixedClockTestConfig.FIXED_INSTANT, ZoneOffset.UTC)
 
     private fun deliveryRow(): Map<String, Any> = jdbcTemplate.queryForMap(
         """
@@ -302,7 +307,7 @@ class DurableNotificationDeliveryIntegrationTest : BatchIntegrationTestBase() {
             foreignPrice = BigDecimal("90"),
             foreignPriceInKrw = BigDecimal("94"),
             fxRate = BigDecimal("1400"),
-            observedAt = Instant.now(),
+            observedAt = FixedClockTestConfig.FIXED_INSTANT,
         )
     }
 }
