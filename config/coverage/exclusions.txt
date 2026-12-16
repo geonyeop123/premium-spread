@@ -1,13 +1,9 @@
-# Only generated code, configuration wiring, and DTO-only types may be excluded.
-**/generated/**
-**/*Generated*.*
+# Only application entrypoints, configuration wiring, and DTO-only types may be excluded.
 **/PremiumSpreadApplication*.*
 **/PremiumSpreadBatchApplication*.*
-**/config/**
+**/config/**/*Config.*
 **/*Configuration*.*
 **/*AutoConfiguration*.*
 **/*Properties*.*
-**/*Dto*.*
-**/*Dtos*.*
 **/interfaces/api/**/*Request*.*
 **/interfaces/api/**/*Response*.*

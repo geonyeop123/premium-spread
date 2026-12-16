@@ -71,5 +71,5 @@
 
 ## T7 — coverage 패턴 (D12)
 
-- `config/coverage/exclusions.txt`·루트 `build.gradle.kts` `approvedCoverageExclusions`: generated 2·Dto 2 삭제, `**/config/**` → `**/*Config.*`.
+- `config/coverage/exclusions.txt`·루트 `build.gradle.kts` `approvedCoverageExclusions`: generated 2·Dto 2 삭제, `**/config/**` → `**/config/**/*Config.*` (D12 구현 중 정정).
 - 검증: `./gradlew verifyCoverageExclusions jacocoTestReport --offline`, XML에서 validator 2개 확인, 전후 수치 기록 (AC11), `jacocoTestCoverageVerification`(R4).
