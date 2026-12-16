@@ -32,7 +32,7 @@ class AccountLivePositionAuthContractTest : AccountPnlLedgerContractTestBase() {
     fun `허가 목록 밖 회원은 두 endpoint 모두 404 ACCOUNT_PNL_NOT_FOUND 이고 금액을 받지 않는다`() {
         seedCash()
         newMember(OTHER_EMAIL)
-        val otherToken = login(OTHER_EMAIL)
+        val otherToken = tokenFor(OTHER_EMAIL)
 
         paths.forEach { path ->
             val response = get(path, otherToken)

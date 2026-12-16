@@ -141,7 +141,7 @@ class AccountLivePositionContractTest : AccountPnlLedgerContractTestBase() {
         assertThat(json(owner).get("code").asText()).isEqualTo("INVALID_ARGUMENT")
 
         newMember(OTHER_EMAIL)
-        val other = get(path, login(OTHER_EMAIL))
+        val other = get(path, tokenFor(OTHER_EMAIL))
         assertThat(other.status).isEqualTo(404)
         assertThat(json(other).get("code").asText()).isEqualTo("ACCOUNT_PNL_NOT_FOUND")
     }

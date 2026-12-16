@@ -3,6 +3,7 @@ package io.premiumspread.interfaces.api.accountpnl
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.premiumspread.config.TestConfig
+import io.premiumspread.interfaces.api.E2EFixtures
 import io.premiumspread.domain.member.Member
 import io.premiumspread.domain.member.MemberRepository
 import io.premiumspread.testcontainers.MySqlTestContainersConfig
@@ -15,7 +16,6 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 import org.springframework.data.redis.core.StringRedisTemplate
-import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.security.crypto.password.PasswordEncoder
@@ -23,7 +23,6 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.TestPropertySource
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
-import org.springframework.test.web.servlet.post
 import java.sql.Timestamp
 import java.time.Instant
 
@@ -88,19 +87,13 @@ abstract class AccountPnlLedgerContractTestBase {
         jdbcTemplate.update("DELETE FROM account_position_event")
         jdbcTemplate.update("DELETE FROM account_position_episode")
         newMember(OWNER_EMAIL)
-        ownerToken = login(OWNER_EMAIL)
+        ownerToken = tokenFor(OWNER_EMAIL)
     }
 
     protected fun newMember(email: String): Long =
         memberRepository.save(Member.create(email = email, encodedPassword = passwordEncoder.encode(PASSWORD))).id
 
-    protected fun login(email: String): String {
-        val body = mockMvc.post("/api/v1/members/login") {
-            contentType = MediaType.APPLICATION_JSON
-            content = objectMapper.writeValueAsString(mapOf("email" to email, "password" to PASSWORD))
-        }.andReturn().response.contentAsString
-        return objectMapper.readTree(body).get("accessToken").asText()
-    }
+    protected fun tokenFor(email: String): String = E2EFixtures.login(mockMvc, objectMapper, email, PASSWORD)
 
     protected fun get(path: String, token: String? = ownerToken): MockHttpServletResponse =
         mockMvc.get(path) {

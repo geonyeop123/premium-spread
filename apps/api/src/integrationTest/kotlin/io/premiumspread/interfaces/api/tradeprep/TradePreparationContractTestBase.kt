@@ -2,6 +2,7 @@ package io.premiumspread.interfaces.api.tradeprep
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.premiumspread.config.TestConfig
+import io.premiumspread.interfaces.api.E2EFixtures
 import io.premiumspread.domain.member.Member
 import io.premiumspread.domain.member.MemberRepository
 import io.premiumspread.domain.premium.Premium
@@ -97,7 +98,7 @@ abstract class TradePreparationContractTestBase {
         databaseCleanUp.truncateAllTables()
         redisTemplate.execute { it.serverCommands().flushAll() }
         memberId = newMember(OWNER_EMAIL)
-        token = login(OWNER_EMAIL)
+        token = tokenFor(OWNER_EMAIL)
         savePremium()
     }
 
@@ -106,13 +107,7 @@ abstract class TradePreparationContractTestBase {
             Member.create(email = email, encodedPassword = passwordEncoder.encode(PASSWORD)),
         ).id
 
-    protected fun login(email: String): String {
-        val body = mockMvc.post("/api/v1/members/login") {
-            contentType = MediaType.APPLICATION_JSON
-            content = objectMapper.writeValueAsString(mapOf("email" to email, "password" to PASSWORD))
-        }.andReturn().response.contentAsString
-        return objectMapper.readTree(body).get("accessToken").asText()
-    }
+    protected fun tokenFor(email: String): String = E2EFixtures.login(mockMvc, objectMapper, email, PASSWORD)
 
     /**
      * 기준 프리미엄 스냅샷을 심는다. 기본값은 `1.04%` 프리미엄이며 [PLANNABLE_KOREA_BALANCE] 와

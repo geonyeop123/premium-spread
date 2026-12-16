@@ -134,6 +134,8 @@ source: https://github.com/geonyeop123/premium-spread/issues/219
 - T4 GREEN: 같은 명령 exit 0. AC6 (a)~(e) 5개가 모두 통과한다. `:domain:test :apps:api:test :infrastructure:api:test :apps:api:compileIntegrationTestKotlin :infrastructure:common:compileIntegrationTestKotlin` → exit 0.
 - T5 (AC8) RED: `./gradlew :apps:api:test --tests 'io.premiumspread.interfaces.api.GlobalExceptionHandlerTest'` → 18개 중 1개 실패. `ApplicationError.entries`에 `INVALID_TICKER`·`INVALID_QUOTE`·`TICKER_NOT_FOUND`·`STALE_PREMIUM_SNAPSHOT`이 남아 있었다. 모든 코드의 status·메시지 단언과 400/422 단언은 처음부터 통과했다(현 매핑이 이미 맞다).
 - T5 GREEN: 네 코드를 enum·status 매핑·메시지 표에서 지운 뒤 같은 명령 exit 0. 지우기 전 main 코드 참조는 enum·GlobalExceptionHandler뿐이었다(grep). `:apps:api:test` exit 0.
+- T6 (AC1·AC2) RED: E2E는 T1·T4 구현 뒤에 썼으므로, 구현을 잠시 되돌린 변형으로 RED를 냈다 — `PremiumService.findAll`의 24시간 자르기를 빼고 `requireValidRange`가 `INVALID_PREMIUM_INPUT`을 던지게 바꾼 뒤 `./gradlew :apps:api:integrationTest --tests '*PremiumControllerE2ETest' --tests '*RangeErrorContractE2ETest'` → 8개 중 3개 실패. history 상한 테스트는 `$.length()` 2 대신 3, history `from == to`는 400 대신 422, 범위 계약 테스트는 첫 경로(history `from > to`)에서 400 대신 422였다. 변형은 `git checkout`으로 되돌렸다.
+- T6 GREEN: 같은 명령 exit 0. login helper를 `E2EFixtures` 한 곳으로 모은 뒤 영향받은 E2E(premium·box·member·accountpnl·tradeprep 패키지) 90개 실패 0. `grep -rln 'fun login(' apps/api/src/integrationTest` → `E2EFixtures.kt` 1개.
 
 ## 사람 확인 (T4)
 
