@@ -138,6 +138,7 @@ source: https://github.com/geonyeop123/premium-spread/issues/219
 - T6 GREEN: 같은 명령 exit 0. login helper를 `E2EFixtures` 한 곳으로 모은 뒤 영향받은 E2E(premium·box·member·accountpnl·tradeprep 패키지) 90개 실패 0. `grep -rln 'fun login(' apps/api/src/integrationTest` → `E2EFixtures.kt` 1개.
 - T7 (AC9) RED: `./gradlew :apps:api:test --tests 'io.premiumspread.config.Phase1ConfigurationContractTest'` → 11개 중 2개 실패. 프로필 목록에 `dev`·`qa`·`prd`가 있었고, `application-prd.yml`의 `server.servlet.session`이 `{cookie={http-only=true, same-site=strict, secure=true}}`였다. (c) springdoc·health, (d) api·batch zone 원문 단언은 처음부터 통과했다(YAML 파싱으로 바꾼 회귀 방어선).
 - T7 GREEN: 빈 프로필 블록 셋과 session 블록을 지운 뒤 같은 명령 exit 0. prd의 springdoc 비활성은 `application-prd.yml`에 그대로 있다. `:apps:api:test` exit 0.
+- T8 (R5·AC13 일부): 회귀 방어선이라 RED 면제. `AuthControllerWebMvcTest`(이름 변경)에 login 응답 키 4개·refresh 응답 키 1개를 고정하는 단언을 더했다. DTO를 `AuthRequest.Login`·`AuthResponse.Login/Refresh`로 옮기고 `AuthCriteria`·`AuthResult`를 `private constructor` 컨테이너로 바꾼 뒤 `:apps:api:test :apps:api:compileIntegrationTestKotlin` exit 0.
 
 ## 사람 확인 (T4)
 

@@ -19,6 +19,12 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
 import org.springframework.web.bind.annotation.CookieValue
 
+/**
+ * `AuthController` 의 HTTP 계약(WebMvc slice): 요청 바인딩, 응답 JSON 필드, refresh cookie 헤더, `@CookieValue` 이름 계약.
+ *
+ * Security filter 는 끈다(`addFilters = false`). 인증 필터·공개 경로 판정은 이 테스트의 대상이 아니며,
+ * 실제 filter chain 을 거친 로그인·refresh 회전·logout 은 `MemberControllerE2ETest` 가 본다.
+ */
 @WebMvcTest(
     controllers = [AuthController::class],
     properties = [
@@ -36,7 +42,7 @@ import org.springframework.web.bind.annotation.CookieValue
     ],
 )
 @AutoConfigureMockMvc(addFilters = false)
-class AuthControllerSecurityTest {
+class AuthControllerWebMvcTest {
     @Autowired
     private lateinit var mockMvc: MockMvc
 
@@ -58,7 +64,11 @@ class AuthControllerSecurityTest {
             content = """{"email":"member@example.com","password":"password123"}"""
         }.andExpect {
             status { isOk() }
+            jsonPath("$.length()") { value(4) }
             jsonPath("$.accessToken") { value("access") }
+            jsonPath("$.id") { value(1) }
+            jsonPath("$.email") { value("member@example.com") }
+            jsonPath("$.nickname") { value("member") }
             header { string(HttpHeaders.SET_COOKIE, org.hamcrest.Matchers.containsString("refresh_token=refresh")) }
             header { string(HttpHeaders.SET_COOKIE, org.hamcrest.Matchers.containsString("Path=/api/v1/auth")) }
             header { string(HttpHeaders.SET_COOKIE, org.hamcrest.Matchers.containsString("HttpOnly")) }
@@ -76,6 +86,7 @@ class AuthControllerSecurityTest {
             cookie(Cookie("refresh_token", "old-refresh"))
         }.andExpect {
             status { isOk() }
+            jsonPath("$.length()") { value(1) }
             jsonPath("$.accessToken") { value("new-access") }
             jsonPath("$.refreshToken") { doesNotExist() }
             header { string(HttpHeaders.SET_COOKIE, org.hamcrest.Matchers.containsString("refresh_token=new-refresh")) }

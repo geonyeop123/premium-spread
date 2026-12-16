@@ -5,9 +5,6 @@ import io.premiumspread.application.auth.AuthCookieContract
 import io.premiumspread.application.auth.AuthFacade
 import io.premiumspread.application.auth.AuthResult
 import jakarta.validation.Valid
-import jakarta.validation.constraints.Email
-import jakarta.validation.constraints.NotBlank
-import jakarta.validation.constraints.Size
 import org.springframework.http.HttpHeaders
 import org.springframework.http.ResponseCookie
 import org.springframework.http.ResponseEntity
@@ -19,21 +16,21 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 class AuthController(private val authFacade: AuthFacade) {
     @PostMapping("/api/v1/members/login")
-    fun login(@Valid @RequestBody request: LoginRequest): ResponseEntity<LoginResponse> {
+    fun login(@Valid @RequestBody request: AuthRequest.Login): ResponseEntity<AuthResponse.Login> {
         val result = authFacade.login(AuthCriteria.Login(request.email, request.password))
         return ResponseEntity.ok()
             .header(HttpHeaders.SET_COOKIE, result.refreshCookie.toResponseCookie().toString())
-            .body(LoginResponse(result.accessToken, result.id, result.email, result.nickname))
+            .body(AuthResponse.Login.from(result))
     }
 
     @PostMapping("/api/v1/auth/refresh")
     fun refresh(
         @CookieValue(name = AuthCookieContract.NAME_PLACEHOLDER, required = false) refreshToken: String?,
-    ): ResponseEntity<RefreshResponse> {
+    ): ResponseEntity<AuthResponse.Refresh> {
         val result = authFacade.refresh(AuthCriteria.Refresh(refreshToken))
         return ResponseEntity.ok()
             .header(HttpHeaders.SET_COOKIE, result.refreshCookie.toResponseCookie().toString())
-            .body(RefreshResponse(result.accessToken))
+            .body(AuthResponse.Refresh.from(result))
     }
 
     @PostMapping("/api/v1/auth/logout")
@@ -45,17 +42,6 @@ class AuthController(private val authFacade: AuthFacade) {
             .header(HttpHeaders.SET_COOKIE, result.refreshCookie.toResponseCookie().toString())
             .build()
     }
-
-    data class LoginRequest(
-        @field:NotBlank @field:Email @field:Size(max = 254)
-        val email: String = "",
-        @field:NotBlank @field:Size(min = 8, max = 100)
-        val password: String = "",
-    )
-
-    data class LoginResponse(val accessToken: String, val id: Long, val email: String, val nickname: String)
-
-    data class RefreshResponse(val accessToken: String)
 
     private fun AuthResult.Cookie.toResponseCookie(): ResponseCookie {
         val builder = ResponseCookie.from(name, value)
