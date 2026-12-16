@@ -154,6 +154,8 @@ source: https://github.com/geonyeop123/premium-spread/issues/219
 
 - dev 머지 (67877dd4, #218·#221·#222·#223 포함): 충돌은 `.ai/PROJECT_STATUS.md`(양쪽 행 유지)와 `infrastructure/api/gradle.lockfile`(dev 쪽을 받고 `--write-locks`로 다시 생성, dev 대비 springmockk·mockk 추가분만 다름) 둘이었다. `./gradlew test architectureTest :apps:api:compileIntegrationTestKotlin :infrastructure:common:compileIntegrationTestKotlin :apps:batch:compileIntegrationTestKotlin --parallel --continue --offline --no-daemon` exit 0. 이어서 전체 실행(위와 같은 명령) exit 0 — unit·architecture task는 직전 실행과 같은 트리라 UP-TO-DATE, integrationTest 4개와 verifyMigrations는 다시 실행. test-results XML 합계 2665건, 실패 0·오류 0·건너뜀 0. `./gradlew jacocoTestReport jacocoTestCoverageVerification harnessCheck harnessCheckTest verifyTestIsolationPolicy --offline --no-daemon` exit 0. web `boxChartData.ts`를 다시 대조해 D4-a 결론이 같음을 design.md에 적었다.
 
+- CI 1차(PR #237, run 49771504189): `1. Compile + architecture`의 `bash docker/deploy-contract-test.sh`가 `Quality Gate API job must run exact strict API integration task`로 실패했다. T10에서 api-integration job 명령에 `:infrastructure:api:integrationTest`를 붙였는데 이 검사기는 옛 명령을 고정 문자열로 기대했다(로컬 전체 실행·`ci/quality-gate-contract-test.sh`에는 걸리지 않는 검사). 기대 문자열을 새 명령으로 바꿨다. 정상 표본 `bash docker/deploy-contract-test.sh` exit 0, 위반 표본(job에서 `:infrastructure:api:integrationTest`를 뺀 quality-gate.yml) exit 1. 나머지 job(unit+coverage·api·batch·common integration·ktlint+detekt·scan·docker)은 1차에서 모두 pass.
+
 ## 사람 확인 (T4)
 
 해당 없음 (T4 기준 없음).
