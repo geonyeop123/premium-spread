@@ -31,6 +31,7 @@ import io.premiumspread.domain.job.JobId
 import io.premiumspread.domain.job.JobLastSuccessReadPort
 import io.premiumspread.domain.market.FxRateReadPort
 import io.premiumspread.domain.ticker.Currency
+import io.premiumspread.testing.MutableClock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -42,7 +43,6 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
-import java.time.ZoneOffset
 import java.util.UUID
 
 /**
@@ -652,20 +652,6 @@ class AccountPnlMonitorJobTest {
     }
 
     // ---- fakes ----
-
-    class MutableClock(private var now: Instant) : Clock() {
-        fun advance(duration: Duration) {
-            now = now.plus(duration)
-        }
-
-        fun set(instant: Instant) {
-            now = instant
-        }
-
-        override fun instant(): Instant = now
-        override fun getZone(): ZoneId = ZoneOffset.UTC
-        override fun withZone(zone: ZoneId?): Clock = this
-    }
 
     class FakeKorea(private val clock: Clock) : KoreaSpotAccountReadPort {
         var quantity = BigDecimal("0.01")

@@ -7,7 +7,6 @@ import io.premiumspread.application.common.JobResult
 import io.premiumspread.application.notification.owneralert.FakeDiscordSender
 import io.premiumspread.application.notification.owneralert.FakeMailSender
 import io.premiumspread.application.notification.owneralert.FakeOwnerAlertStore
-import io.premiumspread.application.notification.owneralert.MutableClock
 import io.premiumspread.domain.accountpnl.AccountAlertSettings
 import io.premiumspread.domain.accountpnl.AccountPositionHistoryStore
 import io.premiumspread.domain.accountpnl.AccountReferencePositionReadPort
@@ -31,6 +30,7 @@ import io.premiumspread.domain.owneralert.OwnerAlertChannel
 import io.premiumspread.domain.owneralert.OwnerAlertChannels
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.domain.ticker.Currency
+import io.premiumspread.testing.MutableClock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach

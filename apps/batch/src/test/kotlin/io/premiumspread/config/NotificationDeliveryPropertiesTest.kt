@@ -1,5 +1,6 @@
 package io.premiumspread.config
 
+import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import java.time.Duration
@@ -7,7 +8,13 @@ import java.time.Duration
 class NotificationDeliveryPropertiesTest {
     @Test
     fun `default timing relation is valid`() {
-        NotificationDeliveryProperties()
+        val properties = NotificationDeliveryProperties()
+
+        // 최대 claim 수명 = hard-send-deadline × ceil(batch-size / concurrency) + db-queue-safety-margin = 30s × 5 + 30s
+        val maximumClaimLifetime = properties.hardSendDeadline.multipliedBy(5).plus(properties.dbQueueSafetyMargin)
+        assertThat(properties.batchSize to properties.concurrency).isEqualTo(10 to 2)
+        assertThat(maximumClaimLifetime).isEqualTo(Duration.ofSeconds(180))
+        assertThat(maximumClaimLifetime).isLessThan(properties.staleThreshold)
     }
 
     @Test

@@ -30,6 +30,7 @@ import io.premiumspread.domain.ticker.Currency
 import io.premiumspread.infrastructure.batch.notification.DiscordWebhookSenderAdapter
 import io.premiumspread.infrastructure.batch.notification.DiscordWebhooks
 import io.premiumspread.support.BatchIntegrationTestBase
+import io.premiumspread.testing.MutableClock
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.assertj.core.api.Assertions.assertThat
@@ -42,7 +43,6 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
-import java.time.ZoneOffset
 import java.util.Collections
 
 /**
@@ -199,16 +199,6 @@ class OwnerAlertDeliveryIntegrationTest : BatchIntegrationTestBase() {
     private companion object {
         val BID_1_20 = BigDecimal("101200000")
         val FX_RATE = BigDecimal("1400")
-    }
-
-    class MutableClock(private var now: Instant) : Clock() {
-        @Synchronized fun advance(duration: Duration) {
-            now = now.plus(duration)
-        }
-
-        @Synchronized override fun instant(): Instant = now
-        override fun getZone(): ZoneId = ZoneOffset.UTC
-        override fun withZone(zone: ZoneId?): Clock = this
     }
 
     /** 평단 1억 · 0.01 BTC, 바이낸스는 70000 USDT 에 -0.01 숏, 수수료 0. 순수익률은 빗썸 매수호가만으로 정해진다. */

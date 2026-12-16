@@ -11,6 +11,7 @@ import io.premiumspread.domain.owneralert.DiscordTarget
 import io.premiumspread.domain.owneralert.OwnerAlertChannel
 import io.premiumspread.domain.owneralert.OwnerAlertDiscordSender
 import io.premiumspread.domain.owneralert.OwnerAlertSendException
+import io.premiumspread.testing.MutableClock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith

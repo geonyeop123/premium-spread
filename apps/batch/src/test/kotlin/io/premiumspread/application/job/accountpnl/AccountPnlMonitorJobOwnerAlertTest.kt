@@ -8,7 +8,6 @@ import io.premiumspread.application.notification.owneralert.FakeDiscordSender
 import io.premiumspread.application.notification.owneralert.FakeMailSender
 import io.premiumspread.application.notification.owneralert.FakeOwnerAlertStore
 import io.premiumspread.application.notification.owneralert.FakeOwnerAlertStore.Status
-import io.premiumspread.application.notification.owneralert.MutableClock
 import io.premiumspread.application.notification.owneralert.OwnerAlertDispatcher
 import io.premiumspread.domain.accountpnl.AccountAlertSettings
 import io.premiumspread.domain.accountpnl.AccountHedgePosition
@@ -43,6 +42,7 @@ import io.premiumspread.domain.owneralert.OwnerAlertRouteOverride
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.domain.owneralert.OwnerAlertSendException
 import io.premiumspread.domain.ticker.Currency
+import io.premiumspread.testing.MutableClock
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach

@@ -7,7 +7,6 @@ import io.premiumspread.application.common.JobConfig
 import io.premiumspread.application.common.JobExecutor
 import io.premiumspread.application.common.JobResult
 import io.premiumspread.application.job.ownermarket.BoxSignalSource
-import io.premiumspread.application.notification.owneralert.MutableClock
 import io.premiumspread.domain.accountpnl.AccountOpenEpisodeReadPort
 import io.premiumspread.domain.accountpnl.AccountPnlLatest
 import io.premiumspread.domain.accountpnl.OpenEpisodeRef
@@ -28,11 +27,11 @@ import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.domain.ownermarket.BoxLevel
 import io.premiumspread.domain.ownermarket.BoxSignalSettings
 import io.premiumspread.domain.ownermarket.MarketAlertSettings
-import io.premiumspread.domain.ownermarket.PremiumBox
 import io.premiumspread.domain.ownermarket.MarketAlertState
 import io.premiumspread.domain.ownermarket.MarketDirection
 import io.premiumspread.domain.ownermarket.MarketKeys
 import io.premiumspread.domain.ownermarket.MarketWindows
+import io.premiumspread.domain.ownermarket.PremiumBox
 import io.premiumspread.domain.ownermarket.PremiumZone
 import io.premiumspread.domain.ownermarket.ThresholdBaseline
 import io.premiumspread.domain.premium.PremiumAggregationSnapshot
@@ -41,6 +40,7 @@ import io.premiumspread.domain.ticker.Currency
 import io.premiumspread.domain.ticker.Exchange
 import io.premiumspread.domain.ticker.Quote
 import io.premiumspread.domain.ticker.Symbol
+import io.premiumspread.testing.MutableClock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows

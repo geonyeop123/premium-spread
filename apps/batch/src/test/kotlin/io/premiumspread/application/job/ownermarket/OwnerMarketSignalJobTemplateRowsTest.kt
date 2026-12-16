@@ -4,7 +4,6 @@ import io.mockk.every
 import io.mockk.mockk
 import io.premiumspread.application.common.JobExecutor
 import io.premiumspread.application.common.JobResult
-import io.premiumspread.application.notification.owneralert.MutableClock
 import io.premiumspread.domain.accountpnl.AccountPnlLatest
 import io.premiumspread.domain.aggregation.AggregationWindow
 import io.premiumspread.domain.alertmessage.OwnerAlertMessage
@@ -28,6 +27,7 @@ import io.premiumspread.domain.premium.PremiumSnapshot
 import io.premiumspread.domain.ticker.Currency
 import io.premiumspread.domain.ticker.Quote
 import io.premiumspread.domain.ticker.Symbol
+import io.premiumspread.testing.MutableClock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal

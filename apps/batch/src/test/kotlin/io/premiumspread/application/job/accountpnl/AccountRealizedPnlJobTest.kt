@@ -41,6 +41,7 @@ import io.premiumspread.domain.owneralert.OwnerAlertChannels
 import io.premiumspread.domain.owneralert.OwnerAlertKind
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.domain.ticker.Currency
+import io.premiumspread.testing.MutableClock
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
@@ -51,11 +52,8 @@ import org.junit.jupiter.params.provider.CsvSource
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import java.math.BigDecimal
-import java.time.Clock
 import java.time.Duration
 import java.time.Instant
-import java.time.ZoneId
-import java.time.ZoneOffset
 import java.util.concurrent.CancellationException
 
 /** 확정 손익 정산 Job (#130 dod AC4 (a)~(e)). port·store·executor 는 가짜다. */
@@ -666,16 +664,6 @@ class AccountRealizedPnlJobTest {
         val executor = mockk<JobExecutor>()
         every { executor.execute(any(), any()) } answers { secondArg<() -> JobResult>().invoke() }
         return executor
-    }
-
-    class MutableClock(private var now: Instant) : Clock() {
-        fun advance(duration: Duration) {
-            now = now.plus(duration)
-        }
-
-        override fun instant(): Instant = now
-        override fun getZone(): ZoneId = ZoneOffset.UTC
-        override fun withZone(zone: ZoneId?): Clock = this
     }
 
     class FakeKoreaFills : KoreaSpotFillReadPort {

@@ -221,6 +221,17 @@ source: https://github.com/geonyeop123/premium-spread/issues/220
   - 증가분: 한 회차의 손익 읽기가 3회 → 1회, 열린 에피소드 읽기가 2회 → 1회. 읽기 예외 로그도 3줄 → 1줄(`source=pnl`).
 - `./gradlew :apps:batch:test :apps:batch:compileIntegrationTestKotlin` → exit 0, apps 542 tests 0 failed.
 
+### AC9 9b·9i (T10)
+
+- 기준선(변경 전): 9b `grep -rnE "class MutableClock" apps/batch/src infrastructure/batch/src` → 12줄. 9i → 함수 본문 3줄, `assert` 없음(`NotificationDeliveryProperties()` 생성만).
+- 변경:
+  - `infrastructure/batch` 에 `java-test-fixtures` 를 켜고 `src/testFixtures/kotlin/io/premiumspread/testing/MutableClock.kt` 한 벌을 뒀다. `set`·`advance(Duration)`·동기화된 `instant()`, zone 은 생성자 인자(기본 UTC)다. `apps/batch` 는 `testImplementation(testFixtures(project(":infrastructure:batch")))` 로 받고 integrationTest 는 testImplementation 을 상속해 같이 받는다.
+  - 사본 12개를 지우고 import 를 `io.premiumspread.testing.MutableClock` 로 바꿨다. zone 이 `Asia/Seoul` 이던 정산 통합 테스트 2곳은 `MutableClock(..., ZONE)` 으로 같은 zone 을 넘긴다. Binance adapter 테스트의 `advance(60_000)` 은 `advance(Duration.ofMillis(60_000))` 이다.
+  - `--write-locks --offline` 결과 `infrastructure/batch/gradle.lockfile` 에 testFixtures 구성 이름만 더해졌다(버전 변경 없음). `apps/batch/gradle.lockfile` 은 바뀌지 않았다.
+  - `default timing relation is valid` 가 기본값의 최대 claim 수명(30s × ⌈10/2⌉ + 30s = 180s)과 그것이 stale-threshold(5분)보다 작음을 단언한다.
+- 결과: 9b → 1줄(`infrastructure/batch/src/testFixtures/.../MutableClock.kt:13`). 9i → `assertThat` 3줄.
+- `./gradlew :apps:batch:test :infrastructure:batch:test :apps:batch:compileIntegrationTestKotlin` → exit 0, apps 542·infra 302 tests 0 failed. `./gradlew architectureTest` → exit 0.
+
 ## 사람 확인 (T4)
 
 해당 없음 (T4 기준 없음).

@@ -29,6 +29,7 @@ import io.premiumspread.domain.owneralert.OwnerAlertDiscordSender
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.domain.ticker.Currency
 import io.premiumspread.support.BatchIntegrationTestBase
+import io.premiumspread.testing.MutableClock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -38,7 +39,6 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
-import java.time.ZoneOffset
 
 /**
  * #163 AC3 — 헤지 풀림·보유 기한 알림이 재시작(같은 store 위 새 Job 인스턴스)을 넘어 한 번씩만 나가는지.
@@ -189,16 +189,6 @@ class PositionGuardAlertIntegrationTest : BatchIntegrationTestBase() {
             }
             delegate.record(round)
         }
-    }
-
-    private class MutableClock(private var now: Instant) : Clock() {
-        @Synchronized fun set(instant: Instant) {
-            now = instant
-        }
-
-        @Synchronized override fun instant(): Instant = now
-        override fun getZone(): ZoneId = ZoneOffset.UTC
-        override fun withZone(zone: ZoneId?): Clock = this
     }
 
     /** 빗썸 0.5 BTC · 평단 1억. 한국 수량 0 이면 닫힘이다. */
