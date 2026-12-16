@@ -8,7 +8,6 @@ import io.premiumspread.infrastructure.batch.exchange.bithumb.BithumbPrivateAcco
 import io.premiumspread.infrastructure.batch.owneralert.OwnerAlertChannelAvailableCondition
 import io.premiumspread.infrastructure.batch.owneralert.OwnerAlertChannelRequirements
 import org.slf4j.LoggerFactory
-import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
@@ -95,11 +94,11 @@ class BinanceManualModeCondition : Condition {
  * [OwnerAlertChannelAvailableCondition] 은 PnL 모니터가 쓸 수 있는 채널을 요구한다는 뜻이다 (design §7.2).
  * 채널 sender·라우팅은 `OwnerAlertChannelConfiguration` 이 PnL 과 독립으로 소유한다 (owner-ops-alerts design §9.3).
  *
- * scheduling 이 꺼지면 소비자(Job)가 없으므로 adapter 도 만들지 않는다 (dod AC11). 조건식은 apps:batch 의
+ * scheduling 이 꺼지면 소비자(Job)가 없으므로 adapter 도 만들지 않는다 (dod AC11). 조건은 apps:batch 의
  * `ConditionalOnBatchScheduling` 과 같은 키·기본값이다 — infrastructure 는 앱 타입을 import 하지 않는다.
  */
 @Configuration(proxyBeanMethods = false)
-@ConditionalOnExpression("\${batch.scheduling.enabled:true} and \${scheduling.enabled:true}")
+@ConditionalOnProperty(prefix = "batch.scheduling", name = ["enabled"], havingValue = "true", matchIfMissing = true)
 @ConditionalOnProperty(prefix = "account-pnl-monitor", name = ["enabled"], havingValue = "true")
 @Conditional(AccountPnlCredentialsPresentCondition::class, OwnerAlertChannelAvailableCondition::class)
 @EnableConfigurationProperties(AccountPnlMonitorProperties::class)

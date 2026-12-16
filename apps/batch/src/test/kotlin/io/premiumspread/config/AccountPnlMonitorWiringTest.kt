@@ -120,9 +120,16 @@ class AccountPnlMonitorWiringTest {
         runner.withPropertyValues(*enabledProps, "batch.scheduling.enabled=false").assertNoBeans()
     }
 
+    /** bare `scheduling.enabled` 는 이 저장소의 키가 아니다(#220). 그 값으로는 Job·adapter 를 끄지 않는다. */
     @Test
-    fun `legacy scheduling 비활성 별칭이어도 0개`() {
-        runner.withPropertyValues(*enabledProps, "scheduling.enabled=false").assertNoBeans()
+    fun `bare scheduling enabled false 는 Job·Scheduler·adapter 를 끄지 않는다`() {
+        runner.withPropertyValues(*enabledProps, "scheduling.enabled=false").run { ctx ->
+            assertThat(ctx).hasNotFailed()
+            assertThat(ctx).hasSingleBean(AccountPnlMonitorJob::class.java)
+            assertThat(ctx).hasSingleBean(AccountPnlMonitorScheduler::class.java)
+            assertThat(ctx).hasSingleBean(BithumbPrivateAccountAdapter::class.java)
+            assertThat(ctx).hasSingleBean(BinanceFuturesPrivateAccountAdapter::class.java)
+        }
     }
 
     @Test

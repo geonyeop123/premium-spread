@@ -158,7 +158,7 @@ owner-alert:
     extreme-day-cooldown: ${OWNER_ALERT_MARKET_EXTREME_DAY_COOLDOWN:2h}
     summary-hour: ${OWNER_ALERT_MARKET_SUMMARY_HOUR:9}
     summary-pnl-max-age: ${OWNER_ALERT_MARKET_SUMMARY_PNL_MAX_AGE:10m}
-    # 30일 김프 박스 기준선(#159). 매일 compute-at(aggregation.zone) 부터 매분 계산하고, compute-deadline 까지 못 하면 BOX_UNAVAILABLE 을 한 번 낸다.
+    # 30일 김프 박스 기준선(#159). 매일 compute-at(PremiumBoxBaselineJob.BOX_ZONE, KST 고정 — aggregation.zone 을 따르지 않는다) 부터 매분 계산하고, compute-deadline 까지 못 하면 BOX_UNAVAILABLE 을 한 번 낸다.
     box:
       enabled: ${OWNER_ALERT_BOX_ENABLED:true}
       window-days: ${OWNER_ALERT_BOX_WINDOW_DAYS:30}

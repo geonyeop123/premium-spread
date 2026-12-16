@@ -129,7 +129,7 @@ class OwnerMarketAlertWiringTest {
 
     @Test
     fun `d scheduling 이 꺼지면 둘 다 없다`() {
-        listOf("batch.scheduling.enabled=false", "scheduling.enabled=false").forEach { flag ->
+        listOf("batch.scheduling.enabled=false").forEach { flag ->
             runner(flag).run { ctx ->
                 assertThat(ctx).hasNotFailed()
                 assertThat(ctx).doesNotHaveBean(OwnerMarketSignalJob::class.java)

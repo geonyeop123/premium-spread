@@ -71,7 +71,16 @@ class OwnerAlertChannelConfigurationTest {
     @Test
     fun `scheduling 이 꺼지면 bean 이 없다`() {
         runner.withPropertyValues(*mail, "batch.scheduling.enabled=false").assertNoChannelBeans()
-        runner.withPropertyValues(*mail, "scheduling.enabled=false").assertNoChannelBeans()
+    }
+
+    /** bare `scheduling.enabled` 는 이 저장소의 키가 아니다(#220). 그 값으로는 채널을 끄지 않는다. */
+    @Test
+    fun `bare scheduling enabled false 는 채널을 끄지 않는다`() {
+        runner.withPropertyValues(*mail, "scheduling.enabled=false").run { ctx ->
+            assertThat(ctx).hasNotFailed()
+            assertThat(ctx).hasSingleBean(OwnerAlertRouting::class.java)
+            assertThat(ctx).hasSingleBean(AccountPnlMailSender::class.java)
+        }
     }
 
     @Test

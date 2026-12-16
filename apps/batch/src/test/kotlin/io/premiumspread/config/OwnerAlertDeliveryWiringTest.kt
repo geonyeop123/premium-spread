@@ -192,7 +192,7 @@ class OwnerAlertDeliveryWiringTest {
 
     @Test
     fun `f scheduling 이 꺼지면 둘 다 없다`() {
-        listOf("batch.scheduling.enabled=false", "scheduling.enabled=false").forEach { flag ->
+        listOf("batch.scheduling.enabled=false").forEach { flag ->
             runner().withPropertyValues(
                 "owner-alert.discord.enabled=true",
                 "owner-alert.discord.webhook.ops=$webhook",

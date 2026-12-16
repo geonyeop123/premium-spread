@@ -150,6 +150,35 @@ source: https://github.com/geonyeop123/premium-spread/issues/220
   - 운영 구성은 항상 설정을 넘겼으므로 운영 동작은 바뀌지 않는다.
 - 9c: 3파일 대상 `grep -n "ofSeconds(10)"` → 0줄 (exit 1). 기준선은 3줄.
 
+### AC4 (T4)
+
+- RED: AC4 명령에 bare 플래그를 쓰던 wiring 테스트(`AccountPnlMonitorWiringTest`·`OwnerAlert*`·`OwnerMarketAlertWiringTest`)를 더해 실행 → apps `106 tests completed, 4 failed`, infra `7 tests completed, 1 failed`.
+  - (a) bare `scheduling.enabled=false` 3곳(apps 스케줄러 전체·account-pnl Job/adapter·infra 채널) → 각각 `found no beans of that type` / `Expected size: 1 but was: 0`. 예전 조건식이 bare 키로도 껐기 때문이다.
+  - (b) `BatchConfigurationContractTest` fixed-rate=0s → `[account-pnl-monitor] Expecting ... to have failed but context started successfully`.
+  - (c) `ScheduledTriggerValidationContractTest` → `Multiple Failures (2 failures)`. 검증 없이 기동을 통과한 키는 `batch.scheduling.account-pnl-monitor.fixed-rate=0s`, `batch.scheduling.account-realized-pnl.fixed-rate=0s` 두 개뿐이었다. 나머지 키(cron·zone·startup-delay·poll·scrub·retention)는 이미 소유 properties 가 거부했다.
+  - 처음 쓴 스캔은 component scan 이 `@Conditional` 을 평가해 scheduler 를 0개 찾았다(`Expecting size of: [] to be greater than or equal to 17`). 이건 RED 가 아니라 테스트 결함이라 class 파일을 직접 읽도록 고친 뒤 위 RED 를 다시 얻었다.
+- GREEN: 다음을 바꾼 뒤 AC4 명령 → `BUILD SUCCESSFUL`. 실패 0건이다.
+  - 조건 3곳을 `@ConditionalOnProperty(prefix = "batch.scheduling", name = ["enabled"], havingValue = "true", matchIfMissing = true)` 로 바꿨다.
+  - `BatchSchedulingProperties` 에 `accountPnlMonitor` 60s, `accountRealizedPnl` 300s 를 추가하고 KDoc 을 고쳤다.
+  - yml:161 주석을 `PremiumBoxBaselineJob.BOX_ZONE`(KST 고정)으로 고쳤다.
+  - 테스트별 결과:
+
+    | 테스트 | 결과 |
+    |---|---|
+    | `SchedulingDisabledContextTest` | 3 |
+    | `BatchConfigurationContractTest` | 5 |
+    | `ScheduledTriggerValidationContractTest` | 1 |
+    | `ThinSchedulerTest` | 6 |
+    | `ExchangeRateSchedulerTriggerTest` | 2 |
+    | `OwnerAlertChannelConfigurationTest` | 7 |
+
+  - `./gradlew :apps:batch:test :infrastructure:batch:test` → exit 0. apps 535 tests 0 failed, infra 302 tests 0 failed.
+- bare 플래그로 끄던 기존 테스트 처리:
+  - apps `SchedulingDisabledContextTest` 의 legacy alias 케이스는 "bare 플래그로는 꺼지지 않는다" 로 뒤집었다.
+  - `AccountPnlMonitorWiringTest`·infra `OwnerAlertChannelConfigurationTest` 도 같은 방향으로 뒤집었다.
+  - `OwnerAlertChannelIndependenceWiringTest`·`OwnerAlertDeliveryWiringTest`·`OwnerMarketAlertWiringTest` 의 플래그 목록에서는 bare 키를 뺐다.
+- 9d: `grep -rnF '${scheduling.enabled' apps/batch/src infrastructure/batch/src` → 0줄 (exit 1). 기준선은 3줄.
+
 ## 사람 확인 (T4)
 
 해당 없음 (T4 기준 없음).
