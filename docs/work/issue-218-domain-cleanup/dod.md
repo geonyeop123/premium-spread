@@ -3,7 +3,7 @@ feature: domain 쓰지 않는 포트·메서드·분기 제거, 중복 헬퍼 �
 slug: issue-218-domain-cleanup
 status: FROZEN
 frozen_at: 2026-12-16 (Orca 코디네이터 승인 msg_f04dc3b0dadf — 조건: 다른 모듈은 design.md 영향 밖의 컴파일 추종 줄만, 먼저 머지된 PR과 충돌하면 dev rebase 후 재검증)
-verdict_commit:
+verdict_commit: d1aafbdc
 source: https://github.com/geonyeop123/premium-spread/issues/218
 ---
 
@@ -67,3 +67,14 @@ source: https://github.com/geonyeop123/premium-spread/issues/218
 | 시각 | 기준 | 명령 | 결과 |
 |---|---|---|---|
 | 2026-12-16 | 스펙 리뷰 | codex adversarial-review (design.md·dod.md, 작업 트리) | approve, ISSUES 없음. codex가 리뷰 중 dev 기준선으로 AC1 명령을 실행해 exit 0 |
+| 2026-12-16 | AC1·R1·R3 | `./gradlew test architectureTest :infrastructure:common:integrationTest :apps:api:integrationTest :apps:batch:integrationTest --parallel --continue --offline --no-daemon` (d1aafbdc) | exit 0, BUILD SUCCESSFUL 6m25s. 2,604 tests / 실패 0 / skip 0 (domain 884, architectureTest 36, api test 177·integration 154, batch test 516·integration 151, infra common test 62·integration 217, infra api 37, infra batch 303, modules·supports 67) |
+| 2026-12-16 | AC2 | `./gradlew test jacocoTestReport jacocoDomainCoverageVerification --offline --no-daemon` | exit 0. domain jacocoTestReport LINE 4,329/4,551 = 95.12% |
+| 2026-12-16 | AC3 | 두 `git grep` 명령 | 둘 다 0줄 |
+| 2026-12-16 | AC4 | AC1 결과 `MarketAlertModelTest` | 20 tests / 실패 0 (`cooledDown 은 보낸 적이 없거나 cooldown 이 다 지났을 때만 참이다` 포함) |
+| 2026-12-16 | AC5 | AC1 결과 `HourBucketTest` | 1 test / 실패 0 (`정시 버킷 경계는 zone 정시로 내림한다`) |
+| 2026-12-16 | AC6 | AC1 결과 `AccountAlertStateTest`·`PositionEpisodePolicyTest` | 14·18 tests / 실패 0 (`PositionLegs 는 두 leg 조합으로 열림·헤지·flat 을 판정한다`, `ReferenceLegs of(legs) ...`, `ReferenceLegs of(position) ...`) |
+| 2026-12-16 | AC7 | `LiquidationProximityContentTest` + `git grep -n '10%p' -- domain/src/main` | 6 tests / 실패 0, grep 0줄 |
+| 2026-12-16 | AC8 | AC1 결과 `JdbcAccountPnlLedgerReaderIntegrationTest`·`AccountPnlLedgerContractTest` | 7·12 tests / 실패 0 |
+| 2026-12-16 | AC9 | `git grep -nE 'private fun (korea\|foreign)\(' -- 'domain/src/test/kotlin/io/premiumspread/domain/accountpnl/'` + diff 검토 | 0줄. 기대 리터럴 변경 0건 |
+| 2026-12-16 | R2 | quality-gate.yml 의 ktlint·detekt 명령 | 둘 다 exit 0 (detekt MaxLineLength 1건은 d1aafbdc 에서 수정) |
+| 2026-12-16 | Gate 2 | 위 전부 | **PASS** |

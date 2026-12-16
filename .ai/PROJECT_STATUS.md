@@ -272,6 +272,7 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   새 member 는 `{epochMs}:rate:koreaPrice:foreignPrice:fxRate` 이고 reader 는 옛 `rate:koreaPrice:foreignPrice:fxRate` 도 함께 읽는다. 새 형식은 epoch 가 score 와 정확히 같아야 하고 그 밖의 형식은 corrupt 로 본다.
   premium history ZSet(`premium:{pair}:history`)의 쓰기·읽기·key·TTL 은 제거했다. minutes 형식과 집계 Job 은 무변경이고 DB·migration 도 무변경이다.
   롤백 절차는 [runbook](../docs/runbooks/redis-contract.md)을, 설계는 [설계](../docs/work/issue-214-premium-seconds-member-epoch/design.md)를 따른다.
+- domain 미사용 코드 삭제·중복 병합(#218, 구현 완료, 동작 보존 리팩터링): 쓰는 곳 없는 Ticker/Premium 집계·쓰기 port 5개, `DeliveryStatus`, `ExchangeRateService`, `PremiumPolicy.calculateRate` 등을 지우고 중복 헬퍼를 한 곳으로 모았으며 `LedgerEpisode.status` 를 `LedgerEpisodeStatus` enum 으로 바꿨다. API·DB·Redis·알림 문구 무변경. [설계](../docs/work/issue-218-domain-cleanup/design.md)를 따른다.
 
 ## Migration 상태와 소유권
 
