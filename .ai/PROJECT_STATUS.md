@@ -212,6 +212,12 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   refresh·로그인·로그아웃은 세션 락(탭 안 순서 큐 + Web Locks)으로 직렬화한다. 세션 복원은 401 일 때만 로그아웃하고 그 밖엔
   토큰·로딩을 유지한 채 2s→30s 백오프로 재시도하며, 다른 회원 토큰을 받으면 재요청 없이 사용자 정보를 다시 불러온다.
   백엔드·API·DB·Redis 변경은 없다. [설계](../docs/work/issue-211-web-token-refresh-retry/design.md)를 따른다.
+- apps/web 쓰지 않는 코드 제거·중복 통합·신선도 판정(#223, 구현·검증 완료, PR 대기): 응답 `Date` 헤더로 서버 시각 offset 을 기록하는
+  `serverClock` 으로 김프 카드 신선도를 판정한다(PC 시계가 어긋나도 맞다). 손익 차트 `NetPnlChart`·`PnlCurveChart` 를 `PnlLineChart` 로
+  합쳐 폴링이 사용자가 맞춘 줌을 되돌리지 않는다(처음 데이터를 받을 때만 fitContent). 손익 접근 판별이 일시 실패하면 30초 뒤 다시 판별한다.
+  `axios`·`public/` svg·안 쓰는 export 를 지우고, 포맷터·KST 헬퍼·상태 표식을 `lib/format.ts`·`lib/time.ts`·`lib/status.ts` 로 모았고
+  `StatsCurrent`·`BoxChart` 를 분할했다. 표시 변경: 0.5원 미만 원화 손익이 `+0원`(초록)에서 `0원`(중립색)으로 바뀐다.
+  백엔드·API·DB·Redis 변경은 없다. [설계](../docs/work/issue-223-web-cleanup/design.md)를 따른다.
 - 실계정 포지션 기록과 매분 관측 이력(#129, 구현·검증 완료, PR 예정, owner 로컬 실계정 확인 AC8 대기): 모니터 회차가 상태를
   저장한 뒤 포지션 건(0→0)·사건(OPENED/INCREASED/REDUCED/ADJUSTED/CLOSED)·매분 관측(HOLDING/FLAT)을 `account_position_episode`·
   `account_position_event`·`account_pnl_observation`(V24)에 남긴다. 기록 실패·취소는 회차 결과에 영향이 없고
@@ -272,6 +278,12 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   새 member 는 `{epochMs}:rate:koreaPrice:foreignPrice:fxRate` 이고 reader 는 옛 `rate:koreaPrice:foreignPrice:fxRate` 도 함께 읽는다. 새 형식은 epoch 가 score 와 정확히 같아야 하고 그 밖의 형식은 corrupt 로 본다.
   premium history ZSet(`premium:{pair}:history`)의 쓰기·읽기·key·TTL 은 제거했다. minutes 형식과 집계 Job 은 무변경이고 DB·migration 도 무변경이다.
   롤백 절차는 [runbook](../docs/runbooks/redis-contract.md)을, 설계는 [설계](../docs/work/issue-214-premium-seconds-member-epoch/design.md)를 따른다.
+- domain 미사용 코드 삭제·중복 병합(#218, 구현 완료, 동작 보존 리팩터링): 쓰는 곳 없는 Ticker/Premium 집계·쓰기 port 5개, `DeliveryStatus`, `ExchangeRateService`, `PremiumPolicy.calculateRate` 등을 지우고 중복 헬퍼를 한 곳으로 모았으며 `LedgerEpisode.status` 를 `LedgerEpisodeStatus` enum 으로 바꿨다. API·DB·Redis·알림 문구 무변경. [설계](../docs/work/issue-218-domain-cleanup/design.md)를 따른다.
+- supports·build 정리(#222, 구현·검증 완료, PR 대기): 항상 0이던 Prometheus gauge(`premium.rate.current`·`ticker.price.current`·`fx.rate.current`)와
+  미사용 `StructuredLogger`·`BatchHealthIndicator`를 삭제했다. 텍스트 로그의 stack trace 마스킹을 추가하고 `io.premiumspread` DEBUG를 prd 밖으로 옮겼다.
+  readiness 정책이 모르는 `spring.application.name`이면 기동에 실패한다. `modules:jpa`의 domain 의존을 제거했고, 테스트 JVM 기본 timezone을 UTC로 바꿨다.
+  TestIsolation 아키텍처 테스트의 구멍 3개를 막았고 coverage exclusion을 실제 매칭에 맞게 정정했다.
+  [설계](../docs/work/issue-222-supports-build-cleanup/design.md)를 따른다.
 
 ## Migration 상태와 소유권
 

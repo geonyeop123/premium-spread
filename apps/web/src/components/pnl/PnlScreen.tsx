@@ -1,14 +1,14 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { StatTile } from '@/components/StatTile';
-import { PnlCurveChart } from './PnlCurveChart';
-import { TONE_TEXT_CLASS, formatKrw } from '@/lib/format';
+import { AuthGate, ScreenMessage } from '@/components/ScreenNotice';
+import { PnlLineChart } from '@/components/chart/PnlLineChart';
+import { toLinePoints } from '@/lib/chart/linePoints';
+import { formatFxRate, formatKrw, formatSignedKrw, formatUsd, orDash, TONE_TEXT_CLASS, toneOf } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import {
   fetchPnlEpisodes,
@@ -18,15 +18,16 @@ import {
 } from '@/lib/pnl/pnlApi';
 import { reportPnlAccess } from '@/lib/pnl/usePnlAccess';
 import {
-  EMPTY_AMOUNT,
-  curvePoints,
   foreignNetPnlUsdt,
-  formatKrwOrDash,
-  formatKstDateTime,
   monthRows,
   settlementBadge,
   summaryTiles,
 } from '@/lib/pnl/pnlView';
+import { formatKstDateTime } from '@/lib/time';
+
+/** 누적 확정 손익 차트 높이 */
+const CURVE_CHART_HEIGHT = 240;
+const formatCurveValue = (v: number) => `${formatKrw(v)}원`;
 
 export const PNL_FOOTNOTE =
   '전용 계좌 전제 — 같은 계좌의 다른 BTC 거래도 건 손익에 섞입니다 · 이체 비용(테더 프리미엄·출금 수수료)은 반영하지 않습니다.';
@@ -37,19 +38,6 @@ type View =
   | { kind: 'error' }
   | { kind: 'ready'; summary: PnlSummary };
 
-function Notice({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="mx-auto max-w-6xl px-4 py-4">
-      <Card>
-        <CardContent className="py-12 text-center">{children}</CardContent>
-      </Card>
-    </div>
-  );
-}
-
-function num(v: number | null, digits = 2): string {
-  return v == null ? EMPTY_AMOUNT : v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
-}
 
 function EpisodeTable({ episodes }: { episodes: PnlEpisode[] }) {
   if (episodes.length === 0) return <p className="py-6 text-center text-sm text-muted-foreground">기록 없음</p>;
@@ -82,16 +70,16 @@ function EpisodeTable({ episodes }: { episodes: PnlEpisode[] }) {
                 <td className="py-1.5 pr-3">
                   <span className={cn('rounded-sm border px-1.5 py-0.5 text-xs', badge.className)}>{badge.label}</span>
                 </td>
-                <td className="py-1.5 pr-3 text-right">{formatKrwOrDash(e.koreaRealizedKrw)}</td>
-                <td className="py-1.5 pr-3 text-right">{num(foreignNetPnlUsdt(e))}</td>
-                <td className="py-1.5 pr-3 text-right">{num(e.fxRate)}</td>
+                <td className="py-1.5 pr-3 text-right">{orDash(e.koreaRealizedKrw, formatSignedKrw)}</td>
+                <td className="py-1.5 pr-3 text-right">{orDash(foreignNetPnlUsdt(e), formatUsd)}</td>
+                <td className="py-1.5 pr-3 text-right">{orDash(e.fxRate, formatFxRate)}</td>
                 <td
                   className={cn(
                     'py-1.5 text-right font-mono',
-                    total == null ? '' : TONE_TEXT_CLASS[total > 0 ? 'up' : total < 0 ? 'down' : 'neutral'],
+                    total == null ? '' : TONE_TEXT_CLASS[toneOf(total, 0)],
                   )}
                 >
-                  {formatKrwOrDash(total)}
+                  {orDash(total, formatSignedKrw)}
                 </td>
               </tr>
             );
@@ -104,19 +92,7 @@ function EpisodeTable({ episodes }: { episodes: PnlEpisode[] }) {
 
 /** 확정 손익 장부 화면(#183 design D8). 사용자가 바뀌면 key 로 상태를 통째로 새로 시작한다. */
 export function PnlScreen() {
-  const { user, loading: authLoading } = useAuth();
-  if (authLoading) return <Notice><p className="text-muted-foreground">로딩 중...</p></Notice>;
-  if (!user) {
-    return (
-      <Notice>
-        <p className="mb-4 text-muted-foreground">손익 장부를 보려면 로그인이 필요합니다.</p>
-        <Button asChild>
-          <Link href="/login">로그인</Link>
-        </Button>
-      </Notice>
-    );
-  }
-  return <PnlLedger key={user.id} userId={user.id} />;
+  return <AuthGate subject="손익 장부">{(userId) => <PnlLedger key={userId} userId={userId} />}</AuthGate>;
 }
 
 /** 상태: 로딩 · 404(owner 아님) · 오류 · 표시. */
@@ -178,13 +154,9 @@ function PnlLedger({ userId }: { userId: number }) {
   const summary = view.kind === 'ready' ? view.summary : null;
   const tiles = useMemo(() => (summary ? summaryTiles(summary, new Date()) : []), [summary]);
   const months = useMemo(() => (summary ? monthRows(summary) : []), [summary]);
-  const points = useMemo(() => (summary ? curvePoints(summary) : []), [summary]);
+  const points = useMemo(() => toLinePoints(summary?.curve ?? [], (c) => c.at, (c) => c.cumulativeKrw), [summary]);
 
-  if (view.kind === 'loading') return <Notice><p className="text-muted-foreground">로딩 중...</p></Notice>;
-  if (view.kind === 'denied') return <Notice><p className="text-muted-foreground">볼 수 없는 화면입니다</p></Notice>;
-  if (view.kind === 'error') {
-    return <Notice><p className="text-muted-foreground">불러올 수 없습니다 — 잠시 뒤 다시 시도해 주세요.</p></Notice>;
-  }
+  if (view.kind !== 'ready') return <ScreenMessage kind={view.kind} />;
 
   return (
     <div className="mx-auto max-w-6xl space-y-3 px-4 py-4">
@@ -199,7 +171,7 @@ function PnlLedger({ userId }: { userId: number }) {
           <CardTitle>누적 확정 손익 추이</CardTitle>
         </CardHeader>
         <CardContent>
-          <PnlCurveChart points={points} />
+          <PnlLineChart points={points} height={CURVE_CHART_HEIGHT} formatValue={formatCurveValue} step />
         </CardContent>
       </Card>
 

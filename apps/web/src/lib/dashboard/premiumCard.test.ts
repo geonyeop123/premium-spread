@@ -204,4 +204,10 @@ describe('진입 대비·시세 한 줄', () => {
   it('빗썸 · 바이낸스(USDT) · 환율', () => {
     expect(marketLine(PREMIUM)).toEqual(['빗썸 60,297,000', '바이낸스 44,429.15 USDT', '환율 1,339.64']);
   });
+
+  it('환율 줄은 원/달러 환율을 소수 둘째 자리 원 단위로 보인다', () => {
+    expect(marketLine({ ...PREMIUM, fxRate: 1380.5 })[2]).toBe('환율 1,380.50');
+    expect(marketLine({ ...PREMIUM, fxRate: 1400 })[2]).toBe('환율 1,400.00');
+    expect(marketLine({ ...PREMIUM, fxRate: 1339.63625 })[2]).toBe('환율 1,339.64');
+  });
 });

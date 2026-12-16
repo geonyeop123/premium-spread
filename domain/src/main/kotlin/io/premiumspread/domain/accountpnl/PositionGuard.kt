@@ -47,11 +47,9 @@ object PositionGuardPolicy {
         }
         val observedAt = round.observedAt
         val legs = PositionEpisodePolicy.normalize(round.legs)
-        val isOpen = !legs.korea.isEmpty || !legs.foreign.isFlat
-        if (!isOpen) {
+        if (!legs.isOpen) {
             return PositionGuardDecision(PositionGuardState.INITIAL.copy(closedObservedAt = observedAt), emptyList())
         }
-        val hedged = !legs.korea.isEmpty && !legs.foreign.isFlat
 
         // 둘 다 id 가 있는데 다르면 닫힘을 놓친 것 — 처음부터 다시 시작. null→id 는 변경이 아니다(L4)
         val base = if (episode != null && state.episodeId != null && episode.id != state.episodeId) {
@@ -63,7 +61,7 @@ object PositionGuardPolicy {
         val alerts = mutableListOf<AccountAlert>()
         var rounds = 0
         var hedgeBrokenSent = false
-        if (!hedged) {
+        if (!legs.hedged) {
             rounds = base.unhedgedRounds + 1
             hedgeBrokenSent = base.hedgeBrokenSent
             if (rounds >= HEDGE_BROKEN_ROUNDS && !hedgeBrokenSent) {

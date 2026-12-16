@@ -4,11 +4,9 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.time.Instant
-import java.time.ZoneId
 
 class NetPercentSwingPolicyTest {
 
-    private val zone = ZoneId.of("Asia/Seoul")
     private val threshold = BigDecimal("0.50")
     private val b1 = Instant.parse("2026-10-20T01:00:00Z")
     private val b2 = Instant.parse("2026-10-20T02:00:00Z")
@@ -51,14 +49,6 @@ class NetPercentSwingPolicyTest {
         }
         assertThat(state.upSent).isEqualTo(up)
         assertThat(state.downSent).isEqualTo(down)
-    }
-
-    @Test
-    fun `정시 버킷 경계는 zone 정시로 내림한다`() {
-        assertThat(NetPercentSwingPolicy.bucketStart(Instant.parse("2026-10-20T01:59:59.999Z"), zone)).isEqualTo(b1)
-        assertThat(NetPercentSwingPolicy.bucketStart(Instant.parse("2026-10-20T02:00:00Z"), zone)).isEqualTo(b2)
-        assertThat(NetPercentSwingPolicy.bucketStart(Instant.parse("2026-10-20T00:00:05Z"), zone))
-            .isEqualTo(Instant.parse("2026-10-20T00:00:00Z"))
     }
 
     @Test

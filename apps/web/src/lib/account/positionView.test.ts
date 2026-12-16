@@ -5,17 +5,11 @@ import {
   fundingText,
   eventTypeText,
   formatQuantity,
-  formatUsdtPrice,
   hedgeText,
   holdingDuration,
-  kstClock,
-  kstDate,
-  kstShort,
   legBars,
   liveStatus,
   marginTypeText,
-  netPnlPoints,
-  signedAmount,
   progressText,
 } from './positionView';
 
@@ -93,20 +87,10 @@ describe('상태와 문구', () => {
     expect(marginTypeText(null)).toBe('—');
   });
 
-  it('KST 시각 표기는 시스템 시간대와 무관하다', () => {
-    expect(kstClock('2026-12-15T01:12:30Z')).toBe('10:12:30');
-    expect(kstShort('2026-12-15T01:12:30Z')).toBe('12/15 10:12');
-    expect(kstDate('2026-11-14T02:30:00Z')).toBe('11/14');
-    // UTC 15시 이후는 KST 다음 날
-    expect(kstDate('2026-11-14T15:30:00Z')).toBe('11/15');
-  });
-
-  it('수량·USDT 가격·비용·진행률·버킷 표기', () => {
+  it('수량·비용·진행률·버킷 표기', () => {
     expect(formatQuantity(0.441)).toBe('0.441');
     expect(formatQuantity(-0.44099)).toBe('-0.44099');
     expect(formatQuantity(0.12345678)).toBe('0.12345678');
-    expect(formatUsdtPrice(45614.6)).toBe('45,614.6');
-    expect(formatUsdtPrice(45490.574)).toBe('45,490.57');
     // 수수료는 크기(양수)로 오므로 −로 보인다
     expect(feeText(10852, false)).toBe('-10,852');
     expect(feeText(0, false)).toBe('0');
@@ -125,26 +109,5 @@ describe('상태와 문구', () => {
     expect(bucketText(300)).toBe('5분');
     expect(bucketText(7200)).toBe('2시간');
     expect(bucketText(90)).toBe('90초');
-  });
-});
-
-describe('추이 점과 금액', () => {
-  it('netPnlPoints: KST 보정 초, 시각 오름차순, 같은 초는 뒤 점', () => {
-    const points = netPnlPoints([
-      { observedAt: '2026-12-15T00:02:00Z', netKrw: 300, netPercent: 0, premiumGapPercentPoint: 0 },
-      { observedAt: '2026-12-15T00:01:00Z', netKrw: 100, netPercent: 0, premiumGapPercentPoint: 0 },
-      { observedAt: '2026-12-15T00:02:00.500Z', netKrw: 350, netPercent: 0, premiumGapPercentPoint: 0 },
-    ]);
-    const base = Date.parse('2026-12-15T00:01:00Z') / 1000 + 9 * 3600;
-    expect(points).toEqual([
-      { time: base, value: 100 },
-      { time: base + 60, value: 350 },
-    ]);
-  });
-
-  it('signedAmount: 원 없이 부호와 천 단위', () => {
-    expect(signedAmount(86163)).toBe('+86,163');
-    expect(signedAmount(-1200)).toBe('-1,200');
-    expect(signedAmount(0)).toBe('0');
   });
 });

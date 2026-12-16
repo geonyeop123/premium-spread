@@ -3,10 +3,13 @@
     <!-- Masking Message Converter 등록 -->
     <conversionRule conversionWord="maskedMsg"
                     converterClass="io.premiumspread.logging.MaskingMessageConverter"/>
+    <!-- 예외 stack trace 마스킹. 패턴에 명시하면 원문 %ex 가 암묵 추가되지 않는다. -->
+    <conversionRule conversionWord="maskedEx"
+                    converterClass="io.premiumspread.logging.MaskingThrowableConverter"/>
 
     <!-- 프로퍼티 -->
     <property name="LOG_PATTERN"
-              value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %maskedMsg%n"/>
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %maskedMsg%n%maskedEx"/>
     <property name="LOG_PATH" value="${LOG_PATH:-logs}"/>
     <property name="APP_NAME" value="${APP_NAME:-premium-spread}"/>
 
@@ -107,7 +110,6 @@
     </appender>
 
     <!-- 패키지별 로그 레벨 설정 -->
-    <logger name="io.premiumspread" level="DEBUG"/>
     <logger name="org.springframework" level="INFO"/>
     <logger name="org.springframework.web" level="INFO"/>
     <logger name="org.hibernate" level="WARN"/>
@@ -115,6 +117,11 @@
     <logger name="org.redisson" level="INFO"/>
     <logger name="io.netty" level="WARN"/>
     <logger name="reactor.netty" level="WARN"/>
+
+    <!-- 애플리케이션 DEBUG 는 prd 밖에서만 -->
+    <springProfile name="!prd">
+        <logger name="io.premiumspread" level="DEBUG"/>
+    </springProfile>
 
     <!-- local 프로파일: 콘솔 텍스트 -->
     <springProfile name="local">

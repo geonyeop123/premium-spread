@@ -97,7 +97,6 @@ class TradePreparationBalanceTrustTest {
             desiredEntryPremiumRate = BigDecimal("3.00"),
             boundBalanceSnapshotId = verified.snapshotId,
             boundBalanceBasis = verified.balanceBasis,
-            at = observedAt,
         )
 
         val outcome = plan.evaluateCondition(
@@ -164,7 +163,6 @@ class TradePreparationBalanceTrustTest {
             desiredEntryPremiumRate = BigDecimal("3.00"),
             boundBalanceSnapshotId = "snapshot-1",
             boundBalanceBasis = basis,
-            at = observedAt,
         )
         return plan
     }

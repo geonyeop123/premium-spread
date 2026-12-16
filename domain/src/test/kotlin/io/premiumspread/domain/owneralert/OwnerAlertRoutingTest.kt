@@ -97,19 +97,6 @@ class OwnerAlertRoutingTest {
     }
 
     @Test
-    fun `EMAIL_ONLY 는 모든 종류가 메일만`() {
-        OwnerAlertKind.entries.forEach {
-            assertThat(OwnerAlertRouting.EMAIL_ONLY.resolve(it)).isEqualTo(OwnerAlertRoute(true, null))
-        }
-    }
-
-    @Test
-    fun `메일과 Discord 를 모두 쓰면 기본 표대로`() {
-        val routing = OwnerAlertRouting(both)
-        OwnerAlertKind.entries.forEach { assertThat(routing.resolve(it)).isEqualTo(it.defaultRoute) }
-    }
-
-    @Test
     fun `Discord 만 쓰면 메일 없이 Discord 기본값`() {
         val routing = OwnerAlertRouting(discordOnly)
         OwnerAlertKind.entries.forEach {

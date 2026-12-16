@@ -47,13 +47,7 @@ data class ReferenceGap(val phase: ReferencePhase, val reference: ReferenceLegs,
 
         /** 헤지 성립 회차: 기준 = 현재 leg(바이낸스 수량은 절댓값). 관측 계산 불가면 null. */
         private fun holding(pnl: AccountNetPnl): ReferenceGap? {
-            val position = pnl.position
-            val reference = ReferenceLegs(
-                koreaQuantity = position.korea.quantity,
-                koreaAveragePrice = position.korea.averageBuyPrice,
-                foreignQuantity = position.foreign.signedQuantity.abs(),
-                foreignEntryPrice = position.foreign.entryPrice,
-            )
+            val reference = ReferenceLegs.of(pnl.position)
             return PositionObservation.holdingOrNull(pnl)?.let { ReferenceGap(ReferencePhase.HOLDING, reference, it) }
         }
 
@@ -62,10 +56,7 @@ data class ReferenceGap(val phase: ReferencePhase, val reference: ReferenceLegs,
             PositionObservation.flat(reference, round.market, round.observedAt)
                 ?.let { ReferenceGap(ReferencePhase.FLAT, reference, it) }
 
-        private fun isFlat(round: PositionHistoryRound): Boolean {
-            val legs = PositionEpisodePolicy.normalize(round.legs)
-            return legs.korea.isEmpty && legs.foreign.isFlat
-        }
+        private fun isFlat(round: PositionHistoryRound): Boolean = PositionEpisodePolicy.normalize(round.legs).isFlat
     }
 }
 

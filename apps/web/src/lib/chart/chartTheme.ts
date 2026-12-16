@@ -1,5 +1,5 @@
 import { CrosshairMode, LineStyle, type ChartOptions, type DeepPartial, type Time } from 'lightweight-charts';
-import { formatChartTime } from './time';
+import { formatChartTime } from '@/lib/time';
 
 /**
  * 차트(canvas)는 CSS 변수를 직접 못 읽으므로 globals.css 토큰을 읽어 색 문자열로 넘긴다.

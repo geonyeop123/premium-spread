@@ -68,7 +68,6 @@ describe('apiClient 401 재시도', () => {
       ['POST', '/api/v1/auth/refresh', 'Bearer old'],
       ['GET', '/api/v1/account-pnl/live', 'Bearer new'],
     ]);
-    expect(api.getAccessToken()).toBe('new');
     expect(window.sessionStorage.getItem(TOKEN_KEY)).toBe('new');
   });
 
@@ -106,7 +105,6 @@ describe('apiClient 401 재시도', () => {
 
     expect(error).toBeInstanceOf(api.ApiError);
     expect((error as InstanceType<ApiModule['ApiError']>).status).toBe(401);
-    expect(api.getAccessToken()).toBeNull();
     expect(window.sessionStorage.getItem(TOKEN_KEY)).toBeNull();
     expect(expired).toHaveBeenCalledTimes(1);
   });
@@ -141,7 +139,6 @@ describe('apiClient 401 재시도', () => {
     stubFetch((c) => (isRefresh(c) ? refreshResponse() : unauthorized()));
 
     await expect(api.apiClient('/account-pnl/live')).rejects.toMatchObject(expected);
-    expect(api.getAccessToken()).toBe('old');
     expect(window.sessionStorage.getItem(TOKEN_KEY)).toBe('old');
     expect(expired).not.toHaveBeenCalled();
   });
@@ -176,7 +173,6 @@ describe('apiClient 401 재시도', () => {
     refresh.resolve(json(200, { accessToken: 'new' }));
 
     await expect(result).resolves.toMatchObject({ status: 401 });
-    expect(api.getAccessToken()).toBeNull();
     expect(window.sessionStorage.getItem(TOKEN_KEY)).toBeNull();
     expect(calls).toHaveLength(2);
   });
@@ -224,7 +220,7 @@ describe('apiClient 401 재시도', () => {
     refresh.resolve(json(401, { code: 'INVALID_REFRESH_TOKEN', message: 'x' }));
 
     await expect(result).resolves.toMatchObject({ status: 401 });
-    expect(api.getAccessToken()).toBe('login-token');
+    expect(window.sessionStorage.getItem(TOKEN_KEY)).toBe('login-token');
     expect(expired).not.toHaveBeenCalled();
   });
 
@@ -252,7 +248,7 @@ describe('apiClient 401 재시도', () => {
     stubFetch((c) => (isRefresh(c) ? json(403, { code: 'INVALID_ORIGIN', message: 'x' }) : unauthorized()));
 
     await expect(api.apiClient('/account-pnl/live')).rejects.toMatchObject({ status: 401 });
-    expect(api.getAccessToken()).toBeNull();
+    expect(window.sessionStorage.getItem(TOKEN_KEY)).toBeNull();
     expect(expired).toHaveBeenCalledTimes(1);
   });
 
@@ -265,7 +261,7 @@ describe('apiClient 401 재시도', () => {
 
     await expect(api.apiClient('/account-pnl/live')).rejects.toMatchObject({ status: 401 });
     expect(calls.map((c) => c.url)).toEqual(['/api/v1/account-pnl/live', '/api/v1/auth/refresh']);
-    expect(api.getAccessToken()).toBe(jwt(2));
+    expect(window.sessionStorage.getItem(TOKEN_KEY)).toBe(jwt(2));
     expect(changed).toHaveBeenCalledTimes(1);
   });
 
@@ -282,7 +278,7 @@ describe('apiClient 401 재시도', () => {
     await vi.waitFor(() => expect(calls.length).toBe(1));
 
     await expect(api.apiClient('/account-pnl/live')).rejects.toMatchObject({ status: 401 });
-    expect(api.getAccessToken()).toBe(jwt(2));
+    expect(window.sessionStorage.getItem(TOKEN_KEY)).toBe(jwt(2));
 
     late.resolve(unauthorized());
     await expect(slow).rejects.toMatchObject({ status: 401 });
@@ -348,5 +344,32 @@ describe('apiClient 401 재시도', () => {
     await expect(result).resolves.toBe('done');
     await pending;
     expect(lockNames).toEqual(['premium-spread.auth-refresh', 'premium-spread.auth-refresh']);
+  });
+});
+
+describe('서버 시각 기록', () => {
+  it.each([
+    ['성공', 200],
+    ['실패', 500],
+  ])('응답 Date 헤더로 서버 시각을 기록한다 (%s 응답)', async (_label, status) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-16T05:00:00.000Z') });
+    try {
+      const clock = await import('./serverClock');
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () =>
+          new Response(JSON.stringify({ ok: true }), {
+            status,
+            headers: { 'Content-Type': 'application/json', Date: 'Wed, 16 Dec 2026 05:00:30 GMT' },
+          }),
+        ),
+      );
+
+      await api.apiClient('/premiums/current/BTC').catch(() => undefined);
+
+      expect(clock.serverNow()).toBe(Date.parse('2026-12-16T05:00:30.000Z'));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

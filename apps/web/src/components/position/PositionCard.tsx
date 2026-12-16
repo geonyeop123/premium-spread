@@ -8,28 +8,25 @@ import { POSITION_POLL_MS, useAccountLive } from '@/lib/account/useAccountLive';
 import {
   entryPremiumOf,
   hedgeText,
+  HOLDING_CLOCK_MS,
   holdingDuration,
-  kstClock,
-  kstDate,
   legBars,
   liveStatus,
   progressText,
   type LiveStatus,
 } from '@/lib/account/positionView';
-import { formatSignedPercent, TONE_TEXT_CLASS, toneOf, type Tone } from '@/lib/format';
+import { formatSignedKrw, formatSignedPercent, TONE_TEXT_CLASS, toneOf } from '@/lib/format';
 import { fetchPnlSummary, type PnlSummary } from '@/lib/pnl/pnlApi';
-import { formatSignedKrw } from '@/lib/pnl/pnlView';
 import { usePnlAccess } from '@/lib/pnl/usePnlAccess';
 import { usePolling } from '@/lib/usePolling';
 import { cn } from '@/lib/utils';
 import { LegBars } from './LegBars';
-import { LiveStatusMark, STATUS_TEXT_CLASS } from './LiveStatusMark';
+import { STATUS_TEXT_CLASS } from '@/lib/status';
+import { LiveStatusMark } from './LiveStatusMark';
+import { kstClock, kstMonthDay } from '@/lib/time';
+import type { LedgerState } from '@/lib/pnl/pnlApi';
 
-const LEDGER_TEXT: Record<string, string> = { MANUAL: '수동', PENDING: '미확정', NONE: '미정리' };
-
-function krwTone(v: number): Tone {
-  return v > 0 ? 'up' : v < 0 ? 'down' : 'neutral';
-}
+const LEDGER_TEXT: Record<LedgerState, string> = { CONFIRMED: '확정', MANUAL: '수동', PENDING: '미확정', NONE: '미정리' };
 
 export interface PositionCardViewProps {
   /** `/account-pnl/live` 마지막 응답 */
@@ -106,7 +103,7 @@ function HoldingCard({ holding, status, now }: { holding: LiveHolding; status: L
           <>
             <span
               data-testid="net-krw"
-              className={cn('font-mono text-xl font-semibold whitespace-nowrap tabular-nums', TONE_TEXT_CLASS[krwTone(obs.netKrw)])}
+              className={cn('font-mono text-xl font-semibold whitespace-nowrap tabular-nums', TONE_TEXT_CLASS[toneOf(obs.netKrw, 0)])}
             >
               {formatSignedKrw(obs.netKrw)}
             </span>
@@ -174,7 +171,7 @@ function FlatCard({ flat, summary, status }: { flat: LiveFlat | null; summary: P
           <>
             <span className="whitespace-nowrap">
               누적 확정{' '}
-              <span className={cn('font-medium', TONE_TEXT_CLASS[krwTone(summary.confirmedTotalKrw)])}>
+              <span className={cn('font-medium', TONE_TEXT_CLASS[toneOf(summary.confirmedTotalKrw, 0)])}>
                 {formatSignedKrw(summary.confirmedTotalKrw)}
               </span>
               {summary.returnPercent != null && (
@@ -187,7 +184,7 @@ function FlatCard({ flat, summary, status }: { flat: LiveFlat | null; summary: P
           </>
         )}
         <span className="whitespace-nowrap">
-          {last == null ? '정리 기록 없음' : last.closedAt ? `마지막 정리 ${kstDate(last.closedAt)}` : '마지막 정리'}
+          {last == null ? '정리 기록 없음' : last.closedAt ? `마지막 정리 ${kstMonthDay(last.closedAt)}` : '마지막 정리'}
         </span>
       </div>
 
@@ -210,11 +207,11 @@ function FlatCard({ flat, summary, status }: { flat: LiveFlat | null; summary: P
   );
 }
 
-/** 보유 기간을 위해 30초마다 흐르는 시계 */
+/** 보유 기간을 위해 `HOLDING_CLOCK_MS` 마다 흐르는 시계 */
 function useMinuteClock(): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 30_000);
+    const id = setInterval(() => setNow(Date.now()), HOLDING_CLOCK_MS);
     return () => clearInterval(id);
   }, []);
   return now;
@@ -224,7 +221,7 @@ function useMinuteClock(): number {
 type EntryPremiumListener = (entry: number | undefined) => void;
 
 /**
- * 내 포지션 카드 — 로그인한 owner 에게만 보인다(design D2). `/account-pnl/live` 를 60초마다 읽고,
+ * 내 포지션 카드 — 로그인한 owner 에게만 보인다(design D2). `/account-pnl/live` 를 `POSITION_POLL_MS` 마다 읽고,
  * 404(비 owner)면 아무것도 그리지 않는다. `onEntryPremium` 으로 같은 응답의 진입 김프를 대시보드에 알린다 —
  * 김프 카드·차트가 같은 API 를 따로 폴링하지 않게(#202). 폴링이 내려가면(404·로그아웃·사용자 변경) undefined 를 알린다.
  */

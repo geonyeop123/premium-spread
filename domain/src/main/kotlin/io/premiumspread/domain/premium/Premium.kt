@@ -70,7 +70,7 @@ class Premium private constructor(
                 koreaPrice = koreaTicker.price,
                 foreignPriceUsd = foreignTicker.price,
                 fxRate = fxTicker.price,
-            ).entityPremiumRate
+            ).displayPremiumRate
 
             return Premium(
                 symbol = koreaSymbol,

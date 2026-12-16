@@ -16,8 +16,6 @@ dependencies {
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
     testImplementation("com.ninja-squad:springmockk:${project.properties["springMockkVersion"]}")
     testImplementation("org.mockito.kotlin:mockito-kotlin:${project.properties["mockitoKotlinVersion"]}")
-    testImplementation("org.testcontainers:testcontainers")
-    testImplementation("org.testcontainers:junit-jupiter")
 
     // Test Fixtures (다른 모듈에서 사용 가능)
     testFixturesImplementation("org.springframework.boot:spring-boot-starter-test")

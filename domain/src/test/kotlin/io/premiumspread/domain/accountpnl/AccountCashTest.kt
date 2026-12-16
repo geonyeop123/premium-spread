@@ -9,25 +9,29 @@ class AccountCashTest {
     private val at = Instant.parse("2026-10-29T00:00:00Z")
     private val zero = BigDecimal.ZERO
 
-    private fun korea(krw: BigDecimal? = BigDecimal("1500000"), usdt: BigDecimal? = BigDecimal("1400.5")) =
-        KoreaSpotAccountSnapshot(
-            BigDecimal("1"), BigDecimal("100"), false, zero, zero, emptyList(), BigDecimal("100"), at,
-            krwBalance = krw,
-            usdtLastPriceKrw = usdt,
-        )
+    private val koreaBase = koreaSpot(
+        averageBuyPrice = BigDecimal("100"),
+        entryFeeKrw = zero,
+        sellFeeRate = zero,
+        lastPrice = BigDecimal("100"),
+        bidObservedAt = at,
+        krwBalance = BigDecimal("1500000"),
+        usdtLastPriceKrw = BigDecimal("1400.5"),
+    )
 
-    private fun foreign(
-        source: ForeignPerpPositionSource = ForeignPerpPositionSource.EXCHANGE_API,
-        balance: ForeignPerpBalance? = ForeignPerpBalance(BigDecimal("900"), BigDecimal("321.25")),
-    ) = ForeignPerpAccountSnapshot(
-        BigDecimal("-1"), BigDecimal("100"), zero, zero, zero, emptyList(), BigDecimal("100"), at,
-        positionSource = source,
-        balance = balance,
+    private val foreignBase = foreignPerp(
+        entryPrice = BigDecimal("100"),
+        entryCommissionUsdt = zero,
+        fundingUsdt = zero,
+        takerFeeRate = zero,
+        lastPrice = BigDecimal("100"),
+        askObservedAt = at,
+        balance = ForeignPerpBalance(BigDecimal("900"), BigDecimal("321.25")),
     )
 
     @Test
     fun `스냅샷의 세 값을 그대로 옮긴다`() {
-        val cash = AccountCash.of(korea(), foreign())
+        val cash = AccountCash.of(koreaBase, foreignBase)
 
         assertThat(cash.bithumbKrwBalance).isEqualTo(BigDecimal("1500000"))
         assertThat(cash.binanceAvailableUsdt).isEqualTo(BigDecimal("321.25"))
@@ -36,7 +40,7 @@ class AccountCashTest {
 
     @Test
     fun `수동 모드면 Binance 잔고만 null 이다`() {
-        val cash = AccountCash.of(korea(), foreign(source = ForeignPerpPositionSource.MANUAL_ENV))
+        val cash = AccountCash.of(koreaBase, foreignBase.copy(positionSource = ForeignPerpPositionSource.MANUAL_ENV))
 
         assertThat(cash.binanceAvailableUsdt).isNull()
         assertThat(cash.bithumbKrwBalance).isEqualTo(BigDecimal("1500000"))
@@ -45,11 +49,11 @@ class AccountCashTest {
 
     @Test
     fun `값 하나가 null 이면 그 값만 null 이다`() {
-        assertThat(AccountCash.of(korea(krw = null), foreign()))
+        assertThat(AccountCash.of(koreaBase.copy(krwBalance = null), foreignBase))
             .isEqualTo(AccountCash(null, BigDecimal("321.25"), BigDecimal("1400.5")))
-        assertThat(AccountCash.of(korea(), foreign(balance = null)))
+        assertThat(AccountCash.of(koreaBase, foreignBase.copy(balance = null)))
             .isEqualTo(AccountCash(BigDecimal("1500000"), null, BigDecimal("1400.5")))
-        assertThat(AccountCash.of(korea(usdt = null), foreign()))
+        assertThat(AccountCash.of(koreaBase.copy(usdtLastPriceKrw = null), foreignBase))
             .isEqualTo(AccountCash(BigDecimal("1500000"), BigDecimal("321.25"), null))
     }
 
@@ -60,7 +64,7 @@ class AccountCashTest {
 
     @Test
     fun `toString 에 금액이 없다`() {
-        val cash = AccountCash.of(korea(), foreign())
+        val cash = AccountCash.of(koreaBase, foreignBase)
         assertThat(cash.toString()).isEqualTo("AccountCash")
 
         val latest = AccountPnlLatest.noPosition(at, cash)

@@ -250,7 +250,6 @@ class TradePreparationReconcileJobIntegrationTest : BatchIntegrationTestBase() {
             desiredEntryPremiumRate = DESIRED_ENTRY_PREMIUM_RATE,
             boundBalanceSnapshotId = boundSnapshotId,
             boundBalanceBasis = basis,
-            at = NOW,
         )
         // ARMED 는 조건 평가의 산물이다. 상태를 손으로 UPDATE 하지 않고 같은 전이 경로로 만든다 —
         // 그래야 reconcile 이 실제 production 상태를 대조한다.

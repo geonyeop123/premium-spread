@@ -1,39 +1,35 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# web
 
-## Getting Started
+Premium Spread 화면이다. Next.js(App Router) 앱이며 대시보드(`/`), 거래통계(`/stats`), 손익 장부(`/stats/history`), 로그인(`/login`)·가입(`/register`) 화면을 그린다.
 
-First, run the development server:
+## 실행
+
+Node 버전은 `package.json` `engines.node`를 따른다(24.x).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm ci
+npm run dev    # http://localhost:3000
+npm run lint
+npm test       # vitest
+npm run build  # 프로덕션 빌드(standalone)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## API 연결
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+화면은 API를 같은 출처의 `/api/...`로 부른다. `next.config.ts`의 rewrite가 `/api/:path*`를 `http://localhost:8080/api/:path*`로
+넘기므로, 개발 중에는 API 서버(8080)를 함께 띄운다. 옛 화면 주소(`/box`, `/pnl`, `/trackings/*`)는 같은 파일의 redirect가
+새 화면으로 보낸다.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 배포
 
-## Learn More
+`next.config.ts`가 `output: 'standalone'`이라 `npm run build`가 `.next/standalone`에 `server.js`와 필요한 의존성만 묶는다.
+`Dockerfile`은 저장소 루트를 컨텍스트로 이 산출물과 `.next/static`만 런타임 이미지에 복사하고 `node server.js`(3000)로 띄운다.
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+docker build -f apps/web/Dockerfile .   # 저장소 루트에서
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+이미지 태그와 CI 빌드는 [`docs/runbooks/deployment.md`](../../docs/runbooks/deployment.md)가 정본이다.
 
 ## 의존성 overrides 정책
 

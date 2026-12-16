@@ -105,7 +105,7 @@ class TradePreparationFacade(
         val snapshot = premiumService.findLatestSnapshot(pair)
             ?: throw ApplicationException(ApplicationError.PREMIUM_SNAPSHOT_NOT_AVAILABLE)
         // D3: prepare 는 표시용이다. STALE 을 감추지도 거절하지도 않고 balanceBasis·observedAt 라벨로 드러낸다.
-        val referencePremiumRate = PremiumPolicy.normalizeEntity(snapshot.premiumRate)
+        val referencePremiumRate = PremiumPolicy.normalizeDisplay(snapshot.premiumRate)
 
         val calculation = size(balance, snapshot.foreignPrice, snapshot.fxRate, referencePremiumRate)
 
@@ -182,7 +182,6 @@ class TradePreparationFacade(
                 desiredEntryPremiumRate = criteria.desiredEntryPremiumRate,
                 boundBalanceSnapshotId = snapshotId,
                 boundBalanceBasis = basis,
-                at = clock.instant(),
             )
             toDetail(save(plan))
         }

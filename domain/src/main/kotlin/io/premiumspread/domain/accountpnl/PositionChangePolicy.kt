@@ -25,7 +25,7 @@ object PositionChangePolicy {
 
         val koreaOnlyManual = koreaChanged && !foreignChanged && manual
         val warning = koreaOnlyManual && !state.hedgeMismatchWarned
-        val nextWarned = koreaOnlyManual && (state.hedgeMismatchWarned || warning)
+        val nextWarned = koreaOnlyManual
         val alert = AccountAlert.PositionChanged(before, legs, warning, source, now)
         return PositionChangeDecision(PositionWatchState(legs, nextWarned), alert)
     }

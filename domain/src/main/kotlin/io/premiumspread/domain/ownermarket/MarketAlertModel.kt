@@ -101,6 +101,12 @@ data class MarketAlertState(
         }
     }
 
+    /** 보낸 적이 없거나 마지막 발송 뒤 [cooldown] 이상 지났으면 참. 경계 포함. */
+    fun cooledDown(cooldown: Duration, now: Instant): Boolean {
+        val last = lastNotifiedAt ?: return true
+        return Duration.between(last, now) >= cooldown
+    }
+
     companion object {
         fun initial(signalKey: String, alertKind: OwnerAlertKind): MarketAlertState =
             MarketAlertState(signalKey, alertKind, null, null, null, null, 0)

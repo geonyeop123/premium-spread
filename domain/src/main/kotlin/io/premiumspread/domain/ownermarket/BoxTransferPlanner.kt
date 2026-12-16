@@ -44,8 +44,8 @@ internal data class ExactTransfer(
     val moved: BigDecimal,
     /** 받는 금액(수수료 차감 뒤) - USDT(ToBinance) 또는 원화(ToBithumb). */
     val received: BigDecimal,
+    /** 이동 뒤 원화 잔고. 이 금액이 그대로 진입 원화다. */
     val entryKrw: BigDecimal,
-    val krwAfter: BigDecimal,
     val usdtAfter: BigDecimal,
 )
 
@@ -129,7 +129,7 @@ object BoxTransferPlanner {
         // 받는 금액이 없거나 가진 원화보다 많이 보내야 하면 권하지 않는다.
         if (received.signum() <= 0 || x > krw) return null
         val entry = krw.subtract(x, MC)
-        return ExactTransfer(true, x, received, entry, entry, usdt.add(received, MC))
+        return ExactTransfer(true, x, received, entry, usdt.add(received, MC))
     }
 
     private fun toBithumb(
@@ -146,7 +146,7 @@ object BoxTransferPlanner {
         if (receivedUsdt.signum() <= 0 || y > usdt) return null
         val received = receivedUsdt.multiply(u, MC)
         val entry = krw.add(received, MC)
-        return ExactTransfer(false, y, received, entry, entry, usdt.subtract(y, MC))
+        return ExactTransfer(false, y, received, entry, usdt.subtract(y, MC))
     }
 
     private fun BigDecimal.toKrw(): BigDecimal = setScale(0, RoundingMode.HALF_UP)

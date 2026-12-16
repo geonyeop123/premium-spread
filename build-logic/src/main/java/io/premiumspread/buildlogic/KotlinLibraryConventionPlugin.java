@@ -43,7 +43,7 @@ public final class KotlinLibraryConventionPlugin implements Plugin<Project> {
             ));
             test.useJUnitPlatform();
             test.systemProperty("api.version", "1.44");
-            test.systemProperty("user.timezone", "Asia/Seoul");
+            test.systemProperty("user.timezone", "UTC");
             test.systemProperty("spring.profiles.active", "test");
             test.systemProperty("testcontainers.reuse.enable", "false");
             // Testcontainers 는 reuse 설정을 JVM system property 가 아니라 환경 변수와

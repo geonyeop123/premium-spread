@@ -14,10 +14,6 @@ fun interface PremiumReadPort {
     fun findLatest(pair: MarketPair): PremiumSnapshot?
 }
 
-interface PremiumWritePort {
-    fun save(snapshot: PremiumSnapshot)
-}
-
 /** 실시간 premium의 current/seconds 저장소 조합을 application에서 분리한다. */
 interface PremiumRealtimeWritePort {
     fun saveCurrent(snapshot: PremiumSnapshot)
