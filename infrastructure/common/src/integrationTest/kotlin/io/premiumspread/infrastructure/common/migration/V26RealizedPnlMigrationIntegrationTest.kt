@@ -6,16 +6,14 @@ import org.flywaydb.core.Flyway
 import org.flywaydb.core.api.MigrationVersion
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
-import org.testcontainers.containers.MySQLContainer
-import org.testcontainers.junit.jupiter.Container
-import org.testcontainers.junit.jupiter.Testcontainers
 import java.sql.DriverManager
 import java.sql.ResultSet
 import java.sql.SQLException
+import io.premiumspread.infrastructure.common.support.SharedMySqlContainer
+import io.premiumspread.infrastructure.common.support.TestDatabase
 
 /** `V26` — 확정 손익(#130) 정산 열 15개와 상태·실패 범주 CHECK. 기존 건 행은 새 열 NULL 로 보존돼야 한다. */
 @Tag("integration")
-@Testcontainers
 class V26RealizedPnlMigrationIntegrationTest {
 
     @Test
@@ -136,11 +134,6 @@ class V26RealizedPnlMigrationIntegrationTest {
             "settlement_target_seq",
         )
 
-        @Container
-        @JvmStatic
-        val mysql: MySQLContainer<*> = MySQLContainer("mysql:8.0")
-            .withDatabaseName("premiumspread_realized_pnl_migration")
-            .withUsername("test")
-            .withPassword("test")
+        val mysql: TestDatabase = SharedMySqlContainer.database("premiumspread_realized_pnl_migration")
     }
 }

@@ -6,17 +6,15 @@ import org.flywaydb.core.Flyway
 import org.flywaydb.core.api.MigrationVersion
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
-import org.testcontainers.containers.MySQLContainer
-import org.testcontainers.junit.jupiter.Container
-import org.testcontainers.junit.jupiter.Testcontainers
 import java.sql.DriverManager
 import java.sql.ResultSet
 import java.sql.SQLException
 import java.sql.Types
+import io.premiumspread.infrastructure.common.support.SharedMySqlContainer
+import io.premiumspread.infrastructure.common.support.TestDatabase
 
 /** `V23` — owner 알림(#102) Discord embed 레이아웃 열 `account_pnl_mail.discord_layout` 과 CHECK. */
 @Tag("integration")
-@Testcontainers
 class V23OwnerAlertDiscordLayoutMigrationIntegrationTest {
 
     @Test
@@ -135,11 +133,6 @@ class V23OwnerAlertDiscordLayoutMigrationIntegrationTest {
         get() = mysql.jdbcUrl + if (mysql.jdbcUrl.contains('?')) "&sslMode=DISABLED" else "?sslMode=DISABLED"
 
     companion object {
-        @Container
-        @JvmStatic
-        val mysql: MySQLContainer<*> = MySQLContainer("mysql:8.0")
-            .withDatabaseName("premiumspread_discord_layout_migration")
-            .withUsername("test")
-            .withPassword("test")
+        val mysql: TestDatabase = SharedMySqlContainer.database("premiumspread_discord_layout_migration")
     }
 }

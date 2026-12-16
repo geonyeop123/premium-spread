@@ -19,13 +19,7 @@ class JdbcExchangeRateRepositoryAdapter(
         val cached = fxCacheReader?.get(baseCurrency, quoteCurrency)
         if (cached != null) {
             log.debug("FX rate cache hit: {}/{}", baseCurrency, quoteCurrency)
-            return DomainSnapshot(
-                baseCurrency = cached.baseCurrency,
-                quoteCurrency = cached.quoteCurrency,
-                rate = cached.rate,
-                observedAt = cached.timestamp,
-                source = cached.source,
-            )
+            return cached.toDomain()
         }
 
         // 2. 캐시 미스 → exchange_rate 테이블
@@ -33,12 +27,7 @@ class JdbcExchangeRateRepositoryAdapter(
         val dbSnapshot = exchangeRateQueryRepository.findLatest(baseCurrency, quoteCurrency)
         if (dbSnapshot != null) {
             log.debug("FX rate found in DB: {}/{}", baseCurrency, quoteCurrency)
-            return DomainSnapshot(
-                baseCurrency = dbSnapshot.baseCurrency,
-                quoteCurrency = dbSnapshot.quoteCurrency,
-                rate = dbSnapshot.rate,
-                observedAt = dbSnapshot.observedAt,
-            )
+            return dbSnapshot.toDomain()
         }
 
         log.warn("FX rate not found: {}/{}", baseCurrency, quoteCurrency)

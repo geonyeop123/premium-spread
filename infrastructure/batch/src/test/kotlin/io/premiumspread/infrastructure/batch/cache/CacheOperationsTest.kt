@@ -36,12 +36,11 @@ class CacheOperationsTest {
 
     @Test
     fun `premium seconds parser records a hit only after the complete payload is parsed`() {
-        val redisTemplate = mockk<StringRedisTemplate>(relaxed = true)
         val timeSeriesCache = mockk<TimeSeriesCacheSupport>()
         val metrics = mockk<CacheReadMetrics>(relaxed = true)
-        val operations = PremiumSecondsCacheOperationsImpl(redisTemplate, timeSeriesCache, metrics)
+        val operations = PremiumSecondsCacheOperationsImpl(timeSeriesCache, metrics)
         val pair = MarketPair.default(Symbol("BTC"))
-        val entry = tuple("1.25:100:90:1400", from)
+        val entry = tuple("${from.toEpochMilli()}:1.25:100:90:1400", from)
         every { timeSeriesCache.rangeByTime(any(), from, to) } returns listOf(entry)
         every { timeSeriesCache.extractTimestamp(entry) } returns from
 

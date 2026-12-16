@@ -14,7 +14,7 @@ import org.testcontainers.utility.DockerImageName
  *
  * 컨테이너를 bean 으로 노출하지 않는다. `Startable` bean 은 `destroyMethod` 와 무관하게
  * spring-boot-testcontainers 의 lifecycle post-processor 가 context close 때 `close()` 한다. 그러면 이후
- * `start()` 가 새 port 의 새 컨테이너를 띄우고, 캐시에 남은 다른 context 의 Lettuce/Redisson 연결은 옛
+ * `start()` 가 새 port 의 새 컨테이너를 띄우고, 캐시에 남은 다른 context 의 Lettuce 연결은 옛
  * port 를 본다(context 로드 실패·context cache LRU 축출·`@DirtiesContext` 가 모두 이 경로를 탄다).
  * 그래서 컨테이너는 companion 에서 JVM 당 한 번 시작하고, context 에는 [DynamicPropertyRegistrar] 로
  * `spring.data.redis.host`/`port` 만 넘긴다. 직접 client 를 만드는 테스트 설정은 [host]·[port] 를 쓴다.

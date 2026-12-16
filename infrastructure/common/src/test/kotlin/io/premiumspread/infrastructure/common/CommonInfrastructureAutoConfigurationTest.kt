@@ -13,7 +13,6 @@ import io.premiumspread.redis.support.TimeSeriesCacheSupport
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
-import org.redisson.api.RedissonClient
 import org.springframework.boot.autoconfigure.AutoConfigurations
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
 import org.springframework.data.redis.core.StringRedisTemplate
@@ -51,7 +50,6 @@ class CommonInfrastructureAutoConfigurationTest {
             )
             .withPropertyValues("redis.enabled=true")
             .withBean(StringRedisTemplate::class.java, { mock(StringRedisTemplate::class.java) })
-            .withBean(RedissonClient::class.java, { mock(RedissonClient::class.java) })
             .run { context ->
                 assertThat(context).hasSingleBean(RedisFoundationAutoConfiguration::class.java)
                 assertThat(context).hasSingleBean(TimeSeriesCacheSupport::class.java)

@@ -1,8 +1,8 @@
 package io.premiumspread.interfaces.scheduling
 
 import io.premiumspread.application.job.aggregation.TickerAggregationJob
-import io.premiumspread.infrastructure.common.persistence.jdbc.ticker.TickerAggregationRepository
 import io.premiumspread.application.job.aggregation.AggregationWindowPolicy
+import io.premiumspread.support.AggregationRowQueries
 import io.premiumspread.support.BatchIntegrationTestBase
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.DisplayName
@@ -20,8 +20,7 @@ class TickerAggregationE2ETest : BatchIntegrationTestBase() {
     @Autowired
     lateinit var tickerAggregationJob: TickerAggregationJob
 
-    @Autowired
-    lateinit var aggregationRepository: TickerAggregationRepository
+    private val aggregationRows by lazy { AggregationRowQueries(jdbcTemplate) }
 
     @Autowired
     lateinit var clock: Clock
@@ -29,32 +28,42 @@ class TickerAggregationE2ETest : BatchIntegrationTestBase() {
     @Autowired
     lateinit var windowPolicy: AggregationWindowPolicy
 
+    /** 테스트 market 설정의 거래소별 quote(Bithumb KRW, Binance USD)다. */
+    private fun quoteOf(exchange: String): String = if (exchange == "bithumb") "krw" else "usd"
+
     /**
-     * ticker:seconds:{exchange}:{symbol} ZSet에 초당 데이터 seed
-     * value: price (BigDecimal string)
+     * ticker:seconds:{exchange}:{symbol}:{quote} ZSet에 초당 데이터 seed
+     * value: "{epochMs}:{price}" (epochMs 는 score 와 같다)
      */
-    private fun seedSecondsData(exchange: String, symbol: String, timestamp: Instant, price: String) {
-        val key = "ticker:seconds:$exchange:$symbol"
-        redisTemplate.opsForZSet().add(key, price, timestamp.toEpochMilli().toDouble())
+    private fun seedSecondsData(
+        exchange: String,
+        symbol: String,
+        timestamp: Instant,
+        price: String,
+        quote: String = quoteOf(exchange),
+    ) {
+        val key = "ticker:seconds:$exchange:$symbol:$quote"
+        val epochMs = timestamp.toEpochMilli()
+        redisTemplate.opsForZSet().add(key, "$epochMs:$price", epochMs.toDouble())
     }
 
     /**
-     * ticker:minutes:{exchange}:{symbol} ZSet에 분 집계 데이터 seed
+     * ticker:minutes:{exchange}:{symbol}:{quote} ZSet에 분 집계 데이터 seed
      * value format: "high:low:open:close:avg:count"
      */
     private fun seedMinutesData(exchange: String, symbol: String, timestamp: Instant, high: String, low: String) {
-        val key = "ticker:minutes:$exchange:$symbol"
+        val key = "ticker:minutes:$exchange:$symbol:${quoteOf(exchange)}"
         val avg = (high.toBigDecimal() + low.toBigDecimal()) / 2.toBigDecimal()
         val value = "$high:$low:$low:$high:$avg:10"
         redisTemplate.opsForZSet().add(key, value, timestamp.toEpochMilli().toDouble())
     }
 
     /**
-     * ticker:hours:{exchange}:{symbol} ZSet에 시간 집계 데이터 seed
+     * ticker:hours:{exchange}:{symbol}:{quote} ZSet에 시간 집계 데이터 seed
      * value format: "high:low:open:close:avg:count"
      */
     private fun seedHoursData(exchange: String, symbol: String, timestamp: Instant, high: String, low: String) {
-        val key = "ticker:hours:$exchange:$symbol"
+        val key = "ticker:hours:$exchange:$symbol:${quoteOf(exchange)}"
         val avg = (high.toBigDecimal() + low.toBigDecimal()) / 2.toBigDecimal()
         val value = "$high:$low:$low:$high:$avg:60"
         redisTemplate.opsForZSet().add(key, value, timestamp.toEpochMilli().toDouble())
@@ -76,9 +85,26 @@ class TickerAggregationE2ETest : BatchIntegrationTestBase() {
             // when
             tickerAggregationJob.aggregateMinute()
 
-            // then - 분 캐시 검증
-            val members = redisTemplate.opsForZSet().rangeWithScores("ticker:minutes:bithumb:btc", 0, -1)
+            // then - 분 캐시는 quote 를 포함한 key 에만 쌓인다
+            val members = redisTemplate.opsForZSet().rangeWithScores("ticker:minutes:bithumb:btc:krw", 0, -1)
             assertThat(members).isNotEmpty
+            assertThat(redisTemplate.hasKey("ticker:minutes:bithumb:btc")).isFalse()
+        }
+
+        @Test
+        fun `quote 가 다른 초당 데이터는 집계에 섞이지 않는다`() {
+            // given - bithumb 은 KRW 로 설정돼 있다. USDT key 의 데이터만 있다
+            val now = clock.instant()
+            val prevMinuteStart = now.minus(1, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.MINUTES)
+            seedSecondsData("bithumb", "btc", prevMinuteStart.plusSeconds(10), "95000", quote = "usdt")
+            seedSecondsData("bithumb", "btc", prevMinuteStart.plusSeconds(30), "95100", quote = "usdt")
+
+            // when
+            tickerAggregationJob.aggregateMinute()
+
+            // then
+            assertThat(aggregationRows.findLatestMinute("bithumb", "btc")).isNull()
+            assertThat(redisTemplate.hasKey("ticker:minutes:bithumb:btc:krw")).isFalse()
         }
 
         @Test
@@ -94,7 +120,7 @@ class TickerAggregationE2ETest : BatchIntegrationTestBase() {
             tickerAggregationJob.aggregateMinute()
 
             // then - DB 검증
-            val result = aggregationRepository.findLatestMinute("bithumb", "btc")
+            val result = aggregationRows.findLatestMinute("bithumb", "btc")
             assertThat(result).isNotNull
             assertThat(result!!.high).isEqualByComparingTo("130000000")
             assertThat(result.low).isEqualByComparingTo("129555000")
@@ -116,8 +142,8 @@ class TickerAggregationE2ETest : BatchIntegrationTestBase() {
             tickerAggregationJob.aggregateMinute()
 
             // then - 모든 거래소/심볼 저장 없음
-            assertThat(aggregationRepository.findLatestMinute("bithumb", "btc")).isNull()
-            assertThat(aggregationRepository.findLatestMinute("binance", "btc")).isNull()
+            assertThat(aggregationRows.findLatestMinute("bithumb", "btc")).isNull()
+            assertThat(aggregationRows.findLatestMinute("binance", "btc")).isNull()
         }
 
         @Test
@@ -133,8 +159,8 @@ class TickerAggregationE2ETest : BatchIntegrationTestBase() {
             tickerAggregationJob.aggregateMinute()
 
             // then
-            assertThat(aggregationRepository.findLatestMinute("bithumb", "btc")).isNull()
-            val binanceResult = aggregationRepository.findLatestMinute("binance", "btc")
+            assertThat(aggregationRows.findLatestMinute("bithumb", "btc")).isNull()
+            val binanceResult = aggregationRows.findLatestMinute("binance", "btc")
             assertThat(binanceResult).isNotNull
             assertThat(binanceResult!!.high).isEqualByComparingTo("89500")
             assertThat(binanceResult.low).isEqualByComparingTo("89277")
@@ -158,8 +184,9 @@ class TickerAggregationE2ETest : BatchIntegrationTestBase() {
             tickerAggregationJob.aggregateHour()
 
             // then
-            val members = redisTemplate.opsForZSet().rangeWithScores("ticker:hours:bithumb:btc", 0, -1)
+            val members = redisTemplate.opsForZSet().rangeWithScores("ticker:hours:bithumb:btc:krw", 0, -1)
             assertThat(members).isNotEmpty
+            assertThat(redisTemplate.hasKey("ticker:hours:bithumb:btc")).isFalse()
         }
 
         @Test
@@ -175,7 +202,7 @@ class TickerAggregationE2ETest : BatchIntegrationTestBase() {
             tickerAggregationJob.aggregateHour()
 
             // then
-            val result = aggregationRepository.findLatestHour("bithumb", "btc")
+            val result = aggregationRows.findLatestHour("bithumb", "btc")
             assertThat(result).isNotNull
             assertThat(result!!.high).isEqualByComparingTo("131000000")
             assertThat(result.low).isEqualByComparingTo("129000000")
@@ -205,7 +232,7 @@ class TickerAggregationE2ETest : BatchIntegrationTestBase() {
             tickerAggregationJob.aggregateDay()
 
             // then - day는 캐시 저장 없이 DB만
-            val result = aggregationRepository.findLatestDay("bithumb", "btc")
+            val result = aggregationRows.findLatestDay("bithumb", "btc")
             assertThat(result).isNotNull
             assertThat(result!!.high).isEqualByComparingTo("132000000")
             assertThat(result.low).isEqualByComparingTo("128000000")

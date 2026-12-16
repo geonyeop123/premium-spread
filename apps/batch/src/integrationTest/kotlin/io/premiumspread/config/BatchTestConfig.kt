@@ -2,14 +2,8 @@ package io.premiumspread.config
 
 import io.premiumspread.infrastructure.batch.exchange.ExchangeRateClient
 import io.premiumspread.infrastructure.batch.exchange.ExchangeRateClientProperties
-import io.premiumspread.redis.DistributedLockManager
-import io.premiumspread.testcontainers.RedisTestContainersConfig
 import io.micrometer.core.instrument.MeterRegistry
 import okhttp3.mockwebserver.MockWebServer
-import org.redisson.Redisson
-import org.redisson.api.RedissonClient
-import org.redisson.config.ConstantDelay
-import org.redisson.config.Config
 import org.springframework.beans.factory.InitializingBean
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
@@ -17,7 +11,6 @@ import org.springframework.context.annotation.Primary
 import org.springframework.core.io.ClassPathResource
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.web.reactive.function.client.WebClient
-import java.time.Duration
 
 @TestConfiguration
 class BatchTestConfig {
@@ -43,25 +36,6 @@ class BatchTestConfig {
             .map { it.trim() }
             .filter { it.isNotBlank() }
             .forEach { jdbcTemplate.execute(it) }
-    }
-
-    @Bean
-    fun distributedLockManager(redissonClient: RedissonClient) = DistributedLockManager(redissonClient)
-
-    @Bean
-    fun redissonClient(): RedissonClient {
-        val config = Config().apply {
-            useSingleServer().apply {
-                address = "redis://${RedisTestContainersConfig.host()}:${RedisTestContainersConfig.port()}"
-                connectionMinimumIdleSize = 1
-                connectionPoolSize = 5
-                retryAttempts = 3
-                retryDelay = ConstantDelay(Duration.ofMillis(1500))
-                timeout = 3000
-                connectTimeout = 10000
-            }
-        }
-        return Redisson.create(config)
     }
 
     @Bean

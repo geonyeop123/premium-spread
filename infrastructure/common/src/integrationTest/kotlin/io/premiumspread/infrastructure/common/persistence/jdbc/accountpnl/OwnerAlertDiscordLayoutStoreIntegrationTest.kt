@@ -21,16 +21,14 @@ import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.datasource.DataSourceTransactionManager
 import org.springframework.jdbc.datasource.DriverManagerDataSource
-import org.testcontainers.containers.MySQLContainer
-import org.testcontainers.junit.jupiter.Container
-import org.testcontainers.junit.jupiter.Testcontainers
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import io.premiumspread.infrastructure.common.support.SharedMySqlContainer
+import io.premiumspread.infrastructure.common.support.TestDatabase
 
 /** `account_pnl_mail.discord_layout` 의 저장(세 store 공용 insert)·복원(claim)·손상 행 처리 (dod AC12). */
 @Tag("integration")
-@Testcontainers
 @ExtendWith(OutputCaptureExtension::class)
 class OwnerAlertDiscordLayoutStoreIntegrationTest {
 
@@ -253,11 +251,6 @@ class OwnerAlertDiscordLayoutStoreIntegrationTest {
     companion object {
         private val NOW = Instant.parse("2026-10-28T00:00:00Z")
 
-        @Container
-        @JvmStatic
-        val mysql: MySQLContainer<*> = MySQLContainer("mysql:8.0")
-            .withDatabaseName("premiumspread_discord_layout_store")
-            .withUsername("test")
-            .withPassword("test")
+        val mysql: TestDatabase = SharedMySqlContainer.database("premiumspread_discord_layout_store")
     }
 }

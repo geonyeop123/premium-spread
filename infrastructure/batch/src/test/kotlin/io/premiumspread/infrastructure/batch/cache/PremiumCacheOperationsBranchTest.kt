@@ -52,7 +52,7 @@ class PremiumCacheOperationsBranchTest {
     fun `seconds symbol overload maps valid v2 payload and records hit`() {
         val timeSeries = mockk<TimeSeriesCacheSupport>()
         val metrics = mockk<CacheReadMetrics>(relaxed = true)
-        val entry = tuple("1.25:100:90:1400", from)
+        val entry = tuple("${from.toEpochMilli()}:1.25:100:90:1400", from)
         val key = RedisKeyGenerator.premiumV2SecondsKey("BITHUMB", "BINANCE", "BTC")
         every { timeSeries.rangeByTime(key, from, to) } returns listOf(entry)
         every { timeSeries.extractTimestamp(entry) } returns from
@@ -65,25 +65,18 @@ class PremiumCacheOperationsBranchTest {
     }
 
     @Test
-    fun `seconds empty v2 falls back to legacy shortens ttl and records outcomes`() {
-        val redis = mockk<StringRedisTemplate>(relaxed = true)
+    fun `seconds empty v2 records exactly one miss and never reads the symbol only legacy key`() {
         val timeSeries = mockk<TimeSeriesCacheSupport>()
         val metrics = mockk<CacheReadMetrics>(relaxed = true)
-        val legacyEntry = tuple("2.5:101:91:1410", from)
         val v2Key = RedisKeyGenerator.premiumV2SecondsKey("BITHUMB", "BINANCE", "BTC")
-        val legacyKey = RedisKeyGenerator.premiumSecondsKey("BTC")
         every { timeSeries.rangeByTime(v2Key, from, to) } returns emptyList()
-        every { timeSeries.rangeByTime(legacyKey, from, to) } returns listOf(legacyEntry)
-        every { timeSeries.extractTimestamp(legacyEntry) } returns from
-        every { redis.getExpire(legacyKey, TimeUnit.MILLISECONDS) } returns Long.MAX_VALUE
 
-        val result = secondsOperations(redis, timeSeries, metrics)
-            .getSecondsDataFull(pair, from, to)
+        val result = secondsOperations(timeSeries, metrics).getSecondsDataFull(pair, from, to)
 
-        assertThat(result).containsExactly(PremiumCacheService.SecondsEntry(from, BigDecimal("2.5"), BigDecimal("1410")))
-        verify { redis.expire(legacyKey, RedisTtl.PREMIUM_LEGACY_READ_WINDOW) }
-        verify { metrics.record("premium_seconds", CacheReadOutcome.MISS) }
-        verify { metrics.record("premium_seconds", CacheReadOutcome.LEGACY_HIT) }
+        assertThat(result).isEmpty()
+        verify(exactly = 1) { timeSeries.rangeByTime(any(), any(), any()) }
+        verify(exactly = 1) { metrics.record("premium_seconds", CacheReadOutcome.MISS) }
+        verify(exactly = 1) { metrics.record("premium_seconds", any()) }
     }
 
     @Test
@@ -105,7 +98,7 @@ class PremiumCacheOperationsBranchTest {
     fun `seconds corrupt v2 payload is atomic and never records hit`() {
         val timeSeries = mockk<TimeSeriesCacheSupport>()
         val metrics = mockk<CacheReadMetrics>(relaxed = true)
-        val valid = tuple("1.25:100:90:1400", from)
+        val valid = tuple("${from.toEpochMilli()}:1.25:100:90:1400", from)
         val corrupt = tuple("2.0:broken", from.plusSeconds(1))
         every { timeSeries.rangeByTime(any(), from, to) } returns listOf(valid, corrupt)
         every { timeSeries.extractTimestamp(valid) } returns from
@@ -122,10 +115,10 @@ class PremiumCacheOperationsBranchTest {
     fun `seconds epoch member is parsed with score timestamp and records hit`() {
         val timeSeries = mockk<TimeSeriesCacheSupport>()
         val metrics = mockk<CacheReadMetrics>(relaxed = true)
-        val legacy = tuple("1.10:100:90:1400", from)
+        val first = tuple("${from.toEpochMilli()}:1.10:100:90:1400", from)
         val epoch = tuple("${from.plusSeconds(1).toEpochMilli()}:1.25:100:90:1410", from.plusSeconds(1))
-        every { timeSeries.rangeByTime(any(), from, to) } returns listOf(legacy, epoch)
-        every { timeSeries.extractTimestamp(legacy) } returns from
+        every { timeSeries.rangeByTime(any(), from, to) } returns listOf(first, epoch)
+        every { timeSeries.extractTimestamp(first) } returns from
         every { timeSeries.extractTimestamp(epoch) } returns from.plusSeconds(1)
 
         val result = secondsOperations(timeSeries = timeSeries, metrics = metrics)
@@ -150,6 +143,7 @@ class PremiumCacheOperationsBranchTest {
             "foreign price not numeric" to tuple("$epochMs:1.25:100:x:1400", from.plusSeconds(1)),
             "fx rate not numeric" to tuple("$epochMs:1.25:100:90:x", from.plusSeconds(1)),
             "six segments" to tuple("$epochMs:1.25:100:90:1400:1", from.plusSeconds(1)),
+            "old four segment format" to tuple("1.25:100:90:1400", from.plusSeconds(1)),
             "missing score" to nullScoreTuple("$epochMs:1.25:100:90:1400"),
             "fractional score" to rawScoreTuple("$epochMs:1.25:100:90:1400", epochMs + 0.5),
         )
@@ -310,7 +304,7 @@ class PremiumCacheOperationsBranchTest {
     }
 
     @Test
-    fun `summary empty v2 falls back to legacy shortens ttl and records outcomes`() {
+    fun `summary empty v2 legacy hit records only legacy hit and shortens ttl`() {
         val redis = mockk<StringRedisTemplate>(relaxed = true)
         val hashOperations = mockk<HashOperations<String, String, String>>()
         val metrics = mockk<CacheReadMetrics>(relaxed = true)
@@ -325,8 +319,42 @@ class PremiumCacheOperationsBranchTest {
 
         assertThat(result).isEqualTo(summary())
         verify { redis.expire(legacyKey, RedisTtl.PREMIUM_LEGACY_READ_WINDOW) }
-        verify { metrics.record("premium_summary", CacheReadOutcome.MISS) }
-        verify { metrics.record("premium_summary", CacheReadOutcome.LEGACY_HIT) }
+        verify(exactly = 1) { metrics.record("premium_summary", CacheReadOutcome.LEGACY_HIT) }
+        verify(exactly = 1) { metrics.record("premium_summary", any()) }
+    }
+
+    @Test
+    fun `summary empty v2 and empty legacy records exactly one miss`() {
+        val redis = mockk<StringRedisTemplate>()
+        val hashOperations = mockk<HashOperations<String, String, String>>()
+        val metrics = mockk<CacheReadMetrics>(relaxed = true)
+        every { redis.opsForHash<String, String>() } returns hashOperations
+        every { hashOperations.entries(any()) } returns emptyMap()
+
+        val result = summaryOperations(redis = redis, metrics = metrics).getSummary("1m", pair)
+
+        assertThat(result).isNull()
+        verify(exactly = 2) { hashOperations.entries(any()) }
+        verify(exactly = 1) { metrics.record("premium_summary", CacheReadOutcome.MISS) }
+        verify(exactly = 1) { metrics.record("premium_summary", any()) }
+    }
+
+    @Test
+    fun `summary legacy read failure records only one error`() {
+        val redis = mockk<StringRedisTemplate>()
+        val hashOperations = mockk<HashOperations<String, String, String>>()
+        val metrics = mockk<CacheReadMetrics>(relaxed = true)
+        val v2Key = RedisKeyGenerator.premiumV2SummaryKey("BITHUMB", "BINANCE", "BTC", "1m")
+        val legacyKey = RedisKeyGenerator.summaryKey("1m", "BTC")
+        every { redis.opsForHash<String, String>() } returns hashOperations
+        every { hashOperations.entries(v2Key) } returns emptyMap()
+        every { hashOperations.entries(legacyKey) } throws DataAccessResourceFailureException("redis down")
+
+        val result = summaryOperations(redis = redis, metrics = metrics).getSummary("1m", pair)
+
+        assertThat(result).isNull()
+        verify(exactly = 1) { metrics.record("premium_summary", CacheReadOutcome.ERROR) }
+        verify(exactly = 1) { metrics.record("premium_summary", any()) }
     }
 
     @Test
@@ -341,7 +369,8 @@ class PremiumCacheOperationsBranchTest {
 
         assertThat(result).isNull()
         verify(exactly = 1) { hashOperations.entries(any()) }
-        verify { metrics.record("premium_summary", CacheReadOutcome.MISS) }
+        verify(exactly = 1) { metrics.record("premium_summary", CacheReadOutcome.MISS) }
+        verify(exactly = 1) { metrics.record("premium_summary", any()) }
     }
 
     @Test
@@ -403,10 +432,9 @@ class PremiumCacheOperationsBranchTest {
     }
 
     private fun secondsOperations(
-        redis: StringRedisTemplate = mockk(relaxed = true),
         timeSeries: TimeSeriesCacheSupport = mockk(relaxed = true),
         metrics: CacheReadMetrics = mockk(relaxed = true),
-    ) = PremiumSecondsCacheOperationsImpl(redis, timeSeries, metrics)
+    ) = PremiumSecondsCacheOperationsImpl(timeSeries, metrics)
 
     private fun aggregationOperations(
         timeSeries: TimeSeriesCacheSupport = mockk(relaxed = true),

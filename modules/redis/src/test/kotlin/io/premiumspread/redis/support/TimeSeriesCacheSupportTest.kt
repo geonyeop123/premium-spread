@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.data.redis.core.ZSetOperations
+import org.springframework.data.redis.core.script.RedisScript
 import java.time.Duration
 import java.time.Instant
 import java.time.Clock
@@ -35,54 +36,34 @@ class TimeSeriesCacheSupportTest {
     inner class Add {
 
         @Test
-        fun `동일 score 제거 후 새 값을 추가하고 TTL을 설정한다`() {
-            // given
+        fun `같은 score 교체 ZADD TTL retention 을 Lua 스크립트 한 번으로 보낸다`() {
             val key = "test:key"
-            val value = "test-value"
-            val timestamp = Instant.ofEpochMilli(1000000L)
-            val ttl = Duration.ofMinutes(5)
+            val timestamp = Instant.ofEpochMilli(1_000_000L)
 
-            // when
-            sut.add(key, value, timestamp, ttl)
+            sut.add(key, "test-value", timestamp, Duration.ofMinutes(5))
 
-            // then
-            val score = timestamp.toEpochMilli().toDouble()
-            verify { zSetOps.removeRangeByScore(key, score, score) }
-            verify { zSetOps.add(key, value, score) }
-            verify { redisTemplate.expire(key, ttl) }
+            // 실제 원자성·의미는 infrastructure:common TimeSeriesCacheSupportIntegrationTest 가 실제 Redis 로 검증한다.
+            verify(exactly = 1) {
+                redisTemplate.execute(
+                    any<RedisScript<Long>>(),
+                    listOf(key),
+                    "1000000",
+                    "test-value",
+                    "300000",
+                    "1778543700000",
+                )
+            }
+            verify(exactly = 0) { redisTemplate.opsForZSet() }
+            verify(exactly = 0) { redisTemplate.expire(any(), any<Duration>()) }
         }
 
         @Test
-        fun `retention 기간 이전 데이터를 삭제한다`() {
-            // given
-            val key = "test:key"
-            val value = "test-value"
-            val timestamp = Instant.now()
-            val ttl = Duration.ofMinutes(5)
+        fun `retentionPeriod를 별도로 지정하면 cutoff 가 그 기간으로 계산된다`() {
+            sut.add("test:key", "v", Instant.ofEpochMilli(1L), Duration.ofMinutes(10), Duration.ofMinutes(5))
 
-            // when
-            sut.add(key, value, timestamp, ttl)
-
-            // then
-            verify { zSetOps.removeRangeByScore(key, Double.NEGATIVE_INFINITY, 1_778_543_700_000.0) }
-        }
-
-        @Test
-        fun `retentionPeriod를 별도로 지정할 수 있다`() {
-            // given
-            val key = "test:key"
-            val value = "test-value"
-            val timestamp = Instant.now()
-            val ttl = Duration.ofMinutes(10)
-            val retentionPeriod = Duration.ofMinutes(5)
-
-            // when
-            sut.add(key, value, timestamp, ttl, retentionPeriod)
-
-            // then
-            verify { redisTemplate.expire(key, ttl) }
-            // retention cutoff 삭제 호출 확인
-            verify { zSetOps.removeRangeByScore(key, Double.NEGATIVE_INFINITY, 1_778_543_700_000.0) }
+            verify(exactly = 1) {
+                redisTemplate.execute(any<RedisScript<Long>>(), listOf("test:key"), "1", "v", "600000", "1778543700000")
+            }
         }
     }
 

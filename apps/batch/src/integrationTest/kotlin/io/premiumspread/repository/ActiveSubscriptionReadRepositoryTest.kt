@@ -1,5 +1,7 @@
 package io.premiumspread.repository
 
+import io.premiumspread.domain.market.MarketPair
+import io.premiumspread.domain.ticker.Symbol
 import io.premiumspread.infrastructure.common.persistence.jdbc.notification.ActiveSubscriptionReadRepository
 import io.premiumspread.support.BatchIntegrationTestBase
 import org.assertj.core.api.Assertions.assertThat
@@ -22,7 +24,7 @@ class ActiveSubscriptionReadRepositoryTest : BatchIntegrationTestBase() {
             memberId,
         )
 
-        val rows = sut.findActiveBySymbol("BTC")
+        val rows = sut.findActiveByPair(MarketPair.default(Symbol("BTC")))
 
         assertThat(rows).hasSize(1)
         assertThat(rows[0].memberEmail).isEqualTo("u@x.com")
@@ -40,7 +42,7 @@ class ActiveSubscriptionReadRepositoryTest : BatchIntegrationTestBase() {
             memberId,
         )
 
-        assertThat(sut.findActiveBySymbol("BTC")).noneMatch { it.memberEmail == "y@x.com" }
+        assertThat(sut.findActiveByPair(MarketPair.default(Symbol("BTC")))).noneMatch { it.memberEmail == "y@x.com" }
     }
 
     @Test
@@ -54,7 +56,7 @@ class ActiveSubscriptionReadRepositoryTest : BatchIntegrationTestBase() {
             memberId,
         )
 
-        assertThat(sut.findActiveBySymbol("BTC")).noneMatch { it.memberEmail == "z@x.com" }
+        assertThat(sut.findActiveByPair(MarketPair.default(Symbol("BTC")))).noneMatch { it.memberEmail == "z@x.com" }
     }
 
     @Test
@@ -76,7 +78,7 @@ class ActiveSubscriptionReadRepositoryTest : BatchIntegrationTestBase() {
             deletedMemberId,
         )
 
-        val rows = sut.findActiveBySymbol("BTC")
+        val rows = sut.findActiveByPair(MarketPair.default(Symbol("BTC")))
 
         assertThat(rows).noneMatch { it.memberEmail in setOf("deleted-sub@x.com", "deleted-member@x.com") }
     }

@@ -3,8 +3,8 @@ package io.premiumspread.interfaces.scheduling
 import io.premiumspread.application.job.aggregation.PremiumAggregationJob
 import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.ticker.Symbol
-import io.premiumspread.infrastructure.common.persistence.jdbc.premium.PremiumAggregationRepository
 import io.premiumspread.application.job.aggregation.AggregationWindowPolicy
+import io.premiumspread.support.AggregationRowQueries
 import io.premiumspread.support.BatchIntegrationTestBase
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.DisplayName
@@ -24,8 +24,7 @@ class PremiumAggregationE2ETest : BatchIntegrationTestBase() {
     @Autowired
     lateinit var premiumAggregationJob: PremiumAggregationJob
 
-    @Autowired
-    lateinit var aggregationRepository: PremiumAggregationRepository
+    private val aggregationRows by lazy { AggregationRowQueries(jdbcTemplate) }
 
     @Autowired
     lateinit var clock: Clock
@@ -35,11 +34,11 @@ class PremiumAggregationE2ETest : BatchIntegrationTestBase() {
 
     /**
      * pair-aware v2 seconds ZSet에 초당 데이터 seed
-     * value format: "rate:koreaPrice:foreignPrice:fxRate"
+     * value format: "{epochMs}:rate:koreaPrice:foreignPrice:fxRate" (epochMs 는 score 와 같다)
      */
     private fun seedSecondsData(timestamp: Instant, rate: String) {
         val key = "premium:bithumb:binance:btc:seconds"
-        val value = "$rate:129555000:89277.10:1432.60"
+        val value = "${timestamp.toEpochMilli()}:$rate:129555000:89277.10:1432.60"
         redisTemplate.opsForZSet().add(key, value, timestamp.toEpochMilli().toDouble())
     }
 
@@ -97,7 +96,7 @@ class PremiumAggregationE2ETest : BatchIntegrationTestBase() {
             premiumAggregationJob.aggregateMinute()
 
             // then - DB 검증
-            val result = aggregationRepository.findLatestMinute(pair)
+            val result = aggregationRows.findLatestMinute(pair)
             assertThat(result).isNotNull
             assertThat(result!!.high).isEqualByComparingTo("2.00")
             assertThat(result.low).isEqualByComparingTo("1.50")
@@ -119,7 +118,7 @@ class PremiumAggregationE2ETest : BatchIntegrationTestBase() {
             premiumAggregationJob.aggregateMinute()
 
             // then
-            assertThat(aggregationRepository.findLatestMinute(pair)).isNull()
+            assertThat(aggregationRows.findLatestMinute(pair)).isNull()
             assertThat(redisTemplate.opsForZSet().size("premium:bithumb:binance:btc:minutes")).isEqualTo(0)
         }
     }
@@ -158,7 +157,7 @@ class PremiumAggregationE2ETest : BatchIntegrationTestBase() {
             premiumAggregationJob.aggregateHour()
 
             // then
-            val result = aggregationRepository.findLatestHour(pair)
+            val result = aggregationRows.findLatestHour(pair)
             assertThat(result).isNotNull
             assertThat(result!!.high).isEqualByComparingTo("3.00")
             assertThat(result.low).isEqualByComparingTo("1.50")
@@ -178,7 +177,7 @@ class PremiumAggregationE2ETest : BatchIntegrationTestBase() {
             premiumAggregationJob.aggregateHour()
 
             // then
-            assertThat(aggregationRepository.findLatestHour(pair)).isNull()
+            assertThat(aggregationRows.findLatestHour(pair)).isNull()
         }
     }
 
@@ -199,7 +198,7 @@ class PremiumAggregationE2ETest : BatchIntegrationTestBase() {
             premiumAggregationJob.aggregateDay()
 
             // then - DB 검증
-            val result = aggregationRepository.findLatestDay(pair)
+            val result = aggregationRows.findLatestDay(pair)
             assertThat(result).isNotNull
             assertThat(result!!.high).isEqualByComparingTo("3.50")
             assertThat(result.low).isEqualByComparingTo("1.00")

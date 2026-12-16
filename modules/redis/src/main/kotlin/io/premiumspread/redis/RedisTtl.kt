@@ -40,15 +40,6 @@ object RedisTtl {
         val ONE_DAY: Duration = Duration.ofMinutes(5)
     }
 
-    // 배치 헬스 체크: 5분
+    // 배치 job 마지막 실행 기록(batch:last_run:{job}): 5분
     val BATCH_HEALTH: Duration = Duration.ofMinutes(5)
-
-    // Lock lease time
-    object Lock {
-        // FX 락: 30초
-        val FX_LEASE: Duration = Duration.ofSeconds(30)
-
-        // Premium 락: 2초
-        val PREMIUM_LEASE: Duration = Duration.ofSeconds(2)
-    }
 }
