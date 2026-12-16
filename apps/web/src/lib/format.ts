@@ -62,9 +62,12 @@ export function formatSignedAmount(v: number): string {
   return withSign(v, 0, formatKrw);
 }
 
-/** 부호 있는 USDT 금액. 소수 2자리로 반올림해 0 이면 부호 없이 `0.00 USDT`. */
+/**
+ * 부호 있는 USDT 금액. 센트로 반올림해 0 이면 부호 없이 `0.00 USDT`.
+ * 반올림은 옛 다리 패널과 같은 `Math.round(v*100)` 이다 — `toFixed` 는 이진 표현 탓에 2.675 를 2.67 로 내린다.
+ */
 export function formatSignedUsdt(v: number): string {
-  return `${withSign(v, 2, formatUsd)} USDT`;
+  return `${withSign(Math.round(v * 100) / 100, 2, formatUsd)} USDT`;
 }
 
 /** USDT 가격: 소수 최대 2자리. */

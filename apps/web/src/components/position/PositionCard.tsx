@@ -200,7 +200,7 @@ function FlatCard({ flat, summary, status }: { flat: LiveFlat | null; summary: P
       )}
       {last != null && confirmed == null && (
         <div className="mt-2.5 font-mono text-xs text-muted-foreground">
-          마지막 정리 손익 {LEDGER_TEXT[last.ledgerState]}
+          마지막 정리 손익 {LEDGER_TEXT[last.ledgerState] ?? last.ledgerState}
         </div>
       )}
     </CardShell>

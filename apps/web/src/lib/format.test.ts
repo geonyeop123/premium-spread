@@ -84,6 +84,12 @@ describe('format', () => {
     expect(formatSignedUsdt(1234.5)).toBe('+1,234.50 USDT');
   });
 
+  it('formatSignedUsdt: 센트 경계는 옛 다리 패널처럼 센트로 반올림한다(Math.round)', () => {
+    expect(formatSignedUsdt(-0.005)).toBe('0.00 USDT');
+    expect(formatSignedUsdt(0.015)).toBe('+0.02 USDT');
+    expect(formatSignedUsdt(2.675)).toBe('+2.68 USDT');
+  });
+
   it('formatUsdtPrice: 소수 최대 2자리', () => {
     expect(formatUsdtPrice(45614.6)).toBe('45,614.6');
     expect(formatUsdtPrice(45490.574)).toBe('45,490.57');

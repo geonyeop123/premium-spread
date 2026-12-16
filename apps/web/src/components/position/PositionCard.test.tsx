@@ -132,6 +132,14 @@ describe('보유 없음', () => {
     expect(screen.queryByTestId('leg-bars')).toBeNull();
   });
 
+  it('모르는 장부 상태(서버가 새로 내린 값)는 빈칸 대신 값 그대로 보인다', () => {
+    const live = flatLive();
+    Object.assign(live.flat!.lastClosed!, { ledgerState: 'REVIEWING', koreaKrw: null, foreignKrw: null, costKrw: null, totalKrw: null });
+    renderView({ live, summary: FIXTURE_SUMMARY });
+
+    expect(screen.getByText('마지막 정리 손익 REVIEWING')).toBeTruthy();
+  });
+
   it('summary 가 없으면 누적 문구가 없고, 시드 미설정이면 % 가 없다', () => {
     const { unmount } = renderView({ live: flatLive(), summary: null });
     expect(screen.getByTestId('position-meta')).not.toHaveTextContent('누적 확정');

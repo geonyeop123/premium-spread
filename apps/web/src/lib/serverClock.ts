@@ -1,6 +1,8 @@
 /**
  * 서버 시각 추정(#223 design D1). 응답 `Date` 헤더로 `서버 시각 − PC 시각` 을 기록해 두고, 신선도처럼 PC 시계가 어긋나면
  * 틀리는 판정에 `serverNow()` 를 쓴다. `Date` 는 초 단위로 잘려 최대 1초 낮게 잡힌다(D2).
+ * `Date` 는 CORS 노출 헤더가 아니라 같은 출처(`/api` rewrite) 응답에서만 읽힌다. `NEXT_PUBLIC_API_URL` 을 다른 출처로
+ * 두면 서버가 `Access-Control-Expose-Headers: Date` 를 내야 하고, 없으면 브라우저 시계로 돌아간다.
  */
 let offsetMs = 0;
 

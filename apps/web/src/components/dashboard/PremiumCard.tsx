@@ -254,8 +254,7 @@ function Marker({ marker, textClass, arrowClass }: { marker: GaugeMarker; textCl
   );
 }
 
-/** 1초마다 흐르는 시계. 조회가 멈춰 있어도 신선도 판정이 늦어지지 않게 한다. */
-/** 서버 기준 흐르는 시계 — PC 시계가 어긋나도 신선도가 맞게(#223 D1). */
+/** 1초마다 흐르는 서버 기준 시계(#223 D1). 조회가 멈춰 있어도, PC 시계가 어긋나도 신선도 판정이 맞게 한다. */
 function useServerNow(intervalMs = 1000): number {
   const [now, setNow] = useState(() => serverNow());
   useEffect(() => {
