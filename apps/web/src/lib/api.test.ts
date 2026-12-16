@@ -208,4 +208,92 @@ describe('apiClient 401 재시도', () => {
     await expect(result).resolves.toEqual({ ok: true });
     expect(refreshCount(calls)).toBe(1);
   });
+
+  // ── 리뷰 반영 회귀 테스트 ──
+
+  it('refresh 중 로그인되면 refresh 거절을 버린다', async () => {
+    api.setAccessToken('old');
+    const expired = vi.fn();
+    api.onSessionExpired(expired);
+    const refresh = deferred<Response>();
+    const calls = stubFetch((c) => (isRefresh(c) ? refresh.promise : unauthorized()));
+
+    const result = api.apiClient('/account-pnl/live').catch((e: unknown) => e);
+    await vi.waitFor(() => expect(refreshCount(calls)).toBe(1));
+    api.setAccessToken('login-token');
+    refresh.resolve(json(401, { code: 'INVALID_REFRESH_TOKEN', message: 'x' }));
+
+    await expect(result).resolves.toMatchObject({ status: 401 });
+    expect(api.getAccessToken()).toBe('login-token');
+    expect(expired).not.toHaveBeenCalled();
+  });
+
+  it('호출부가 Authorization 을 넣은 요청은 재시도하지 않는다', async () => {
+    api.setAccessToken('old');
+    const calls = stubFetch(() => unauthorized());
+
+    await expect(
+      api.apiClient('/account-pnl/live', { headers: { Authorization: 'Bearer caller' } }),
+    ).rejects.toMatchObject({ status: 401 });
+    expect(calls.map((c) => c.auth)).toEqual(['Bearer caller']);
+  });
+
+  it('쿼리가 붙은 제외 경로도 재시도하지 않는다', async () => {
+    const calls = stubFetch(() => unauthorized());
+
+    await expect(api.apiClient('/auth/refresh?from=x', { method: 'POST' })).rejects.toMatchObject({ status: 401 });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('refresh 가 403 이어도 세션 만료로 처리한다', async () => {
+    api.setAccessToken('old');
+    const expired = vi.fn();
+    api.onSessionExpired(expired);
+    stubFetch((c) => (isRefresh(c) ? json(403, { code: 'INVALID_ORIGIN', message: 'x' }) : unauthorized()));
+
+    await expect(api.apiClient('/account-pnl/live')).rejects.toMatchObject({ status: 401 });
+    expect(api.getAccessToken()).toBeNull();
+    expect(expired).toHaveBeenCalledTimes(1);
+  });
+
+  it('refresh 로 다른 회원 토큰을 받으면 재요청 없이 세션 변경을 알린다', async () => {
+    const jwt = (memberId: number) => `h.${btoa(JSON.stringify({ memberId })).replace(/=+$/, '')}.s`;
+    api.setAccessToken(jwt(1));
+    const changed = vi.fn();
+    api.onSessionChanged(changed);
+    const calls = stubFetch((c) => (isRefresh(c) ? json(200, { accessToken: jwt(2) }) : unauthorized()));
+
+    await expect(api.apiClient('/account-pnl/live')).rejects.toMatchObject({ status: 401 });
+    expect(calls.map((c) => c.url)).toEqual(['/api/v1/account-pnl/live', '/api/v1/auth/refresh']);
+    expect(api.getAccessToken()).toBe(jwt(2));
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  it('세션 작업은 진행 중인 refresh 가 끝난 뒤 같은 락 안에서 실행한다', async () => {
+    api.setAccessToken('old');
+    const lockNames: string[] = [];
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      locks: {
+        request: async (name: string, callback: () => Promise<unknown>) => {
+          lockNames.push(name);
+          return callback();
+        },
+      },
+    });
+    const refresh = deferred<Response>();
+    const calls = stubFetch((c) => (isRefresh(c) ? refresh.promise : unauthorized()));
+    const pending = api.apiClient('/account-pnl/live').catch(() => undefined);
+    await vi.waitFor(() => expect(refreshCount(calls)).toBe(1));
+
+    const task = vi.fn(async () => 'done');
+    const result = api.withSessionLock(task);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(task).not.toHaveBeenCalled();
+
+    refresh.resolve(json(401, { code: 'INVALID_REFRESH_TOKEN', message: 'x' }));
+    await expect(result).resolves.toBe('done');
+    await pending;
+    expect(lockNames).toEqual(['premium-spread.auth-refresh', 'premium-spread.auth-refresh']);
+  });
 });

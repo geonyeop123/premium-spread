@@ -201,4 +201,87 @@ describe('AuthProvider 세션', () => {
     expect(count(calls, '/members/me')).toBe(1);
     if (action !== '언마운트') expect(result.current.loading).toBe(false);
   });
+
+  // ── 리뷰 반영 회귀 테스트 ──
+
+  it('로그아웃은 진행 중인 refresh 가 끝난 뒤 보낸다', async () => {
+    api.setAccessToken('old');
+    const refresh = deferred<Response>();
+    let meOk = true;
+    const calls = stubFetch((c) => {
+      if (c.path === '/members/me' && meOk) return json(200, USER);
+      if (c.path === '/auth/refresh') return refresh.promise;
+      if (c.path === '/auth/logout') return json(204);
+      return unauthorized();
+    });
+    const { result } = renderAuth();
+    await waitFor(() => expect(result.current.user).toEqual(USER));
+    meOk = false;
+    const pending = api.apiClient('/account-pnl/live').catch(() => undefined);
+    await waitFor(() => expect(count(calls, '/auth/refresh')).toBe(1));
+
+    let logout!: Promise<void>;
+    act(() => {
+      logout = result.current.logout();
+    });
+    await flush();
+    expect(count(calls, '/auth/logout')).toBe(0);
+
+    refresh.resolve(json(200, { accessToken: 'late' }));
+    await act(async () => {
+      await logout;
+      await pending;
+    });
+
+    const order = calls.map((c) => c.path);
+    expect(order.indexOf('/auth/logout')).toBeGreaterThan(order.indexOf('/auth/refresh'));
+    expect(result.current.user).toBeNull();
+    expect(window.sessionStorage.getItem(TOKEN_KEY)).toBeNull();
+  });
+
+  it('복원 백오프 중 로그인이 실패하면 복원을 다시 시도한다', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    api.setAccessToken('tok');
+    let meCalls = 0;
+    const calls = stubFetch((c) => {
+      if (c.path === '/members/me') {
+        meCalls += 1;
+        return meCalls === 1 ? serverError() : json(200, USER);
+      }
+      if (c.path === '/members/login') return json(401, { code: 'INVALID_CREDENTIALS', message: 'x' });
+      return unauthorized();
+    });
+    const { result } = renderAuth();
+    await flush();
+    expect(vi.getTimerCount()).toBe(1);
+
+    await act(async () => {
+      await result.current.login('a@x.y', 'wrong').catch(() => undefined);
+    });
+    await flush();
+
+    expect(window.sessionStorage.getItem(TOKEN_KEY)).toBe('tok');
+    expect(count(calls, '/members/me')).toBe(2);
+    expect(result.current.user).toEqual(USER);
+    expect(result.current.loading).toBe(false);
+  });
+
+  it('다른 탭에서 계정이 바뀌면 사용자 정보를 다시 불러온다', async () => {
+    const jwt = (memberId: number) => `h.${btoa(JSON.stringify({ memberId })).replace(/=+$/, '')}.s`;
+    const OTHER = { id: 2, email: 'b@x.y', nickname: 'b' };
+    api.setAccessToken(jwt(1));
+    stubFetch((c) => {
+      if (c.path === '/members/me') return json(200, c.auth === `Bearer ${jwt(2)}` ? OTHER : USER);
+      if (c.path === '/auth/refresh') return json(200, { accessToken: jwt(2) });
+      return unauthorized();
+    });
+    const { result } = renderAuth();
+    await waitFor(() => expect(result.current.user).toEqual(USER));
+
+    await act(async () => {
+      await api.apiClient('/account-pnl/live').catch(() => undefined);
+    });
+
+    await waitFor(() => expect(result.current.user).toEqual(OTHER));
+  });
 });

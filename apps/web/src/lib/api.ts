@@ -6,13 +6,15 @@ let accessTokenHydrated = false;
 
 /** 재시도를 걸지 않는 인증 입구 경로(design D2). 공개 GET 은 만료 토큰에도 401 을 내지 않아 넣지 않는다. */
 const NO_RETRY_PATHS = new Set(['/auth/refresh', '/members/login', '/auth/logout', '/members/register']);
-const REFRESH_LOCK_NAME = 'premium-spread.auth-refresh';
+const SESSION_LOCK_NAME = 'premium-spread.auth-refresh';
 
-type RefreshOutcome = 'refreshed' | 'rejected' | 'stale';
+type RefreshOutcome = 'refreshed' | 'rejected' | 'stale' | 'switched';
 
 let sessionEpoch = 0;
 let refreshInFlight: Promise<RefreshOutcome> | null = null;
+let sessionQueue: Promise<unknown> = Promise.resolve();
 const sessionExpiredListeners = new Set<() => void>();
+const sessionChangedListeners = new Set<() => void>();
 
 function storage(): Storage | null {
   return typeof window === 'undefined' ? null : window.sessionStorage;
@@ -60,17 +62,27 @@ export function onSessionExpired(listener: () => void): () => void {
   };
 }
 
+/** 다른 탭의 로그인으로 refresh cookie 가 다른 회원 것이 됐을 때 부른다(design D12). 반환값으로 구독을 해제한다. */
+export function onSessionChanged(listener: () => void): () => void {
+  sessionChangedListeners.add(listener);
+  return () => {
+    sessionChangedListeners.delete(listener);
+  };
+}
+
 /**
- * 진행 중인 refresh 가 있으면 끝날 때까지 기다린다(결과 무관). 로그인 전에 부른다 — 늦게 도착한 refresh 응답의
- * Set-Cookie 가 새 로그인 cookie 를 이전 family 로 덮지 않게(design D10).
+ * refresh·로그인·로그아웃처럼 refresh cookie 를 바꾸는 요청을 한 줄로 세운다. 탭 안에서는 순서 큐로, 탭 사이에서는
+ * Web Locks 로 — 늦게 도착한 응답의 Set-Cookie 가 다른 응답의 cookie 를 덮지 않게(design D10·D11). Web Locks 가 없으면
+ * 탭 안 순서만 지킨다. 락은 재진입되지 않으므로 task 안에서는 재시도 제외 경로(D2)만 보낸다.
  */
-export async function awaitPendingRefresh(): Promise<void> {
-  if (!refreshInFlight) return;
-  try {
-    await refreshInFlight;
-  } catch {
-    // 결과는 원 요청 쪽이 처리한다. 여기서는 끝나기만 기다린다.
-  }
+export function withSessionLock<T>(task: () => Promise<T>): Promise<T> {
+  const run = () => {
+    const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+    return locks ? (locks.request(SESSION_LOCK_NAME, task) as Promise<T>) : task();
+  };
+  const result = sessionQueue.then(run);
+  sessionQueue = result.catch(() => undefined);
+  return result;
 }
 
 export async function apiClient<T>(
@@ -115,9 +127,10 @@ function refreshAccessToken(): Promise<RefreshOutcome> {
 
 async function runRefresh(): Promise<RefreshOutcome> {
   const startedEpoch = sessionEpoch;
+  const previousMember = memberIdOf(getAccessToken());
   let refreshed: { accessToken: string };
   try {
-    refreshed = await withRefreshLock(() =>
+    refreshed = await withSessionLock(() =>
       send<{ accessToken: string }>('/auth/refresh', { method: 'POST' }, getAccessToken()),
     );
   } catch (error) {
@@ -132,17 +145,25 @@ async function runRefresh(): Promise<RefreshOutcome> {
   }
   if (sessionEpoch !== startedEpoch) return 'stale';
   storeAccessToken(refreshed.accessToken);
+  // 다른 회원 토큰이면 원 요청을 그 회원으로 다시 보내지 않는다. 화면이 사용자 정보를 다시 맞추게 알린다(design D12).
+  const nextMember = memberIdOf(refreshed.accessToken);
+  if (previousMember !== null && nextMember !== null && previousMember !== nextMember) {
+    sessionChangedListeners.forEach((listener) => listener());
+    return 'switched';
+  }
   return 'refreshed';
 }
 
-/**
- * refresh cookie 는 탭끼리 공유한다. Web Locks 로 탭 간 refresh 를 줄 세워, 뒤 탭이 앞 탭 응답이 갱신한 cookie 로
- * 회전하게 한다(design D11). 지원하지 않는 환경은 탭 안 single-flight 만 한다.
- */
-function withRefreshLock<T>(task: () => Promise<T>): Promise<T> {
-  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
-  if (!locks) return task();
-  return locks.request(REFRESH_LOCK_NAME, task) as Promise<T>;
+/** access token(JWT) payload 의 memberId. JWT 가 아니거나 읽지 못하면 null — 비교하지 않는다. */
+function memberIdOf(token: string | null): string | null {
+  const payload = token?.split('.')[1];
+  if (!payload) return null;
+  try {
+    const claims = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
+    return claims?.memberId == null ? null : String(claims.memberId);
+  } catch {
+    return null;
+  }
 }
 
 async function send<T>(path: string, options: RequestInit | undefined, token: string | null): Promise<T> {

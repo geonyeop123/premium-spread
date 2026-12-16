@@ -12,7 +12,8 @@
   - `setAccessToken(token)` — 그대로 + 세션 epoch 증가(D8)
   - `getAccessToken()` — 그대로
   - 신규 `onSessionExpired(listener: () => void): () => void` — refresh 거절 시 부른다(D6). 반환값은 구독 해제
-  - 신규 `awaitPendingRefresh(): Promise<void>` — 진행 중 refresh가 있으면 끝날 때까지(성공·실패 무관) 기다린다(D10)
+  - ~~신규 `awaitPendingRefresh(): Promise<void>`~~ → 코드 리뷰 뒤 `withSessionLock<T>(task): Promise<T>`로 바꿈 — refresh·로그인·로그아웃을 탭 안 순서 큐 + Web Lock으로 줄 세운다(D10)
+  - 신규 `onSessionChanged(listener): () => void` — refresh가 다른 회원 토큰을 받았을 때(D12, 코드 리뷰에서 추가)
 - 내부 결정
   - 1회 요청 함수 `send(path, options, token)`가 응답을 `ApiError`로 바꾸는 기존 로직을 갖는다. 보낸 토큰을 함께 기억한다
   - `NO_RETRY_PATHS = ['/auth/refresh', '/members/login', '/auth/logout', '/members/register']`, `path.split('?')[0]`로 비교(D2)
@@ -43,7 +44,8 @@
   - 복원 실패: 401 `ApiError` → `setAccessToken(null)`, user null, loading false. 그 밖 → 토큰 유지, loading true 유지, `RESTORE_BACKOFF_MS = [2000, 4000, 8000, 16000, 30000]`(마지막 값 반복)로 재시도(D7)
   - 재시도 타이머와 "취소됨" 플래그는 effect 안에 둔다. 언마운트·`login()`·`logout()`이 타이머를 지우고 복원을 끝낸 것으로 본다(login/logout은 loading false)
   - `onSessionExpired` 구독 → user null(D6)
-  - `login()`은 `await awaitPendingRefresh()` 뒤 `/members/login`(D10)
+  - `login()`·`logout()`은 `withSessionLock` 안에서 요청하고 토큰을 저장한다(D10). 로그인이 실패하면 멈췄던 복원을 다시 시작한다
+  - `onSessionChanged` 구독 → `/members/me` 다시 불러 user 갱신(D12)
 - 테스트(`auth.test.tsx`, fetch stub + 실제 `api.ts`, 모듈 리셋, 백오프는 `vi.useFakeTimers()`)
   - `복원 중 401 이면 refresh 로 세션을 되살린다` (R1)
   - `로그인 상태에서 refresh 가 401 이면 로그아웃 상태가 된다` (AC3)

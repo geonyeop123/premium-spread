@@ -1,6 +1,6 @@
 'use client';
 import { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
-import { apiClient, ApiError, awaitPendingRefresh, onSessionExpired, setAccessToken } from './api';
+import { apiClient, ApiError, onSessionChanged, onSessionExpired, setAccessToken, withSessionLock } from './api';
 
 interface User {
   id: number;
@@ -49,77 +49,112 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // 진행 중인 복원(백오프 대기 포함)을 멈춘다. 로그인·로그아웃이 부른다.
-  const stopRestore = useRef<() => void>(() => {});
+  // 복원(백오프 대기 포함)을 멈추거나 다시 시작한다. stop 은 진행 중이던 복원이 있었는지 돌려준다.
+  const restoreControl = useRef({ stop: () => false, start: () => {} });
 
   useEffect(() => {
-    let stopped = false;
-    let retryTimer: ReturnType<typeof setTimeout> | undefined;
-    let attempt = 0;
+    let stopRun: (() => void) | null = null;
+
+    const start = () => {
+      let stopped = false;
+      let retryTimer: ReturnType<typeof setTimeout> | undefined;
+      let attempt = 0;
+      stopRun = () => {
+        stopped = true;
+        if (retryTimer !== undefined) clearTimeout(retryTimer);
+        retryTimer = undefined;
+      };
+
+      const attemptRestore = () => {
+        restoreAuthenticatedUser().then(
+          (me) => {
+            if (stopped) return;
+            stopRun = null;
+            setUser(me);
+            setLoading(false);
+          },
+          (error) => {
+            if (stopped) return;
+            if (error instanceof ApiError && error.status === 401) {
+              stopRun = null;
+              setAccessToken(null);
+              setUser(null);
+              setLoading(false);
+              return;
+            }
+            // 서버 장애·네트워크 오류는 세션이 끝났다는 뜻이 아니다. 토큰을 남기고 로딩 상태로 다시 시도한다(design D7).
+            const delay = RESTORE_BACKOFF_MS[Math.min(attempt, RESTORE_BACKOFF_MS.length - 1)];
+            attempt += 1;
+            retryTimer = setTimeout(() => {
+              retryTimer = undefined;
+              attemptRestore();
+            }, delay);
+          },
+        );
+      };
+      attemptRestore();
+    };
 
     const stop = () => {
-      stopped = true;
-      if (retryTimer !== undefined) clearTimeout(retryTimer);
-      retryTimer = undefined;
-    };
-    stopRestore.current = stop;
-
-    const restore = () => {
-      restoreAuthenticatedUser().then(
-        (me) => {
-          if (stopped) return;
-          setUser(me);
-          setLoading(false);
-        },
-        (error) => {
-          if (stopped) return;
-          if (error instanceof ApiError && error.status === 401) {
-            setAccessToken(null);
-            setUser(null);
-            setLoading(false);
-            return;
-          }
-          // 서버 장애·네트워크 오류는 세션이 끝났다는 뜻이 아니다. 토큰을 남기고 로딩 상태로 다시 시도한다(design D7).
-          const delay = RESTORE_BACKOFF_MS[Math.min(attempt, RESTORE_BACKOFF_MS.length - 1)];
-          attempt += 1;
-          retryTimer = setTimeout(() => {
-            retryTimer = undefined;
-            restore();
-          }, delay);
-        },
-      );
+      if (!stopRun) return false;
+      stopRun();
+      stopRun = null;
+      return true;
     };
 
-    restore();
-    const unsubscribe = onSessionExpired(() => setUser(null));
+    restoreControl.current = { stop, start };
+    start();
+    const offExpired = onSessionExpired(() => {
+      stop();
+      setUser(null);
+      setLoading(false);
+    });
+    const offChanged = onSessionChanged(() => {
+      apiClient<User>('/members/me').then(setUser, (error) => {
+        if (error instanceof ApiError && error.status === 401) setUser(null);
+      });
+    });
     return () => {
       stop();
-      unsubscribe();
+      offExpired();
+      offChanged();
     };
   }, []);
 
   const login = async (email: string, password: string) => {
-    stopRestore.current();
+    const wasRestoring = restoreControl.current.stop();
     try {
-      // 늦게 도착한 refresh 응답의 cookie 가 새 로그인 cookie 를 덮지 않게 refresh 가 끝난 뒤 보낸다(design D10).
-      await awaitPendingRefresh();
-      const result = await apiClient<LoginResponse>('/members/login', {
-        method: 'POST',
-        body: JSON.stringify({ email, password }),
+      // refresh·로그아웃과 같은 락 안에서 보내고 토큰까지 저장한다 — 늦게 도착한 refresh 응답의 cookie 가 새 로그인
+      // cookie 를 덮지 않게(design D10).
+      const result = await withSessionLock(async () => {
+        const response = await apiClient<LoginResponse>('/members/login', {
+          method: 'POST',
+          body: JSON.stringify({ email, password }),
+        });
+        setAccessToken(response.accessToken);
+        return response;
       });
-      setAccessToken(result.accessToken);
       setUser({ id: result.id, email: result.email, nickname: result.nickname });
-    } finally {
       setLoading(false);
+    } catch (error) {
+      // 로그인이 실패하면 멈췄던 복원을 이어 간다. 토큰이 남아 있는데 비로그인 화면에 머물지 않게.
+      if (wasRestoring) restoreControl.current.start();
+      else setLoading(false);
+      throw error;
     }
   };
 
   const logout = async () => {
-    stopRestore.current();
+    restoreControl.current.stop();
     try {
-      await apiClient<void>('/auth/logout', { method: 'POST' });
+      await withSessionLock(async () => {
+        try {
+          await apiClient<void>('/auth/logout', { method: 'POST' });
+        } finally {
+          setAccessToken(null);
+        }
+      });
     } finally {
-      setAccessToken(null);
       setUser(null);
       setLoading(false);
     }
