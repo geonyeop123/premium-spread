@@ -22,14 +22,14 @@ class AccountPnlLedgerPolicyTest {
 
     @Test
     fun `settledSeq 없고 korea PENDING 이면 PENDING`() {
-        val e = ledgerEpisode(status = "OPEN", koreaSettlement = pending, settledSeq = null, settledAt = null, total = null)
+        val e = ledgerEpisode(status = LedgerEpisodeStatus.OPEN, koreaSettlement = pending, settledSeq = null, settledAt = null, total = null)
         assertEquals(LedgerState.PENDING, e.ledgerState)
         assertTrue(e.hasPendingEvent)
     }
 
     @Test
     fun `settledSeq 없고 foreign PENDING 이어도 PENDING`() {
-        val e = ledgerEpisode(status = "OPEN", foreignSettlement = pending, settledSeq = null, settledAt = null, total = null)
+        val e = ledgerEpisode(status = LedgerEpisodeStatus.OPEN, foreignSettlement = pending, settledSeq = null, settledAt = null, total = null)
         assertEquals(LedgerState.PENDING, e.ledgerState)
     }
 
@@ -42,7 +42,7 @@ class AccountPnlLedgerPolicyTest {
 
     @Test
     fun `정리 사건 없이 보유 중이면 NONE`() {
-        val e = ledgerEpisode(status = "OPEN", koreaSettlement = null, foreignSettlement = null, settledSeq = null, settledAt = null, total = null)
+        val e = ledgerEpisode(status = LedgerEpisodeStatus.OPEN, koreaSettlement = null, foreignSettlement = null, settledSeq = null, settledAt = null, total = null)
         assertEquals(LedgerState.NONE, e.ledgerState)
         assertFalse(e.hasPendingEvent)
     }
@@ -65,7 +65,7 @@ class AccountPnlLedgerPolicyTest {
             ledgerEpisode(id = 2, total = BigDecimal("-30.5")),
             ledgerEpisode(id = 3, total = null),
             ledgerEpisode(id = 4, koreaSettlement = pending, settledSeq = null, settledAt = null, total = null),
-            ledgerEpisode(id = 5, status = "OPEN", koreaSettlement = null, foreignSettlement = null, settledSeq = null, settledAt = null, total = null),
+            ledgerEpisode(id = 5, status = LedgerEpisodeStatus.OPEN, koreaSettlement = null, foreignSettlement = null, settledSeq = null, settledAt = null, total = null),
         )
         val s = AccountPnlLedgerPolicy.summarize(list, null)
         assertEquals(0, BigDecimal("69.5").compareTo(s.confirmedTotalKrw))

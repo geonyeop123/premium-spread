@@ -5,7 +5,7 @@ import java.time.Instant
 
 internal fun ledgerEpisode(
     id: Long = 1,
-    status: String = "CLOSED",
+    status: LedgerEpisodeStatus = LedgerEpisodeStatus.CLOSED,
     openedAt: Instant = Instant.parse("2026-01-01T00:00:00Z"),
     koreaSettlement: SettlementStatus? = SettlementStatus.CONFIRMED,
     foreignSettlement: SettlementStatus? = SettlementStatus.CONFIRMED,
@@ -17,7 +17,7 @@ internal fun ledgerEpisode(
     id = id,
     status = status,
     openedAt = openedAt,
-    closedAt = if (status == "CLOSED") openedAt.plusSeconds(60) else null,
+    closedAt = if (status == LedgerEpisodeStatus.CLOSED) openedAt.plusSeconds(60) else null,
     koreaSettlement = koreaSettlement,
     foreignSettlement = foreignSettlement,
     settlementFailure = null,

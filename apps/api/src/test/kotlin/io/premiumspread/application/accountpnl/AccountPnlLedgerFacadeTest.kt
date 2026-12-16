@@ -11,6 +11,7 @@ import io.premiumspread.domain.accountpnl.AccountPnlLedgerReadPort
 import io.premiumspread.domain.accountpnl.AccountPnlOwnerPolicy
 import io.premiumspread.domain.accountpnl.LedgerCursor
 import io.premiumspread.domain.accountpnl.LedgerEpisode
+import io.premiumspread.domain.accountpnl.LedgerEpisodeStatus
 import io.premiumspread.domain.accountpnl.LedgerPage
 import io.premiumspread.domain.accountpnl.LedgerState
 import io.premiumspread.domain.accountpnl.SeedKrw
@@ -178,7 +179,7 @@ class AccountPnlLedgerFacadeTest {
     @Test
     fun `요약은 설정 시드로 수익률을 내고 시드가 없으면 null 이다`() {
         val settled = episode(1, Instant.parse("2026-11-01T00:00:00Z")).copy(
-            status = "CLOSED",
+            status = LedgerEpisodeStatus.CLOSED,
             closedAt = Instant.parse("2026-11-02T00:00:00Z"),
             settledSeq = 1,
             settledAt = Instant.parse("2026-11-02T00:00:00Z"),
@@ -199,7 +200,7 @@ class AccountPnlLedgerFacadeTest {
 
     private fun episode(id: Long, openedAt: Instant) = LedgerEpisode(
         id = id,
-        status = "OPEN",
+        status = LedgerEpisodeStatus.OPEN,
         openedAt = openedAt,
         closedAt = null,
         koreaSettlement = null,
