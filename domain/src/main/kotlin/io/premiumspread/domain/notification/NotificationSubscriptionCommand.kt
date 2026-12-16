@@ -6,12 +6,7 @@ import java.math.BigDecimal
 
 class NotificationSubscriptionCommand private constructor() {
 
-    data class Create(
-        val memberId: Long,
-        val pair: MarketPair,
-        val direction: ThresholdDirection,
-        val threshold: BigDecimal,
-    )
+    data class Create(val memberId: Long, val pair: MarketPair, val direction: ThresholdDirection, val threshold: BigDecimal)
 
     data class Update(
         val id: Long,

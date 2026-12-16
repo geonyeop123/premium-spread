@@ -100,7 +100,6 @@ object PremiumFixtures {
         val fxTicker = TickerFixtures.fxTicker(id = fxTickerId)
         return Premium.create(koreaTicker, foreignTicker, fxTicker).withId(id)
     }
-
 }
 
 /** Facade unit test 가 stub 반환값으로 쓰는 김프 Read Model. 값이 단언 대상이면 그 값을 인자로 넘긴다. */

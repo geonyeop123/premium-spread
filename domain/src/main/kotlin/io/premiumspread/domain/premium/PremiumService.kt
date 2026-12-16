@@ -68,7 +68,9 @@ class PremiumService(private val premiumRepository: PremiumRepository) {
         zone: AggregationZone,
     ): Pair<Instant, Instant> = when (interval) {
         "1m" -> floorAndCeil(from, to, ChronoUnit.MINUTES)
+
         "1h" -> floorAndCeil(from, to, ChronoUnit.HOURS)
+
         "1d" -> {
             val zoneId = zone.zoneId
             val fromStart = from.atZone(zoneId).toLocalDate().atStartOfDay(zoneId).toInstant()
