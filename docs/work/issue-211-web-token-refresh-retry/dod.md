@@ -1,0 +1,84 @@
+---
+feature: web access token 만료 뒤 401 → 재발급 후 재시도
+slug: issue-211-web-token-refresh-retry
+status: DRAFT
+frozen_at:
+verdict_commit:
+source: https://github.com/geonyeop123/premium-spread/issues/211
+---
+
+## 범위
+
+**포함**
+
+- `apiClient`의 401 → single-flight refresh → 원 요청 1회 재시도 (design D1~D5, D8, D9)
+- refresh 거절 시 로그아웃 상태 전환 알림 (D5·D6)
+- 세션 복원 실패를 401과 그 밖으로 나눠 처리 (D7)
+
+**제외**
+
+- `apps/web`의 다른 파일(헤더·화면에서 `restoreFailed` 표시 포함), 백엔드 전부
+- 탭 간 refresh 조율
+- 복원 자동 재시도(Q1이 B로 정해지지 않는 한)
+
+## 기존 gate 조사
+
+| 찾아본 것 | 있었나 | 쓸 수 있나 |
+|---|---|---|
+| architecture test | 있음(`./gradlew architectureTest`) — Kotlin 모듈 대상 | 아니오. web 파일은 대상이 아니다 |
+| lint 규칙 | 있음 — `apps/web/eslint.config.mjs`, `npm run lint` | 예 (AC10) |
+| custom gradle/npm task | `npm test`(vitest, jsdom), `npm run build`(next build) | 예 (AC1~9, AC11, AC12) |
+| CI job | `quality-gate.yml` 6번 job이 Node 24로 `npm ci`·lint·test 실행. build는 7a Docker image job이 web 이미지를 빌드 | 예. PR CI 결과를 함께 본다 |
+
+## 수용기준
+
+검증 명령은 `apps/web`에서 Node 24로 실행한다(이 머신은 `node:24-alpine` 컨테이너에 workspace를 마운트해 실행).
+
+| # | 수용기준 (관찰 가능) | 근거 | 출처 | 티어 | 검증 수단 | 검증 명령 | 통과 조건 |
+|---|---|---|---|---|---|---|---|
+| AC1 | 보호 경로 요청이 401을 받으면 `apiClient`가 `POST /auth/refresh`를 1회 보내고, 받은 새 토큰을 Authorization에 넣어 원 요청을 다시 보내 그 응답 본문을 반환한다 | D1 | `요구` | T1 | `신규테스트` `src/lib/api.test.ts` › `401 을 받으면 refresh 뒤 새 토큰으로 원 요청을 한 번 다시 보낸다` | `npx vitest run src/lib/api.test.ts -t "401 을 받으면 refresh 뒤"` | exit 0, 1 passed |
+| AC2 | 동시에 보낸 보호 경로 요청 3건이 모두 401을 받아도 refresh 요청은 1회이고, 3건 모두 재요청 응답을 반환한다 | D3 | `요구` | T1 | `신규테스트` `src/lib/api.test.ts` › `동시에 401 이 3건 나도 refresh 는 1회만 한다` | `npx vitest run src/lib/api.test.ts -t "동시에 401 이 3건"` | exit 0, 1 passed |
+| AC3 | refresh가 401로 거절되면 `apiClient`는 토큰을 지우고(`getAccessToken()===null`, sessionStorage 키 없음) 세션 만료 listener를 1회 부르고 401 `ApiError`를 던진다. 로그인된 `AuthProvider`에서 이 일이 나면 `user`가 `null`이 된다 | D5·D6 | `요구` | T1 | `신규테스트` `src/lib/api.test.ts` › `refresh 가 401 이면 토큰을 지우고 세션 만료를 알린다`, `src/lib/auth.test.tsx` › `로그인 상태에서 refresh 가 401 이면 로그아웃 상태가 된다` | `npx vitest run src/lib/api.test.ts src/lib/auth.test.tsx -t "refresh 가 401 이면"` | exit 0, 2 passed |
+| AC4 | `/auth/refresh`·`/members/login`·`/auth/logout`·`/members/register` 요청이 401을 받으면 refresh 없이(fetch 1회) 401 `ApiError`를 던진다 | D2 | `요구` | T1 | `신규테스트` `src/lib/api.test.ts` › `%s 요청의 401 은 재시도하지 않는다` (4 경로) | `npx vitest run src/lib/api.test.ts -t "요청의 401 은 재시도하지 않는다"` | exit 0, 4 passed |
+| AC5 | 세션 복원 중 `/members/me`가 500이면 토큰은 sessionStorage에 남고 `restoreFailed===true`, `loading===false`이며 refresh는 호출되지 않는다 | D7 | `요구` | T1 | `신규테스트` `src/lib/auth.test.tsx` › `복원 중 500 이 나도 토큰을 지우지 않는다` | `npx vitest run src/lib/auth.test.tsx -t "복원 중 500"` | exit 0, 1 passed |
+| AC6 | refresh 뒤 재요청도 401이면 refresh를 다시 하지 않고(refresh 총 1회) 401 `ApiError`를 던진다 | D1 "한 번만" | `요구` | T1 | `신규테스트` `src/lib/api.test.ts` › `재요청도 401 이면 다시 refresh 하지 않는다` | `npx vitest run src/lib/api.test.ts -t "재요청도 401"` | exit 0, 1 passed |
+| AC7 | refresh가 500이거나 네트워크 오류면 토큰을 지우지 않고 세션 만료 listener를 부르지 않으며, 그 오류(500 `ApiError` 또는 fetch 오류)를 던진다 | D5 | `추론` | T1 | `신규테스트` `src/lib/api.test.ts` › `refresh 가 일시 장애면 토큰을 유지한다` (500·네트워크 2건) | `npx vitest run src/lib/api.test.ts -t "refresh 가 일시 장애면"` | exit 0, 2 passed |
+| AC8 | 401을 받은 요청이 보낸 토큰과 현재 토큰이 다르면 refresh 없이 현재 토큰으로 1회 재요청한다 | D4 | `추론` | T1 | `신규테스트` `src/lib/api.test.ts` › `이미 갱신된 토큰이 있으면 refresh 없이 재요청한다` | `npx vitest run src/lib/api.test.ts -t "이미 갱신된 토큰"` | exit 0, 1 passed |
+| AC9 | refresh 진행 중 `setAccessToken(null)`(로그아웃)이 불리면, refresh가 200으로 끝나도 토큰은 `null`로 남고 원 요청은 401 `ApiError`로 끝난다 | D8 | `추론` | T1 | `신규테스트` `src/lib/api.test.ts` › `refresh 중 로그아웃되면 refresh 결과를 버린다` | `npx vitest run src/lib/api.test.ts -t "refresh 중 로그아웃되면"` | exit 0, 1 passed |
+| AC10 | web lint가 통과한다 | 이슈 완료 기준 | `요구` | T1 | `기존` `npm run lint` | `npm run lint` | exit 0 |
+| AC11 | web 테스트 전체가 통과한다 | 이슈 완료 기준 | `요구` | T1 | `기존` `npm test` | `npm test` | exit 0 |
+| AC12 | web 빌드가 통과한다 | 이슈 완료 기준 | `요구` | T1 | `기존` `npm run build` | `npm run build` | exit 0 |
+| AC13 | 짧은 access 수명(20초)으로 로그인한 브라우저에서 만료 뒤 포지션 카드 폴링이 `401 → POST /auth/refresh 200 → 재요청 200` 순서로 이어지고, 카드가 "갱신 실패" 없이 새 값을 그리며 헤더가 로그인 상태로 남는다 | 이슈 완료 기준 | `요구` | T3 | `신규스크립트` 범위 밖 — 기록된 관찰: mock api 요청 로그 + 브라우저 스크린샷 (`docs/work/issue-211-web-token-refresh-retry/evidence/`) | 실행 절차는 증거 로그에 기록 | 로그에 순서가 보이고 스크린샷에 갱신 값·로그인 헤더 |
+
+**기준 개수**: 13개
+
+**분할하지 않는 이유**: 이슈 하나(#211)가 정한 다섯 단위 테스트·세 명령·화면 확인이 9개이고, 나머지 4개(AC6~AC9)는 같은 함수(`apiClient`의 재시도 분기)의 경계다. 두 파일·한 흐름이라 나누면 같은 코드를 두 PR이 고친다.
+
+**티어 강등 사유**
+
+- AC13 → T3: 상시 api(8080)는 재시작할 수 없고 web의 `/api` rewrite는 `localhost:8080`으로 고정이다(`next.config.ts`, 맡지 않은 파일). 별도 api 인스턴스는 포지션 카드에 필요한 owner 계정·batch가 쓰는 live 데이터까지 갖춰야 한다. 그래서 web 개발 서버(3211)를 자기 컨테이너에서 띄우고, 같은 컨테이너의 `localhost:8080`에 로그인·refresh 회전·`/members/me`·`/account-pnl/*`를 흉내 내는 mock api(access 20초)를 둬서 브라우저(Playwright headless chromium)로 관찰한다. 서버 refresh 회전 자체는 백엔드 기존 E2E가 검증한다.
+
+## 회귀 방어선
+
+| # | 지켜야 할 동작 | 검증 명령 |
+|---|---|---|
+| R1 | 처음 진입 시 access 없이 refresh cookie만 있으면 복원이 `/members/me` 401 → refresh → `/members/me`로 사용자를 채운다 | `npx vitest run src/lib/auth.test.tsx -t "복원 중 401 이면 refresh 로 세션을 되살린다"` |
+| R2 | 기존 web 테스트(375건)가 통과한다 | `npm test` (AC11과 같은 실행) |
+
+## 증거 로그
+
+> 구현 중 append only.
+
+## 사람 확인 (T4)
+
+| # | 확인 사항 | 확인자 | 날짜 | 앵커 |
+|---|---|---|---|---|
+
+## 변경 요청
+
+| 대상 | 변경 전 | 변경 후 | 사유 | 승인 |
+|---|---|---|---|---|
+
+## 최종 판정
+
+(구현 후 작성)
