@@ -10,7 +10,6 @@ import {
   legBars,
   liveStatus,
   marginTypeText,
-  netPnlPoints,
   progressText,
 } from './positionView';
 
@@ -110,20 +109,5 @@ describe('상태와 문구', () => {
     expect(bucketText(300)).toBe('5분');
     expect(bucketText(7200)).toBe('2시간');
     expect(bucketText(90)).toBe('90초');
-  });
-});
-
-describe('추이 점과 금액', () => {
-  it('netPnlPoints: KST 보정 초, 시각 오름차순, 같은 초는 뒤 점', () => {
-    const points = netPnlPoints([
-      { observedAt: '2026-12-15T00:02:00Z', netKrw: 300, netPercent: 0, premiumGapPercentPoint: 0 },
-      { observedAt: '2026-12-15T00:01:00Z', netKrw: 100, netPercent: 0, premiumGapPercentPoint: 0 },
-      { observedAt: '2026-12-15T00:02:00.500Z', netKrw: 350, netPercent: 0, premiumGapPercentPoint: 0 },
-    ]);
-    const base = Date.parse('2026-12-15T00:01:00Z') / 1000 + 9 * 3600;
-    expect(points).toEqual([
-      { time: base, value: 100 },
-      { time: base + 60, value: 350 },
-    ]);
   });
 });

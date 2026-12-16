@@ -2,7 +2,7 @@ import type { IChartApi, ISeriesApi, LineData, MouseEventParams, Time } from 'li
 import { formatChartTime } from '@/lib/time';
 
 /**
- * 차트 공용 부품 — 박스 차트(`BoxChart`)·손익 곡선(`PnlCurveChart`)·순손익 추이(`NetPnlChart`)가 쓴다 (design #174 I9).
+ * 차트 공용 부품 — 박스 차트(`BoxChart`)·손익 선 차트(`PnlLineChart`)가 쓴다 (design #174 I9).
  * 대시보드 차트에서 옮겨 왔고 동작은 바꾸지 않았다.
  */
 

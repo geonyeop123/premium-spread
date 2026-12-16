@@ -1,6 +1,5 @@
 import { EMPTY_AMOUNT, formatSignedAmount, formatSignedKrw, toneOf, type Tone } from '@/lib/format';
-import { toKstChartTime } from '@/lib/time';
-import type { AccountLive, HedgeStatus, LiveSeriesPoint } from './accountLiveApi';
+import type { AccountLive, HedgeStatus } from './accountLiveApi';
 import type { StatusKind } from '@/lib/status';
 
 /**
@@ -127,20 +126,3 @@ export function bucketText(seconds: number): string {
   return `${seconds}초`;
 }
 
-export interface NetPnlPoint {
-  time: ReturnType<typeof toKstChartTime>;
-  value: number;
-}
-
-/**
- * 순손익 추이 점. 시각은 기존 차트와 같은 KST 보정 초(`toKstChartTime`)이고, 같은 초에 여러 점이 있으면
- * 뒤 점이 이긴다(lightweight-charts 는 시각이 엄격 오름차순이어야 한다 — `curvePoints` 와 같은 규칙).
- */
-export function netPnlPoints(points: LiveSeriesPoint[]): NetPnlPoint[] {
-  const byTime = new Map<number, number>();
-  const sorted = [...points].sort((a, b) => Date.parse(a.observedAt) - Date.parse(b.observedAt));
-  for (const p of sorted) byTime.set(toKstChartTime(p.observedAt), p.netKrw);
-  return [...byTime.keys()]
-    .sort((a, b) => a - b)
-    .map((time) => ({ time: time as NetPnlPoint['time'], value: byTime.get(time) as number }));
-}

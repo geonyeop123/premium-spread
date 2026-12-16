@@ -1,5 +1,5 @@
 import { formatSignedKrw, formatSignedPercent, toneOf, type Tone } from '@/lib/format';
-import { kstMonthOf, toKstChartTime } from '@/lib/time';
+import { kstMonthOf } from '@/lib/time';
 import type { PnlEpisode, PnlSummary } from './pnlApi';
 
 /** 순수 변환(design D8). 금액이 없으면(null) 0 이 아니라 "—"(`EMPTY_AMOUNT`) 로 보인다. */
@@ -16,11 +16,6 @@ export interface MonthRow {
   total: string;
   count: number;
   tone: Tone;
-}
-
-export interface CurvePoint {
-  time: ReturnType<typeof toKstChartTime>;
-  value: number;
 }
 
 export interface Badge {
@@ -71,18 +66,6 @@ export function monthRows(summary: PnlSummary): MonthRow[] {
       count: m.count,
       tone: toneOf(m.totalKrw, 0),
     }));
-}
-
-/**
- * 누적 곡선 점. 시각은 기존 차트와 같은 KST 보정 초(`toKstChartTime`)이고, 같은 초에 여러 점이 있으면
- * 뒤 점이 이긴다(lightweight-charts 는 시각이 엄격 오름차순이어야 한다 — `toPremiumSeries` 와 같은 규칙).
- */
-export function curvePoints(summary: PnlSummary): CurvePoint[] {
-  const byTime = new Map<number, number>();
-  for (const p of summary.curve) byTime.set(toKstChartTime(p.at), p.cumulativeKrw);
-  return [...byTime.keys()]
-    .sort((a, b) => a - b)
-    .map((time) => ({ time: time as CurvePoint['time'], value: byTime.get(time) as number }));
 }
 
 const BADGES: Record<PnlEpisode['ledgerState'], Badge> = {

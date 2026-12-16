@@ -8,7 +8,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { ChartPanelState } from '@/components/chart/ChartPanelState';
 import { LiveStatusMark } from '@/components/position/LiveStatusMark';
 import { STATUS_TEXT_CLASS } from '@/lib/status';
-import { NET_PNL_CHART_HEIGHT, NetPnlChart } from './NetPnlChart';
+import { PnlLineChart } from '@/components/chart/PnlLineChart';
+import { toLinePoints } from '@/lib/chart/linePoints';
 import { POSITION_POLL_MS, useAccountLive } from '@/lib/account/useAccountLive';
 import {
   fetchAccountLiveSeries,
@@ -31,7 +32,6 @@ import {
   hedgeText,
   liveStatus,
   marginTypeText,
-  netPnlPoints,
   progressText,
   type LiveStatus,
 } from '@/lib/account/positionView';
@@ -203,8 +203,12 @@ function HoldingDetail({
   );
 }
 
+/** 순손익 추이 차트 높이. 로딩·실패 자리도 같은 높이라 화면이 흔들리지 않는다 */
+const TREND_CHART_HEIGHT = 180;
+const formatTrendValue = (v: number) => formatSignedKrw(Math.round(v));
+
 function TrendPanel({ obs, series, seriesError }: { obs: LiveObservation; series: AccountLiveSeries | null; seriesError: boolean }) {
-  const points = useMemo(() => netPnlPoints(series?.points ?? []), [series]);
+  const points = useMemo(() => toLinePoints(series?.points ?? [], (q) => q.observedAt, (q) => q.netKrw), [series]);
   const p = obs.premium;
   return (
     <Panel
@@ -227,15 +231,15 @@ function TrendPanel({ obs, series, seriesError }: { obs: LiveObservation; series
           <div
             role="status"
             className="flex items-center justify-center rounded-md border text-sm text-muted-foreground"
-            style={{ height: NET_PNL_CHART_HEIGHT }}
+            style={{ height: TREND_CHART_HEIGHT }}
           >
             추이를 불러오지 못함
           </div>
         ) : (
-          <ChartPanelState status="loading" height={NET_PNL_CHART_HEIGHT} />
+          <ChartPanelState status="loading" height={TREND_CHART_HEIGHT} />
         )
       ) : (
-        <NetPnlChart points={points} />
+        <PnlLineChart points={points} height={TREND_CHART_HEIGHT} formatValue={formatTrendValue} zeroLine />
       )}
     </Panel>
   );

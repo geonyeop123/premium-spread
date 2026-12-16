@@ -7,7 +7,8 @@ import { useAuth } from '@/lib/auth';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { StatTile } from '@/components/StatTile';
-import { PnlCurveChart } from './PnlCurveChart';
+import { PnlLineChart } from '@/components/chart/PnlLineChart';
+import { toLinePoints } from '@/lib/chart/linePoints';
 import { formatFxRate, formatKrw, formatSignedKrw, formatUsd, orDash, TONE_TEXT_CLASS, toneOf } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import {
@@ -18,13 +19,16 @@ import {
 } from '@/lib/pnl/pnlApi';
 import { reportPnlAccess } from '@/lib/pnl/usePnlAccess';
 import {
-  curvePoints,
   foreignNetPnlUsdt,
   monthRows,
   settlementBadge,
   summaryTiles,
 } from '@/lib/pnl/pnlView';
 import { formatKstDateTime } from '@/lib/time';
+
+/** 누적 확정 손익 차트 높이 */
+const CURVE_CHART_HEIGHT = 240;
+const formatCurveValue = (v: number) => `${formatKrw(v)}원`;
 
 export const PNL_FOOTNOTE =
   '전용 계좌 전제 — 같은 계좌의 다른 BTC 거래도 건 손익에 섞입니다 · 이체 비용(테더 프리미엄·출금 수수료)은 반영하지 않습니다.';
@@ -172,7 +176,7 @@ function PnlLedger({ userId }: { userId: number }) {
   const summary = view.kind === 'ready' ? view.summary : null;
   const tiles = useMemo(() => (summary ? summaryTiles(summary, new Date()) : []), [summary]);
   const months = useMemo(() => (summary ? monthRows(summary) : []), [summary]);
-  const points = useMemo(() => (summary ? curvePoints(summary) : []), [summary]);
+  const points = useMemo(() => toLinePoints(summary?.curve ?? [], (c) => c.at, (c) => c.cumulativeKrw), [summary]);
 
   if (view.kind === 'loading') return <Notice><p className="text-muted-foreground">로딩 중...</p></Notice>;
   if (view.kind === 'denied') return <Notice><p className="text-muted-foreground">볼 수 없는 화면입니다</p></Notice>;
@@ -193,7 +197,7 @@ function PnlLedger({ userId }: { userId: number }) {
           <CardTitle>누적 확정 손익 추이</CardTitle>
         </CardHeader>
         <CardContent>
-          <PnlCurveChart points={points} />
+          <PnlLineChart points={points} height={CURVE_CHART_HEIGHT} formatValue={formatCurveValue} step />
         </CardContent>
       </Card>
 
