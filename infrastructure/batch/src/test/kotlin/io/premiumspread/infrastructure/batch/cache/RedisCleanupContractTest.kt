@@ -1,5 +1,12 @@
 package io.premiumspread.infrastructure.batch.cache
 
+import io.premiumspread.domain.market.MarketPair
+import io.premiumspread.infrastructure.common.cache.exchangerate.FxCacheReader
+import io.premiumspread.infrastructure.common.cache.exchangerate.FxCacheWriter
+import io.premiumspread.infrastructure.common.cache.premium.PremiumCacheReader
+import io.premiumspread.infrastructure.common.cache.premium.PremiumCacheWriter
+import io.premiumspread.infrastructure.common.cache.ticker.TickerCacheReader
+import io.premiumspread.infrastructure.common.cache.ticker.TickerCacheWriter
 import io.premiumspread.redis.RedisKeyGenerator
 import io.premiumspread.redis.RedisTtl
 import org.assertj.core.api.Assertions.assertThat
@@ -33,6 +40,8 @@ class RedisCleanupContractTest {
             "org.redisson.api.RedissonClient",
             "io.premiumspread.redis.DistributedLockManager",
             "io.premiumspread.redis.RedissonConfig",
+            "io.premiumspread.infrastructure.common.cache.CommonCacheMarker",
+            "io.premiumspread.infrastructure.common.cache.AfterCommitCacheExecutor",
         ).forEach { name ->
             assertThat(ClassUtils.isPresent(name, javaClass.classLoader)).describedAs(name).isFalse()
         }
@@ -43,6 +52,19 @@ class RedisCleanupContractTest {
         assertThat(methodNames(TickerCacheService::class.java)).doesNotContain("saveAll", "saveToSeconds", "get")
         assertThat(methodNames(FxCacheService::class.java))
             .doesNotContain("getUsdKrw", "getUsdKrwData", "getUsdKrwSnapshot")
+    }
+
+    @Test
+    fun `shared cache readers keep only the pair aware reads and writers only write immediately`() {
+        assertThat(methodNames(PremiumCacheReader::class.java)).doesNotContain("getBtc", "exists")
+        assertThat(PremiumCacheReader::class.java.declaredMethods.filter { it.name == "get" }.map { it.parameterTypes.toList() })
+            .containsExactly(listOf(MarketPair::class.java))
+        assertThat(methodNames(TickerCacheReader::class.java)).doesNotContain("getBithumbBtc", "getBinanceBtc", "exists")
+        assertThat(methodNames(FxCacheReader::class.java))
+            .doesNotContain("getUsdKrw", "getUsdKrwRate", "getUsdKrwSnapshot", "exists")
+        listOf(PremiumCacheWriter::class.java, TickerCacheWriter::class.java, FxCacheWriter::class.java).forEach { writer ->
+            assertThat(methodNames(writer)).describedAs(writer.simpleName).doesNotContain("saveAfterCommit")
+        }
     }
 
     private fun methodNames(type: Class<*>): Set<String> = type.declaredMethods.map { it.name }.toSet()

@@ -1,7 +1,6 @@
 package io.premiumspread.infrastructure.common.cache.premium
 
 import io.premiumspread.domain.premium.PremiumSnapshot
-import io.premiumspread.infrastructure.common.cache.AfterCommitCacheExecutor
 import io.premiumspread.infrastructure.common.cache.BUSINESS_PAYLOAD_VERSION
 import io.premiumspread.redis.RedisKeyGenerator
 import io.premiumspread.redis.RedisTtl
@@ -9,7 +8,7 @@ import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.stereotype.Component
 
 @Component
-class PremiumCacheWriter(private val redisTemplate: StringRedisTemplate, private val afterCommit: AfterCommitCacheExecutor) {
+class PremiumCacheWriter(private val redisTemplate: StringRedisTemplate) {
     /** v2만 기록한다. symbol-only legacy key는 cutover TTL 만료 후 자연 제거된다. */
     fun save(snapshot: PremiumSnapshot) {
         val pair = snapshot.pair
@@ -33,6 +32,4 @@ class PremiumCacheWriter(private val redisTemplate: StringRedisTemplate, private
         )
         redisTemplate.expire(key, RedisTtl.PREMIUM)
     }
-
-    fun saveAfterCommit(snapshot: PremiumSnapshot) = afterCommit.execute { save(snapshot) }
 }

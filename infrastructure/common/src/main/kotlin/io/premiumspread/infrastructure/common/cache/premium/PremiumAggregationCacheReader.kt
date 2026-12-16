@@ -51,11 +51,11 @@ class PremiumAggregationCacheReader(private val redisTemplate: StringRedisTempla
         val v2Entries = readEntries(v2Key, from, to)
         if (!v2Entries.isNullOrEmpty()) return parseAndRecord(v2Key, pair, v2Entries, CacheReadOutcome.HIT)
 
-        metrics.record(CACHE_NAME, CacheReadOutcome.MISS)
-        if (pair != MarketPair.default(pair.symbol)) return null
+        // 한 번의 읽기는 결과 하나만 기록한다: legacy 에서 찾으면 LEGACY_HIT(또는 CORRUPT)만, 없으면 MISS 만.
+        if (pair != MarketPair.default(pair.symbol)) return miss()
         val legacyKey = timeUnit.keyFor(pair.symbol.code)
         val legacyEntries = readEntries(legacyKey, from, to)
-        if (legacyEntries.isNullOrEmpty()) return null
+        if (legacyEntries.isNullOrEmpty()) return miss()
         redisTemplate.shortenTtl(legacyKey, RedisTtl.PREMIUM_LEGACY_READ_WINDOW)
         return parseAndRecord(legacyKey, pair, legacyEntries, CacheReadOutcome.LEGACY_HIT)
     }
@@ -93,6 +93,11 @@ class PremiumAggregationCacheReader(private val redisTemplate: StringRedisTempla
         }
         metrics.record(CACHE_NAME, success)
         return snapshots
+    }
+
+    private fun miss(): List<PremiumAggregationSnapshot>? {
+        metrics.record(CACHE_NAME, CacheReadOutcome.MISS)
+        return null
     }
 
     private fun corrupt(key: String): List<PremiumAggregationSnapshot>? {

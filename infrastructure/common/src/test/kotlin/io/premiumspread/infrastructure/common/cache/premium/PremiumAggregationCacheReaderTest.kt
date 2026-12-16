@@ -81,6 +81,24 @@ class PremiumAggregationCacheReaderTest {
 
         assertThat(result).hasSize(1)
         verify { redisTemplate.expire("premium:minutes:btc", RedisTtl.PREMIUM_LEGACY_READ_WINDOW) }
+        verify(exactly = 1) { metrics.record("premium_aggregation", CacheReadOutcome.LEGACY_HIT) }
+        verify(exactly = 1) { metrics.record("premium_aggregation", any()) }
+    }
+
+    @Test
+    fun `default pair는 v2와 legacy가 모두 비면 MISS만 한 번 기록한다`() {
+        val pair = MarketPair.default(Symbol("BTC"))
+        val from = Instant.parse("2026-07-14T00:00:00Z")
+        every { redisTemplate.opsForZSet() } returns zSetOps
+        every { zSetOps.rangeByScoreWithScores(any(), any(), any()) } returns emptySet()
+
+        val result = PremiumAggregationCacheReader(redisTemplate, metrics)
+            .findByInterval(pair, "1m", from, from.plusSeconds(60))
+
+        assertThat(result).isNull()
+        verify(exactly = 2) { zSetOps.rangeByScoreWithScores(any(), any(), any()) }
+        verify(exactly = 1) { metrics.record("premium_aggregation", CacheReadOutcome.MISS) }
+        verify(exactly = 1) { metrics.record("premium_aggregation", any()) }
     }
 
     @Test
@@ -109,6 +127,8 @@ class PremiumAggregationCacheReaderTest {
 
         assertThat(result).isNull()
         verify(exactly = 0) { zSetOps.rangeByScoreWithScores("premium:minutes:btc", any(), any()) }
+        verify(exactly = 1) { metrics.record("premium_aggregation", CacheReadOutcome.MISS) }
+        verify(exactly = 1) { metrics.record("premium_aggregation", any()) }
     }
 
     @Test
