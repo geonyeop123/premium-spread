@@ -156,6 +156,8 @@ source: https://github.com/geonyeop123/premium-spread/issues/219
 
 - CI 1차(PR #237, run 49771504189): `1. Compile + architecture`의 `bash docker/deploy-contract-test.sh`가 `Quality Gate API job must run exact strict API integration task`로 실패했다. T10에서 api-integration job 명령에 `:infrastructure:api:integrationTest`를 붙였는데 이 검사기는 옛 명령을 고정 문자열로 기대했다(로컬 전체 실행·`ci/quality-gate-contract-test.sh`에는 걸리지 않는 검사). 기대 문자열을 새 명령으로 바꿨다. 정상 표본 `bash docker/deploy-contract-test.sh` exit 0, 위반 표본(job에서 `:infrastructure:api:integrationTest`를 뺀 quality-gate.yml) exit 1. 나머지 job(unit+coverage·api·batch·common integration·ktlint+detekt·scan·docker)은 1차에서 모두 pass.
 
+- dev 재머지 (95568f0d, #220 포함): 충돌은 `.ai/PROJECT_STATUS.md` 하나(양쪽 행 유지). `infrastructure/api/gradle.lockfile`은 자동으로 합쳐졌고 `--write-locks`로 다시 만들어도 바뀌지 않았다. 전체 실행(같은 명령) exit 0 — #220이 바꾼 모듈의 unit·architecture·integration task가 다시 돌았다. test-results XML 합계 2701건, 실패 0·오류 0·건너뜀 0. `./gradlew compileKotlin jacocoTestReport jacocoTestCoverageVerification verifyCoverageExclusions verifySecurityDependencyVersions harnessCheck harnessCheckTest verifyTestIsolationPolicy :build-logic:test --offline --no-daemon` exit 0. ktlint·detekt exit 0, `ci/quality-gate-contract-test.sh`·`docs/check-documentation.sh`·`docker/deploy-contract-test.sh` exit 0.
+
 ## 사람 확인 (T4)
 
 해당 없음 (T4 기준 없음).
@@ -170,7 +172,7 @@ source: https://github.com/geonyeop123/premium-spread/issues/219
 ## 최종 판정
 
 ```
-DoD VERDICT: issue-219-api-premium-contract @ 67877dd4
+DoD VERDICT: issue-219-api-premium-contract @ 95568f0d
   수용기준 표:     15개  (T1 12 · T2 3 · T3 0 · T4 0)
   T1/T2 자동:      15개 중 15개 PASS
   T3 기록 제출:    0개 중 0건
