@@ -14,10 +14,6 @@ data class ExchangeRateClientProperties(
     val endpoint: URI = URI.create("https://api.twelvedata.com"),
     @field:NotBlank
     val apiKey: String,
-    @field:NotBlank
-    val base: String = "USD",
-    @field:NotBlank
-    val quote: String = "KRW",
     val connectTimeout: Duration = Duration.ofSeconds(2),
     val readTimeout: Duration = Duration.ofSeconds(3),
     @field:Min(0)
@@ -49,7 +45,7 @@ data class ExchangeRateClientProperties(
     }
 
     override fun toString(): String =
-        "ExchangeRateClientProperties(endpoint=$endpoint, apiKey=****, base=$base, quote=$quote, " +
+        "ExchangeRateClientProperties(endpoint=$endpoint, apiKey=****, " +
             "connectTimeout=$connectTimeout, readTimeout=$readTimeout, maxRetries=$maxRetries, " +
             "initialBackoff=$initialBackoff, maxBackoff=$maxBackoff, retryableStatuses=$retryableStatuses)"
 }

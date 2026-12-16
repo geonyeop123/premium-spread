@@ -179,6 +179,24 @@ source: https://github.com/geonyeop123/premium-spread/issues/220
   - `OwnerAlertChannelIndependenceWiringTest`·`OwnerAlertDeliveryWiringTest`·`OwnerMarketAlertWiringTest` 의 플래그 목록에서는 bare 키를 뺐다.
 - 9d: `grep -rnF '${scheduling.enabled' apps/batch/src infrastructure/batch/src` → 0줄 (exit 1). 기준선은 3줄.
 
+### AC5 (T5)
+
+- 삭제 전 사용처 grep(main): `AggregationJob` 은 자기 파일만, `NotificationDeliveryTransactionService.scrubSentPii`·`redriveFailed` 는 호출부 0(PII scrub 운영 경로는 `NotificationRetentionTransactionService.scrubSentPii`), `fetchConfiguredRate` 는 정의 1곳, `isAnyConfigured` 는 정의 1곳. 나머지는 테스트만 불렀다. `start(sink)`·`externalSink`(묶음 W)와 `NO_CHANNEL_ROUTING`(T3)은 이미 지워졌다.
+- RED: `TestOnlyPathRemovalTest` 7건 중 5건 실패, 모두 지울 대상이 남아 있어서다.
+  - `AggregationJob` → `Expecting code to raise a throwable`
+  - tx service → `Expecting [... "scrubSentPii", "redriveFailed" ...] not to contain`
+  - `ExchangeRateClient` → `fetchConfiguredRate` 포함
+  - `Webhook` → `isAnyConfigured` 포함
+  - yml → `exchange-rate.base`·`exchange-rate.quote` 포함
+  - WS sink·`NO_CHANNEL_ROUTING` 2건은 앞 태스크에서 이미 지워 통과했다(재발 방어선).
+- GREEN: 다음을 지운 뒤 AC5 명령 → `BUILD SUCCESSFUL`. `TestOnlyPathRemovalTest` 7 tests 0 failed, `ExchangeRateClientTest` 19 tests 0 failed.
+  - `AggregationJob`·`AggregationJobTest`
+  - tx service 의 두 메서드(domain port 메서드는 남긴다. `ObservedNotificationDeliveryPort` 는 고치지 않았다)
+  - `fetchConfiguredRate`, properties `base`·`quote` 와 toString 의 두 항목, yml `exchange-rate.base`·`quote`(`batch.market.fx-base`·`fx-quote` 의 `EXCHANGE_RATE_BASE/QUOTE` env 는 그대로)
+  - `Webhook.isAnyConfigured`. `OwnerAlertPropertiesTest` 3곳은 `toDiscordWebhooks()` 결과·예외 단언으로 바꿨다.
+  - `ExchangeRateClientTest` 10곳은 `fetch("USD", "KRW")` 로 바꿨다.
+- `./gradlew :apps:batch:test :infrastructure:batch:test :apps:batch:compileIntegrationTestKotlin` → exit 0. apps 536 tests 0 failed(535 − `AggregationJobTest` 6 + 7), infra 302 tests 0 failed.
+
 ## 사람 확인 (T4)
 
 해당 없음 (T4 기준 없음).
