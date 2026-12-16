@@ -83,6 +83,7 @@ class PremiumCacheReader(private val redisTemplate: StringRedisTemplate, private
             }
 
             RedisRead.Failed -> null
+
             RedisRead.Missing -> miss()
         }
     }

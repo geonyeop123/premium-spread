@@ -268,18 +268,24 @@ internal fun parseTickerSeconds(
     entries: List<TypedTuple<String>>,
     extractTimestamp: (TypedTuple<String>) -> Instant?,
 ): TickerSecondsParseResult {
-    val parsed = mutableListOf<Pair<Instant, BigDecimal>>()
-    entries.forEach { entry ->
-        val parts = entry.value?.split(":") ?: return TickerSecondsParseResult.Corrupt
-        if (parts.size != TICKER_SECONDS_MEMBER_SEGMENTS) return TickerSecondsParseResult.Corrupt
-        val memberEpochMs = parts[0].toLongOrNull() ?: return TickerSecondsParseResult.Corrupt
-        val price = parts[1].toBigDecimalOrNull() ?: return TickerSecondsParseResult.Corrupt
-        val timestamp = extractTimestamp(entry) ?: return TickerSecondsParseResult.Corrupt
-        // timestamp 는 score 를 정수로 자른 값이라 소수 score 를 놓친다. 원래 score 와 비교한다.
-        if (memberEpochMs.toDouble() != entry.score) return TickerSecondsParseResult.Corrupt
-        parsed += timestamp to price
+    val parsed = entries.map { entry ->
+        parseTickerSecondsEntry(entry, extractTimestamp) ?: return TickerSecondsParseResult.Corrupt
     }
     return TickerSecondsParseResult.Valid(parsed)
+}
+
+/** member 하나를 `(관측 시각, 가격)`으로 읽는다. 형식이 틀리거나 epoch 가 score 와 다르면 null. */
+private fun parseTickerSecondsEntry(
+    entry: TypedTuple<String>,
+    extractTimestamp: (TypedTuple<String>) -> Instant?,
+): Pair<Instant, BigDecimal>? {
+    val parts = entry.value?.split(":")?.takeIf { it.size == TICKER_SECONDS_MEMBER_SEGMENTS } ?: return null
+    val memberEpochMs = parts[0].toLongOrNull()
+    val price = parts[1].toBigDecimalOrNull()
+    val timestamp = extractTimestamp(entry)
+    // timestamp 는 score 를 정수로 자른 값이라 소수 score 를 놓친다. 원래 score 와 비교한다.
+    val epochMatchesScore = memberEpochMs != null && memberEpochMs.toDouble() == entry.score
+    return if (price != null && timestamp != null && epochMatchesScore) timestamp to price else null
 }
 
 /** `{epochMs}:{price}` — 옛 `{price}` 단독 member 는 #221 에서 읽기 분기를 지웠다. */
