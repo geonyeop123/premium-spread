@@ -10,16 +10,11 @@ import io.premiumspread.domain.ownermarket.MarketEvidence
 import io.premiumspread.domain.ownermarket.PremiumBox
 import io.premiumspread.domain.ownermarket.PremiumBoxPosition
 import io.premiumspread.domain.ownermarket.PremiumBoxStore
-import io.premiumspread.domain.premium.PremiumCommand
 import io.premiumspread.domain.premium.Premium
 import io.premiumspread.domain.premium.PremiumAggregationSnapshot
 import io.premiumspread.domain.premium.PremiumService
 import io.premiumspread.domain.premium.PremiumSnapshot
-import io.premiumspread.domain.ticker.Currency
-import io.premiumspread.domain.ticker.Exchange
-import io.premiumspread.domain.ticker.Quote
 import io.premiumspread.domain.ticker.Symbol
-import io.premiumspread.domain.ticker.TickerService
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
@@ -30,39 +25,11 @@ import java.time.temporal.ChronoUnit
 
 @Service
 class PremiumFacade(
-    private val tickerService: TickerService,
     private val premiumService: PremiumService,
     private val aggregationProperties: AggregationProperties,
     private val premiumBoxStore: PremiumBoxStore,
     private val clock: Clock,
 ) {
-    @Transactional
-    fun calculateAndSave(criteria: PremiumCriteria.Create): PremiumResult.Detail = translateInvalidInput {
-        val symbol = parseSymbol(criteria.symbol)
-        val koreaTicker = tickerService.findLatest(
-            exchange = Exchange.BITHUMB,
-            quote = Quote.coin(symbol, Currency.KRW),
-        ) ?: throw ApplicationException(ApplicationError.TICKER_NOT_FOUND)
-        val foreignTicker = tickerService.findLatest(
-            exchange = Exchange.BINANCE,
-            quote = Quote.coin(symbol, Currency.USD),
-        ) ?: throw ApplicationException(ApplicationError.TICKER_NOT_FOUND)
-        val fxTicker = tickerService.findLatest(
-            exchange = Exchange.FX_PROVIDER,
-            quote = Quote.fx(Currency.USD, Currency.KRW),
-        ) ?: throw ApplicationException(ApplicationError.TICKER_NOT_FOUND)
-
-        toDetail(
-            premiumService.create(
-                PremiumCommand.Create(
-                    koreaTicker = koreaTicker,
-                    foreignTicker = foreignTicker,
-                    fxTicker = fxTicker,
-                ),
-            ),
-        )
-    }
-
     @Transactional(readOnly = true)
     fun findCurrent(criteria: PremiumCriteria.FindCurrent): PremiumResult.Current = translateInvalidInput {
         premiumService.findLatestSnapshotBySymbol(parseSymbol(criteria.symbol))

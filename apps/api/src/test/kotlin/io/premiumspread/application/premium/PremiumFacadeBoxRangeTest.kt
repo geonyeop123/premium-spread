@@ -12,7 +12,6 @@ import io.premiumspread.domain.ownermarket.PremiumBox
 import io.premiumspread.domain.ownermarket.PremiumBoxStore
 import io.premiumspread.domain.premium.PremiumService
 import io.premiumspread.domain.ticker.Symbol
-import io.premiumspread.domain.ticker.TickerService
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
@@ -31,7 +30,6 @@ class PremiumFacadeBoxRangeTest {
     @BeforeEach
     fun setUp() {
         facade = PremiumFacade(
-            mockk<TickerService>(),
             mockk<PremiumService>(),
             AggregationProperties("UTC"),
             store,

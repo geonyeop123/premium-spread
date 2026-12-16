@@ -10,7 +10,7 @@
 
 - 공개 여부는 method+path 조합이다. path만 공개하지 않는다.
 - `PublicEndpointPolicy`가 Spring Security matcher와 contract test의 유일한 목록이다.
-- Premium/Ticker 조회는 GET만 공개하며 mutation은 인증이 필요하다.
+- Premium 조회는 GET만 공개하며 mutation은 인증이 필요하다.
 - refresh/logout은 cookie 기반 공개 POST이지만 Origin/Sec-Fetch-Site 검증을 통과해야 한다.
 - Actuator health/Prometheus는 management network 전용이다. nginx application ingress로 노출하지 않는다.
 - 공개 목록 변경 시 `docs/runbooks/auth-security.md`와 management endpoint contract test를 함께 갱신한다.

@@ -8,6 +8,7 @@ rename한 뒤 게이트가 소급 실패하면 안 된다. 게이트는 이 파�
 
 | 날짜 | 변경 내용 | 대상 | 사유 |
 |------|----------|------|------|
+| 2026-12-16 | swagger-interface-pattern 스킬의 현재 http 샘플 파일 목록에서 삭제된 `tickers` 를 뺌 | `.claude/skills/swagger-interface-pattern/SKILL.md` | issue #212 — 티커 적재 POST endpoint 와 그 http 샘플을 삭제했다. 목록이 없는 파일을 가리키면 다음 endpoint 변경 때 잘못된 파일을 찾는다 |
 | 2026-12-15 | swagger-interface-pattern 스킬의 현재 http 샘플 파일 목록에서 삭제된 포지션 기록 파일을 빼고 빠져 있던 `account-pnl`·`trade-preparations` 를 넣음 | `.claude/skills/swagger-interface-pattern/SKILL.md` | issue #197 — 포지션 기록 기능과 그 http 샘플을 삭제했다. 목록이 없는 파일을 가리키면 다음 endpoint 변경 때 잘못된 파일을 찾는다 |
 | 2026-11-09 | Quick Commands 의 api·batch 동시 기동을 api readiness 대기 뒤 batch 기동으로 변경 | `CLAUDE.md` | local 프로필의 `ddl-auto` 를 `create-drop` 에서 공통 `validate` 상속으로 바꿨다(`modules/jpa/.../jpa.yml`). batch 는 Flyway 를 실행하지 않으므로, 빈 DB 나 migration 대기 DB 에서 batch 가 api 보다 먼저 뜨면 schema 검증에 실패한다. 이전에는 create-drop 이 테이블을 대신 만들어 순서 문제가 가려졌다 |
 | 2026-10-30 | 하네스 보고 예시 정정과 testing.md reuse 수단 정정 — qa-agent·qa-verification 보고 예시의 옛 직렬 명령을 단일 명령 + task별 결과 형태로, `.ai/rules/testing.md` 의 reuse 금지 수단을 env `TESTCONTAINERS_REUSE_ENABLE=false` + `verifyTestIsolationPolicy` env 검사로 | `.claude/agents/qa-agent.md`, `.claude/skills/qa-verification/SKILL.md` | issue #104 — 보고 예시가 옛 직렬 명령을 남겨 D8 과 갈렸다. Testcontainers 는 system property 를 읽지 않아 개발자 `~/.testcontainers.properties` 가 api·batch JVM 의 Redis 공유를 일으켰다. 정본 규칙을 실제 수단에 맞췄다 |

@@ -145,7 +145,6 @@ docker compose -f docker/web-compose.yml up -d --build
 
 | Method | Path | 설명 |
 |--------|------|------|
-| POST | `/api/v1/premiums/calculate/{symbol}` | 프리미엄 계산 |
 | GET | `/api/v1/premiums/current/{symbol}` | 현재 프리미엄 조회 |
 | GET | `/api/v1/premiums/history/{symbol}` | 기간별 프리미엄 조회 |
 | GET | `/api/v1/premiums/aggregation/{symbol}` | 프리미엄 집계 조회 (1m/1h/1d) |
@@ -158,12 +157,6 @@ docker compose -f docker/web-compose.yml up -d --build
 | POST | `/api/v1/members/login` | 로그인 (세션) |
 | POST | `/api/v1/members/logout` | 로그아웃 |
 | GET | `/api/v1/members/me` | 내 정보 조회 |
-
-### 티커
-
-| Method | Path | 설명 |
-|--------|------|------|
-| POST | `/api/v1/tickers` | 티커 등록 |
 
 ### 알림 구독
 

@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import io.premiumspread.config.TestConfig
 import io.premiumspread.domain.premium.Premium
 import io.premiumspread.domain.premium.PremiumRepository
-import io.premiumspread.domain.premium.PremiumPolicy
 import io.premiumspread.domain.ticker.Currency
 import io.premiumspread.domain.ticker.Exchange
 import io.premiumspread.domain.ticker.Quote
@@ -25,10 +24,8 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.test.context.ActiveProfiles
-import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
-import org.springframework.test.web.servlet.post
 import java.math.BigDecimal
 import java.time.Instant
 
@@ -103,71 +100,6 @@ class PremiumControllerE2ETest @Autowired constructor(
         val foreignTicker = saveForeignTicker(symbol, foreignPrice, observedAt)
         val fxTicker = saveFxTicker(fxRate, observedAt)
         return premiumRepository.save(Premium.create(koreaTicker, foreignTicker, fxTicker))
-    }
-
-    // -- calculateAndSave --
-
-    @Test
-    fun `프리미엄 계산 성공 - DB에 1건 저장되고 premiumRate 일치`() {
-        // given
-        val koreaPrice = BigDecimal("129555000")
-        val foreignPrice = BigDecimal("89277")
-        val fxRate = BigDecimal("1432.6")
-        saveKoreaTicker(price = koreaPrice)
-        saveForeignTicker(price = foreignPrice)
-        saveFxTicker(price = fxRate)
-
-        val expectedRate = PremiumPolicy.calculate(koreaPrice, foreignPrice, fxRate).entityPremiumRate
-
-        // when & then
-        mockMvc.post("/api/v1/premiums/calculate/BTC") { with(user("internal")) }.andExpect {
-            status { isOk() }
-            jsonPath("$.id") { isNumber() }
-            jsonPath("$.symbol") { value("BTC") }
-            jsonPath("$.premiumRate") { value(expectedRate.toDouble()) }
-        }
-    }
-
-    @Test
-    fun `한국 티커 없으면 404 반환`() {
-        // given: BINANCE/BTC와 FX 티커만 존재 (UPBIT/BTC 없음)
-        saveForeignTicker()
-        saveFxTicker()
-
-        // when & then
-        mockMvc.post("/api/v1/premiums/calculate/BTC") { with(user("internal")) }.andExpect {
-            status { isNotFound() }
-            jsonPath("$.code") { value("TICKER_NOT_FOUND") }
-            jsonPath("$.message") { value("티커를 찾을 수 없습니다.") }
-        }
-    }
-
-    @Test
-    fun `해외 티커 없으면 404 반환`() {
-        // given: UPBIT/BTC와 FX 티커만 존재 (BINANCE/BTC 없음)
-        saveKoreaTicker()
-        saveFxTicker()
-
-        // when & then
-        mockMvc.post("/api/v1/premiums/calculate/BTC") { with(user("internal")) }.andExpect {
-            status { isNotFound() }
-            jsonPath("$.code") { value("TICKER_NOT_FOUND") }
-            jsonPath("$.message") { value("티커를 찾을 수 없습니다.") }
-        }
-    }
-
-    @Test
-    fun `FX 티커 없으면 404 반환`() {
-        // given: UPBIT/BTC와 BINANCE/BTC만 존재 (FX 없음)
-        saveKoreaTicker()
-        saveForeignTicker()
-
-        // when & then
-        mockMvc.post("/api/v1/premiums/calculate/BTC") { with(user("internal")) }.andExpect {
-            status { isNotFound() }
-            jsonPath("$.code") { value("TICKER_NOT_FOUND") }
-            jsonPath("$.message") { value("티커를 찾을 수 없습니다.") }
-        }
     }
 
     // -- findLatestSnapshot (캐시 우선 → DB fallback) --

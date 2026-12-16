@@ -50,7 +50,7 @@ class TradePreparationAuthContractTest : TradePreparationContractTestBase() {
     }
 
     /**
-     * premiums·tickers 의 GET 조회를 wildcard 로 공개하는 선례가 있어,
+     * premiums 의 GET 조회를 wildcard 로 공개하는 선례가 있어,
      * 거래 준비 단건 조회에도 같은 처리가 새어 들어오기 쉽다. 그 경로만 따로 못 박는다.
      */
     @Test

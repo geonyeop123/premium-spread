@@ -3,7 +3,6 @@ package io.premiumspread.application.premium
 import io.mockk.every
 import io.mockk.mockk
 import io.premiumspread.PremiumFixtures
-import io.premiumspread.TickerFixtures
 import io.premiumspread.application.common.ApplicationError
 import io.premiumspread.application.common.ApplicationException
 import io.premiumspread.config.AggregationProperties
@@ -12,11 +11,7 @@ import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.premium.PremiumAggregationSnapshot
 import io.premiumspread.domain.premium.PremiumService
 import io.premiumspread.domain.premium.PremiumSnapshot
-import io.premiumspread.domain.ticker.Currency
-import io.premiumspread.domain.ticker.Exchange
-import io.premiumspread.domain.ticker.Quote
 import io.premiumspread.domain.ticker.Symbol
-import io.premiumspread.domain.ticker.TickerService
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
@@ -27,46 +22,18 @@ import java.time.Instant
 import java.time.ZoneOffset
 
 class PremiumFacadeTest {
-    private lateinit var tickerService: TickerService
     private lateinit var premiumService: PremiumService
     private lateinit var facade: PremiumFacade
 
     @BeforeEach
     fun setUp() {
-        tickerService = mockk()
         premiumService = mockk()
         facade = PremiumFacade(
-            tickerService,
             premiumService,
             AggregationProperties("UTC"),
             mockk(),
             Clock.fixed(Instant.parse("2026-11-30T00:00:00Z"), ZoneOffset.UTC),
         )
-    }
-
-    @Test
-    fun `계산 결과는 Domain Entity가 아닌 Detail Result로 반환한다`() {
-        every { tickerService.findLatest(Exchange.BITHUMB, Quote.coin(Symbol("BTC"), Currency.KRW)) } returns
-            TickerFixtures.koreaTicker(exchange = Exchange.BITHUMB)
-        every { tickerService.findLatest(Exchange.BINANCE, Quote.coin(Symbol("BTC"), Currency.USD)) } returns
-            TickerFixtures.foreignTicker()
-        every { tickerService.findLatest(Exchange.FX_PROVIDER, Quote.fx(Currency.USD, Currency.KRW)) } returns
-            TickerFixtures.fxTicker()
-        every { premiumService.create(any()) } returns PremiumFixtures.premium(id = 1L)
-
-        val result = facade.calculateAndSave(PremiumCriteria.Create("BTC"))
-
-        assertThat(result.id).isEqualTo(1L)
-        assertThat(result.symbol).isEqualTo("BTC")
-    }
-
-    @Test
-    fun `티커 미발견은 안정된 Application 오류로 변환한다`() {
-        every { tickerService.findLatest(Exchange.BITHUMB, Quote.coin(Symbol("BTC"), Currency.KRW)) } returns null
-
-        assertApplicationError(ApplicationError.TICKER_NOT_FOUND) {
-            facade.calculateAndSave(PremiumCriteria.Create("BTC"))
-        }
     }
 
     @Test

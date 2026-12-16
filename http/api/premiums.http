@@ -1,6 +1,3 @@
-### 프리미엄 계산 및 저장
-POST {{premium-api}}/api/v1/premiums/calculate/BTC
-
 ### 현재 프리미엄 조회
 GET {{premium-api}}/api/v1/premiums/current/BTC
 
