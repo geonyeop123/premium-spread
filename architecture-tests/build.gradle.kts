@@ -161,6 +161,14 @@ val scannedProductionSources =
         candidate.layout.projectDirectory.dir("src/main/kotlin").asFileTree.matching { include("**/*.kt") }
     }
 
+/** TestIsolationArchitectureTest 가 훑는 범위 — 모든 subproject 의 테스트 계열 source set 과 모듈 목록. */
+val scannedTestSources =
+    rootProject.subprojects.flatMap { candidate ->
+        listOf("test", "testFixtures", "integrationTest", "architectureTest").map { sourceSetName ->
+            candidate.layout.projectDirectory.dir("src/$sourceSetName").asFileTree
+        }
+    }
+
 val architectureTest by tasks.registering(Test::class) {
     dependsOn(writeProjectDependencyGraph)
     dependsOn(architectureTargets.values)
@@ -188,6 +196,19 @@ val architectureTest by tasks.registering(Test::class) {
     // source root 로도, architectureTargets jar 로도 선언돼 있지 않았다.
     inputs.files(scannedProductionSources)
         .withPropertyName("scannedProductionSources")
+    // TestIsolation 은 테스트 소스와 settings 의 include 목록을 읽는다. 선언하지 않으면 테스트 파일에
+    // 외부 URL 을 넣거나 모듈을 새로 include 해도 게이트가 UP-TO-DATE 로 건너뛴다.
+    inputs.files(scannedTestSources)
+        .withPropertyName("scannedTestSources")
+    inputs.file(rootProject.layout.projectDirectory.file("settings.gradle.kts"))
+        .withPropertyName("settingsScript")
+    systemProperty(
+        "architecture.test-isolation.projects",
+        // include(":apps:api")가 암묵으로 만드는 중간 project(:apps)는 소스가 없으므로 leaf만 넘긴다.
+        rootProject.subprojects.filter { it.childProjects.isEmpty() }.joinToString(",") { candidate ->
+            candidate.projectDir.relativeTo(rootProject.projectDir).invariantSeparatorsPath
+        },
+    )
 
     doFirst {
         architectureTargets.forEach { (propertySuffix, targetConfiguration) ->

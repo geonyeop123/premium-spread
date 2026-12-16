@@ -17,6 +17,8 @@ class MonitoringAutoConfigurationAlertServiceTest {
 
     private val contextRunner = ApplicationContextRunner()
         .withConfiguration(AutoConfigurations.of(MonitoringAutoConfiguration::class.java))
+        // readiness 정책은 앱 이름이 없으면 기동 실패다. 실제 앱 이름을 선언한다.
+        .withPropertyValues("spring.application.name=api")
         .withBean(ObjectMapper::class.java, { ObjectMapper() })
         .withBean(MeterRegistry::class.java, { SimpleMeterRegistry() })
         .withBean(ApplicationAvailability::class.java, { ApplicationAvailabilityBean() })

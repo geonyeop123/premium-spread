@@ -33,16 +33,12 @@ val coverageExclusions =
         .filter { it.isNotEmpty() && !it.startsWith("#") }
 val approvedCoverageExclusions =
     setOf(
-        "**/generated/**",
-        "**/*Generated*.*",
         "**/PremiumSpreadApplication*.*",
         "**/PremiumSpreadBatchApplication*.*",
-        "**/config/**",
+        "**/config/**/*Config.*",
         "**/*Configuration*.*",
         "**/*AutoConfiguration*.*",
         "**/*Properties*.*",
-        "**/*Dto*.*",
-        "**/*Dtos*.*",
         "**/interfaces/api/**/*Request*.*",
         "**/interfaces/api/**/*Response*.*",
     )
