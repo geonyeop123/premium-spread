@@ -123,7 +123,7 @@ class BithumbPrivateAccountAdapter(
         val root = try {
             client.get("/v1/ticker", TICKER_QUERY, signed = false)
         } catch (e: AccountReadException) {
-            if (e.category != AccountReadFailureCategory.UNEXPECTED || AccountBalanceLog.isCancellation(e)) throw e
+            if (e.category != AccountReadFailureCategory.UNEXPECTED || AccountBalanceLog.isCancelledOrInterrupted(e)) throw e
             AccountBalanceLog.unavailable(
                 BalanceItem.BITHUMB_USDT_PRICE,
                 BalanceUnavailableReason.TICKER_FALLBACK,

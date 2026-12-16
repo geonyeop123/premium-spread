@@ -4,6 +4,7 @@ import io.premiumspread.application.common.DefaultJobConfigProvider
 import io.premiumspread.application.common.JobConfigProvider
 import io.premiumspread.application.common.JobExecutor
 import io.premiumspread.application.common.JobResult
+import io.premiumspread.application.common.MarketDataFreshness
 import io.premiumspread.application.notification.owneralert.OwnerAlertDispatcher
 import io.premiumspread.domain.accountpnl.AccountAlert
 import io.premiumspread.domain.accountpnl.AccountAlertContent
@@ -46,15 +47,16 @@ import io.premiumspread.domain.accountpnl.ReferenceGap
 import io.premiumspread.domain.accountpnl.ReferenceLegs
 import io.premiumspread.domain.accountpnl.ReferenceStepState
 import io.premiumspread.domain.alertmessage.OwnerAlertMessage
+import io.premiumspread.domain.batch.BatchMarketProvider
 import io.premiumspread.domain.exchangerate.ExchangeRateSnapshot
 import io.premiumspread.domain.exchangerate.FxIngestionFreshness
 import io.premiumspread.domain.job.JobId
 import io.premiumspread.domain.job.JobLastSuccessReadPort
+import io.premiumspread.domain.job.isCancellation
 import io.premiumspread.domain.market.FxRateReadPort
 import io.premiumspread.domain.owneralert.OwnerAlertDiscordSender
 import io.premiumspread.domain.owneralert.OwnerAlertKind
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
-import io.premiumspread.domain.ticker.Currency
 import org.slf4j.LoggerFactory
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -63,7 +65,6 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
-import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -87,21 +88,24 @@ class AccountPnlMonitorJob(
     private val korea: KoreaSpotAccountReadPort,
     private val foreign: ForeignPerpAccountReadPort,
     private val fx: FxRateReadPort,
+    /** FX 조회 통화쌍(`batch.market.fx-base`·`fx-quote`)의 출처. */
+    private val market: BatchMarketProvider,
     private val lastSuccess: JobLastSuccessReadPort,
     private val store: AccountPnlAlertStore,
     private val mailSender: AccountPnlMailSender,
     private val executor: JobExecutor,
     private val clock: Clock,
-    private val zone: ZoneId = ZoneId.of("Asia/Seoul"),
+    /** 알림 본문 시각·정시 버킷의 zone(`aggregation.zone`). */
+    private val zone: ZoneId,
+    /** 정시 보고 메일 여부(`account-pnl-monitor.hourly-report.enabled`). */
+    private val hourlyReportEnabled: Boolean,
+    /** owner 계정 알림 설정(#89). */
+    private val accountAlerts: AccountAlertSettings,
     private val jobConfigs: JobConfigProvider = DefaultJobConfigProvider,
-    /** 정시 보고 메일. 기본 꺼짐 — 운영 설정(`account-pnl-monitor.hourly-report.enabled`)이 켠다. */
-    private val hourlyReportEnabled: Boolean = false,
     /** 알림 종류별 채널 경로. 기본은 메일만(기존 동작). */
     private val routing: OwnerAlertRouting = OwnerAlertRouting.EMAIL_ONLY,
     /** Discord 채널 sender. [routing] 이 Discord 채널을 쓰면 필수다. */
     private val discordSender: OwnerAlertDiscordSender? = null,
-    /** owner 계정 알림 설정(#89). null 이면 판정하지 않고 account 상태를 그대로 저장한다. production 배선은 항상 넘긴다. */
-    private val accountAlerts: AccountAlertSettings? = null,
     /** 실계정 최신 순수익률 기록(#90 일일 요약용). null 이면 기록하지 않는다. */
     private val latestPnl: AccountPnlLatestStore? = null,
     /** 실계정 포지션 이력 기록(#129). null 이면 기록하지 않는다. */
@@ -143,17 +147,14 @@ class AccountPnlMonitorJob(
         val alert = PnlAlertPolicy.decide(loaded.alert, observed.observation, now)
         val outage = MonitoringOutagePolicy.decide(loaded.outage, observed.failure, now)
         val mails = buildMails(observed.observation, alert.send, outage.notice, now)
-        val account = accountAlerts?.let {
-            AccountAlertPolicy.decide(
-                loaded.account,
-                observed.round,
-                it,
-                zone,
-                referenceGap(observed.history, loaded.account.step),
-                readOpenEpisode(observed.round),
-            )
-        }
-            ?: AccountAlertDecision(loaded.account, emptyList())
+        val account = AccountAlertPolicy.decide(
+            loaded.account,
+            observed.round,
+            accountAlerts,
+            zone,
+            referenceGap(observed.history, loaded.account.step),
+            readOpenEpisode(observed.round),
+        )
         val rows = mails + account.alerts.flatMap { accountAlertRows(it) }
         val next = AccountPnlMonitorState(alert.next, outage.next, loaded.version, account.next)
         logAccountDecision(loaded.account, account)
@@ -421,8 +422,12 @@ class AccountPnlMonitorJob(
                 "fx ingestion has not succeeded since $reference",
             )
         }
-        return fx.findLatest(Currency.USD, Currency.KRW)
-            ?: throw AccountReadException(AccountReadFailureCategory.STALE_FX, "no USD/KRW rate is available")
+        val pair = market.defaultMarket()
+        return fx.findLatest(pair.fxBase, pair.fxQuote)
+            ?: throw AccountReadException(
+                AccountReadFailureCategory.STALE_FX,
+                "no ${pair.fxBase}/${pair.fxQuote} rate is available",
+            )
     }
 
     /** 미래 시각(로컬 시계가 거래소보다 늦음)은 나이 0 으로 본다. */
@@ -507,17 +512,10 @@ class AccountPnlMonitorJob(
     }
 
     private companion object {
-        val MAX_QUOTE_AGE: Duration = Duration.ofSeconds(10)
+        val MAX_QUOTE_AGE: Duration = MarketDataFreshness.MAX_OBSERVATION_AGE
         val MAX_QUOTE_SKEW: Duration = Duration.ofSeconds(5)
         val STALE_CLAIM_AFTER: Duration = Duration.ofMinutes(5)
         const val VERSION_CONFLICT = "state-version-conflict"
         const val CANCELLED = "cancelled"
     }
 }
-
-private fun Throwable.isCancellation(): Boolean =
-    generateSequence(this) { current -> current.cause?.takeUnless { it === current } }
-        .take(MAX_CAUSE_DEPTH)
-        .any { it is InterruptedException || it is CancellationException }
-
-private const val MAX_CAUSE_DEPTH = 16

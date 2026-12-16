@@ -52,17 +52,4 @@ class NotificationDeliveryTransactionService(
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     fun recoverStale(staleBefore: Instant, recoveredAt: Instant): Int =
         deliveryPort.recoverStale(staleBefore, recoveredAt)
-
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    fun scrubSentPii(sentBefore: Instant, scrubbedAt: Instant, limit: Int): Int =
-        deliveryPort.scrubSentPii(sentBefore, scrubbedAt, limit)
-
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    fun redriveFailed(
-        deliveryId: String,
-        actor: String,
-        reason: String,
-        redrivenAt: Instant,
-    ): Boolean =
-        deliveryPort.redriveFailed(deliveryId, actor, reason, redrivenAt)
 }

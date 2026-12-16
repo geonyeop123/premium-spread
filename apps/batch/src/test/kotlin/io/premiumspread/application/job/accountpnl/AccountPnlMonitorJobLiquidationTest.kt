@@ -7,7 +7,6 @@ import io.premiumspread.application.common.JobResult
 import io.premiumspread.application.notification.owneralert.FakeDiscordSender
 import io.premiumspread.application.notification.owneralert.FakeMailSender
 import io.premiumspread.application.notification.owneralert.FakeOwnerAlertStore
-import io.premiumspread.application.notification.owneralert.MutableClock
 import io.premiumspread.domain.accountpnl.AccountAlertSettings
 import io.premiumspread.domain.accountpnl.ForeignPerpAccountReadPort
 import io.premiumspread.domain.accountpnl.ForeignPerpAccountSnapshot
@@ -29,6 +28,7 @@ import io.premiumspread.domain.owneralert.OwnerAlertChannel
 import io.premiumspread.domain.owneralert.OwnerAlertChannels
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.domain.ticker.Currency
+import io.premiumspread.testing.MutableClock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -62,6 +62,7 @@ class AccountPnlMonitorJobLiquidationTest {
         Korea(clock),
         foreign,
         Fx(clock),
+        testBatchMarket(),
         LastSuccess(clock),
         store,
         FakeMailSender(),
@@ -71,6 +72,7 @@ class AccountPnlMonitorJobLiquidationTest {
         routing = BOTH,
         discordSender = FakeDiscordSender(),
         accountAlerts = AccountAlertSettings(),
+        hourlyReportEnabled = false,
     )
 
     private fun round(job: AccountPnlMonitorJob, mark: String, liquidation: String? = "80000") {

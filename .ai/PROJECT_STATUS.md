@@ -284,6 +284,9 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   readiness 정책이 모르는 `spring.application.name`이면 기동에 실패한다. `modules:jpa`의 domain 의존을 제거했고, 테스트 JVM 기본 timezone을 UTC로 바꿨다.
   TestIsolation 아키텍처 테스트의 구멍 3개를 막았고 coverage exclusion을 실제 매칭에 맞게 정정했다.
   [설계](../docs/work/issue-222-supports-build-cleanup/design.md)를 따른다.
+- batch Job 실행 정책 정리(#220, 구현·검증 완료, PR 리뷰 대기): Slack `BATCH_JOB_FAILED`를 JobId × 예외 클래스 단위로 억제하고 `BATCH_JOB_RECOVERED` 복구 알림을 추가했다.
+  Job lock 기본값은 `DefaultJobConfigProvider` 한 곳으로, FX pair 는 `batch.market.fx-base/fx-quote` 한 곳으로 모았고 bare `scheduling.enabled` 지원과 테스트 전용 경로를 제거했다.
+  규칙은 [owner 운영 알림 runbook](../docs/runbooks/owner-ops-alert.md)을 따른다.
 
 ## Migration 상태와 소유권
 

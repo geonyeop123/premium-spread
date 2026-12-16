@@ -5,7 +5,6 @@ import io.premiumspread.application.common.JobResult
 import io.premiumspread.application.job.OwnerMarketAlertIntegrationTest.AlwaysLock
 import io.premiumspread.application.job.OwnerMarketAlertIntegrationTest.FakeCurrent
 import io.premiumspread.application.job.OwnerMarketAlertIntegrationTest.FakeFx
-import io.premiumspread.application.job.OwnerMarketAlertIntegrationTest.MutableClock
 import io.premiumspread.application.job.OwnerMarketAlertIntegrationTest.NoopAlert
 import io.premiumspread.application.job.OwnerMarketAlertIntegrationTest.NoopRecorder
 import io.premiumspread.application.job.ownermarket.BoxSignalSource
@@ -26,6 +25,7 @@ import io.premiumspread.domain.ticker.Currency
 import io.premiumspread.domain.ticker.Quote
 import io.premiumspread.domain.ticker.Symbol
 import io.premiumspread.support.BatchIntegrationTestBase
+import io.premiumspread.testing.MutableClock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test

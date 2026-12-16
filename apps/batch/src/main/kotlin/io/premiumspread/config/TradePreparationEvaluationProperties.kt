@@ -1,5 +1,6 @@
 package io.premiumspread.config
 
+import io.premiumspread.application.common.MarketDataFreshness
 import io.premiumspread.domain.tradeprep.TradePreparationFreshnessPolicy
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.validation.annotation.Validated
@@ -15,7 +16,7 @@ import java.time.Duration
  */
 @Validated
 @ConfigurationProperties(prefix = "trade-preparation.evaluation")
-data class TradePreparationEvaluationProperties(val maxAge: Duration = Duration.ofSeconds(10)) {
+data class TradePreparationEvaluationProperties(val maxAge: Duration = MarketDataFreshness.MAX_OBSERVATION_AGE) {
 
     init {
         require(!maxAge.isZero && !maxAge.isNegative) { "trade-preparation.evaluation.max-age must be positive" }

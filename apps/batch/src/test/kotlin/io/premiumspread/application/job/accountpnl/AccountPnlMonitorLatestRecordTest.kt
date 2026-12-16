@@ -10,7 +10,7 @@ import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.Fake
 import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.FakeLastSuccess
 import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.FakeSender
 import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.FakeStore
-import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.MutableClock
+import io.premiumspread.domain.accountpnl.AccountAlertSettings
 import io.premiumspread.domain.accountpnl.AccountCash
 import io.premiumspread.domain.accountpnl.AccountPnlLatest
 import io.premiumspread.domain.accountpnl.AccountPnlLatestStore
@@ -18,6 +18,7 @@ import io.premiumspread.domain.accountpnl.AccountReadException
 import io.premiumspread.domain.accountpnl.AccountReadFailureCategory
 import io.premiumspread.domain.accountpnl.ForeignPerpBalance
 import io.premiumspread.domain.accountpnl.ForeignPerpPositionSource
+import io.premiumspread.testing.MutableClock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -28,6 +29,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension
 import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 
 /** PnL 모니터의 최신 순수익률 기록 계약 (dod AC11, design §6.3). */
 @ExtendWith(OutputCaptureExtension::class)
@@ -63,12 +65,16 @@ class AccountPnlMonitorLatestRecordTest {
         korea,
         foreign,
         FakeFx(clock),
+        testBatchMarket(),
         FakeLastSuccess(clock),
         store,
         sender,
         executor,
         clock,
         latestPnl = latestPnl,
+        zone = ZoneId.of("Asia/Seoul"),
+        hourlyReportEnabled = false,
+        accountAlerts = AccountAlertSettings(),
     )
 
     @Test

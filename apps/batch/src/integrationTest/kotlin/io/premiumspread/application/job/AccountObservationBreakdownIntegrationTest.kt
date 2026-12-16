@@ -70,6 +70,7 @@ class AccountObservationBreakdownIntegrationTest : BatchIntegrationTestBase() {
             FakeKorea(clock),
             FakeForeign(clock),
             FakeFx(clock),
+            testBatchMarket(),
             JobLastSuccessReadPort { at.minus(Duration.ofMinutes(10)) },
             store,
             AccountPnlMailSender {},
@@ -82,6 +83,7 @@ class AccountObservationBreakdownIntegrationTest : BatchIntegrationTestBase() {
             latestPnl = latest,
             positionHistory = historyStore,
             openEpisodes = openEpisodes,
+            zone = ZoneId.of("Asia/Seoul"),
         )
     }
 

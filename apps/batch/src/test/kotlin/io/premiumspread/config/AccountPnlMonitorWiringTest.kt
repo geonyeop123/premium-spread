@@ -15,6 +15,7 @@ import io.premiumspread.domain.accountpnl.AccountPnlMail
 import io.premiumspread.domain.accountpnl.AccountPnlMailSender
 import io.premiumspread.domain.accountpnl.ForeignPerpAccountReadPort
 import io.premiumspread.domain.accountpnl.KoreaSpotAccountReadPort
+import io.premiumspread.domain.batch.BatchMarketProvider
 import io.premiumspread.domain.job.JobLastSuccessReadPort
 import io.premiumspread.domain.market.FxRateReadPort
 import io.premiumspread.domain.owneralert.DiscordPush
@@ -24,9 +25,11 @@ import io.premiumspread.domain.owneralert.OwnerAlertChannels
 import io.premiumspread.domain.owneralert.OwnerAlertKind
 import io.premiumspread.domain.owneralert.OwnerAlertRoute
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
+import io.premiumspread.domain.ticker.Currency
 import io.premiumspread.email.EmailMessage
 import io.premiumspread.email.EmailSender
 import io.premiumspread.infrastructure.batch.BatchJobSupportConfiguration
+import io.premiumspread.infrastructure.batch.BatchMarketStreamConsistencyValidator
 import io.premiumspread.infrastructure.batch.accountpnl.AccountPnlMonitorAdapterConfiguration
 import io.premiumspread.infrastructure.batch.accountpnl.AccountPnlMonitorProperties
 import io.premiumspread.infrastructure.batch.exchange.binance.BinanceFuturesManualAccountAdapter
@@ -55,7 +58,9 @@ import java.math.BigDecimal
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 import java.time.ZoneOffset
+import kotlin.reflect.full.primaryConstructor
 
 @ExtendWith(OutputCaptureExtension::class)
 class AccountPnlMonitorWiringTest {
@@ -74,6 +79,7 @@ class AccountPnlMonitorWiringTest {
     private val runner = ApplicationContextRunner()
         .withUserConfiguration(
             Stubs::class.java,
+            ProductionMarketBinding::class.java,
             BatchJobSupportConfiguration::class.java,
             AccountPnlMonitorAdapterConfiguration::class.java,
             AccountPnlMonitorConfiguration::class.java,
@@ -114,9 +120,16 @@ class AccountPnlMonitorWiringTest {
         runner.withPropertyValues(*enabledProps, "batch.scheduling.enabled=false").assertNoBeans()
     }
 
+    /** bare `scheduling.enabled` 는 이 저장소의 키가 아니다(#220). 그 값으로는 Job·adapter 를 끄지 않는다. */
     @Test
-    fun `legacy scheduling 비활성 별칭이어도 0개`() {
-        runner.withPropertyValues(*enabledProps, "scheduling.enabled=false").assertNoBeans()
+    fun `bare scheduling enabled false 는 Job·Scheduler·adapter 를 끄지 않는다`() {
+        runner.withPropertyValues(*enabledProps, "scheduling.enabled=false").run { ctx ->
+            assertThat(ctx).hasNotFailed()
+            assertThat(ctx).hasSingleBean(AccountPnlMonitorJob::class.java)
+            assertThat(ctx).hasSingleBean(AccountPnlMonitorScheduler::class.java)
+            assertThat(ctx).hasSingleBean(BithumbPrivateAccountAdapter::class.java)
+            assertThat(ctx).hasSingleBean(BinanceFuturesPrivateAccountAdapter::class.java)
+        }
     }
 
     @Test
@@ -250,6 +263,39 @@ class AccountPnlMonitorWiringTest {
             assertThat(ReflectionTestUtils.getField(ctx.getBean(AccountPnlMonitorJob::class.java), "hourlyReportEnabled"))
                 .isEqualTo(false)
         }
+    }
+
+    // ---- Job 실행 정책 주입 (#220 AC2) ----
+
+    @Test
+    fun `aggregation zone 을 UTC 로 주면 Job 의 집계 zone 이 UTC 다`() {
+        runner.withPropertyValues(*enabledProps, "aggregation.zone=UTC", "batch.scheduling.zone=UTC").run { ctx ->
+            assertThat(ctx).hasNotFailed()
+            assertThat(ReflectionTestUtils.getField(ctx.getBean(AccountPnlMonitorJob::class.java), "zone"))
+                .isEqualTo(ZoneId.of("UTC"))
+        }
+    }
+
+    @Test
+    fun `FX 통화쌍은 batch market 운영 바인딩을 검증기까지 통과한 provider 에서 온다`() {
+        runner.withPropertyValues(*enabledProps, "batch.market.fx-base=KRW", "batch.market.fx-quote=USD").run { ctx ->
+            assertThat(ctx).hasNotFailed()
+            assertThat(ctx).hasSingleBean(BatchMarketStreamConsistencyValidator::class.java)
+            val provider = ctx.getBean(BatchMarketProvider::class.java)
+            assertThat(provider.defaultMarket().fxBase).isEqualTo(Currency.KRW)
+            assertThat(provider.defaultMarket().fxQuote).isEqualTo(Currency.USD)
+            val job = ctx.getBean(AccountPnlMonitorJob::class.java)
+            assertThat(ReflectionTestUtils.getField(job, "market")).isSameAs(provider)
+        }
+    }
+
+    @Test
+    fun `zone·정시 보고·계정 알림 설정은 생성자 기본값 없이 구성이 넘긴다`() {
+        val params = AccountPnlMonitorJob::class.primaryConstructor!!.parameters.associateBy { it.name }
+        listOf("zone", "hourlyReportEnabled", "accountAlerts").forEach { name ->
+            assertThat(params.getValue(name).isOptional).describedAs("$name 은 기본값이 없다").isFalse()
+        }
+        assertThat(params.getValue("accountAlerts").type.isMarkedNullable).describedAs("accountAlerts 는 non-null").isFalse()
     }
 
     // ---- 바이낸스 leg 모드 (live-account-pnl-manual-binance AC5·AC6) ----

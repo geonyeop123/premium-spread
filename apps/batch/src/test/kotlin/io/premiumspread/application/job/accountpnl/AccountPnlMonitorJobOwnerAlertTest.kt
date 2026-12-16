@@ -8,8 +8,8 @@ import io.premiumspread.application.notification.owneralert.FakeDiscordSender
 import io.premiumspread.application.notification.owneralert.FakeMailSender
 import io.premiumspread.application.notification.owneralert.FakeOwnerAlertStore
 import io.premiumspread.application.notification.owneralert.FakeOwnerAlertStore.Status
-import io.premiumspread.application.notification.owneralert.MutableClock
 import io.premiumspread.application.notification.owneralert.OwnerAlertDispatcher
+import io.premiumspread.domain.accountpnl.AccountAlertSettings
 import io.premiumspread.domain.accountpnl.AccountHedgePosition
 import io.premiumspread.domain.accountpnl.AccountNetPnl
 import io.premiumspread.domain.accountpnl.AccountPnlAlertContent
@@ -36,12 +36,13 @@ import io.premiumspread.domain.owneralert.DiscordTarget
 import io.premiumspread.domain.owneralert.OwnerAlertChannel
 import io.premiumspread.domain.owneralert.OwnerAlertChannels
 import io.premiumspread.domain.owneralert.OwnerAlertDiscordSender
-import io.premiumspread.domain.owneralert.OwnerAlertRoute
 import io.premiumspread.domain.owneralert.OwnerAlertKind
+import io.premiumspread.domain.owneralert.OwnerAlertRoute
 import io.premiumspread.domain.owneralert.OwnerAlertRouteOverride
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.domain.owneralert.OwnerAlertSendException
 import io.premiumspread.domain.ticker.Currency
+import io.premiumspread.testing.MutableClock
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
@@ -90,6 +91,7 @@ class AccountPnlMonitorJobOwnerAlertTest {
         korea,
         foreign,
         Fx(clock),
+        testBatchMarket(),
         LastSuccess(clock),
         store,
         mailSender,
@@ -99,6 +101,7 @@ class AccountPnlMonitorJobOwnerAlertTest {
         hourlyReportEnabled = hourly,
         routing = routing,
         discordSender = discordSender,
+        accountAlerts = AccountAlertSettings(),
     )
 
     // ---- 라우팅 (AC8-b) ----

@@ -42,8 +42,6 @@ data class OwnerAlertProperties(
             parseWebhook(ops, "ops")?.let { put(DiscordTarget.OPS, it) }
         }
 
-        fun isAnyConfigured(): Boolean = parsed.isNotEmpty()
-
         /** 하나도 없으면 IllegalStateException("owner-alert.discord.webhook requires at least one URL") */
         fun toDiscordWebhooks(): DiscordWebhooks {
             check(parsed.isNotEmpty()) { "owner-alert.discord.webhook requires at least one URL" }

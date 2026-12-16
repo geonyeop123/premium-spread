@@ -1,4 +1,4 @@
-package io.premiumspread.interfaces.scheduling
+package io.premiumspread.application.job
 
 import io.premiumspread.application.job.aggregation.PremiumAggregationJob
 import io.premiumspread.domain.market.MarketPair
@@ -16,8 +16,8 @@ import java.time.Instant
 import java.sql.Timestamp
 import java.time.temporal.ChronoUnit
 
-@DisplayName("PremiumAggregation E2E")
-class PremiumAggregationE2ETest : BatchIntegrationTestBase() {
+@DisplayName("PremiumAggregationJob 통합")
+class PremiumAggregationJobIntegrationTest : BatchIntegrationTestBase() {
 
     private val pair = MarketPair.default(Symbol("BTC"))
 

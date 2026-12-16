@@ -28,6 +28,7 @@ import io.premiumspread.domain.accountpnl.SettlementFailure
 import io.premiumspread.domain.accountpnl.SettlementOutcome
 import io.premiumspread.domain.accountpnl.SettlementStatus
 import io.premiumspread.domain.accountpnl.SettlementTarget
+import io.premiumspread.domain.batch.BatchMarketProvider
 import io.premiumspread.domain.exchangerate.ExchangeRateSnapshot
 import io.premiumspread.domain.job.JobId
 import io.premiumspread.domain.job.JobLastSuccessReadPort
@@ -40,6 +41,7 @@ import io.premiumspread.domain.owneralert.OwnerAlertChannels
 import io.premiumspread.domain.owneralert.OwnerAlertKind
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.domain.ticker.Currency
+import io.premiumspread.testing.MutableClock
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
@@ -50,11 +52,8 @@ import org.junit.jupiter.params.provider.CsvSource
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import java.math.BigDecimal
-import java.time.Clock
 import java.time.Duration
 import java.time.Instant
-import java.time.ZoneId
-import java.time.ZoneOffset
 import java.util.concurrent.CancellationException
 
 /** 확정 손익 정산 Job (#130 dod AC4 (a)~(e)). port·store·executor 는 가짜다. */
@@ -71,11 +70,13 @@ class AccountRealizedPnlJobTest {
     private fun job(
         foreignPort: ForeignPerpFillReadPort? = foreign,
         routing: OwnerAlertRouting = ALL_CHANNELS,
+        market: BatchMarketProvider = testBatchMarket(),
     ) = AccountRealizedPnlJob(
         korea = korea,
         foreign = foreignPort,
         store = store,
         fx = fx,
+        market = market,
         lastSuccess = lastSuccess,
         executor = passThroughExecutor(),
         clock = clock,
@@ -107,7 +108,7 @@ class AccountRealizedPnlJobTest {
         assertThat(outcome.decidedAt).isEqualTo(NOW)
         assertThat(outcome.settled).isTrue()
         assertThat(nextAt).isNull()
-        assertThat(fx.calls).isZero()
+        assertThat(fx.calls).isEmpty()
     }
 
     @Test
@@ -141,7 +142,7 @@ class AccountRealizedPnlJobTest {
             jobId = firstArg<io.premiumspread.application.common.JobConfig>().jobId
             JobResult.Skipped("locked")
         }
-        val job = AccountRealizedPnlJob(korea, foreign, store, fx, lastSuccess, executor, clock, ALL_CHANNELS, SETTINGS)
+        val job = AccountRealizedPnlJob(korea, foreign, store, fx, testBatchMarket(), lastSuccess, executor, clock, ALL_CHANNELS, SETTINGS)
 
         assertThat(job.run()).isEqualTo(JobResult.Skipped("locked"))
         assertThat(jobId).isEqualTo(JobId.ACCOUNT_REALIZED_PNL)
@@ -356,7 +357,7 @@ class AccountRealizedPnlJobTest {
         assertThat(foreign.fillWindows).isEmpty()
         assertThat(foreign.fundingWindows).isEmpty()
         assertThat(store.fxQueries).isEmpty()
-        assertThat(fx.calls).isZero()
+        assertThat(fx.calls).isEmpty()
     }
 
     @Test
@@ -397,7 +398,17 @@ class AccountRealizedPnlJobTest {
         assertThat(outcome.totalKrw)
             .isEqualByComparingTo(RealizedPnlPolicy.totalKrw(outcome.korea!!, outcome.foreign!!, LATEST_RATE))
         assertThat(outcome.settled).isTrue()
-        assertThat(fx.calls).isEqualTo(1)
+        assertThat(fx.calls).containsExactly(Currency.USD to Currency.KRW)
+    }
+
+    @Test
+    fun `(d) FX port 는 batch market 의 통화쌍으로만 조회한다`() {
+        store.fxAt = null
+
+        job(market = testBatchMarket(fxBase = Currency.KRW, fxQuote = Currency.USD)).run()
+
+        assertThat(fx.calls).containsExactly(Currency.KRW to Currency.USD)
+        assertThat(fx.calls).doesNotContain(Currency.USD to Currency.KRW)
     }
 
     @Test
@@ -466,7 +477,7 @@ class AccountRealizedPnlJobTest {
         job().run()
 
         assertThat(store.fxQueries).isEmpty()
-        assertThat(fx.calls).isZero()
+        assertThat(fx.calls).isEmpty()
     }
 
     // ---- (e) 취소 ----
@@ -655,16 +666,6 @@ class AccountRealizedPnlJobTest {
         return executor
     }
 
-    class MutableClock(private var now: Instant) : Clock() {
-        fun advance(duration: Duration) {
-            now = now.plus(duration)
-        }
-
-        override fun instant(): Instant = now
-        override fun getZone(): ZoneId = ZoneOffset.UTC
-        override fun withZone(zone: ZoneId?): Clock = this
-    }
-
     class FakeKoreaFills : KoreaSpotFillReadPort {
         var fills: List<KoreaSpotFill> = KOREA_FILLS
         var failure: Exception? = null
@@ -767,14 +768,15 @@ class AccountRealizedPnlJobTest {
     class FakeFx : FxRateReadPort {
         var missing = false
         var failure: Exception? = null
-        var calls = 0
+
+        /** [findLatest] 에 넘어온 (base, quote) 를 호출 순서대로 담는다. */
+        val calls = mutableListOf<Pair<Currency, Currency>>()
         val observedAt: Instant = NOW.minus(Duration.ofMinutes(2))
 
         override fun findLatest(base: Currency, quote: Currency): ExchangeRateSnapshot? {
-            check(base == Currency.USD && quote == Currency.KRW) { "unexpected pair $base/$quote" }
-            calls += 1
+            calls += base to quote
             failure?.let { throw it }
-            return if (missing) null else ExchangeRateSnapshot("USD", "KRW", LATEST_RATE, observedAt)
+            return if (missing) null else ExchangeRateSnapshot(base.code, quote.code, LATEST_RATE, observedAt)
         }
     }
 

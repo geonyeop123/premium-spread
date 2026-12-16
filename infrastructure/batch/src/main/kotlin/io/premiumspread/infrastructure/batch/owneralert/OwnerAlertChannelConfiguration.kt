@@ -12,7 +12,7 @@ import io.premiumspread.infrastructure.batch.notification.DiscordWebhookSenderAd
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean
-import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Condition
@@ -30,7 +30,7 @@ class OwnerAlertChannelReadyCondition : Condition {
 
 /** owner 알림 채널(메일·Discord) sender 와 라우팅. PnL 모니터와 독립이다 (owner-ops-alerts design §9.3). */
 @Configuration(proxyBeanMethods = false)
-@ConditionalOnExpression("\${batch.scheduling.enabled:true} and \${scheduling.enabled:true}")
+@ConditionalOnProperty(prefix = "batch.scheduling", name = ["enabled"], havingValue = "true", matchIfMissing = true)
 @Conditional(OwnerAlertChannelReadyCondition::class, OwnerAlertChannelAvailableCondition::class)
 @EnableConfigurationProperties(OwnerAlertProperties::class)
 class OwnerAlertChannelConfiguration {

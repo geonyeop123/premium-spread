@@ -40,33 +40,34 @@ class SchedulingDisabledContextTest {
         }
     }
 
+    /**
+     * bare `scheduling.enabled` 는 이 저장소가 정한 키가 아니다(#220). 예전에는 그 값이 false 면
+     * 스케줄러를 껐지만, yml·운영 env 어디에도 없는 키라 지웠다. 이제 그 값만으로는 아무것도 꺼지지 않는다.
+     */
     @Test
-    fun `legacy scheduling enabled false remains a supported disable alias`() {
+    fun `bare scheduling enabled false does not disable schedulers`() {
         ApplicationContextRunner()
-            .withUserConfiguration(SchedulingBoundaryConfiguration::class.java)
-            // application.yml의 canonical 기본값이 true로 존재해도 legacy false가 비활성화를 우선해야 한다.
-            .withPropertyValues(
-                "batch.scheduling.enabled=true",
-                "scheduling.enabled=false",
-            )
+            .withUserConfiguration(SchedulingComponentScanConfiguration::class.java)
+            .withPropertyValues("scheduling.enabled=false", "notification.email.enabled=true")
             .run { context ->
                 assertThat(context).hasNotFailed()
-                assertThat(context).doesNotHaveBean(BatchSchedulingConfiguration::class.java)
-                SCHEDULERS.forEach { scheduler -> assertThat(context.getBeansOfType(scheduler)).isEmpty() }
+                SCANNED_SCHEDULERS.forEach { scheduler ->
+                    assertThat(context.getBeansOfType(scheduler)).describedAs(scheduler.name).hasSize(1)
+                }
             }
     }
 
     /**
      * 반대 방향 — production 이 scheduler 를 **등록하는지** 본다.
      *
-     * 위 두 테스트와 batch 통합 테스트는 scheduler 클래스를 `@Import`·`@Bean` 으로 손수 등록하므로
+     * disabled 테스트와 batch 통합 테스트는 scheduler 클래스를 `@Import`·`@Bean` 으로 손수 등록하므로
      * `@Component` 를 지워도 전부 green 이다(실측). 그러면 production context 가 scheduler 를 영영
      * 만들지 않아 Job 이 한 번도 돌지 않는 상태를 아무도 잡지 못한다. 그래서 이 테스트만은
      * production 과 같은 방식인 **component scan** 으로 빈을 만든다 — 어느 scheduler 든
      * `@Component` 가 빠지면 여기서 실패한다.
      *
      * 단언 목록이 [SCHEDULERS] 가 아니라 [SCANNED_SCHEDULERS] 인 이유: 이 package 의 `@Component`
-     * scheduler 는 **11개**이고 그 전부가 등록 대상이다. 위 disabled 테스트 2건은 `@Import` 로
+     * scheduler 는 **11개**이고 그 전부가 등록 대상이다. 위 disabled 테스트는 `@Import` 로
      * 직접 등록한 8개만 다루므로(그 목록을 넓히면 import 목록도 함께 넓혀야 한다) 목록을 나눈다 —
      * "빠짐없이 등록되는가"는 scan 을 쓰는 이 테스트만 판정할 수 있다.
      *

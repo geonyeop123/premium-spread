@@ -5,6 +5,7 @@ import io.premiumspread.application.common.JobExecutor
 import io.premiumspread.application.common.JobConfigProvider
 import io.premiumspread.application.common.DefaultJobConfigProvider
 import io.premiumspread.application.common.JobResult
+import io.premiumspread.application.common.MarketDataFreshness
 import io.premiumspread.domain.batch.BatchMarketProvider
 import io.premiumspread.domain.job.JobId
 import io.premiumspread.domain.market.LatestMarketTickReadPort
@@ -49,7 +50,7 @@ abstract class TickerFlushJob(
     }
 
     companion object {
-        private val MAX_TICK_AGE = Duration.ofSeconds(10)
+        private val MAX_TICK_AGE = MarketDataFreshness.MAX_OBSERVATION_AGE
     }
 }
 

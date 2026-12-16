@@ -34,6 +34,7 @@ class JobExecutor(
     Ordered {
     private val log = LoggerFactory.getLogger(javaClass)
     private val shuttingDown = AtomicBoolean(false)
+    private val alertPolicy = JobFailureAlertPolicy()
     private val taskExecutor = Executors.newVirtualThreadPerTaskExecutor()
     private val leaseExecutor = Executors.newSingleThreadScheduledExecutor { runnable ->
         Thread(runnable, "batch-job-lock-renewal").apply { isDaemon = true }
@@ -69,7 +70,7 @@ class JobExecutor(
             val result = shutdownAware(config, JobResult.Failure(exception))
             if (result is JobResult.Failure) log.error("{} failed while acquiring lock", config.jobId.tag, exception)
             recordCompletion(config, runId, result)
-            if (result is JobResult.Failure) alertAfterRelease(config, result)
+            notifyOutcome(config, result, lockRetained = false)
             return result
         }
 
@@ -90,7 +91,7 @@ class JobExecutor(
             // 종료가 영원히 지연되더라도 timeout 자체는 즉시 운영 신호로 남긴다.
             val result = shutdownAware(config, awaited.result)
             recordCompletion(config, runId, result)
-            if (result is JobResult.Failure) alertWhileLockRetained(config, result)
+            notifyOutcome(config, result, lockRetained = true)
             taskExecutor.submit {
                 submitted.completion.await()
                 releaseAfterDeferredAction(config, runId, renewal)
@@ -191,7 +192,7 @@ class JobExecutor(
         }
         result = shutdownAware(config, result)
         recordCompletion(config, runId, result)
-        if (result is JobResult.Failure) alertAfterRelease(config, result)
+        notifyOutcome(config, result, lockRetained = false)
         return result
     }
 
@@ -232,35 +233,97 @@ class JobExecutor(
             .onFailure { log.warn("Failed to record {} completion", config.jobId.tag, it) }
     }
 
-    private fun alertAfterRelease(config: JobConfig, failure: JobResult.Failure) {
-        enqueueFailureAlert(config, failure, lockRetained = false)
-    }
+    /**
+     * `recordCompletion` 에 넘긴 결과와 같은 결과로 운영 알림을 정한다.
+     * 종료 신호 뒤에는 정책을 거치지 않는다 — 종료 중 실패·성공은 운영 신호가 아니다.
+     */
+    private fun notifyOutcome(config: JobConfig, result: JobResult, lockRetained: Boolean) {
+        if (shuttingDown.get()) return
+        when (result) {
+            is JobResult.Failure -> {
+                val causeType = result.exception.javaClass.name
+                val decidedAt = clock.instant()
+                val decision = runCatching {
+                    alertPolicy.onFailure(config.jobId, causeType, decidedAt)
+                }.getOrElse {
+                    // 억제 판정이 실패하면 알림을 삼키지 않고 보낸다.
+                    log.warn("{} failure alert policy failed - sending alert", config.jobId.tag, it)
+                    JobFailureAlertPolicy.FailureAlert(consecutiveFailures = 1, suppressed = 0)
+                }
+                if (decision == null) {
+                    log.debug("{} failure alert suppressed", config.jobId.tag)
+                    return
+                }
+                if (!enqueueFailureAlert(config, result, lockRetained, decision)) {
+                    runCatching { alertPolicy.onAlertNotSent(config.jobId, causeType, decidedAt, decision) }
+                        .onFailure { log.warn("{} failure alert policy failed on unsent alert", config.jobId.tag, it) }
+                }
+            }
 
-    private fun alertWhileLockRetained(config: JobConfig, failure: JobResult.Failure) {
-        enqueueFailureAlert(config, failure, lockRetained = true)
+            JobResult.Success -> {
+                val recovery = runCatching { alertPolicy.onSuccess(config.jobId) }
+                    .onFailure { log.warn("{} failure alert policy failed on success", config.jobId.tag, it) }
+                    .getOrNull()
+                if (recovery != null) enqueueRecoveryAlert(config, recovery)
+            }
+
+            is JobResult.Skipped -> Unit
+        }
     }
 
     private fun enqueueFailureAlert(
         config: JobConfig,
         failure: JobResult.Failure,
         lockRetained: Boolean,
-    ) {
-        runCatching {
-            operatorAlert.send(
-                OperatorAlertMessage(
-                    code = "BATCH_JOB_FAILED",
-                    message = "[${config.jobId.tag}] 작업 실패: ${failure.exception.message}",
-                    severity = AlertSeverity.CRITICAL,
-                    occurredAt = clock.instant(),
-                    attributes = mapOf(
-                        "job" to config.jobId.tag,
-                        "error" to failure.exception.javaClass.simpleName,
-                        "lock_retained" to lockRetained.toString(),
-                    ),
-                ),
+        decision: JobFailureAlertPolicy.FailureAlert,
+    ): Boolean {
+        val streakAttributes = if (decision.consecutiveFailures > 1) {
+            mapOf(
+                "consecutive_failures" to decision.consecutiveFailures.toString(),
+                "suppressed" to decision.suppressed.toString(),
             )
-        }.onFailure { log.error("Failed to enqueue {} operator alert", config.jobId.tag, it) }
+        } else {
+            emptyMap()
+        }
+        return send(
+            config,
+            OperatorAlertMessage(
+                code = "BATCH_JOB_FAILED",
+                message = "[${config.jobId.tag}] 작업 실패: ${failure.exception.message}",
+                severity = AlertSeverity.CRITICAL,
+                occurredAt = clock.instant(),
+                attributes = mapOf(
+                    "job" to config.jobId.tag,
+                    "error" to failure.exception.javaClass.simpleName,
+                    "lock_retained" to lockRetained.toString(),
+                ) + streakAttributes,
+            ),
+        )
     }
+
+    private fun enqueueRecoveryAlert(config: JobConfig, recovery: JobFailureAlertPolicy.Recovery) {
+        send(
+            config,
+            OperatorAlertMessage(
+                code = "BATCH_JOB_RECOVERED",
+                message = "[${config.jobId.tag}] 작업 복구: 연속 실패 ${recovery.consecutiveFailures}회 뒤 성공",
+                severity = AlertSeverity.INFO,
+                occurredAt = clock.instant(),
+                attributes = mapOf(
+                    "job" to config.jobId.tag,
+                    "consecutive_failures" to recovery.consecutiveFailures.toString(),
+                    "suppressed" to recovery.suppressed.toString(),
+                    "failing_since" to recovery.failingSince.toString(),
+                ),
+            ),
+        )
+    }
+
+    /** 알림을 넘겼으면 true. 넘기다 예외가 나면 기록하고 false — 알림 실패가 Job 결과를 바꾸지 않는다. */
+    private fun send(config: JobConfig, message: OperatorAlertMessage): Boolean =
+        runCatching { operatorAlert.send(message) }
+            .onFailure { log.error("Failed to enqueue {} operator alert", config.jobId.tag, it) }
+            .isSuccess
 
     companion object {
         const val SHUTDOWN = "shutdown"

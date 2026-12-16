@@ -25,8 +25,6 @@ class ExchangeRateClient(
 ) : ExchangeRateProvider {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    fun fetchConfiguredRate(): ExchangeRateSnapshot = fetch(properties.base, properties.quote)
-
     override fun fetch(base: Currency, quote: Currency): ExchangeRateSnapshot = fetch(base.code, quote.code)
 
     fun fetch(baseCurrency: String, quoteCurrency: String): ExchangeRateSnapshot {

@@ -3,6 +3,7 @@ package io.premiumspread.application.job
 import io.premiumspread.application.common.JobExecutor
 import io.premiumspread.application.common.JobResult
 import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJob
+import io.premiumspread.domain.accountpnl.AccountAlertSettings
 import io.premiumspread.domain.accountpnl.AccountHedgePosition
 import io.premiumspread.domain.accountpnl.AccountNetPnl
 import io.premiumspread.domain.accountpnl.AccountPnlAlertStore
@@ -25,6 +26,7 @@ import io.premiumspread.domain.job.OperatorAlertMessage
 import io.premiumspread.domain.market.FxRateReadPort
 import io.premiumspread.domain.ticker.Currency
 import io.premiumspread.support.BatchIntegrationTestBase
+import io.premiumspread.testing.MutableClock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -34,7 +36,6 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
-import java.time.ZoneOffset
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
@@ -68,7 +69,12 @@ class AccountPnlAlertDurabilityIntegrationTest : BatchIntegrationTestBase() {
 
     private fun newJob(): AccountPnlMonitorJob {
         val executor = JobExecutor(AlwaysLock, NoopRecorder, NoopAlert, clock).also { executors += it }
-        return AccountPnlMonitorJob(korea, foreign, fx, lastSuccess, store, sender, executor, clock)
+        return AccountPnlMonitorJob(
+            korea, foreign, fx, testBatchMarket(), lastSuccess, store, sender, executor, clock,
+            zone = ZoneId.of("Asia/Seoul"),
+            hourlyReportEnabled = false,
+            accountAlerts = AccountAlertSettings(),
+        )
     }
 
     @Test
@@ -185,16 +191,6 @@ class AccountPnlAlertDurabilityIntegrationTest : BatchIntegrationTestBase() {
         val BID_1_30 = BigDecimal("101300000")
         val BID_BELOW = BigDecimal("100500000")
         val FX_RATE = BigDecimal("1400")
-    }
-
-    class MutableClock(private var now: Instant) : Clock() {
-        @Synchronized fun advance(duration: Duration) {
-            now = now.plus(duration)
-        }
-
-        @Synchronized override fun instant(): Instant = now
-        override fun getZone(): ZoneId = ZoneOffset.UTC
-        override fun withZone(zone: ZoneId?): Clock = this
     }
 
     /** 평단 1억 · 0.01 BTC, 바이낸스는 70000 USDT 에 -0.01 숏, 수수료 0. 순수익률은 빗썸 매수호가만으로 정해진다. */

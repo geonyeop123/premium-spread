@@ -1,8 +1,8 @@
 package io.premiumspread.interfaces.scheduling
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 
 @Target(AnnotationTarget.CLASS, AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.RUNTIME)
-@ConditionalOnExpression("\${batch.scheduling.enabled:true} and \${scheduling.enabled:true}")
+@ConditionalOnProperty(prefix = "batch.scheduling", name = ["enabled"], havingValue = "true", matchIfMissing = true)
 annotation class ConditionalOnBatchScheduling

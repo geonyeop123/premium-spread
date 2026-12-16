@@ -6,7 +6,6 @@ import io.mockk.slot
 import io.premiumspread.application.common.JobConfig
 import io.premiumspread.application.common.JobExecutor
 import io.premiumspread.application.common.JobResult
-import io.premiumspread.application.notification.owneralert.MutableClock
 import io.premiumspread.domain.accountpnl.AccountPnlMail
 import io.premiumspread.domain.accountpnl.OwnerAlertOutbox
 import io.premiumspread.domain.accountpnl.OwnerAlertSignalState
@@ -29,6 +28,7 @@ import io.premiumspread.domain.premium.PremiumAggregationSnapshot
 import io.premiumspread.domain.ticker.Currency
 import io.premiumspread.domain.ticker.Quote
 import io.premiumspread.domain.ticker.Symbol
+import io.premiumspread.testing.MutableClock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test

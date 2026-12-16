@@ -1,23 +1,25 @@
-package io.premiumspread.interfaces.scheduling
+package io.premiumspread.application.job
 
 import io.premiumspread.application.job.premium.PremiumRealtimeJob
 import io.premiumspread.support.BatchIntegrationTestBase
+import io.premiumspread.support.FixedClockTestConfig
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.context.annotation.Import
 import java.math.BigDecimal
-import java.time.Instant
 
-@DisplayName("PremiumScheduler E2E")
-class PremiumSchedulerE2ETest : BatchIntegrationTestBase() {
+@DisplayName("PremiumRealtimeJob 통합")
+@Import(FixedClockTestConfig::class)
+class PremiumRealtimeJobIntegrationTest : BatchIntegrationTestBase() {
 
     @Autowired
     lateinit var premiumJob: PremiumRealtimeJob
 
-    private val nowMillis = Instant.now().toEpochMilli()
+    private val nowMillis = FixedClockTestConfig.FIXED_INSTANT.toEpochMilli()
 
     /**
      * 선행 캐시 seed

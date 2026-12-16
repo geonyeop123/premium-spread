@@ -13,6 +13,7 @@ import io.premiumspread.domain.accountpnl.AccountPositionHistoryStore
 import io.premiumspread.domain.accountpnl.AccountReferencePositionReadPort
 import io.premiumspread.domain.accountpnl.ForeignPerpAccountReadPort
 import io.premiumspread.domain.accountpnl.KoreaSpotAccountReadPort
+import io.premiumspread.domain.batch.BatchMarketProvider
 import io.premiumspread.domain.job.JobLastSuccessReadPort
 import io.premiumspread.domain.market.FxRateReadPort
 import io.premiumspread.domain.owneralert.OwnerAlertDiscordSender
@@ -33,6 +34,7 @@ import org.springframework.core.type.ClassMetadata
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.Duration
+import java.time.ZoneId
 
 /**
  * 실계정 순손익 기능이 명시적으로 켜졌고 수신자(메일 채널이 쓰일 때만)·빗썸 credential·바이낸스 모드별 필수값이 모두 있으며
@@ -185,6 +187,7 @@ class AccountPnlMonitorConfiguration {
         korea: KoreaSpotAccountReadPort,
         foreign: ForeignPerpAccountReadPort,
         fx: FxRateReadPort,
+        market: BatchMarketProvider,
         lastSuccess: JobLastSuccessReadPort,
         store: AccountPnlAlertStore,
         mailSender: ObjectProvider<AccountPnlMailSender>,
@@ -192,6 +195,7 @@ class AccountPnlMonitorConfiguration {
         clock: Clock,
         jobConfigs: JobConfigProvider,
         @Value("\${account-pnl-monitor.hourly-report.enabled:true}") hourlyReportEnabled: Boolean,
+        @Value("\${aggregation.zone:Asia/Seoul}") zone: String,
         routing: OwnerAlertRouting,
         discordSender: ObjectProvider<OwnerAlertDiscordSender>,
         accountAlerts: AccountAlertSettings,
@@ -207,16 +211,18 @@ class AccountPnlMonitorConfiguration {
             korea,
             foreign,
             fx,
+            market,
             lastSuccess,
             store,
             mailSender.ifAvailable ?: OwnerAlertDispatcher.UNAVAILABLE_MAIL_SENDER,
             executor,
             clock,
-            jobConfigs = jobConfigs,
+            zone = ZoneId.of(zone),
             hourlyReportEnabled = hourlyReportEnabled,
+            accountAlerts = accountAlerts,
+            jobConfigs = jobConfigs,
             routing = routing,
             discordSender = discordSender.ifAvailable,
-            accountAlerts = accountAlerts,
             latestPnl = latestPnl.ifAvailable,
             positionHistory = if (positionHistoryEnabled) positionHistory.ifAvailable else null,
             referencePositions = if (positionHistoryEnabled) referencePositions.ifAvailable else null,

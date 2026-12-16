@@ -1,53 +1,47 @@
 package io.premiumspread.config
 
+import io.premiumspread.application.common.DefaultJobConfigProvider
 import io.premiumspread.application.common.JobConfig
 import io.premiumspread.application.common.JobConfigProvider
 import io.premiumspread.domain.job.JobId
-import jakarta.validation.Valid
-import jakarta.validation.constraints.NotBlank
 import org.springframework.boot.context.properties.ConfigurationProperties
-import org.springframework.validation.annotation.Validated
 import java.time.Duration
 
-@Validated
+/**
+ * Job lock 설정의 env override. 값의 정본은 [DefaultJobConfigProvider] 하나이고, 여기와 yml 은 기본값을 두지 않는다.
+ * 지정한 필드만 기본값 위에 덮고, 빈 lock key 는 미지정으로 본다. 합친 값의 범위 검증은 [JobConfig] init 이 하며,
+ * 바인딩 시점에 20개 Job 을 모두 합쳐 봐서 잘못된 조합이면 기동을 멈춘다.
+ */
 @ConfigurationProperties(prefix = "batch.jobs")
 data class BatchJobProperties(
-    @field:Valid val fxIngestion: LockSpec = LockSpec("lock:fx", Duration.ofSeconds(35), Duration.ofSeconds(30)),
-    @field:Valid val premiumRealtime: LockSpec = LockSpec("lock:premium", Duration.ofSeconds(5), Duration.ofSeconds(3)),
-    @field:Valid val premiumSummary: LockSpec =
-    LockSpec("lock:aggregation:summary", Duration.ofSeconds(30), Duration.ofSeconds(20)),
-    @field:Valid val premiumMinute: LockSpec =
-    LockSpec("lock:aggregation:minute", Duration.ofSeconds(30), Duration.ofSeconds(20)),
-    @field:Valid val premiumHour: LockSpec = LockSpec("lock:aggregation:hour", Duration.ofSeconds(60), Duration.ofSeconds(45)),
-    @field:Valid val premiumDay: LockSpec = LockSpec("lock:aggregation:day", Duration.ofSeconds(120), Duration.ofSeconds(90)),
-    @field:Valid val tickerMinute: LockSpec =
-    LockSpec("lock:ticker:aggregation:minute", Duration.ofSeconds(30), Duration.ofSeconds(20)),
-    @field:Valid val tickerHour: LockSpec =
-    LockSpec("lock:ticker:aggregation:hour", Duration.ofSeconds(60), Duration.ofSeconds(45)),
-    @field:Valid val tickerDay: LockSpec =
-    LockSpec("lock:ticker:aggregation:day", Duration.ofSeconds(120), Duration.ofSeconds(90)),
-    @field:Valid val binanceFlush: LockSpec = LockSpec("lock:ticker:flush:binance", Duration.ofSeconds(5), Duration.ofSeconds(3)),
-    @field:Valid val bithumbFlush: LockSpec = LockSpec("lock:ticker:flush:bithumb", Duration.ofSeconds(5), Duration.ofSeconds(3)),
-    @field:Valid val tradePreparationEvaluation: LockSpec =
-    LockSpec("lock:trade-preparation:evaluation", Duration.ofSeconds(5), Duration.ofSeconds(3)),
-    @field:Valid val tradePreparationReconcile: LockSpec =
-    LockSpec("lock:trade-preparation:reconcile", Duration.ofSeconds(30), Duration.ofSeconds(20)),
-    @field:Valid val accountPnlMonitor: LockSpec =
-    LockSpec("lock:account-pnl:monitor", Duration.ofSeconds(50), Duration.ofSeconds(40)),
-    @field:Valid val ownerAlertDelivery: LockSpec =
-    LockSpec("lock:owner-alert:delivery", Duration.ofSeconds(50), Duration.ofSeconds(40)),
-    @field:Valid val ownerOpsSignal: LockSpec =
-    LockSpec("lock:owner-ops:signal", Duration.ofSeconds(20), Duration.ofSeconds(10)),
-    @field:Valid val ownerMarketSignal: LockSpec =
-    LockSpec("lock:owner-market:signal", Duration.ofSeconds(20), Duration.ofSeconds(10)),
-    @field:Valid val accountRealizedPnl: LockSpec =
-    LockSpec("lock:account-pnl:settlement", Duration.ofSeconds(150), Duration.ofSeconds(120)),
-    @field:Valid val accountObservationRetention: LockSpec =
-    LockSpec("lock:account-pnl:observation-retention", Duration.ofSeconds(150), Duration.ofSeconds(120)),
-    @field:Valid val premiumBoxBaseline: LockSpec =
-    LockSpec("lock:owner-market:box-baseline", Duration.ofSeconds(50), Duration.ofSeconds(40)),
+    val fxIngestion: LockOverride = LockOverride(),
+    val premiumRealtime: LockOverride = LockOverride(),
+    val premiumSummary: LockOverride = LockOverride(),
+    val premiumMinute: LockOverride = LockOverride(),
+    val premiumHour: LockOverride = LockOverride(),
+    val premiumDay: LockOverride = LockOverride(),
+    val tickerMinute: LockOverride = LockOverride(),
+    val tickerHour: LockOverride = LockOverride(),
+    val tickerDay: LockOverride = LockOverride(),
+    val binanceFlush: LockOverride = LockOverride(),
+    val bithumbFlush: LockOverride = LockOverride(),
+    val tradePreparationEvaluation: LockOverride = LockOverride(),
+    val tradePreparationReconcile: LockOverride = LockOverride(),
+    val accountPnlMonitor: LockOverride = LockOverride(),
+    val ownerAlertDelivery: LockOverride = LockOverride(),
+    val ownerOpsSignal: LockOverride = LockOverride(),
+    val ownerMarketSignal: LockOverride = LockOverride(),
+    val accountRealizedPnl: LockOverride = LockOverride(),
+    val accountObservationRetention: LockOverride = LockOverride(),
+    val premiumBoxBaseline: LockOverride = LockOverride(),
 ) : JobConfigProvider {
-    override fun get(jobId: JobId): JobConfig = when (jobId) {
+    init {
+        JobId.entries.forEach(::get)
+    }
+
+    override fun get(jobId: JobId): JobConfig = overrideOf(jobId).applyTo(DefaultJobConfigProvider.get(jobId))
+
+    private fun overrideOf(jobId: JobId): LockOverride = when (jobId) {
         JobId.FX_INGESTION -> fxIngestion
         JobId.PREMIUM_REALTIME -> premiumRealtime
         JobId.PREMIUM_SUMMARY -> premiumSummary
@@ -68,17 +62,15 @@ data class BatchJobProperties(
         JobId.ACCOUNT_REALIZED_PNL -> accountRealizedPnl
         JobId.ACCOUNT_OBSERVATION_RETENTION -> accountObservationRetention
         JobId.PREMIUM_BOX_BASELINE -> premiumBoxBaseline
-    }.toJobConfig(jobId)
+    }
 
-    data class LockSpec(@field:NotBlank val lockKey: String, val lease: Duration, val executionTimeout: Duration) {
-        init {
-            require(lease.isPositive()) { "lease must be positive." }
-            require(executionTimeout.isPositive()) { "executionTimeout must be positive." }
-            require(lease > executionTimeout) { "lease must exceed executionTimeout." }
-        }
-
-        fun toJobConfig(jobId: JobId) = JobConfig(jobId, lockKey, lease, executionTimeout)
+    /** null(또는 빈 lock key)은 미지정 — [DefaultJobConfigProvider] 값을 쓴다. */
+    data class LockOverride(val lockKey: String? = null, val lease: Duration? = null, val executionTimeout: Duration? = null) {
+        fun applyTo(default: JobConfig): JobConfig = JobConfig(
+            jobId = default.jobId,
+            lockKey = lockKey?.takeIf { it.isNotBlank() } ?: default.lockKey,
+            lease = lease ?: default.lease,
+            executionTimeout = executionTimeout ?: default.executionTimeout,
+        )
     }
 }
-
-private fun Duration.isPositive() = !isZero && !isNegative

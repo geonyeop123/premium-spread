@@ -1,4 +1,4 @@
-package io.premiumspread.interfaces.scheduling
+package io.premiumspread.application.job
 
 import io.premiumspread.application.job.aggregation.TickerAggregationJob
 import io.premiumspread.application.job.aggregation.AggregationWindowPolicy
@@ -14,8 +14,8 @@ import java.time.Instant
 import java.sql.Timestamp
 import java.time.temporal.ChronoUnit
 
-@DisplayName("TickerAggregation E2E")
-class TickerAggregationE2ETest : BatchIntegrationTestBase() {
+@DisplayName("TickerAggregationJob 통합")
+class TickerAggregationJobIntegrationTest : BatchIntegrationTestBase() {
 
     @Autowired
     lateinit var tickerAggregationJob: TickerAggregationJob

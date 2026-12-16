@@ -7,7 +7,6 @@ import io.premiumspread.application.common.JobResult
 import io.premiumspread.application.notification.owneralert.FakeDiscordSender
 import io.premiumspread.application.notification.owneralert.FakeMailSender
 import io.premiumspread.application.notification.owneralert.FakeOwnerAlertStore
-import io.premiumspread.application.notification.owneralert.MutableClock
 import io.premiumspread.domain.accountpnl.AccountAlert
 import io.premiumspread.domain.accountpnl.AccountAlertContent
 import io.premiumspread.domain.accountpnl.AccountAlertSettings
@@ -19,15 +18,15 @@ import io.premiumspread.domain.accountpnl.AccountReadException
 import io.premiumspread.domain.accountpnl.AccountReadFailureCategory
 import io.premiumspread.domain.accountpnl.ForeignLeg
 import io.premiumspread.domain.accountpnl.ForeignPerpAccountReadPort
+import io.premiumspread.domain.accountpnl.ForeignPerpAccountSnapshot
 import io.premiumspread.domain.accountpnl.ForeignPerpPositionSource
 import io.premiumspread.domain.accountpnl.KoreaLeg
-import io.premiumspread.domain.accountpnl.PositionLegs
-import io.premiumspread.domain.accountpnl.ForeignPerpAccountSnapshot
 import io.premiumspread.domain.accountpnl.KoreaSpotAccountReadPort
 import io.premiumspread.domain.accountpnl.KoreaSpotAccountSnapshot
 import io.premiumspread.domain.accountpnl.OutageNotice
 import io.premiumspread.domain.accountpnl.OutageState
 import io.premiumspread.domain.accountpnl.PnlAlertState
+import io.premiumspread.domain.accountpnl.PositionLegs
 import io.premiumspread.domain.accountpnl.PriceLevel
 import io.premiumspread.domain.exchangerate.ExchangeRateSnapshot
 import io.premiumspread.domain.job.JobId
@@ -39,6 +38,7 @@ import io.premiumspread.domain.owneralert.OwnerAlertKind
 import io.premiumspread.domain.owneralert.OwnerAlertRouteOverride
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.domain.ticker.Currency
+import io.premiumspread.testing.MutableClock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -75,10 +75,11 @@ class AccountPnlMonitorJobTemplateRowsTest {
         discord = FakeDiscordSender()
     }
 
-    private fun job(kind: OwnerAlertKind, accountAlerts: AccountAlertSettings? = null) = AccountPnlMonitorJob(
+    private fun job(kind: OwnerAlertKind, accountAlerts: AccountAlertSettings = AccountAlertSettings()) = AccountPnlMonitorJob(
         korea,
         foreign,
         Fx(clock),
+        testBatchMarket(),
         LastSuccess(clock),
         store,
         mail,
@@ -91,6 +92,7 @@ class AccountPnlMonitorJobTemplateRowsTest {
         ),
         discordSender = discord,
         accountAlerts = accountAlerts,
+        hourlyReportEnabled = false,
     )
 
     @Test

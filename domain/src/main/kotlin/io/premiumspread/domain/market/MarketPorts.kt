@@ -32,16 +32,6 @@ fun interface FxRateCacheWritePort {
 
 data class MarketTick(val exchange: Exchange, val quote: Quote, val price: BigDecimal, val observedAt: Instant)
 
-fun interface TickerSink {
-    fun accept(tick: MarketTick)
-}
-
-interface MarketTickerStream {
-    fun start(sink: TickerSink)
-
-    fun stop()
-}
-
 /** WebSocket ingestion buffer에 수신된 최신 tick을 조회한다. */
 fun interface LatestMarketTickReadPort {
     fun findLatest(exchange: Exchange, quote: Quote): MarketTick?

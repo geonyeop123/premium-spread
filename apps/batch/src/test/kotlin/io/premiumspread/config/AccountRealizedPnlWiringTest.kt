@@ -17,15 +17,19 @@ import io.premiumspread.domain.accountpnl.ForeignPerpFillReadPort
 import io.premiumspread.domain.accountpnl.ForeignPerpPositionSource
 import io.premiumspread.domain.accountpnl.KoreaSpotFillReadPort
 import io.premiumspread.domain.accountpnl.SettlementStatus
+import io.premiumspread.domain.batch.BatchMarketProvider
 import io.premiumspread.domain.job.JobLastSuccessReadPort
 import io.premiumspread.domain.market.FxRateReadPort
 import io.premiumspread.domain.owneralert.OwnerAlertChannel
 import io.premiumspread.domain.owneralert.OwnerAlertChannels
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
+import io.premiumspread.domain.ticker.Currency
 import io.premiumspread.email.EmailSender
+import io.premiumspread.infrastructure.batch.BatchMarketStreamConsistencyValidator
 import io.premiumspread.infrastructure.batch.accountpnl.AccountPnlMonitorAdapterConfiguration
 import io.premiumspread.infrastructure.batch.exchange.binance.BinanceFillHistoryPrivateAccountAdapter
 import io.premiumspread.infrastructure.batch.exchange.bithumb.BithumbFillHistoryPrivateAccountAdapter
+import io.premiumspread.infrastructure.batch.owneralert.OwnerAlertChannelConfiguration
 import io.premiumspread.interfaces.scheduling.AccountRealizedPnlScheduler
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -33,6 +37,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.test.util.ReflectionTestUtils
 import java.time.Clock
 import java.time.Duration
 import java.time.ZoneOffset
@@ -67,14 +72,21 @@ class AccountRealizedPnlWiringTest {
     private val infraRunner = ApplicationContextRunner()
         .withUserConfiguration(
             Stubs::class.java,
+            ProductionMarketBinding::class.java,
             AccountPnlMonitorAdapterConfiguration::class.java,
+            OwnerAlertChannelConfiguration::class.java,
             AccountRealizedPnlConfiguration::class.java,
             AccountRealizedPnlScheduler::class.java,
         )
 
     /** 앱 구성만 올리고 체결 port 는 가짜로 둔다 — Job 을 한 번 돌려 결과를 본다. */
     private val appRunner = ApplicationContextRunner()
-        .withUserConfiguration(Stubs::class.java, FakePorts::class.java, AccountRealizedPnlConfiguration::class.java)
+        .withUserConfiguration(
+            Stubs::class.java,
+            ProductionMarketBinding::class.java,
+            FakePorts::class.java,
+            AccountRealizedPnlConfiguration::class.java,
+        )
 
     @Test
     fun `모니터 활성 조건을 만족하면 Job·Scheduler 와 두 체결 adapter 가 각 1개다`() {
@@ -186,22 +198,38 @@ class AccountRealizedPnlWiringTest {
     }
 
     @Test
-    fun `owner 알림 경로 bean 이 없으면 알림 행 없이 정산을 기록한다`() {
-        appRunner.withPropertyValues(*apiProps).run { ctx ->
+    fun `owner 알림 경로 bean 이 없으면 채널 없는 경로로 대체하지 않고 구성이 실패한다`() {
+        appRunner.withPropertyValues(*apiProps, "test.routing=false").run { ctx ->
+            assertThat(ctx).hasFailed()
+            assertThat(ctx.startupFailure).rootCause().hasMessageContaining(OwnerAlertRouting::class.java.name)
+        }
+    }
+
+    @Test
+    fun `운영 구성에서는 owner 알림 채널 구성이 만든 경로 bean 을 Job 이 그대로 쓴다`() {
+        infraRunner.withPropertyValues(*apiProps).run { ctx ->
             assertThat(ctx).hasNotFailed()
-            assertThat(ctx).doesNotHaveBean(OwnerAlertRouting::class.java)
+            val job = ctx.getBean(AccountRealizedPnlJob::class.java)
+            assertThat(ReflectionTestUtils.getField(job, "routing")).isSameAs(ctx.getBean(OwnerAlertRouting::class.java))
+        }
+    }
 
-            ctx.getBean(AccountRealizedPnlJob::class.java).run()
-
-            val store = ctx.getBean(FakeStore::class.java)
-            assertThat(store.records.single().first.settled).isTrue()
-            assertThat(store.alerts.single()).isEmpty()
+    @Test
+    fun `FX 통화쌍은 batch market 운영 바인딩을 검증기까지 통과한 provider 에서 온다`() {
+        appRunner.withPropertyValues(*apiProps, "batch.market.fx-base=KRW", "batch.market.fx-quote=USD").run { ctx ->
+            assertThat(ctx).hasNotFailed()
+            assertThat(ctx).hasSingleBean(BatchMarketStreamConsistencyValidator::class.java)
+            val provider = ctx.getBean(BatchMarketProvider::class.java)
+            assertThat(provider.defaultMarket().fxBase).isEqualTo(Currency.KRW)
+            assertThat(provider.defaultMarket().fxQuote).isEqualTo(Currency.USD)
+            val job = ctx.getBean(AccountRealizedPnlJob::class.java)
+            assertThat(ReflectionTestUtils.getField(job, "market")).isSameAs(provider)
         }
     }
 
     @Configuration(proxyBeanMethods = false)
     class FakePorts {
-        @ConditionalOnProperty("test.routing")
+        @ConditionalOnProperty("test.routing", matchIfMissing = true)
         @Bean
         fun routing(): OwnerAlertRouting = OwnerAlertRouting(OwnerAlertChannels(email = true, discord = true))
 

@@ -4,7 +4,10 @@ import io.premiumspread.interfaces.scheduling.BatchSchedulingProperties
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import org.springframework.boot.context.properties.EnableConfigurationProperties
+import org.springframework.boot.test.context.runner.ApplicationContextRunner
 import org.springframework.core.io.ClassPathResource
+import java.time.Duration
 
 class BatchConfigurationContractTest {
     @Test
@@ -35,4 +38,28 @@ class BatchConfigurationContractTest {
         }.isInstanceOf(IllegalArgumentException::class.java)
             .hasMessageContaining("minuteCron")
     }
+
+    @Test
+    fun `실계정 두 Job 의 fixed-rate 가 0 이면 설정 binding 단계에서 거부한다`() {
+        listOf("account-pnl-monitor", "account-realized-pnl").forEach { job ->
+            ApplicationContextRunner()
+                .withUserConfiguration(SchedulingPropertiesBinding::class.java)
+                .withPropertyValues("batch.scheduling.$job.fixed-rate=0s")
+                .run { ctx -> assertThat(ctx).describedAs(job).hasFailed() }
+        }
+    }
+
+    @Test
+    fun `실계정 두 Job 의 fixed-rate 기본값은 60초와 300초다`() {
+        ApplicationContextRunner()
+            .withUserConfiguration(SchedulingPropertiesBinding::class.java)
+            .run { ctx ->
+                val props = ctx.getBean(BatchSchedulingProperties::class.java)
+                assertThat(props.accountPnlMonitor.fixedRate).isEqualTo(Duration.ofSeconds(60))
+                assertThat(props.accountRealizedPnl.fixedRate).isEqualTo(Duration.ofSeconds(300))
+            }
+    }
+
+    @EnableConfigurationProperties(BatchSchedulingProperties::class)
+    class SchedulingPropertiesBinding
 }

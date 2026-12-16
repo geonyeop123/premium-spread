@@ -11,6 +11,7 @@ import io.premiumspread.domain.aggregation.AggregationWindow
 import io.premiumspread.domain.aggregation.PremiumAggregationReadPort
 import io.premiumspread.domain.batch.BatchMarketProvider
 import io.premiumspread.domain.job.JobId
+import io.premiumspread.domain.job.isCancellation
 import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.owneralert.OwnerAlertKind
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
@@ -26,7 +27,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
-import java.util.concurrent.CancellationException
 
 /**
  * 30일 김프 박스 기준선 1회차(#159 design B7·B9·B13·B14, Q1). 매분 호출되고 그날 행이 저장될 때까지 다시 계산한다.
@@ -122,10 +122,3 @@ class PremiumBoxBaselineJob(
         const val NOT_READY = "box-not-ready"
     }
 }
-
-private fun Throwable.isCancellation(): Boolean =
-    generateSequence(this) { current -> current.cause?.takeUnless { it === current } }
-        .take(MAX_CAUSE_DEPTH)
-        .any { it is InterruptedException || it is CancellationException }
-
-private const val MAX_CAUSE_DEPTH = 16
