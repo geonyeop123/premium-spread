@@ -107,6 +107,19 @@ class NotificationSubscriptionFacadeTest {
         verify(exactly = 0) { service.update(any()) }
     }
 
+    /** 저장된 symbol 은 사용자 입력이 아니다. 손상돼 있으면 422 로 가리지 않고 불변식 위반으로 드러낸다(design D8). */
+    @Test
+    fun `저장된 구독의 symbol 불변식 위반은 사용자 입력 오류로 바꾸지 않는다`() {
+        val corrupted = subscription(Exchange.UPBIT)
+        every { corrupted.symbol } returns " "
+        every { service.findByIdAndMemberId(10L, 1L) } returns corrupted
+
+        assertThatThrownBy { facade.update(update(koreaExchange = "BITHUMB", foreignExchange = "BINANCE")) }
+            .isInstanceOf(IllegalArgumentException::class.java)
+            .isNotInstanceOf(ApplicationException::class.java)
+        verify(exactly = 0) { service.update(any()) }
+    }
+
     @Test
     fun `수정 거래소는 쌍으로 입력해야 한다`() {
         assertApplicationError(ApplicationError.DOMAIN_ERROR) {

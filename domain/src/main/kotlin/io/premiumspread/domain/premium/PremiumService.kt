@@ -37,8 +37,10 @@ class PremiumService(private val premiumRepository: PremiumRepository) {
         ?.also { require(it.pair == pair) { "Premium snapshot pair does not match requested pair." } }
 
     @Transactional(readOnly = true)
-    fun findAll(pair: MarketPair, from: Instant, to: Instant): List<Premium> =
-        premiumRepository.findAllByPair(pair, maxOf(from, to.minus(HISTORY_MAX_RANGE)), to)
+    fun findAll(pair: MarketPair, from: Instant, to: Instant): List<Premium> {
+        require(from < to) { "History range must have from < to." }
+        return premiumRepository.findAllByPair(pair, maxOf(from, to.minus(HISTORY_MAX_RANGE)), to)
+    }
 
     @Transactional(readOnly = true)
     fun findAggregation(

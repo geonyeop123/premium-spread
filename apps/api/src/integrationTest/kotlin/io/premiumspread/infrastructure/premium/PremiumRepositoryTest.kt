@@ -134,8 +134,8 @@ class PremiumRepositoryTest @Autowired constructor(
     }
 
     @Nested
-    @DisplayName("findLatestBySymbol")
-    inner class FindLatestBySymbol {
+    @DisplayName("findLatestByPair")
+    inner class FindLatestByPair {
         @Test
         fun `Batch v2 hash metadata를 API가 동일 pair와 UTC Instant로 읽는다`() {
             val key = RedisKeyGenerator.premiumV2Key("UPBIT", "BINANCE", "btc")
@@ -281,8 +281,8 @@ class PremiumRepositoryTest @Autowired constructor(
     }
 
     @Nested
-    @DisplayName("findAllBySymbolAndPeriod")
-    inner class FindAllBySymbolAndPeriod {
+    @DisplayName("findAllByPair")
+    inner class FindAllByPair {
         @Test
         fun `기간 조회는 from inclusive to exclusive를 적용한다`() {
             // given

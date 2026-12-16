@@ -43,6 +43,8 @@ class ReadPathWarmupServiceTest {
         val service = service(WarmupProperties(enabled = true, symbols = listOf("btc"), exchanges = EXCHANGES))
 
         assertThatCode { service.warmup() }.doesNotThrowAnyException()
+        verify(exactly = 1) { premiumService.findLatestSnapshot(any()) }
+        verify(exactly = 1) { tickerService.findLatestSnapshot("bithumb", "btc") }
         verify(exactly = 1) { tickerService.findLatestSnapshot("binance", "btc") }
     }
 

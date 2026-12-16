@@ -61,9 +61,11 @@ class NotificationSubscriptionFacade(private val service: NotificationSubscripti
         val pair = if (criteria.koreaExchange != null && criteria.foreignExchange != null) {
             val current = service.findByIdAndMemberId(criteria.id, criteria.memberId)
                 ?: throw ApplicationException(ApplicationError.NOTIFICATION_SUBSCRIPTION_NOT_FOUND)
+            // 저장된 symbol 은 사용자 입력이 아니다 — 손상돼 있으면 불변식 위반 그대로 드러낸다.
+            val symbol = Symbol(current.symbol)
             parseInput {
                 MarketPair(
-                    Symbol(current.symbol),
+                    symbol,
                     enumValueOf<Exchange>(criteria.koreaExchange),
                     enumValueOf<Exchange>(criteria.foreignExchange),
                 )

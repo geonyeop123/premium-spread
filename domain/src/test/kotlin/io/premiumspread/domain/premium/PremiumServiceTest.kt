@@ -135,6 +135,14 @@ class PremiumServiceTest {
 
             verify(exactly = 1) { premiumRepository.findAllByPair(pair, from, to) }
         }
+
+        @Test
+        fun `history도 from과 to가 같으면 저장소를 부르지 않고 거부한다`() {
+            assertThatThrownBy { service.findAll(pair, to, to) }
+                .isInstanceOf(IllegalArgumentException::class.java)
+                .hasMessageContaining("from < to")
+            verify(exactly = 0) { premiumRepository.findAllByPair(any(), any(), any()) }
+        }
     }
 
     @Nested
@@ -247,6 +255,17 @@ class PremiumServiceTest {
             verify(exactly = 1) {
                 premiumRepository.findAggregationByPair(pair, "1m", to.minus(Duration.ofHours(24)), to)
             }
+        }
+
+        @Test
+        fun `1시간 집계 범위가 정확히 30일이면 자르지 않는다`() {
+            val to = Instant.parse("2026-03-03T10:00:00Z")
+            val from = to.minus(Duration.ofDays(30))
+            stubEmpty()
+
+            service.findAggregation(pair, "1h", from, to, kst)
+
+            verify(exactly = 1) { premiumRepository.findAggregationByPair(pair, "1h", from, to) }
         }
 
         @Test

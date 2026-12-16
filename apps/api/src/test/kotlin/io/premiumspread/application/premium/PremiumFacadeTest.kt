@@ -114,6 +114,25 @@ class PremiumFacadeTest {
         verify(exactly = 0) { premiumService.findAggregation(any(), any(), any(), any(), any()) }
     }
 
+    /** `to - 24h`·일 경계 올림이 Instant/LocalDate 표현 범위를 넘으면 500 이 되므로 입력 단계에서 400 으로 막는다. */
+    @Test
+    fun `to 가 지원 범위 밖이면 history 와 집계 모두 400 INVALID_ARGUMENT 이며 domain 을 부르지 않는다`() {
+        val tooEarly = Instant.MIN.plusSeconds(1)
+        val tooLate = Instant.MAX
+
+        assertApplicationError(ApplicationError.INVALID_ARGUMENT) {
+            facade.findByPeriod(PremiumCriteria.FindHistory("BTC", Instant.MIN, tooEarly))
+        }
+        assertApplicationError(ApplicationError.INVALID_ARGUMENT) {
+            facade.findAggregation(PremiumCriteria.FindAggregation("BTC", "1d", Instant.MIN, tooEarly))
+        }
+        assertApplicationError(ApplicationError.INVALID_ARGUMENT) {
+            facade.findAggregation(PremiumCriteria.FindAggregation("BTC", "1d", tooLate.minusSeconds(60), tooLate))
+        }
+        verify(exactly = 0) { premiumService.findAll(any(), any(), any()) }
+        verify(exactly = 0) { premiumService.findAggregation(any(), any(), any(), any(), any()) }
+    }
+
     @Test
     fun `domain 의 InvalidPremiumInputException 은 422 INVALID_PREMIUM_INPUT 이다`() {
         val from = Instant.parse("2024-01-01T00:00:00Z")

@@ -46,7 +46,7 @@ class JpaPremiumRepositoryAdapterTest {
     }
 
     @Nested
-    inner class FindLatestSnapshotBySymbol {
+    inner class FindLatestSnapshotByPair {
 
         @Test
         fun `캐시 hit이면 캐시값으로 스냅샷을 반환한다`() {

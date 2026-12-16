@@ -18,6 +18,7 @@ import io.premiumspread.domain.ticker.Symbol
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -38,7 +39,7 @@ class PremiumFacade(
 
     @Transactional(readOnly = true)
     fun findByPeriod(criteria: PremiumCriteria.FindHistory): PremiumResult.Details = translateInvalidInput {
-        requireValidRange(criteria.from < criteria.to)
+        requireValidRange(criteria.from < criteria.to && criteria.to in SUPPORTED_TO)
         PremiumResult.Details(
             premiumService.findAll(MarketPair.default(parseSymbol(criteria.symbol)), criteria.from, criteria.to)
                 .map(::toDetail),
@@ -48,7 +49,7 @@ class PremiumFacade(
     @Transactional(readOnly = true)
     fun findAggregation(criteria: PremiumCriteria.FindAggregation): PremiumResult.AggregationPage =
         translateInvalidInput {
-            requireValidRange(criteria.from < criteria.to)
+            requireValidRange(criteria.from < criteria.to && criteria.to in SUPPORTED_TO)
             PremiumResult.AggregationPage(
                 premiumService.findAggregation(
                     pair = MarketPair.default(parseSymbol(criteria.symbol)),
@@ -178,6 +179,9 @@ class PremiumFacade(
 
     private companion object {
         const val MAX_BOX_RANGE_DAYS = 60L
+
+        /** domain 이 `to - 최대 범위`와 일 경계 올림을 계산해도 Instant/LocalDate 표현 범위를 넘지 않는 `to` 범위. */
+        val SUPPORTED_TO: ClosedRange<Instant> = Instant.EPOCH..Instant.parse("9999-12-31T00:00:00Z")
         val KST: ZoneId = ZoneId.of("Asia/Seoul")
     }
 }
