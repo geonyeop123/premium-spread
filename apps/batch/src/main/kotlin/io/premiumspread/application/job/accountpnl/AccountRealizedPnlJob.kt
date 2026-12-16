@@ -24,6 +24,7 @@ import io.premiumspread.domain.accountpnl.SettlementTarget
 import io.premiumspread.domain.exchangerate.FxIngestionFreshness
 import io.premiumspread.domain.job.JobId
 import io.premiumspread.domain.job.JobLastSuccessReadPort
+import io.premiumspread.domain.job.isCancellation
 import io.premiumspread.domain.market.FxRateReadPort
 import io.premiumspread.domain.owneralert.OwnerAlertKind
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
@@ -32,7 +33,6 @@ import org.slf4j.LoggerFactory
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
-import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -256,8 +256,5 @@ class AccountRealizedPnlJob(
 /** 자기 자신부터 cause 를 따라간다. 순환·과도한 깊이는 [MAX_CAUSE_DEPTH] 에서 자른다. */
 private fun Throwable.causeChain(): Sequence<Throwable> =
     generateSequence(this) { current -> current.cause?.takeUnless { it === current } }.take(MAX_CAUSE_DEPTH)
-
-private fun Throwable.isCancellation(): Boolean =
-    causeChain().any { it is InterruptedException || it is CancellationException }
 
 private const val MAX_CAUSE_DEPTH = 16

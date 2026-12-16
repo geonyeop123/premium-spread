@@ -13,6 +13,7 @@ import io.premiumspread.domain.aggregation.PremiumAggregationReadPort
 import io.premiumspread.domain.batch.BatchMarket
 import io.premiumspread.domain.batch.BatchMarketProvider
 import io.premiumspread.domain.job.JobId
+import io.premiumspread.domain.job.isCancellation
 import io.premiumspread.domain.market.FxRateReadPort
 import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.owneralert.OwnerAlertKind
@@ -56,7 +57,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import java.time.ZoneId
-import java.util.concurrent.CancellationException
 
 /** 박스 신호에 필요한 박스 저장소와 설정(#161 design B13). 박스 기능이 꺼지면 Job 에 null 로 넘긴다. */
 data class BoxSignalSource(val boxes: PremiumBoxStore, val settings: BoxSignalSettings)
@@ -407,10 +407,3 @@ class OwnerMarketSignalJob(
         const val VERSION_CONFLICT = "state-version-conflict"
     }
 }
-
-private fun Throwable.isCancellation(): Boolean =
-    generateSequence(this) { current -> current.cause?.takeUnless { it === current } }
-        .take(MAX_CAUSE_DEPTH)
-        .any { it is InterruptedException || it is CancellationException }
-
-private const val MAX_CAUSE_DEPTH = 16

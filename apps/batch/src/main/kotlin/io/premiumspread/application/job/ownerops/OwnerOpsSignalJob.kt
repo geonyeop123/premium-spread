@@ -12,6 +12,7 @@ import io.premiumspread.domain.batch.BatchMarketProvider
 import io.premiumspread.domain.job.JobFailureStreakReadPort
 import io.premiumspread.domain.job.JobId
 import io.premiumspread.domain.job.JobLastSuccessReadPort
+import io.premiumspread.domain.job.isCancellation
 import io.premiumspread.domain.market.LatestMarketTickReadPort
 import io.premiumspread.domain.market.MarketTick
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
@@ -27,7 +28,6 @@ import org.slf4j.LoggerFactory
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
-import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicReference
 
 /** owner 운영 신호 1회차 판정과 enqueue. 발송은 OwnerAlertDeliveryJob 이 한다 (owner-ops-alerts design §8). */
@@ -164,10 +164,3 @@ class OwnerOpsSignalJob(
         const val VERSION_CONFLICT = "state-version-conflict"
     }
 }
-
-private fun Throwable.isCancellation(): Boolean =
-    generateSequence(this) { current -> current.cause?.takeUnless { it === current } }
-        .take(MAX_CAUSE_DEPTH)
-        .any { it is InterruptedException || it is CancellationException }
-
-private const val MAX_CAUSE_DEPTH = 16

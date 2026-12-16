@@ -50,6 +50,7 @@ import io.premiumspread.domain.exchangerate.ExchangeRateSnapshot
 import io.premiumspread.domain.exchangerate.FxIngestionFreshness
 import io.premiumspread.domain.job.JobId
 import io.premiumspread.domain.job.JobLastSuccessReadPort
+import io.premiumspread.domain.job.isCancellation
 import io.premiumspread.domain.market.FxRateReadPort
 import io.premiumspread.domain.owneralert.OwnerAlertDiscordSender
 import io.premiumspread.domain.owneralert.OwnerAlertKind
@@ -63,7 +64,6 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
-import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -514,10 +514,3 @@ class AccountPnlMonitorJob(
         const val CANCELLED = "cancelled"
     }
 }
-
-private fun Throwable.isCancellation(): Boolean =
-    generateSequence(this) { current -> current.cause?.takeUnless { it === current } }
-        .take(MAX_CAUSE_DEPTH)
-        .any { it is InterruptedException || it is CancellationException }
-
-private const val MAX_CAUSE_DEPTH = 16

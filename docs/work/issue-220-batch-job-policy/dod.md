@@ -117,6 +117,12 @@ source: https://github.com/geonyeop123/premium-spread/issues/220
 - RED: 현재 동작(매 실패 알림·복구 없음)을 재현하는 골격 정책으로 AC1 명령 실행 → `18 tests completed, 8 failed` (정책 테스트 5건, JobExecutorTest 억제·skipped·timeout 3건이 기대 알림 목록 불일치로 실패. shutdown 뒤 성공 무알림 케이스는 복구 알림이 아직 없어 통과 — 회귀 가드).
 - GREEN: 정책 구현·`JobExecutor.notifyOutcome` 연결 뒤 AC1 명령 + `JobExecutorShutdownTest` → `BUILD SUCCESSFUL`. `./gradlew :apps:batch:test` → `BUILD SUCCESSFUL`.
 
+### AC8 (T2)
+
+- RED: 항상 false 를 내는 골격 `Throwable.isCancellation()` 으로 `./gradlew :domain:test --tests 'io.premiumspread.domain.job.CancellationTest'` → `6 tests completed, 3 failed` (직접·체인 내·깊이 16 안 케이스가 `Expecting value to be true but was false`. 없음·자기 순환·2원소 순환 케이스는 통과).
+- GREEN: identity 집합 + 깊이 16 구현, apps 6곳·infra `DiscordWebhookSenderAdapter` 사본 삭제, `AccountBalanceLog` 는 스레드 인터럽트까지 보는 다른 판정이라 `isCancelledOrInterrupted` 로 이름을 바꿔 공용 함수를 호출. AC8 명령 + `:apps:batch:compileTestKotlin :apps:batch:compileIntegrationTestKotlin` → exit 0. `./gradlew :domain:test :apps:batch:test :infrastructure:batch:test` → exit 0.
+- 9a: `domain/src/main/kotlin/io/premiumspread/domain/job/Cancellation.kt:13:fun Throwable.isCancellation(): Boolean {` 1줄.
+
 ## 사람 확인 (T4)
 
 해당 없음 (T4 기준 없음).

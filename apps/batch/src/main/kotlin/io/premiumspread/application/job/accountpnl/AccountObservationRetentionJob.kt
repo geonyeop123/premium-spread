@@ -6,11 +6,11 @@ import io.premiumspread.application.common.JobExecutor
 import io.premiumspread.application.common.JobResult
 import io.premiumspread.domain.accountpnl.AccountObservationRetentionStore
 import io.premiumspread.domain.job.JobId
+import io.premiumspread.domain.job.isCancellation
 import org.slf4j.LoggerFactory
 import java.time.Clock
 import java.time.Duration
 import java.time.temporal.ChronoUnit
-import java.util.concurrent.CancellationException
 
 /**
  * 보존 기간이 지난 매분 관측 이력 정리 (#148 design D4).
@@ -70,12 +70,7 @@ class AccountObservationRetentionJob(
         return JobResult.Success
     }
 
-    private fun Throwable.isCancellation(): Boolean = generateSequence(this) { current ->
-        current.cause?.takeUnless { it === current }
-    }.take(MAX_CAUSE_DEPTH).any { it is InterruptedException || it is CancellationException }
-
     private companion object {
         const val CANCELLED = "cancelled"
-        const val MAX_CAUSE_DEPTH = 16
     }
 }

@@ -1,6 +1,7 @@
 package io.premiumspread.infrastructure.batch.notification
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import io.premiumspread.domain.job.isCancellation
 import io.premiumspread.domain.owneralert.DiscordMessage
 import io.premiumspread.domain.owneralert.DiscordPush
 import io.premiumspread.domain.owneralert.DiscordRoute
@@ -14,9 +15,6 @@ import reactor.core.Exceptions
 import java.math.BigDecimal
 import java.net.URI
 import java.time.Duration
-import java.util.Collections
-import java.util.IdentityHashMap
-import java.util.concurrent.CancellationException
 
 /**
  * 대상별 webhook URI. 설정 안 된 대상은 [PNL, MARKET, OPS] 순서의 첫 설정 대상으로 간다 (design §5.3, 판정 A5).
@@ -111,7 +109,7 @@ class DiscordWebhookSenderAdapter(
             throw e
         } catch (e: Exception) {
             // 원본(메시지·cause)을 쓰지 않는다 — URI 가 들어 있다.
-            if (isCancellation(e)) throw interrupted(target)
+            if (e.isCancellation()) throw interrupted(target)
             val name = Exceptions.unwrap(e).javaClass.simpleName
             throw OwnerAlertSendException(false, "Discord webhook $target request failed: $name")
         }
@@ -168,23 +166,6 @@ class DiscordWebhookSenderAdapter(
     internal companion object {
         private const val TOO_MANY_REQUESTS = 429
         private const val SUPPRESS_NOTIFICATIONS = 4096
-        private const val MAX_CAUSE_DEPTH = 16
         private val MAPPER = ObjectMapper()
-
-        /**
-         * 원인 체인(자기 자신 포함, 같은 객체 순환 차단, 깊이 16)에 InterruptedException·CancellationException 이 있으면 true.
-         * AccountPnlMonitorJob.isCancellation 과 같은 규칙 (app 함수는 private 이고 infra 는 app 을 참조하지 않으므로 따로 둔다).
-         */
-        fun isCancellation(error: Throwable): Boolean {
-            val seen: MutableSet<Throwable> = Collections.newSetFromMap(IdentityHashMap())
-            var current: Throwable? = error
-            var depth = 0
-            while (current != null && depth < MAX_CAUSE_DEPTH && seen.add(current)) {
-                if (current is InterruptedException || current is CancellationException) return true
-                current = current.cause
-                depth++
-            }
-            return false
-        }
     }
 }
