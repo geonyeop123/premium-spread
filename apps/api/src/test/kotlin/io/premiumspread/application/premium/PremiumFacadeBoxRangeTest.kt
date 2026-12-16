@@ -3,12 +3,12 @@ package io.premiumspread.application.premium
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import io.premiumspread.PremiumBoxFixtures
 import io.premiumspread.application.common.ApplicationError
 import io.premiumspread.application.common.ApplicationException
 import io.premiumspread.domain.aggregation.AggregationZone
 import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.ownermarket.BoxLevel
-import io.premiumspread.domain.ownermarket.PremiumBox
 import io.premiumspread.domain.ownermarket.PremiumBoxStore
 import io.premiumspread.domain.premium.PremiumService
 import io.premiumspread.domain.ticker.Symbol
@@ -114,7 +114,7 @@ class PremiumFacadeBoxRangeTest {
             }
     }
 
-    private fun box(day: LocalDate) = PremiumBox(
+    private fun box(day: LocalDate) = PremiumBoxFixtures.box(
         pair = pair,
         boxDate = day,
         windowFrom = Instant.parse("2026-10-01T00:00:00Z"),

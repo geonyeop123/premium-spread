@@ -28,7 +28,7 @@ import java.time.Instant
 @SpringBootTest
 @ActiveProfiles("test")
 @Import(MySqlTestContainersConfig::class, RedisTestContainersConfig::class, TestConfig::class)
-class NotificationSubscriptionRepositoryImplTest @Autowired constructor(
+class JpaNotificationSubscriptionRepositoryAdapterTest @Autowired constructor(
     private val sut: JpaNotificationSubscriptionRepositoryAdapter,
     private val memberRepository: MemberRepository,
     private val databaseCleanUp: DatabaseCleanUp,

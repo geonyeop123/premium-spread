@@ -5,12 +5,12 @@ import io.mockk.mockk
 import io.mockk.verify
 import io.mockk.verifyOrder
 import io.premiumspread.MemberFixtures
+import io.premiumspread.PremiumSnapshotFixtures
 import io.premiumspread.application.common.ApplicationError
 import io.premiumspread.application.common.ApplicationException
 import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.member.MemberService
 import io.premiumspread.domain.premium.PremiumService
-import io.premiumspread.domain.premium.PremiumSnapshot
 import io.premiumspread.domain.ticker.Exchange
 import io.premiumspread.domain.ticker.Symbol
 import io.premiumspread.domain.tradeprep.BalanceBasis
@@ -552,16 +552,13 @@ class TradePreparationFacadeTest {
         foreignBalance = foreignBalance,
     )
 
-    private fun snapshot(observedAt: Instant = now.minusSeconds(5)) = PremiumSnapshot(
+    private fun snapshot(observedAt: Instant = now.minusSeconds(5)) = PremiumSnapshotFixtures.snapshot(
         pair = pair,
         premiumRate = BigDecimal("3.00"),
-        koreaPrice = BigDecimal("129555000"),
         foreignPrice = BigDecimal("89500"),
         foreignPriceInKrw = BigDecimal("125781000"),
         fxRate = BigDecimal("1405.4"),
         observedAt = observedAt,
-        fxSource = Exchange.FX_PROVIDER,
-        fxObservedAt = observedAt,
     )
 
     private fun spec() = TradePreparationSpec(

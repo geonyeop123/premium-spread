@@ -2,17 +2,17 @@ package io.premiumspread.application.premium
 
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import io.premiumspread.PremiumFixtures
+import io.premiumspread.PremiumSnapshotFixtures
 import io.premiumspread.application.common.ApplicationError
 import io.premiumspread.application.common.ApplicationException
-import io.mockk.verify
 import io.premiumspread.domain.InvalidPremiumInputException
 import io.premiumspread.domain.aggregation.AggregationZone
-import io.premiumspread.domain.ownermarket.PremiumBoxStore
 import io.premiumspread.domain.market.MarketPair
+import io.premiumspread.domain.ownermarket.PremiumBoxStore
 import io.premiumspread.domain.premium.PremiumAggregationSnapshot
 import io.premiumspread.domain.premium.PremiumService
-import io.premiumspread.domain.premium.PremiumSnapshot
 import io.premiumspread.domain.ticker.Symbol
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -45,7 +45,7 @@ class PremiumFacadeTest {
 
     @Test
     fun `현재 스냅샷은 Current Result로 변환하고 미발견은 404 오류로 변환한다`() {
-        val snapshot = snapshot()
+        val snapshot = PremiumSnapshotFixtures.snapshot()
         every { premiumService.findLatestSnapshot(MarketPair.default(Symbol("BTC"))) } returns snapshot
         assertThat(facade.findCurrent(PremiumCriteria.FindCurrent("BTC")).premiumRate)
             .isEqualByComparingTo(BigDecimal("1.30"))
@@ -156,14 +156,4 @@ class PremiumFacadeTest {
             .isInstanceOf(ApplicationException::class.java)
             .hasFieldOrPropertyWithValue("error", expected)
     }
-
-    private fun snapshot() = PremiumSnapshot(
-        pair = MarketPair.default(Symbol("BTC")),
-        premiumRate = BigDecimal("1.30"),
-        koreaPrice = BigDecimal("129555000"),
-        foreignPrice = BigDecimal("89277"),
-        foreignPriceInKrw = BigDecimal("127916893.2"),
-        fxRate = BigDecimal("1432.6"),
-        observedAt = Instant.parse("2024-01-01T00:00:00Z"),
-    )
 }

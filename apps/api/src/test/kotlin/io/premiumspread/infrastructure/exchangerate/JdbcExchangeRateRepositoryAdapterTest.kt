@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.time.Instant
 
-class ExchangeRateRepositoryImplTest {
+class JdbcExchangeRateRepositoryAdapterTest {
 
     private lateinit var fxCacheReader: FxCacheReader
     private lateinit var exchangeRateQueryRepository: ExchangeRateQueryRepository
