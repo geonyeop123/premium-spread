@@ -7,19 +7,18 @@ import org.junit.jupiter.api.Test
 
 class PremiumPolicyTest {
     @Test
-    fun `외부 저장값을 엔티티와 표시 scale로 동일한 HALF UP 정책으로 정규화한다`() {
-        assertThat(PremiumPolicy.normalizeEntity(bd("1.2349"))).isEqualByComparingTo("1.23")
-        assertThat(PremiumPolicy.normalizeEntity(bd("1.2350"))).isEqualByComparingTo("1.24")
+    fun `외부 저장값을 표시 scale로 HALF UP 정규화한다`() {
+        assertThat(PremiumPolicy.normalizeDisplay(bd("1.2349"))).isEqualByComparingTo("1.23")
+        assertThat(PremiumPolicy.normalizeDisplay(bd("1.2350"))).isEqualByComparingTo("1.24")
         assertThat(PremiumPolicy.normalizeDisplay(bd("-1.2350"))).isEqualByComparingTo("-1.24")
     }
 
     @Test
-    fun `계산 저장 엔티티 API scale을 명시적으로 분리한다`() {
+    fun `계산 저장 표시 scale을 명시적으로 분리한다`() {
         val result = PremiumPolicy.calculate(bd("1000.055"), bd("1"), bd("1000"))
 
         assertThat(result.storagePremiumRate).isEqualByComparingTo("0.0055")
-        assertThat(result.entityPremiumRate).isEqualByComparingTo("0.01")
-        assertThat(result.apiDisplayPremiumRate).isEqualByComparingTo("0.01")
+        assertThat(result.displayPremiumRate).isEqualByComparingTo("0.01")
     }
 
     @Test

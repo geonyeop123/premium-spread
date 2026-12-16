@@ -1,0 +1,5 @@
+{"workflow": "feature-track", "version": 2, "mode": "orca-worker", "track": "M", "track_reason": "web 한 앱 안 동작 변경 3건(서버 시각 신선도·차트 줌 유지·접근 판별 재시도) + 삭제·통합 리팩터링, L 조건 없음, 300줄·8파일 초과",
+ "upgraded_from": null, "user_override": false, "delegated_tasks": 0,
+ "codex": {"mode": "standard", "spec_rounds": 0, "findings": 0, "fixed": 0, "held": 0, "timeout": false},
+ "claude_review": {"findings": 6, "fixed": 2},
+ "dod_verdict": "PASS", "mr_url": "https://github.com/geonyeop123/premium-spread/pull/232"}

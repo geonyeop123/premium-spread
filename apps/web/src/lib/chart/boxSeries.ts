@@ -1,6 +1,6 @@
 import type { LineData, UTCTimestamp, WhitespaceData } from 'lightweight-charts';
 import type { Box, BoxRange } from '@/lib/box/boxApi';
-import { toKstChartTime } from './time';
+import { toKstChartTime } from '@/lib/time';
 
 /**
  * 박스선 한 줄. 결손 날은 `color: 'transparent'` 값 점이다 — lightweight-charts 는 whitespace 로 선을 끊지 않고

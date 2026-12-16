@@ -3,13 +3,6 @@ spring:
     redis:
       repositories:
         enabled: false
-      redisson:
-        pool-size: ${REDIS_POOL_SIZE:10}
-        minimum-idle: ${REDIS_POOL_MIN_IDLE:2}
-        retry-attempts: ${REDIS_RETRY_ATTEMPTS:3}
-        retry-interval: ${REDIS_RETRY_INTERVAL:1500ms}
-        command-timeout: ${REDIS_COMMAND_TIMEOUT:3s}
-        connect-timeout: ${REDIS_CONNECT_TIMEOUT:10s}
 
 ---
 spring.config.activate.on-profile: local

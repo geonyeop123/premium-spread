@@ -1,7 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { ApiError } from '@/lib/api';
-import { resetPnlAccess, usePnlAccess } from './usePnlAccess';
+import { PNL_ACCESS_RETRY_MS, resetPnlAccess, usePnlAccess } from './usePnlAccess';
 
 type User = { id: number; email: string; nickname: string };
 const auth = vi.hoisted(() => ({ user: null as User | null }));
@@ -144,5 +144,45 @@ describe('usePnlAccess', () => {
     rerender();
     await waitFor(() => expect(result.current).toBe('denied'));
     expect(api.apiClient).toHaveBeenCalledTimes(2);
+  });
+
+  describe('일시 실패 재판별', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('판별이 일시 실패하면 30초 뒤 다시 조회한다', async () => {
+      expect(PNL_ACCESS_RETRY_MS).toBe(30_000);
+      auth.user = A;
+      api.apiClient.mockRejectedValueOnce(new ApiError(503, 'UNAVAILABLE', 'x')).mockResolvedValueOnce({});
+      const { result } = renderHook(() => usePnlAccess());
+      await act(async () => {});
+      expect(api.apiClient).toHaveBeenCalledTimes(1);
+      expect(result.current).toBe('unknown');
+
+      await act(() => vi.advanceTimersByTimeAsync(PNL_ACCESS_RETRY_MS - 1));
+      expect(api.apiClient).toHaveBeenCalledTimes(1);
+
+      await act(() => vi.advanceTimersByTimeAsync(1));
+      expect(api.apiClient).toHaveBeenCalledTimes(2);
+      expect(result.current).toBe('owner');
+    });
+
+    it('재시도 대기 중 로그아웃하면 다시 조회하지 않는다', async () => {
+      auth.user = A;
+      api.apiClient.mockRejectedValueOnce(new TypeError('fetch failed'));
+      const { result, rerender } = renderHook(() => usePnlAccess());
+      await act(async () => {});
+      expect(api.apiClient).toHaveBeenCalledTimes(1);
+
+      auth.user = null;
+      rerender();
+      await act(() => vi.advanceTimersByTimeAsync(PNL_ACCESS_RETRY_MS * 2));
+      expect(api.apiClient).toHaveBeenCalledTimes(1);
+      expect(result.current).toBe('unknown');
+    });
   });
 });

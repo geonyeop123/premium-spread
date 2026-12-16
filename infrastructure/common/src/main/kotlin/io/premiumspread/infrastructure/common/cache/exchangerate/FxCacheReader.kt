@@ -45,20 +45,6 @@ class FxCacheReader(private val redisTemplate: StringRedisTemplate, private val 
         return payload
     }
 
-    fun getUsdKrw(): CachedFxRate? = get("usd", "krw")
-
-    fun getUsdKrwRate(): BigDecimal? = getUsdKrw()?.rate
-
-    fun getUsdKrwSnapshot(): ExchangeRateSnapshot? = getUsdKrw()?.toDomain()
-
-    fun exists(baseCurrency: String, quoteCurrency: String): Boolean = try {
-        redisTemplate.hasKey(RedisKeyGenerator.fxKey(baseCurrency.lowercase(), quoteCurrency.lowercase()))
-    } catch (exception: DataAccessException) {
-        log.warn("FX cache exists check failed", exception)
-        metrics.record(CACHE_NAME, CacheReadOutcome.ERROR)
-        false
-    }
-
     private fun parse(hash: Map<String, String>, baseCurrency: String, quoteCurrency: String): CachedFxRate? {
         if (!hash.hasSupportedVersion(allowUnversionedLegacy = true)) return null
         val storedBase = hash["base"] ?: return null

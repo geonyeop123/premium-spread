@@ -17,7 +17,7 @@
 | Backend | Kotlin 2.0, Java 21, Spring Boot 3.5.16 |
 | Frontend | Next.js 16, React 19, shadcn/ui, TradingView Lightweight Charts |
 | Database | MySQL 8 |
-| Cache | Redis 7 + Redisson (Master-Replica) |
+| Cache | Redis 7 (Spring Data Redis / Lettuce) |
 | Infra | Docker Compose, Nginx (리버스 프록시 + SSL) |
 | Build | Gradle 멀티모듈 |
 | Testing | JUnit 5, AssertJ, MockK, Testcontainers |
@@ -33,7 +33,7 @@ premium-spread/
 │   └── web/          # Next.js 프론트엔드 (Port 3000)
 ├── modules/
 │   ├── jpa/          # JPA 공통 설정, BaseEntity
-│   └── redis/        # Redis, Redisson 분산 락
+│   └── redis/        # Redis 접속, key/TTL foundation
 ├── supports/
 │   ├── logging/      # 구조화 로깅, 민감정보 마스킹
 │   ├── monitoring/   # Micrometer 메트릭, 헬스체크

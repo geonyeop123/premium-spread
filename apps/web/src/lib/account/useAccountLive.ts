@@ -8,6 +8,8 @@ import { fetchAccountLive } from './accountLiveApi';
 
 /** 60초 갱신(design D1, 사용자 승인 Q1) — batch 관측 주기와 같다 */
 export const POSITION_POLL_MS = 60_000;
+/** 화면 문구용 갱신 주기(예: "60초") — 주기를 바꾸면 문구도 따라 바뀐다 */
+export const POSITION_POLL_TEXT = `${POSITION_POLL_MS / 1000}초`;
 
 /**
  * `/account-pnl/live` 60초 폴링 + owner 판정(design D2). 200 이면 공용 캐시에 owner, 404 면 denied 를 알리고 `onDenied` 를 부른다.

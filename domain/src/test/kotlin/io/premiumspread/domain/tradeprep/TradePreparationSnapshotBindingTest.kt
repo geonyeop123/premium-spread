@@ -96,7 +96,6 @@ class TradePreparationSnapshotBindingTest {
                 desiredEntryPremiumRate = BigDecimal("3.00"),
                 boundBalanceSnapshotId = "",
                 boundBalanceBasis = BalanceBasis.FRESH,
-                at = observedAt,
             )
         }.isInstanceOf(InvalidTradePreparationException::class.java)
 
@@ -105,7 +104,6 @@ class TradePreparationSnapshotBindingTest {
                 desiredEntryPremiumRate = BigDecimal("3.00"),
                 boundBalanceSnapshotId = "   ",
                 boundBalanceBasis = BalanceBasis.FRESH,
-                at = observedAt,
             )
         }.isInstanceOf(InvalidTradePreparationException::class.java)
 
@@ -126,7 +124,6 @@ class TradePreparationSnapshotBindingTest {
                 desiredEntryPremiumRate = BigDecimal("3.00"),
                 boundBalanceSnapshotId = "snap-2",
                 boundBalanceBasis = BalanceBasis.FRESH,
-                at = observedAt,
             )
         }.isInstanceOf(InvalidTradePreparationException::class.java)
         // 거절은 부분 변경을 남기지 않는다 — 결속도 목표도 그대로다.
@@ -140,7 +137,6 @@ class TradePreparationSnapshotBindingTest {
                 desiredEntryPremiumRate = BigDecimal("3.00"),
                 boundBalanceSnapshotId = "snap-2",
                 boundBalanceBasis = BalanceBasis.FRESH,
-                at = observedAt,
             )
         }.isInstanceOf(InvalidTradePreparationException::class.java)
         assertThat(invalidated.status).isEqualTo(TradePreparationStatus.INVALIDATED)
@@ -152,7 +148,6 @@ class TradePreparationSnapshotBindingTest {
             desiredEntryPremiumRate = BigDecimal("3.00"),
             boundBalanceSnapshotId = boundSnapshotId,
             boundBalanceBasis = BalanceBasis.FRESH,
-            at = observedAt,
         )
         return plan
     }

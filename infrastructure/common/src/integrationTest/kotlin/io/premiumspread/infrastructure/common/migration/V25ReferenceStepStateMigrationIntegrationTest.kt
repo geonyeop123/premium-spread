@@ -6,16 +6,14 @@ import org.flywaydb.core.Flyway
 import org.flywaydb.core.api.MigrationVersion
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
-import org.testcontainers.containers.MySQLContainer
-import org.testcontainers.junit.jupiter.Container
-import org.testcontainers.junit.jupiter.Testcontainers
 import java.sql.DriverManager
 import java.sql.ResultSet
 import java.sql.SQLException
+import io.premiumspread.infrastructure.common.support.SharedMySqlContainer
+import io.premiumspread.infrastructure.common.support.TestDatabase
 
 /** `V25` — 기준 포지션 단계 상태(#131) 6열과 제약. 기존 행은 새 열 NULL 로 보존돼야 한다. */
 @Tag("integration")
-@Testcontainers
 class V25ReferenceStepStateMigrationIntegrationTest {
 
     @Test
@@ -119,11 +117,6 @@ class V25ReferenceStepStateMigrationIntegrationTest {
             "reference_step_level",
         )
 
-        @Container
-        @JvmStatic
-        val mysql: MySQLContainer<*> = MySQLContainer("mysql:8.0")
-            .withDatabaseName("premiumspread_reference_step_migration")
-            .withUsername("test")
-            .withPassword("test")
+        val mysql: TestDatabase = SharedMySqlContainer.database("premiumspread_reference_step_migration")
     }
 }

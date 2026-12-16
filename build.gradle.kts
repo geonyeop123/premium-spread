@@ -33,16 +33,12 @@ val coverageExclusions =
         .filter { it.isNotEmpty() && !it.startsWith("#") }
 val approvedCoverageExclusions =
     setOf(
-        "**/generated/**",
-        "**/*Generated*.*",
         "**/PremiumSpreadApplication*.*",
         "**/PremiumSpreadBatchApplication*.*",
-        "**/config/**",
+        "**/config/**/*Config.*",
         "**/*Configuration*.*",
         "**/*AutoConfiguration*.*",
         "**/*Properties*.*",
-        "**/*Dto*.*",
-        "**/*Dtos*.*",
         "**/interfaces/api/**/*Request*.*",
         "**/interfaces/api/**/*Response*.*",
     )
@@ -188,7 +184,6 @@ val verifySecurityDependencyVersions by tasks.registering {
                     "io.netty:netty-common" to providers.gradleProperty("nettyVersion").get(),
                     "org.apache.logging.log4j:log4j-api" to providers.gradleProperty("log4j2Version").get(),
                     "org.apache.tomcat.embed:tomcat-embed-core" to providers.gradleProperty("tomcatVersion").get(),
-                    "org.redisson:redisson" to providers.gradleProperty("redissonVersion").get(),
                     "org.springframework:spring-context" to "6.2.19",
                     "org.springframework.security:spring-security-core" to "6.5.11",
                     "org.springdoc:springdoc-openapi-starter-webmvc-ui" to
@@ -202,7 +197,6 @@ val verifySecurityDependencyVersions by tasks.registering {
                     "org.apache.logging.log4j:log4j-api" to providers.gradleProperty("log4j2Version").get(),
                     "org.apache.tomcat.embed:tomcat-embed-el" to providers.gradleProperty("tomcatVersion").get(),
                     "org.eclipse.angus:jakarta.mail" to "2.0.5",
-                    "org.redisson:redisson" to providers.gradleProperty("redissonVersion").get(),
                     "org.springframework:spring-context" to "6.2.19",
                 ),
         )

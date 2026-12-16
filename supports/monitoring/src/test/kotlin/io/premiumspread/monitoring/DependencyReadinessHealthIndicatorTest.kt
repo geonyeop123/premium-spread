@@ -1,6 +1,7 @@
 package io.premiumspread.monitoring
 
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers
 import org.mockito.Mockito
@@ -10,7 +11,6 @@ import org.springframework.boot.actuate.health.Health
 import org.springframework.boot.actuate.health.Status
 import org.springframework.boot.availability.ApplicationAvailability
 import org.springframework.boot.availability.ReadinessState
-import org.springframework.core.env.MapPropertySource
 import org.springframework.core.env.StandardEnvironment
 import org.springframework.data.redis.core.RedisCallback
 import org.springframework.data.redis.core.StringRedisTemplate
@@ -36,16 +36,12 @@ class DependencyReadinessHealthIndicatorTest {
     }
 
     @Test
-    fun `unknown application uses availability only without resolving dependencies`() {
-        val dataSource = Mockito.mock(DataSource::class.java)
-        val redis = Mockito.mock(StringRedisTemplate::class.java)
-        val indicator = indicator("other", listOf(dataSource), listOf(redis))
-
-        val health = indicator.health()
-
-        assertThat(health.status).isEqualTo(Status.UP)
-        assertThat(health.details["policy"]).isEqualTo("availability_only")
-        Mockito.verifyNoInteractions(dataSource, redis)
+    fun `unknown application name has no readiness policy`() {
+        assertThatThrownBy { DependencyReadinessHealthIndicator.ApplicationPolicy.fromApplicationName("other") }
+            .isInstanceOf(IllegalStateException::class.java)
+            .hasMessageContaining("other")
+        assertThatThrownBy { DependencyReadinessHealthIndicator.ApplicationPolicy.fromApplicationName(null) }
+            .isInstanceOf(IllegalStateException::class.java)
     }
 
     @Test
@@ -88,12 +84,10 @@ class DependencyReadinessHealthIndicatorTest {
     ): DependencyReadinessHealthIndicator {
         val availability = Mockito.mock(ApplicationAvailability::class.java)
         Mockito.`when`(availability.readinessState).thenReturn(readinessState)
-        val environment = StandardEnvironment().apply {
-            propertySources.addFirst(MapPropertySource("test", mapOf("spring.application.name" to appName)))
-        }
         return DependencyReadinessHealthIndicator(
             availability,
-            environment,
+            DependencyReadinessHealthIndicator.ApplicationPolicy.fromApplicationName(appName),
+            StandardEnvironment(),
             provider(DataSource::class.java, dataSources),
             provider(StringRedisTemplate::class.java, redisTemplates),
             provider(CriticalIngestionHealth::class.java, ingestion),

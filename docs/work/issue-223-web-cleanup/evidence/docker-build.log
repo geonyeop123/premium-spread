@@ -1,0 +1,133 @@
+$ git rev-parse HEAD
+bb60608abd787c30303000a3cd5737c5eaaafae9
+$ docker build -f apps/web/Dockerfile -t ps-web-223 .
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 587B done
+#1 DONE 0.1s
+
+#2 [internal] load metadata for docker.io/library/node:24-alpine@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8
+#2 DONE 0.1s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 197B done
+#3 DONE 0.1s
+
+#4 [internal] load build context
+#4 DONE 0.0s
+
+#5 [builder 1/6] FROM docker.io/library/node:24-alpine@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8
+#5 resolve docker.io/library/node:24-alpine@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8 0.0s done
+#5 DONE 0.0s
+
+#4 [internal] load build context
+#4 transferring context: 109.41MB 0.4s done
+#4 DONE 0.4s
+
+#6 [builder 2/6] WORKDIR /app
+#6 CACHED
+
+#7 [builder 3/6] COPY apps/web/package*.json ./
+#7 DONE 0.2s
+
+#8 [builder 4/6] RUN npm ci --include=optional
+#8 16.44 
+#8 16.44 added 668 packages, and audited 675 packages in 16s
+#8 16.44 
+#8 16.44 229 packages are looking for funding
+#8 16.44   run `npm fund` for details
+#8 16.45 
+#8 16.45 1 moderate severity vulnerability
+#8 16.45 
+#8 16.45 To address all issues, run:
+#8 16.45   npm audit fix
+#8 16.45 
+#8 16.45 Run `npm audit` for details.
+#8 16.45 npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+#8 16.45 npm warn install-scripts   unrs-resolver@1.11.1 (postinstall: napi-postinstall unrs-resolver 1.11.1 check)
+#8 16.45 npm warn install-scripts
+#8 16.45 npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+#8 16.45 npm notice
+#8 16.45 npm notice New major version of npm available! 11.19.1 -> 12.2.3
+#8 16.45 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+#8 16.45 npm notice To update run: npm install -g npm@12.2.3
+#8 16.45 npm notice
+#8 DONE 17.1s
+
+#9 [builder 5/6] COPY apps/web/ ./
+#9 DONE 0.4s
+
+#10 [builder 6/6] RUN npm run build
+#10 0.371 
+#10 0.371 > web@0.1.0 build
+#10 0.371 > next build
+#10 0.371 
+#10 0.718 ▲ Next.js 16.5.1 (Turbopack)
+#10 0.760 ✓ Running next.config.ts took 41ms
+#10 0.767 Attention: Next.js now collects completely anonymous telemetry regarding usage.
+#10 0.767 This information is used to shape Next.js' roadmap and prioritize features.
+#10 0.767 You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+#10 0.767 https://nextjs.org/telemetry
+#10 0.767 
+#10 0.843 
+#10 0.903   Creating an optimized production build ...
+#10 1.436 ✓ Compiled successfully in 529ms
+#10 1.441   Running TypeScript ...
+#10 3.220   Finished TypeScript in 1779ms ...
+#10 3.223   Collecting page data using 9 workers ...
+#10 3.570   Generating static pages using 9 workers (0/8) ...
+#10 3.797   Generating static pages using 9 workers (2/8) 
+#10 3.805   Generating static pages using 9 workers (4/8) 
+#10 3.805   Generating static pages using 9 workers (6/8) 
+#10 3.806 ✓ Generating static pages using 9 workers (8/8) in 236ms
+#10 3.811   Finalizing page optimization ...
+#10 3.941 
+#10 3.943 Route (app)
+#10 3.943 ┌ ○ /
+#10 3.943 ├ ○ /_not-found
+#10 3.943 ├ ○ /login
+#10 3.943 ├ ○ /register
+#10 3.943 ├ ○ /stats
+#10 3.943 └ ○ /stats/history
+#10 3.943 
+#10 3.943 
+#10 3.943 ○  (Static)  prerendered as static content
+#10 3.943 
+#10 DONE 4.1s
+
+#11 [stage-1 3/5] RUN addgroup -S nodejs && adduser -S nextjs -G nodejs
+#11 CACHED
+
+#12 [stage-1 4/5] COPY --from=builder /app/.next/standalone ./
+#12 DONE 0.2s
+
+#13 [stage-1 5/5] COPY --from=builder /app/.next/static ./.next/static
+#13 DONE 0.1s
+
+#14 exporting to image
+#14 exporting layers
+#14 exporting layers 0.9s done
+#14 exporting manifest sha256:6c65df763915efbcdae3014863b578788b25c6cb2611e7a8601cbf341674db4b 0.0s done
+#14 exporting config sha256:135bb39a4f2c10a15df4821e5b694c45f967fb0cf416d363b7aa0f828386fd77 0.0s done
+#14 exporting attestation manifest sha256:62e741557bc3e434f4e943b4c2c3849af2c1ced32d62cb459bd6ee012adedcd8
+#14 exporting attestation manifest sha256:62e741557bc3e434f4e943b4c2c3849af2c1ced32d62cb459bd6ee012adedcd8 0.1s done
+#14 exporting manifest list sha256:c5581a2c40cda83e5babbccf9da3a2dc83cb5292d7b48bfd631fba3b2918e7c5 0.0s done
+#14 naming to docker.io/library/ps-web-223:latest
+#14 naming to docker.io/library/ps-web-223:latest done
+#14 unpacking to docker.io/library/ps-web-223:latest
+#14 unpacking to docker.io/library/ps-web-223:latest 0.3s done
+#14 DONE 1.4s
+build exit=0
+$ docker run -d --name ps-web-223-ac21 -p 13223:3000 ps-web-223
+fb9178e4d4a677bdfb584266099b96fbbdfd1719ed86297707a37f600aca159a
+$ curl -s -o /dev/null -w '%{http_code}' localhost:13223/
+200
+$ docker logs ps-web-223-ac21
+▲ Next.js 16.5.1
+- Local:         http://fb9178e4d4a6:3000
+- Network:       http://fb9178e4d4a6:3000
+✓ Ready in 0ms
+✓ Running next.config took 0.9ms
+$ docker rm -f ps-web-223-ac21
+ps-web-223-ac21

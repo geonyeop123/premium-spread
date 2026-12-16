@@ -1,4 +1,5 @@
 import { apiClient } from '@/lib/api';
+import type { LedgerState } from '@/lib/pnl/pnlApi';
 
 /**
  * 실계정 열린 포지션 조회(#198 design D7, `http/api/account-pnl.http`). owner 전용 — 비로그인 401, 비 owner 404.
@@ -110,7 +111,7 @@ export interface LiveLastClosed {
   episodeId: number;
   openedAt: string;
   closedAt: string | null;
-  ledgerState: string;
+  ledgerState: LedgerState;
   /** CONFIRMED 가 아니면 금액 넷이 null */
   koreaKrw: number | null;
   foreignKrw: number | null;

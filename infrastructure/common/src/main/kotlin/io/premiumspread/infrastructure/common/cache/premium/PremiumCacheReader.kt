@@ -4,7 +4,6 @@ import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.premium.PremiumSnapshot
 import io.premiumspread.domain.ticker.Exchange
 import io.premiumspread.domain.ticker.Symbol
-import io.premiumspread.infrastructure.common.cache.BUSINESS_PAYLOAD_VERSION
 import io.premiumspread.infrastructure.common.cache.CacheReadMetrics
 import io.premiumspread.infrastructure.common.cache.CacheReadOutcome
 import io.premiumspread.infrastructure.common.cache.hasSupportedVersion
@@ -26,9 +25,9 @@ data class CachedPremium(
     val foreignPriceInKrw: BigDecimal,
     val fxRate: BigDecimal,
     val observedAt: Instant,
-    val pair: MarketPair = MarketPair.default(Symbol(symbol)),
-    val fxSource: Exchange = Exchange.FX_PROVIDER,
-    val fxObservedAt: Instant = observedAt,
+    val pair: MarketPair,
+    val fxSource: Exchange,
+    val fxObservedAt: Instant,
 ) {
     fun toDomain(): PremiumSnapshot = PremiumSnapshot(
         pair = pair,
@@ -53,28 +52,16 @@ private fun MarketPair.v2Key(): String = RedisKeyGenerator.premiumV2Key(
 class PremiumCacheReader(private val redisTemplate: StringRedisTemplate, private val metrics: CacheReadMetrics) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    /** v2를 우선 조회하며, default pair에 한해서만 symbol-only legacy key를 fallback한다. */
+    /**
+     * v2를 우선 조회하며, default pair에 한해서만 symbol-only legacy key를 fallback한다.
+     * 한 번의 읽기는 결과 하나만 기록한다: HIT·LEGACY_HIT·CORRUPT·MISS·ERROR 중 하나.
+     */
     fun get(pair: MarketPair): CachedPremium? {
         val selected = selectPayload(pair) ?: return null
         val payload = parseSafely(selected.value, pair, selected.allowUnversionedLegacy, selected.key)
         metrics.record(CACHE_NAME, selected.outcomeFor(payload))
         return payload
     }
-
-    fun get(symbol: String): CachedPremium? = get(MarketPair.default(Symbol(symbol)))
-
-    fun getBtc(): CachedPremium? = get("btc")
-
-    fun exists(pair: MarketPair): Boolean = try {
-        redisTemplate.hasKey(pair.v2Key()) ||
-            (pair == MarketPair.default(pair.symbol) && redisTemplate.hasKey(RedisKeyGenerator.premiumKey(pair.symbol.code)))
-    } catch (exception: DataAccessException) {
-        log.warn("Premium cache exists check failed: {}", pair, exception)
-        metrics.record(CACHE_NAME, CacheReadOutcome.ERROR)
-        false
-    }
-
-    fun exists(symbol: String): Boolean = exists(MarketPair.default(Symbol(symbol)))
 
     private fun selectPayload(pair: MarketPair): CacheSelection<Map<String, String>>? {
         val v2Key = pair.v2Key()
@@ -86,8 +73,7 @@ class PremiumCacheReader(private val redisTemplate: StringRedisTemplate, private
     }
 
     private fun selectLegacyPayload(pair: MarketPair): CacheSelection<Map<String, String>>? {
-        metrics.record(CACHE_NAME, CacheReadOutcome.MISS)
-        if (pair != MarketPair.default(pair.symbol)) return null
+        if (pair != MarketPair.default(pair.symbol)) return miss()
 
         val legacyKey = RedisKeyGenerator.premiumKey(pair.symbol.code)
         return when (val read = readHash(legacyKey)) {
@@ -96,8 +82,15 @@ class PremiumCacheReader(private val redisTemplate: StringRedisTemplate, private
                 CacheSelection(legacyKey, read.value, CacheReadOutcome.LEGACY_HIT, allowUnversionedLegacy = true)
             }
 
-            RedisRead.Failed, RedisRead.Missing -> null
+            RedisRead.Failed -> null
+
+            RedisRead.Missing -> miss()
         }
+    }
+
+    private fun miss(): CacheSelection<Map<String, String>>? {
+        metrics.record(CACHE_NAME, CacheReadOutcome.MISS)
+        return null
     }
 
     private fun readHash(key: String): RedisRead<Map<String, String>> = try {
@@ -127,14 +120,14 @@ class PremiumCacheReader(private val redisTemplate: StringRedisTemplate, private
         allowUnversionedLegacy: Boolean,
     ): CachedPremium? {
         if (!hash.hasSupportedVersion(allowUnversionedLegacy)) return null
-        if (!allowUnversionedLegacy && hash["schema_version"] != BUSINESS_PAYLOAD_VERSION) return null
         val symbol = hash["symbol"] ?: return null
         val observedAt = hash["observed_at"]?.toLongOrNull()?.let(Instant::ofEpochMilli) ?: return null
-        val metadataKeys = setOf("korea_exchange", "foreign_exchange", "fx_source", "fx_observed_at")
-        val presentMetadata = metadataKeys.filter(hash::containsKey)
-        if (presentMetadata.isNotEmpty() && presentMetadata.size != metadataKeys.size) return null
+        // v2 payload 는 pair·FX 출처 metadata 4개를 모두 가져야 한다. default pair·FX_PROVIDER 합성은
+        // schema_version 없는 legacy payload(legacy key `premium:{symbol}` = 정의상 default pair)에만 한다.
+        val unversionedLegacy = hash["schema_version"] == null
+        if (!unversionedLegacy && !METADATA_KEYS.all(hash::containsKey)) return null
 
-        val pair = if (presentMetadata.isEmpty()) {
+        val pair = if (unversionedLegacy) {
             MarketPair.default(Symbol(symbol))
         } else {
             MarketPair(
@@ -154,8 +147,8 @@ class PremiumCacheReader(private val redisTemplate: StringRedisTemplate, private
             fxRate = hash["fx_rate"]?.toBigDecimalOrNull() ?: return null,
             observedAt = observedAt,
             pair = pair,
-            fxSource = if (presentMetadata.isEmpty()) Exchange.FX_PROVIDER else Exchange.valueOf(hash.getValue("fx_source")),
-            fxObservedAt = if (presentMetadata.isEmpty()) {
+            fxSource = if (unversionedLegacy) Exchange.FX_PROVIDER else Exchange.valueOf(hash.getValue("fx_source")),
+            fxObservedAt = if (unversionedLegacy) {
                 observedAt
             } else {
                 hash.getValue("fx_observed_at").toLongOrNull()?.let(Instant::ofEpochMilli) ?: return null
@@ -188,5 +181,6 @@ class PremiumCacheReader(private val redisTemplate: StringRedisTemplate, private
 
     private companion object {
         const val CACHE_NAME = "premium"
+        val METADATA_KEYS = setOf("korea_exchange", "foreign_exchange", "fx_source", "fx_observed_at")
     }
 }

@@ -7,7 +7,6 @@ import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.premium.PremiumSnapshot
 import io.premiumspread.domain.ticker.Exchange
 import io.premiumspread.domain.ticker.Symbol
-import io.premiumspread.infrastructure.common.cache.AfterCommitCacheExecutor
 import io.premiumspread.infrastructure.common.cache.CacheReadMetrics
 import io.premiumspread.infrastructure.common.cache.CacheReadOutcome
 import io.premiumspread.redis.RedisTtl
@@ -64,10 +63,56 @@ class PremiumCacheCutoverTest {
         every { hashOps.entries("premium:bithumb:binance:btc") } returns emptyMap()
         every { hashOps.entries("premium:btc") } returns legacyPayload()
 
-        assertThat(reader.get(defaultPair)?.premiumRate).isEqualByComparingTo("1.50")
+        val result = reader.get(defaultPair)
+
+        assertThat(result?.premiumRate).isEqualByComparingTo("1.50")
+        assertThat(result?.pair).isEqualTo(defaultPair)
+        assertThat(result?.fxSource).isEqualTo(Exchange.FX_PROVIDER)
+        assertThat(result?.fxObservedAt).isEqualTo(result?.observedAt)
         verify { redisTemplate.expire("premium:btc", RedisTtl.PREMIUM_LEGACY_READ_WINDOW) }
-        verify { metrics.record("premium", CacheReadOutcome.MISS) }
-        verify { metrics.record("premium", CacheReadOutcome.LEGACY_HIT) }
+        verify(exactly = 1) { metrics.record("premium", CacheReadOutcome.LEGACY_HIT) }
+        verify(exactly = 1) { metrics.record("premium", any()) }
+    }
+
+    @Test
+    fun `default pair는 v2와 legacy가 모두 없으면 MISS만 한 번 기록한다`() {
+        every { hashOps.entries(any()) } returns emptyMap()
+
+        assertThat(reader.get(defaultPair)).isNull()
+        verify(exactly = 1) { metrics.record("premium", CacheReadOutcome.MISS) }
+        verify(exactly = 1) { metrics.record("premium", any()) }
+    }
+
+    @Test
+    fun `legacy 읽기 장애는 ERROR만 한 번 기록한다`() {
+        every { hashOps.entries("premium:bithumb:binance:btc") } returns emptyMap()
+        every { hashOps.entries("premium:btc") } throws RedisConnectionFailureException("down")
+
+        assertThat(reader.get(defaultPair)).isNull()
+        verify(exactly = 1) { metrics.record("premium", CacheReadOutcome.ERROR) }
+        verify(exactly = 1) { metrics.record("premium", any()) }
+    }
+
+    @Test
+    fun `v2 payload에 metadata가 하나라도 없으면 default pair로 합성하지 않고 CORRUPT다`() {
+        listOf("korea_exchange", "foreign_exchange", "fx_source", "fx_observed_at").forEach { missing ->
+            val metrics = mockk<CacheReadMetrics>(relaxed = true)
+            val reader = PremiumCacheReader(redisTemplate, metrics)
+            every { hashOps.entries("premium:bithumb:binance:btc") } returns v2Payload(defaultPair) - missing
+
+            assertThat(reader.get(defaultPair)).describedAs(missing).isNull()
+            verify(exactly = 1) { metrics.record("premium", CacheReadOutcome.CORRUPT) }
+            verify(exactly = 1) { metrics.record("premium", any()) }
+        }
+        verify(exactly = 0) { hashOps.entries("premium:btc") }
+    }
+
+    @Test
+    fun `v2 payload에 metadata가 전혀 없어도 default pair로 합성하지 않는다`() {
+        every { hashOps.entries("premium:bithumb:binance:btc") } returns legacyPayload() + ("schema_version" to "2")
+
+        assertThat(reader.get(defaultPair)).isNull()
+        verify(exactly = 1) { metrics.record("premium", CacheReadOutcome.CORRUPT) }
     }
 
     @Test
@@ -76,6 +121,8 @@ class PremiumCacheCutoverTest {
 
         assertThat(reader.get(upbitPair)).isNull()
         verify(exactly = 0) { hashOps.entries("premium:btc") }
+        verify(exactly = 1) { metrics.record("premium", CacheReadOutcome.MISS) }
+        verify(exactly = 1) { metrics.record("premium", any()) }
     }
 
     @Test
@@ -100,7 +147,7 @@ class PremiumCacheCutoverTest {
 
     @Test
     fun `writer는 versioned v2 key만 갱신한다`() {
-        val writer = PremiumCacheWriter(redisTemplate, AfterCommitCacheExecutor())
+        val writer = PremiumCacheWriter(redisTemplate)
 
         writer.save(snapshot(defaultPair))
 

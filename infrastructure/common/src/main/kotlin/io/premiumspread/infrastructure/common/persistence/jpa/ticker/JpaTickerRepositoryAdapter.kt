@@ -37,14 +37,7 @@ class JpaTickerRepositoryAdapter(
         val cached = tickerCacheReader?.get(exchange, symbol)
         if (cached != null) {
             log.debug("Ticker snapshot cache hit: {}:{}", exchange, symbol)
-            return TickerSnapshot(
-                exchange = cached.exchange,
-                symbol = cached.symbol,
-                currency = cached.currency,
-                price = cached.price,
-                volume = cached.volume,
-                observedAt = cached.timestamp,
-            )
+            return cached.toDomain()
         }
 
         // 2. 캐시 미스 → 집계 테이블 (ticker_minute)

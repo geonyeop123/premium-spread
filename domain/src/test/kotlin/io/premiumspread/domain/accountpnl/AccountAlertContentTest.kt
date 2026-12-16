@@ -17,20 +17,17 @@ class AccountAlertContentTest {
     private val zone = ZoneId.of("Asia/Seoul")
     private val warn = "⚠️"
 
-    private fun korea(quantity: String, average: String) = KoreaLeg.of(BigDecimal(quantity), BigDecimal(average))
-    private fun foreign(quantity: String, entry: String) = ForeignLeg.of(BigDecimal(quantity), BigDecimal(entry))
-
     private val bithumbChangedManual = PositionChanged(
-        before = PositionLegs(korea("0.5", "100000000"), foreign("-0.5", "70000")),
-        after = PositionLegs(korea("0.6", "101000000"), foreign("-0.5", "70000")),
+        before = PositionLegs(koreaLeg("0.5", "100000000"), foreignLeg("-0.5", "70000")),
+        after = PositionLegs(koreaLeg("0.6", "101000000"), foreignLeg("-0.5", "70000")),
         hedgeMismatchWarning = true,
         source = ForeignPerpPositionSource.MANUAL_ENV,
         detectedAt = Instant.parse("2026-10-20T03:00:00Z"),
     )
 
     private val binanceClosedApi = PositionChanged(
-        before = PositionLegs(korea("0.6", "101000000"), foreign("-0.5", "70000")),
-        after = PositionLegs(korea("0.6", "101000000"), ForeignLeg.FLAT),
+        before = PositionLegs(koreaLeg("0.6", "101000000"), foreignLeg("-0.5", "70000")),
+        after = PositionLegs(koreaLeg("0.6", "101000000"), ForeignLeg.FLAT),
         hedgeMismatchWarning = false,
         source = ForeignPerpPositionSource.EXCHANGE_API,
         detectedAt = Instant.parse("2026-10-20T03:00:00Z"),
@@ -369,8 +366,8 @@ class AccountAlertContentTest {
     @Test
     fun `빗썸과 바이낸스가 둘 다 바뀌면 제목은 빗썸·바이낸스이고 두 칸 모두 변경 전후 두 줄이다`() {
         val both = PositionChanged(
-            before = PositionLegs(korea("0.5", "100000000"), foreign("-0.5", "70000")),
-            after = PositionLegs(korea("0.6", "101000000"), foreign("-0.4", "71000.5")),
+            before = PositionLegs(koreaLeg("0.5", "100000000"), foreignLeg("-0.5", "70000")),
+            after = PositionLegs(koreaLeg("0.6", "101000000"), foreignLeg("-0.4", "71000.5")),
             hedgeMismatchWarning = false,
             source = ForeignPerpPositionSource.EXCHANGE_API,
             detectedAt = Instant.parse("2026-10-20T03:00:00Z"),
@@ -395,8 +392,8 @@ class AccountAlertContentTest {
     @Test
     fun `바이낸스 leg 가 롱이면 값 앞에 롱 을 붙인다`() {
         val long = PositionChanged(
-            before = PositionLegs(korea("0.6", "101000000"), ForeignLeg.FLAT),
-            after = PositionLegs(korea("0.6", "101000000"), foreign("0.3", "70000")),
+            before = PositionLegs(koreaLeg("0.6", "101000000"), ForeignLeg.FLAT),
+            after = PositionLegs(koreaLeg("0.6", "101000000"), foreignLeg("0.3", "70000")),
             hedgeMismatchWarning = false,
             source = ForeignPerpPositionSource.EXCHANGE_API,
             detectedAt = Instant.parse("2026-10-20T03:00:00Z"),
@@ -412,7 +409,7 @@ class AccountAlertContentTest {
     @Test
     fun `안 바뀐 빗썸 leg 가 비어 있으면 포지션 없음 한 줄이다`() {
         val emptyKorea = PositionChanged(
-            before = PositionLegs(KoreaLeg.EMPTY, foreign("-0.5", "70000")),
+            before = PositionLegs(KoreaLeg.EMPTY, foreignLeg("-0.5", "70000")),
             after = PositionLegs(KoreaLeg.EMPTY, ForeignLeg.FLAT),
             hedgeMismatchWarning = false,
             source = ForeignPerpPositionSource.EXCHANGE_API,

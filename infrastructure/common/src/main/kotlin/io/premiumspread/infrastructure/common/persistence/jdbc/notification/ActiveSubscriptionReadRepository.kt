@@ -10,7 +10,6 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
 
 typealias ActiveSubscriptionView = ActiveNotificationSubscription
-typealias ThresholdDirectionView = ThresholdDirection
 
 @Repository
 class ActiveSubscriptionReadRepository(private val jdbcTemplate: JdbcTemplate) : ActiveNotificationSubscriptionPort {
@@ -50,8 +49,4 @@ class ActiveSubscriptionReadRepository(private val jdbcTemplate: JdbcTemplate) :
             pair.koreaExchange.name,
             pair.foreignExchange.name,
         )
-
-    /** Phase 7 전환 중인 legacy evaluator의 default pair 호환 경로다. */
-    fun findActiveBySymbol(symbol: String): List<ActiveSubscriptionView> =
-        findActiveByPair(MarketPair.default(Symbol(symbol)))
 }

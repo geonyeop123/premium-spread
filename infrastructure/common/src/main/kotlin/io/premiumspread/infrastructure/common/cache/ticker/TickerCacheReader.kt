@@ -47,18 +47,6 @@ class TickerCacheReader(private val redisTemplate: StringRedisTemplate, private 
 
     fun getSnapshot(exchange: String, symbol: String): TickerSnapshot? = get(exchange, symbol)?.toDomain()
 
-    fun getBithumbBtc(): CachedTicker? = get("bithumb", "btc")
-
-    fun getBinanceBtc(): CachedTicker? = get("binance", "btc")
-
-    fun exists(exchange: String, symbol: String): Boolean = try {
-        redisTemplate.hasKey(RedisKeyGenerator.tickerKey(exchange.lowercase(), symbol.lowercase()))
-    } catch (exception: DataAccessException) {
-        log.warn("Ticker cache exists check failed", exception)
-        metrics.record(CACHE_NAME, CacheReadOutcome.ERROR)
-        false
-    }
-
     private fun parse(hash: Map<String, String>, exchange: String, symbol: String): CachedTicker? {
         if (!hash.hasSupportedVersion(allowUnversionedLegacy = true)) return null
         val storedExchange = hash["exchange"] ?: return null

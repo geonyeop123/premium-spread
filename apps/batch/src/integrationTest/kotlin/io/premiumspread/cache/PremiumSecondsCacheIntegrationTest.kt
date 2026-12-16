@@ -1,5 +1,6 @@
 package io.premiumspread.cache
 
+import io.micrometer.core.instrument.MeterRegistry
 import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.premium.PremiumSnapshot
 import io.premiumspread.domain.ticker.Symbol
@@ -20,6 +21,9 @@ class PremiumSecondsCacheIntegrationTest : BatchIntegrationTestBase() {
 
     @Autowired
     lateinit var service: PremiumCacheService
+
+    @Autowired
+    lateinit var meterRegistry: MeterRegistry
 
     private val pair = MarketPair.default(Symbol("BTC"))
     private val key = RedisKeyGenerator.premiumV2SecondsKey("BITHUMB", "BINANCE", "BTC")
@@ -45,16 +49,17 @@ class PremiumSecondsCacheIntegrationTest : BatchIntegrationTestBase() {
     }
 
     @Test
-    fun `legacy and epoch members mixed in one key are both read in score order`() {
+    fun `an old four segment member in range makes the whole read corrupt`() {
         redisTemplate.opsForZSet().add(key, "1.10:100:90:1400", t0.toEpochMilli().toDouble())
         redisTemplate.opsForZSet().add(key, "${t1.toEpochMilli()}:1.25:100:90:1410", t1.toEpochMilli().toDouble())
+        val corruptBefore = secondsReads("corrupt")
+        val hitBefore = secondsReads("hit")
 
         val seconds = service.getSecondsDataFull(pair, t0, t2)
 
-        assertThat(seconds).containsExactly(
-            PremiumCacheService.SecondsEntry(t0, BigDecimal("1.10"), BigDecimal("1400")),
-            PremiumCacheService.SecondsEntry(t1, BigDecimal("1.25"), BigDecimal("1410")),
-        )
+        assertThat(seconds).isEmpty()
+        assertThat(secondsReads("corrupt") - corruptBefore).isEqualTo(1.0)
+        assertThat(secondsReads("hit") - hitBefore).isZero()
     }
 
     @Test
@@ -70,6 +75,9 @@ class PremiumSecondsCacheIntegrationTest : BatchIntegrationTestBase() {
         assertThat(bar?.close).isEqualByComparingTo("1.30")
         assertThat(bar?.count).isEqualTo(1)
     }
+
+    private fun secondsReads(outcome: String): Double =
+        meterRegistry.find("cache.read.total").tags("cache", "premium_seconds", "outcome", outcome).counter()?.count() ?: 0.0
 
     private fun snapshot(rate: String, observedAt: Instant) = PremiumSnapshot(
         pair = pair,

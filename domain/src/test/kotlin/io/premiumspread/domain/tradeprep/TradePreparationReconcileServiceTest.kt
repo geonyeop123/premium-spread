@@ -176,7 +176,6 @@ class TradePreparationReconcileServiceTest {
             desiredEntryPremiumRate = BigDecimal("1.50"),
             boundBalanceSnapshotId = boundSnapshotId,
             boundBalanceBasis = BalanceBasis.FRESH,
-            at = NOW,
         )
         if (arm) plan.evaluateCondition(BigDecimal("1.00"), NOW)
         return plan

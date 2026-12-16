@@ -94,7 +94,6 @@ interface PremiumSummaryCacheOperations {
 @Component
 @Primary
 class PremiumSecondsCacheOperationsImpl(
-    private val redisTemplate: StringRedisTemplate,
     private val timeSeriesCache: TimeSeriesCacheSupport,
     private val metrics: CacheReadMetrics,
 ) : PremiumSecondsCacheOperations {
@@ -129,32 +128,17 @@ class PremiumSecondsCacheOperationsImpl(
             pair.foreignExchange.name,
             pair.symbol.code,
         )
+        // v2 key 가 비면 MISS 로 끝낸다. symbol-only legacy key(`premium:seconds:{symbol}`) 읽기는 #221 에서 지웠다.
         val entries = readTimeSeries(v2Key, from, to)
         return when {
             entries == null -> emptyList()
 
-            entries.isNotEmpty() -> parseSeconds(v2Key, entries).orEmpty().also { parsed ->
-                if (parsed.isNotEmpty()) metrics.record(CACHE_NAME, CacheReadOutcome.HIT)
+            entries.isEmpty() -> emptyList<PremiumCacheService.SecondsEntry>().also {
+                metrics.record(CACHE_NAME, CacheReadOutcome.MISS)
             }
 
-            else -> readLegacySeconds(pair, from, to)
-        }
-    }
-
-    private fun readLegacySeconds(pair: MarketPair, from: Instant, to: Instant): List<PremiumCacheService.SecondsEntry> {
-        metrics.record(CACHE_NAME, CacheReadOutcome.MISS)
-        if (pair != MarketPair.default(pair.symbol)) return emptyList()
-
-        val legacyKey = RedisKeyGenerator.premiumSecondsKey(pair.symbol.code)
-        val entries = readTimeSeries(legacyKey, from, to)
-        return when {
-            entries.isNullOrEmpty() -> emptyList()
-
-            else -> {
-                redisTemplate.shortenTtl(legacyKey, RedisTtl.PREMIUM_LEGACY_READ_WINDOW)
-                parseSeconds(legacyKey, entries).orEmpty().also { parsed ->
-                    if (parsed.isNotEmpty()) metrics.record(CACHE_NAME, CacheReadOutcome.LEGACY_HIT)
-                }
+            else -> parseSeconds(v2Key, entries).orEmpty().also { parsed ->
+                if (parsed.isNotEmpty()) metrics.record(CACHE_NAME, CacheReadOutcome.HIT)
             }
         }
     }
@@ -169,19 +153,13 @@ class PremiumSecondsCacheOperationsImpl(
 
     private fun parseSeconds(key: String, entries: List<TypedTuple<String>>): List<PremiumCacheService.SecondsEntry>? {
         val parsed = entries.map { entry ->
+            // {epochMs}:rate:koreaPrice:foreignPrice:fxRate 만 읽는다. 옛 4-segment member 는 corrupt 다(#221).
             val parts = entry.value?.split(":") ?: return corruptSeconds(key)
-            if (parts.size != NEW_FORMAT_SEGMENTS && parts.size != LEGACY_FORMAT_SEGMENTS) return corruptSeconds(key)
+            if (parts.size != MEMBER_SEGMENTS) return corruptSeconds(key)
             val timestamp = timeSeriesCache.extractTimestamp(entry) ?: return corruptSeconds(key)
-            val values = when (parts.size) {
-                // 새 형식 {epochMs}:rate:koreaPrice:foreignPrice:fxRate. epoch 는 score 와 같아야 한다.
-                // timestamp 는 score 를 정수로 자른 값이라 소수 score 를 놓친다. 원래 score 와 비교한다.
-                NEW_FORMAT_SEGMENTS -> parts.drop(1).takeIf { parts[0].toLongOrNull()?.toDouble() == entry.score }
-
-                // 옛 형식 rate:koreaPrice:foreignPrice:fxRate. #214 배포 뒤 SECONDS_DATA(5분)가 지나면
-                // 옛 형식 member 가 남지 않으므로 이 분기를 지워도 된다(docs/runbooks/redis-contract.md).
-                else -> parts
-            } ?: return corruptSeconds(key)
-            val numbers = values.map { it.toBigDecimalOrNull() ?: return corruptSeconds(key) }
+            // epoch 는 score 와 같아야 한다. timestamp 는 score 를 정수로 자른 값이라 소수 score 를 놓친다. 원래 score 와 비교한다.
+            if (parts[0].toLongOrNull()?.toDouble() != entry.score) return corruptSeconds(key)
+            val numbers = parts.drop(1).map { it.toBigDecimalOrNull() ?: return corruptSeconds(key) }
             PremiumCacheService.SecondsEntry(timestamp, numbers[0], numbers[3])
         }
         return parsed
@@ -195,8 +173,7 @@ class PremiumSecondsCacheOperationsImpl(
 
     private companion object {
         const val CACHE_NAME = "premium_seconds"
-        const val NEW_FORMAT_SEGMENTS = 5
-        const val LEGACY_FORMAT_SEGMENTS = 4
+        const val MEMBER_SEGMENTS = 5
     }
 }
 
@@ -424,13 +401,15 @@ class PremiumSummaryCacheOperationsImpl(
         )
     }
 
+    /** 한 읽기에 결과 하나: legacy hit 이면 LEGACY_HIT(또는 CORRUPT)만, 둘 다 없으면 MISS 만 기록한다. */
     private fun readLegacySummary(interval: String, pair: MarketPair): PremiumCacheService.PremiumSummary? {
-        metrics.record(CACHE_NAME, CacheReadOutcome.MISS)
-        if (pair != MarketPair.default(pair.symbol)) return null
+        if (pair != MarketPair.default(pair.symbol)) return missSummary()
         val legacyKey = RedisKeyGenerator.summaryKey(interval, pair.symbol.code)
         val hash = readSummaryHash(legacyKey)
         return when {
-            hash.isNullOrEmpty() -> null
+            hash == null -> null
+
+            hash.isEmpty() -> missSummary()
 
             else -> {
                 redisTemplate.shortenTtl(legacyKey, RedisTtl.PREMIUM_LEGACY_READ_WINDOW)
@@ -463,6 +442,11 @@ class PremiumSummaryCacheOperationsImpl(
         )
         metrics.record(CACHE_NAME, success)
         return summary
+    }
+
+    private fun missSummary(): PremiumCacheService.PremiumSummary? {
+        metrics.record(CACHE_NAME, CacheReadOutcome.MISS)
+        return null
     }
 
     private fun corruptSummary(key: String): PremiumCacheService.PremiumSummary? {

@@ -32,6 +32,8 @@
 - integration은 MySQL/Redis Testcontainers와 deterministic fixture를 사용한다.
 - 실제 거래소/FX/SMTP/Slack 주소를 test에 넣지 않는다. HTTP/WebSocket은 local mock server를 사용한다.
 - system default timezone/current time에 의존하지 말고 고정 `Clock`과 명시적 zone을 사용한다.
+- 테스트 JVM 기본 timezone은 UTC다. build-logic `KotlinLibraryConventionPlugin`이 모든 Test task에 `user.timezone=UTC`를 주고
+  `TestJvmTimezoneTest`(architectureTest)가 이를 확인한다. 업무 zone(Asia/Seoul)이 필요한 테스트는 명시적 zone을 쓴다.
 - 테스트 종료 뒤 executor, scheduler, socket, container resource를 정리한다.
 - timeout/leaked thread 검출 실패를 retry로 숨기지 않는다.
 - `@Disabled`로 계약을 미루지 않는다.
@@ -63,8 +65,10 @@ Quality Gate line 기준은 overall 70%, Domain 85%, Application 80%다. exclusi
 순수 configuration wiring, field-only DTO로 제한한다. 비즈니스 분기, adapter, error handling을 exclusion에
 추가하지 않는다. coverage 결과는 해당 commit SHA의 CI artifact가 최종 증거다.
 
-실제 pattern SSOT는 `config/coverage/exclusions.txt`이며 현재 허용 범위는 generated, application entrypoint,
-`config`, `*Configuration`/`*AutoConfiguration`/`*Properties`, DTO/Request/Response다. pattern을 넓힐 때는
+실제 pattern SSOT는 `config/coverage/exclusions.txt`이며 현재 허용 범위는 application entrypoint
+(`PremiumSpreadApplication*`, `PremiumSpreadBatchApplication*`), `config` 패키지 안의 `*Config`,
+`*Configuration`/`*AutoConfiguration`/`*Properties`, `interfaces/api` 아래 Request/Response다. generated 패턴과
+`config` 패키지 전체 제외는 없으므로 config 패키지의 validator 같은 로직도 측정 대상이다. pattern을 넓힐 때는
 제외 대상이 비즈니스 분기를 갖지 않는다는 review 근거와 coverage 전후 수치를 남긴다.
 
 ## 실패 처리

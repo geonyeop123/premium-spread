@@ -8,30 +8,15 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner
 import org.springframework.context.annotation.Import
 import org.springframework.core.io.ClassPathResource
 import org.springframework.mock.env.MockEnvironment
-import java.time.Duration
 
 class RedisRuntimePropertiesTest {
     @Test
-    fun `Redis connection은 spring data redis 단일 설정을 사용한다`() {
+    fun `Redis connection은 spring data redis 단일 설정을 사용하고 Redisson 설정이 없다`() {
         val yaml = ClassPathResource("redis.yml").inputStream.bufferedReader().use { it.readText() }
 
         org.assertj.core.api.Assertions.assertThat(yaml)
-            .contains("spring:", "redis:", "REDIS_POOL_SIZE")
-            .doesNotContain("datasource:")
-    }
-
-    @Test
-    fun `Redisson minimum idle은 pool size를 넘을 수 없다`() {
-        assertThatThrownBy { RedissonClientProperties(poolSize = 2, minimumIdle = 3) }
-            .isInstanceOf(IllegalArgumentException::class.java)
-            .hasMessageContaining("minimum-idle")
-    }
-
-    @Test
-    fun `Redisson timeout은 양수여야 한다`() {
-        assertThatThrownBy { RedissonClientProperties(commandTimeout = Duration.ZERO) }
-            .isInstanceOf(IllegalArgumentException::class.java)
-            .hasMessageContaining("command-timeout")
+            .contains("spring:", "redis:")
+            .doesNotContain("datasource:", "redisson", "REDIS_POOL_SIZE", "REDIS_POOL_MIN_IDLE")
     }
 
     @Test

@@ -207,7 +207,7 @@ class BoxTransferPlannerTest {
             )!!
             val q = exact.entryKrw.divide(korea, MathContext.DECIMAL128)
             val expectedUsdt = q.multiply(foreign).divide(leverage, MathContext.DECIMAL128)
-            // 원화 쪽은 입력과 이동량에서 독립적으로 계산한다(exact.krwAfter 를 재사용하지 않는다).
+            // 원화 쪽은 입력과 이동량에서 독립적으로 계산한다(exact.entryKrw 를 그대로 쓰지 않는다).
             val feeAmount = BigDecimal(fee)
             val expectedKrwAfter = if (exact.toBinance) {
                 BigDecimal(krw).subtract(exact.moved)

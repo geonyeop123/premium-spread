@@ -2,7 +2,6 @@ package io.premiumspread.domain.auth
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import java.time.Instant
 
 class AuthPortsTest {
     @Test
@@ -15,22 +14,6 @@ class AuthPortsTest {
             RefreshRotationResult.SESSION_NOT_FOUND,
             RefreshRotationResult.INVALID_SESSION,
         )
-    }
-
-    @Test
-    fun `refresh session은 원문 대신 hash와 family generation을 보유한다`() {
-        val session = RefreshSession(
-            tokenHash = "hmac-sha256",
-            tokenId = "jti",
-            memberId = 1L,
-            expiresAt = Instant.parse("2026-07-21T00:00:00Z"),
-            familyId = "family",
-            generation = 3L,
-        )
-
-        assertThat(session.tokenHash).isEqualTo("hmac-sha256")
-        assertThat(session.familyId).isEqualTo("family")
-        assertThat(session.generation).isEqualTo(3L)
     }
 
     @Test

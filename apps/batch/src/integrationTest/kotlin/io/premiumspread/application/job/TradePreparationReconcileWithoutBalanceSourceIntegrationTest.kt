@@ -126,7 +126,6 @@ class TradePreparationReconcileWithoutBalanceSourceIntegrationTest : BatchIntegr
             desiredEntryPremiumRate = DESIRED_ENTRY_PREMIUM_RATE,
             boundBalanceSnapshotId = "snap-bound",
             boundBalanceBasis = BalanceBasis.FRESH,
-            at = NOW,
         )
         if (arm) plan.evaluateCondition(DESIRED_ENTRY_PREMIUM_RATE, NOW)
         val saved = planRepository.save(plan)

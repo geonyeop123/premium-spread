@@ -1,7 +1,6 @@
 package io.premiumspread.domain.ownermarket
 
 import java.math.BigDecimal
-import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -35,20 +34,15 @@ object PremiumSwingPolicy {
         val next = mutableListOf<MarketAlertState>()
         val notices = mutableListOf<MarketNotice>()
 
-        if (rate - low >= settings.swingThreshold && cooledDown(up, settings.swingCooldown, now)) {
+        if (rate - low >= settings.swingThreshold && up.cooledDown(settings.swingCooldown, now)) {
             next += up.copy(lastNotifiedAt = now)
             notices += notice(observation, now, MarketDirection.UP, settings, low, rate)
         }
-        if (high - rate >= settings.swingThreshold && cooledDown(down, settings.swingCooldown, now)) {
+        if (high - rate >= settings.swingThreshold && down.cooledDown(settings.swingCooldown, now)) {
             next += down.copy(lastNotifiedAt = now)
             notices += notice(observation, now, MarketDirection.DOWN, settings, high, rate)
         }
         return if (notices.isEmpty()) MarketDecision.NONE else MarketDecision(next, notices)
-    }
-
-    private fun cooledDown(state: MarketAlertState, cooldown: Duration, now: Instant): Boolean {
-        val last = state.lastNotifiedAt ?: return true
-        return Duration.between(last, now) >= cooldown
     }
 
     private fun notice(

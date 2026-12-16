@@ -3,7 +3,6 @@ package io.premiumspread.infrastructure.common
 import io.premiumspread.config.jpa.JpaAuditingAutoConfiguration
 import io.premiumspread.config.jpa.JpaFoundationAutoConfiguration
 import io.premiumspread.domain.BaseEntity
-import io.premiumspread.infrastructure.common.cache.AfterCommitCacheExecutor
 import io.premiumspread.infrastructure.common.cache.MicrometerCacheReadMetrics
 import io.premiumspread.infrastructure.common.cache.exchangerate.FxCacheReader
 import io.premiumspread.infrastructure.common.cache.exchangerate.FxCacheWriter
@@ -115,7 +114,6 @@ class CommonJpaConfiguration
 @ConditionalOnBean(StringRedisTemplate::class)
 @ConditionalOnProperty(name = ["redis.enabled"], havingValue = "true", matchIfMissing = true)
 @Import(
-    AfterCommitCacheExecutor::class,
     MicrometerCacheReadMetrics::class,
     FxCacheReader::class,
     FxCacheWriter::class,

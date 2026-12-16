@@ -2,7 +2,6 @@ package io.premiumspread.domain.ownermarket
 
 import io.premiumspread.domain.premium.PremiumAggregationSnapshot
 import java.math.BigDecimal
-import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
@@ -55,13 +54,13 @@ object PremiumExtremePolicy {
             val day = broken(dayBuckets.takeIf { dayEnough }, direction, current.premiumRate, settings)
             val hour = broken(hourBuckets.takeIf { hourEnough }, direction, current.premiumRate, settings)
             when {
-                day != null -> if (cooledDown(dayState, settings.extremeDayCooldown, now)) {
+                day != null -> if (dayState.cooledDown(settings.extremeDayCooldown, now)) {
                     next += dayState.copy(lastNotifiedAt = now)
                     next += hourState.copy(lastNotifiedAt = now)
                     notices += notice(observation, now, ExtremeWindow.ONE_DAY, direction, day)
                 }
 
-                hour != null && cooledDown(hourState, settings.extremeHourCooldown, now) -> {
+                hour != null && hourState.cooledDown(settings.extremeHourCooldown, now) -> {
                     next += hourState.copy(lastNotifiedAt = now)
                     notices += notice(observation, now, ExtremeWindow.ONE_HOUR, direction, hour)
                 }
@@ -84,11 +83,6 @@ object PremiumExtremePolicy {
         val reference = buckets?.let { reference(it, direction) } ?: return null
         val delta = if (direction == MarketDirection.UP) rate - reference else reference - rate
         return reference.takeIf { delta >= settings.extremeMinDelta }
-    }
-
-    private fun cooledDown(state: MarketAlertState, cooldown: Duration, now: Instant): Boolean {
-        val last = state.lastNotifiedAt ?: return true
-        return Duration.between(last, now) >= cooldown
     }
 
     private fun notice(

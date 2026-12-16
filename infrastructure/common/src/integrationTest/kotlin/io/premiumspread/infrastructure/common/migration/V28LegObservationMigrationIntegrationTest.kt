@@ -6,16 +6,14 @@ import org.flywaydb.core.Flyway
 import org.flywaydb.core.api.MigrationVersion
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
-import org.testcontainers.containers.MySQLContainer
-import org.testcontainers.junit.jupiter.Container
-import org.testcontainers.junit.jupiter.Testcontainers
 import java.sql.DriverManager
 import java.sql.ResultSet
 import java.sql.SQLException
+import io.premiumspread.infrastructure.common.support.SharedMySqlContainer
+import io.premiumspread.infrastructure.common.support.TestDatabase
 
 /** `V28` — 레그 관측 이력(#139) 두 테이블. 기존 V24 행은 보존되고 제약 이름이 위반 메시지에 드러나야 한다. */
 @Tag("integration")
-@Testcontainers
 class V28LegObservationMigrationIntegrationTest {
 
     @Test
@@ -183,11 +181,6 @@ class V28LegObservationMigrationIntegrationTest {
         private const val FOREIGN = "account_foreign_leg_observation"
         private const val KOREA = "account_korea_leg_observation"
 
-        @Container
-        @JvmStatic
-        val mysql: MySQLContainer<*> = MySQLContainer("mysql:8.0")
-            .withDatabaseName("premiumspread_leg_observation_migration")
-            .withUsername("test")
-            .withPassword("test")
+        val mysql: TestDatabase = SharedMySqlContainer.database("premiumspread_leg_observation_migration")
     }
 }

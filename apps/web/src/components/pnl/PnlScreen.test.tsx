@@ -17,7 +17,7 @@ vi.mock('@/lib/api', async (importOriginal) => ({
   apiClient: api.apiClient,
 }));
 // jsdom 에는 canvas 가 없다. 차트 자체는 화면 상태 검증 범위 밖이다.
-vi.mock('./PnlCurveChart', () => ({ PnlCurveChart: () => <div data-testid="pnl-curve-chart" /> }));
+vi.mock('@/components/chart/PnlLineChart', () => ({ PnlLineChart: () => <div data-testid="pnl-curve-chart" /> }));
 
 const SUMMARY: PnlSummary = {
   confirmedTotalKrw: 1234567,

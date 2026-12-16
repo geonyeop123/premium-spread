@@ -5,8 +5,6 @@ import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.MappedSuperclass
-import jakarta.persistence.PrePersist
-import jakarta.persistence.PreUpdate
 import java.time.Instant
 import org.springframework.data.annotation.CreatedDate
 import org.springframework.data.annotation.LastModifiedDate
@@ -36,12 +34,6 @@ abstract class BaseEntity {
     @Column(name = "deleted_at")
     var deletedAt: Instant? = null
         protected set
-
-    open fun guard() = Unit
-
-    @PrePersist
-    @PreUpdate
-    private fun validateBeforeWrite() = guard()
 
     fun delete(now: Instant) {
         deletedAt = deletedAt ?: now

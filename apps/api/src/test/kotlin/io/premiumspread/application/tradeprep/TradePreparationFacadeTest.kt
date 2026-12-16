@@ -580,14 +580,14 @@ class TradePreparationFacadeTest {
         TradePreparation.create(spec).withId(id)
 
     private fun watching(plan: TradePreparation): TradePreparation = plan.apply {
-        registerTarget(BigDecimal("1.50"), boundBalanceSnapshotId, boundBalanceBasis, now.minusSeconds(60))
+        registerTarget(BigDecimal("1.50"), boundBalanceSnapshotId, boundBalanceBasis)
     }
 
     private fun armed(): TradePreparation {
         val plan = TradePreparation.create(
             spec().copy(boundBalanceSnapshotId = "recorded-1", boundBalanceBasis = BalanceBasis.FRESH),
         ).withId(20L)
-        plan.registerTarget(BigDecimal("1.50"), "recorded-1", BalanceBasis.FRESH, now.minusSeconds(60))
+        plan.registerTarget(BigDecimal("1.50"), "recorded-1", BalanceBasis.FRESH)
         plan.evaluateCondition(BigDecimal("1.00"), now.minusSeconds(30))
         return plan
     }

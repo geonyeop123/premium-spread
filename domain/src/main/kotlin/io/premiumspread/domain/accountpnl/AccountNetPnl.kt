@@ -51,8 +51,8 @@ data class AccountNetPnl(
             val koreaQuantity = position.koreaQuantity
             val foreignQuantity = position.foreignQuantity
 
-            val koreaExitPrice = vwap(korea.bidLevels, koreaQuantity, "bithumb bid")
-            val foreignExitPrice = vwap(foreign.askLevels, foreignQuantity, "binance ask")
+            val koreaExitPrice = HedgeQuote.vwap(korea.bidLevels, koreaQuantity, "bithumb bid")
+            val foreignExitPrice = HedgeQuote.vwap(foreign.askLevels, foreignQuantity, "binance ask")
 
             // 미확보(null) 항목은 0 으로 계산하고 플래그를 남긴다 (design §3.1)
             val entryFeeKrw = (korea.entryFeeKrw ?: BigDecimal.ZERO)
@@ -84,9 +84,6 @@ data class AccountNetPnl(
                 calculatedAt = calculatedAt,
             )
         }
-
-        private fun vwap(levels: List<PriceLevel>, quantity: BigDecimal, side: String): BigDecimal =
-            HedgeQuote.vwap(levels, quantity, side)
     }
 
     private data class Leg(val gross: BigDecimal, val exitFee: BigDecimal, val net: BigDecimal, val netPercent: BigDecimal) {

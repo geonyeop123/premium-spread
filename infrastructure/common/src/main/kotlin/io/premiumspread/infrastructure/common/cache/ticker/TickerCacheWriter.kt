@@ -1,7 +1,6 @@
 package io.premiumspread.infrastructure.common.cache.ticker
 
 import io.premiumspread.domain.ticker.TickerSnapshot
-import io.premiumspread.infrastructure.common.cache.AfterCommitCacheExecutor
 import io.premiumspread.infrastructure.common.cache.BUSINESS_PAYLOAD_VERSION
 import io.premiumspread.redis.RedisKeyGenerator
 import io.premiumspread.redis.RedisTtl
@@ -9,7 +8,7 @@ import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.stereotype.Component
 
 @Component
-class TickerCacheWriter(private val redisTemplate: StringRedisTemplate, private val afterCommit: AfterCommitCacheExecutor) {
+class TickerCacheWriter(private val redisTemplate: StringRedisTemplate) {
     fun save(snapshot: TickerSnapshot) {
         val key = RedisKeyGenerator.tickerKey(snapshot.exchange.lowercase(), snapshot.symbol.lowercase())
         redisTemplate.opsForHash<String, String>().putAll(
@@ -26,6 +25,4 @@ class TickerCacheWriter(private val redisTemplate: StringRedisTemplate, private 
         )
         redisTemplate.expire(key, RedisTtl.TICKER)
     }
-
-    fun saveAfterCommit(snapshot: TickerSnapshot) = afterCommit.execute { save(snapshot) }
 }

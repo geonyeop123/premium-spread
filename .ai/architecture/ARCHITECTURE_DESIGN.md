@@ -29,7 +29,7 @@ premium-spread/
 │   └── batch/                  # 거래소/FX/WebSocket, cache orchestration, lock/metric/email adapter
 ├── modules/
 │   ├── jpa/                    # DataSource/JPA foundation, auditing
-│   └── redis/                  # Redis/Redisson foundation, key/TTL/time-series 공통 정책
+│   └── redis/                  # Spring Data Redis(Lettuce) foundation, key/TTL/time-series 공통 정책
 ├── supports/
 │   ├── logging/                # correlation ID, MDC 전파, 구조화 로그와 masking
 │   ├── monitoring/             # Actuator, Prometheus, readiness, 운영자 alert

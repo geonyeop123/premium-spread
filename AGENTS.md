@@ -23,7 +23,7 @@ infrastructure/
 └── batch/                  # exchange/FX/WebSocket/cache/lock/email adapters
 modules/
 ├── jpa/                    # DataSource/JPA foundation
-└── redis/                  # Redis/Redisson, key/TTL foundation
+└── redis/                  # Spring Data Redis(Lettuce), key/TTL foundation
 supports/
 ├── logging/                # correlation ID, structured logging, masking
 ├── monitoring/             # Actuator, Prometheus, readiness/alerts

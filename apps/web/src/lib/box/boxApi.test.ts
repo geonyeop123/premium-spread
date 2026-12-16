@@ -1,14 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchBoxRange, fetchTodayBox, kstBoxDateRange, kstDate } from './boxApi';
+import { fetchBoxRange, fetchTodayBox, kstBoxDateRange } from './boxApi';
 
 const d = (iso: string) => new Date(iso);
-
-describe('kstDate', () => {
-  it('UTC 15:00 부터는 KST 다음 날이다', () => {
-    expect(kstDate(d('2026-12-01T14:59:59Z'))).toBe('2026-12-01');
-    expect(kstDate(d('2026-12-01T15:00:00Z'))).toBe('2026-12-02');
-  });
-});
 
 describe('kstBoxDateRange', () => {
   it('24시간 창(KST 10:00~10:00)은 2일 구간', () => {

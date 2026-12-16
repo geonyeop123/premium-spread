@@ -3,7 +3,6 @@ package io.premiumspread.config
 import io.premiumspread.infrastructure.batch.cache.TickerCacheService
 import io.premiumspread.application.job.premium.PremiumRealtimeJob
 import io.premiumspread.domain.accountpnl.AccountObservationRetentionStore
-import io.premiumspread.domain.exchangerate.ExchangeRateService
 import io.premiumspread.domain.member.MemberService
 import io.premiumspread.domain.notification.NotificationSubscriptionService
 import io.premiumspread.domain.premium.PremiumService
@@ -22,7 +21,6 @@ class BatchComponentScanBoundaryTest : BatchIntegrationTestBase() {
     @Test
     fun `Batch context는 API용 Domain Service를 스캔하지 않고 Batch bean은 유지한다`() {
         val domainServiceTypes = listOf(
-            ExchangeRateService::class.java,
             MemberService::class.java,
             NotificationSubscriptionService::class.java,
             PremiumService::class.java,

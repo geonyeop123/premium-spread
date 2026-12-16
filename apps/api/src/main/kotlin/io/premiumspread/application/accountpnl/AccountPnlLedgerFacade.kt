@@ -65,7 +65,7 @@ class AccountPnlLedgerFacade(
 
     private fun LedgerEpisode.toResult(): AccountPnlLedgerResult.Episode = AccountPnlLedgerResult.Episode(
         id = id,
-        status = status,
+        status = status.name,
         openedAt = openedAt,
         closedAt = closedAt,
         koreaSettlement = koreaSettlement?.name,

@@ -58,6 +58,9 @@ class JpaPremiumRepositoryAdapterTest {
                 foreignPriceInKrw = BigDecimal("127916893.66"),
                 fxRate = BigDecimal("1432.6"),
                 observedAt = Instant.parse("2024-01-01T00:00:00Z"),
+                pair = defaultPair,
+                fxSource = Exchange.FX_PROVIDER,
+                fxObservedAt = Instant.parse("2024-01-01T00:00:00Z"),
             )
             every { premiumCacheReader.get(defaultPair) } returns cached
 
