@@ -139,6 +139,7 @@ source: https://github.com/geonyeop123/premium-spread/issues/219
 - T7 (AC9) RED: `./gradlew :apps:api:test --tests 'io.premiumspread.config.Phase1ConfigurationContractTest'` → 11개 중 2개 실패. 프로필 목록에 `dev`·`qa`·`prd`가 있었고, `application-prd.yml`의 `server.servlet.session`이 `{cookie={http-only=true, same-site=strict, secure=true}}`였다. (c) springdoc·health, (d) api·batch zone 원문 단언은 처음부터 통과했다(YAML 파싱으로 바꾼 회귀 방어선).
 - T7 GREEN: 빈 프로필 블록 셋과 session 블록을 지운 뒤 같은 명령 exit 0. prd의 springdoc 비활성은 `application-prd.yml`에 그대로 있다. `:apps:api:test` exit 0.
 - T8 (R5·AC13 일부): 회귀 방어선이라 RED 면제. `AuthControllerWebMvcTest`(이름 변경)에 login 응답 키 4개·refresh 응답 키 1개를 고정하는 단언을 더했다. DTO를 `AuthRequest.Login`·`AuthResponse.Login/Refresh`로 옮기고 `AuthCriteria`·`AuthResult`를 `private constructor` 컨테이너로 바꾼 뒤 `:apps:api:test :apps:api:compileIntegrationTestKotlin` exit 0.
+- T9 (AC12): RED — `ReadPathWarmupServiceTest`(MockK, 5건)를 옛 `CacheWarmupService`에 붙여 돌리면 5건 중 1건 실패(`캐시를 채우는 것처럼 읽히는 CacheWarmupService 이름은 없다` :: `Expecting code to raise a throwable`). (a)~(d)는 동작 보존이라 처음부터 통과. infrastructure/api 에 springmockk 를 test 의존으로 더하고 `gradle.lockfile`을 `--write-locks`로 갱신(apps/api 와 같은 mockk 1.13.3·springmockk 4.0.2). GREEN — 파일·클래스를 `ReadPathWarmupService`로, bean 메서드를 `readPathWarmupService`로, 로그를 "Read path warmup completed"로 바꾼 뒤 `./gradlew :infrastructure:api:test :apps:api:test --offline --no-daemon` exit 0(235건, 실패 0).
 
 ## 사람 확인 (T4)
 

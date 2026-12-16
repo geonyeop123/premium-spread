@@ -16,7 +16,7 @@ import io.premiumspread.infrastructure.api.security.ProductionSecurityPolicyVali
 import io.premiumspread.infrastructure.api.security.RedisRefreshSessionStore
 import io.premiumspread.infrastructure.api.security.RefreshCookiePolicyAdapter
 import io.premiumspread.infrastructure.api.security.RefreshProperties
-import io.premiumspread.infrastructure.api.warmup.CacheWarmupService
+import io.premiumspread.infrastructure.api.warmup.ReadPathWarmupService
 import io.premiumspread.infrastructure.api.warmup.WarmupProperties
 import io.premiumspread.domain.premium.PremiumService
 import io.premiumspread.domain.ticker.TickerService
@@ -76,12 +76,12 @@ class ApiInfrastructureAutoConfiguration {
 
     @Bean
     @ConditionalOnBean(PremiumService::class, TickerService::class)
-    @ConditionalOnMissingBean(CacheWarmupService::class)
-    fun cacheWarmupService(
+    @ConditionalOnMissingBean(ReadPathWarmupService::class)
+    fun readPathWarmupService(
         premiumService: PremiumService,
         tickerService: TickerService,
         properties: WarmupProperties,
-    ): CacheWarmupService = CacheWarmupService(premiumService, tickerService, properties)
+    ): ReadPathWarmupService = ReadPathWarmupService(premiumService, tickerService, properties)
 
     @Bean
     @Profile("prd")

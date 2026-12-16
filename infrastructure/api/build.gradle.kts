@@ -27,4 +27,5 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers")
     testImplementation("org.testcontainers:junit-jupiter")
     testImplementation(testFixtures(project(":modules:redis")))
+    testImplementation("com.ninja-squad:springmockk:${project.properties["springMockkVersion"]}")
 }
