@@ -103,10 +103,11 @@ Tests 13 passed (13)
 
 | 대상 | 변경 전 | 변경 후 | 사유 | 승인 |
 |---|---|---|---|---|
+| AC1·AC8 | AC1 "받은 새 토큰을 Authorization에 넣어 원 요청을 다시 보내 그 응답 본문을 반환한다", AC8 "보낸 토큰과 현재 토큰이 다르면 refresh 없이 현재 토큰으로 1회 재요청한다" — 회원이 바뀐 경우를 따로 정하지 않음 | 두 기준 끝에 "단, 보낸(또는 refresh 전) 토큰과 새 토큰의 `memberId`가 모두 읽히고 서로 다르면 재요청하지 않고 401 `ApiError`를 던지며 세션 변경을 알린다(D12)"를 붙인다. 같은 회원 경로의 단언과 테스트는 그대로다 | 다른 탭이 다른 계정으로 로그인하면 공유 refresh cookie가 바뀌어, 문구대로 재요청하면 A로 보이는 화면이 B로 요청(쓰기 포함)을 보낸다. 이 변경이 새로 연 경로다(Claude 리뷰 R1, codex 2라운드 C3). 신규 테스트 api 2건·auth 3건 | 코디네이터 확인 요청 중 |
 
 ## 최종 판정
 
-(구현 후 작성)
+DoD Gate 2: 아래 "판정" 절(파일 끝)에 기록
 
 ### T2 auth.test.tsx (R1·AC3 auth·AC5·AC14·AC16)
 
@@ -126,3 +127,77 @@ $ npx vitest run src/lib/auth.test.tsx src/lib/api.test.ts
 ✓ src/lib/auth.test.tsx (7 tests)
 Tests 20 passed (20)
 ```
+
+### 리뷰 수정 (C1·C2·R1~R3·R5, 1라운드 — 96b00de1)
+
+```
+[RED→GREEN] 리뷰 회귀 테스트 9건 추가(api 6·auth 3) 뒤 구현
+$ npx vitest run src/lib/auth.test.tsx src/lib/api.test.ts
+Tests 29 passed (29)
+[변형 확인] runRefresh 거절 분기의 epoch 검사 삭제 → `refresh 중 로그인되면 refresh 거절을 버린다` 실패,
+            login 실패 시 복원 재시작 삭제 → `복원 백오프 중 로그인이 실패하면 복원을 다시 시도한다` 실패
+            (Tests 2 failed | 27 passed). 원복 후 29 passed
+```
+
+### 리뷰 수정 (C3, codex 집중 2라운드)
+
+```
+[RED] 테스트 먼저 추가
+$ npx vitest run src/lib/api.test.ts
+× 계정이 바뀐 뒤 늦게 온 이전 회원 요청의 401 은 새 회원 토큰으로 재요청하지 않는다
+  — TypeError: Body is unusable (B 토큰 재요청이 나가 이미 읽힌 응답을 다시 받음)
+Tests 1 failed | 19 passed (20)
+$ npx vitest run src/lib/auth.test.tsx
+× 계정 변경을 확인하는 동안 이전 사용자를 보이지 않고, 확인이 500 이면 다시 시도한다 — expected { Object (id, email, ...) } to be null
+× 복원 중 계정이 바뀌면 로그아웃하지 않고 새 회원으로 복원한다 — expected null to be 'h.eyJtZW1iZXJJZCI6Mn0.s'
+Tests 2 failed | 10 passed (12)
+
+[GREEN]
+$ npx vitest run src/lib/auth.test.tsx src/lib/api.test.ts
+Tests 32 passed (32)
+[변형 확인] onSessionChanged 의 진행 중 복원 재사용 끊기(sessionRestoreInFlight = null) 삭제
+            → `복원 중 계정이 바뀌면 로그아웃하지 않고 새 회원으로 복원한다` 실패(1 failed | 11 passed). 원복 후 통과
+```
+
+### 빌드에서 잡은 타입 오류
+
+```
+$ npm run build  (리뷰 1라운드 수정 뒤)
+src/lib/auth.tsx(105,32): error TS2322: Type '() => boolean' is not assignable to type '() => false'.
+→ restoreControl useRef 에 타입 인자 명시. vitest 는 타입을 검사하지 않아 단위 테스트로는 보이지 않았다
+```
+
+### 최종 전체 실행 (모든 구현·리뷰 수정 뒤 1회, Node 24 컨테이너)
+
+```
+$ npm run lint   → exit 0
+$ npm test       → exit 0, Test Files 48 passed (48), Tests 407 passed (407)   (기존 375 + 신규 32)
+$ npm run build  → exit 0, Compiled successfully
+```
+
+### AC13 화면 확인 (최종 코드, Playwright headless chromium → http://localhost:3211)
+
+```
+환경: 자체 컨테이너(node:24) 안에서 mock api(:8080, access 수명 15초, refresh 회전·이전 세대 401·재사용 시 세션 삭제를 서버 계약대로)
+      + next dev -p 3211. 상시 api·web·DB·Redis 는 건드리지 않음. 산출물 evidence/ (스크린샷 7장·요청 로그 4개·result.json)
+PASS 폴링 401 → refresh 1회 → 같은 요청 200 재시도, 로그인 유지
+     [GET /account-pnl/live 401, POST /auth/refresh 200, GET /account-pnl/live 200]  — 02-after-expiry-poll-retried.png
+PASS 복원 500 두 번: 로딩 표시·토큰 유지, 2s·4s 백오프 뒤 회복 [me 500, 500(+2.0s), 200(+4.0s)]  — 03·04
+PASS 두 탭 동시 만료: refresh 2회 모두 200(직렬화, 동시 패자 401 없음), 두 탭 로그인 유지  — 05·06
+PASS refresh 401 이면 로그인 안내로 바뀌고 토큰 삭제 [GET /members/me 401, POST /auth/refresh 401]  — 07
+exit 0
+```
+- AC13 문구의 "20초"와 달리 mock access 수명은 15초로 돌렸다. 단언(순서·화면)은 수명과 무관하다.
+- C3 수정까지 반영한 최종 코드로 다시 돌렸다(복원 me 500·500·200 간격 +2.1s·+4.0s, 두 탭 refresh 200·200). 수정 전 실행도 같은 결과였다.
+
+## 판정
+
+| AC | 결과 | 근거 |
+|---|---|---|
+| AC1·AC2·AC3·AC4·AC6·AC7·AC8·AC9·AC15 | PASS | api.test.ts 해당 이름 테스트 통과(최종 32/32 목록) |
+| AC3(auth)·AC5·AC14·AC16 | PASS | auth.test.tsx 해당 이름 테스트 통과 |
+| AC10·AC11·AC12 | PASS | lint 0 · 407/407 · build 0 |
+| AC13 (T3) | PASS(관찰) | evidence/ 스크린샷·요청 로그 |
+| R1·R2 | PASS | `복원 중 401 이면 refresh 로 세션을 되살린다` 통과, 기존 375건 포함 전체 통과 |
+
+판정: **PASS** — 단, AC1·AC8 변경 요청(D12 예외)은 코디네이터 확인 대기다. 거절되면 D12 예외를 되돌린다.

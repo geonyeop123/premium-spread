@@ -207,6 +207,11 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   옛 `/box`→`/`, `/pnl`→`/stats/history`, `/trackings`(+하위)→`/stats` 는 `next.config.ts` redirects(307)다. `app/box`·`app/pnl`,
   `PremiumDisplay`·`PremiumChart`·`DashboardBoxTile`·`BoxTodayTiles`·`BoxTable`·`lib/box/boxTable` 을 지웠다. API·DB·Redis 변경은 없다.
   [설계](../docs/work/issue-202-dashboard-assembly/design.md)를 따른다.
+- apps/web access token 만료 뒤 401 재발급·재시도(#211, 구현 완료, PR 대기): `apiClient`(`lib/api.ts`)가 401을 받으면 single-flight
+  refresh 뒤 원 요청을 1회 재시도한다(인증 입구 경로 제외). refresh 가 4xx 로 거절되면 로그아웃, 네트워크·5xx 면 토큰을 유지한다.
+  refresh·로그인·로그아웃은 세션 락(탭 안 순서 큐 + Web Locks)으로 직렬화한다. 세션 복원은 401 일 때만 로그아웃하고 그 밖엔
+  토큰·로딩을 유지한 채 2s→30s 백오프로 재시도하며, 다른 회원 토큰을 받으면 재요청 없이 사용자 정보를 다시 불러온다.
+  백엔드·API·DB·Redis 변경은 없다. [설계](../docs/work/issue-211-web-token-refresh-retry/design.md)를 따른다.
 - 실계정 포지션 기록과 매분 관측 이력(#129, 구현·검증 완료, PR 예정, owner 로컬 실계정 확인 AC8 대기): 모니터 회차가 상태를
   저장한 뒤 포지션 건(0→0)·사건(OPENED/INCREASED/REDUCED/ADJUSTED/CLOSED)·매분 관측(HOLDING/FLAT)을 `account_position_episode`·
   `account_position_event`·`account_pnl_observation`(V24)에 남긴다. 기록 실패·취소는 회차 결과에 영향이 없고

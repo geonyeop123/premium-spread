@@ -107,6 +107,9 @@ export async function apiClient<T>(
     if (getAccessToken() === sentToken) {
       const outcome = await refreshAccessToken();
       if (outcome !== 'refreshed') throw error;
+    } else if (isOtherMember(sentToken, getAccessToken())) {
+      // 그 사이 다른 회원 토큰으로 바뀌었으면 이 요청을 그 회원으로 대신 보내지 않는다(design D12).
+      throw error;
     }
     return send<T>(path, options, getAccessToken());
   }
@@ -127,7 +130,7 @@ function refreshAccessToken(): Promise<RefreshOutcome> {
 
 async function runRefresh(): Promise<RefreshOutcome> {
   const startedEpoch = sessionEpoch;
-  const previousMember = memberIdOf(getAccessToken());
+  const previousToken = getAccessToken();
   let refreshed: { accessToken: string };
   try {
     refreshed = await withSessionLock(() =>
@@ -146,12 +149,18 @@ async function runRefresh(): Promise<RefreshOutcome> {
   if (sessionEpoch !== startedEpoch) return 'stale';
   storeAccessToken(refreshed.accessToken);
   // 다른 회원 토큰이면 원 요청을 그 회원으로 다시 보내지 않는다. 화면이 사용자 정보를 다시 맞추게 알린다(design D12).
-  const nextMember = memberIdOf(refreshed.accessToken);
-  if (previousMember !== null && nextMember !== null && previousMember !== nextMember) {
+  if (isOtherMember(previousToken, refreshed.accessToken)) {
     sessionChangedListeners.forEach((listener) => listener());
     return 'switched';
   }
   return 'refreshed';
+}
+
+/** 두 토큰의 memberId 를 모두 읽을 수 있고 서로 다를 때만 true. */
+function isOtherMember(a: string | null, b: string | null): boolean {
+  const left = memberIdOf(a);
+  const right = memberIdOf(b);
+  return left !== null && right !== null && left !== right;
 }
 
 /** access token(JWT) payload 의 memberId. JWT 가 아니거나 읽지 못하면 null — 비교하지 않는다. */

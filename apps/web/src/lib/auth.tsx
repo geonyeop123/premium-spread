@@ -50,7 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   // 복원(백오프 대기 포함)을 멈추거나 다시 시작한다. stop 은 진행 중이던 복원이 있었는지 돌려준다.
-  const restoreControl = useRef({ stop: () => false, start: () => {} });
+  const restoreControl = useRef<{ stop: () => boolean; start: () => void }>({ stop: () => false, start: () => {} });
 
   useEffect(() => {
     let stopRun: (() => void) | null = null;
@@ -110,9 +110,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     });
     const offChanged = onSessionChanged(() => {
-      apiClient<User>('/members/me').then(setUser, (error) => {
-        if (error instanceof ApiError && error.status === 401) setUser(null);
-      });
+      // 다른 회원 토큰으로 바뀌었다. 확인 전에는 이전 사용자를 보이지 않고 복원과 같은 규칙으로 다시 맞춘다(design D12).
+      // 진행 중인 복원 요청은 이전 회원의 결과(401)라 물려받지 않는다.
+      stop();
+      sessionRestoreInFlight = null;
+      setUser(null);
+      setLoading(true);
+      start();
     });
     return () => {
       stop();

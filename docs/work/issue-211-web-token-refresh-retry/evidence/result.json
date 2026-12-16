@@ -1,0 +1,39 @@
+[
+  {
+    "name": "폴링 401 → refresh 1회 → 같은 요청 200 재시도, 로그인 유지",
+    "ok": true,
+    "detail": [
+      "GET /account-pnl/live 401",
+      "POST /auth/refresh 200",
+      "GET /account-pnl/live 200"
+    ]
+  },
+  {
+    "name": "복원 500 두 번: 로딩 표시·토큰 유지, 2s·4s 백오프 뒤 회복",
+    "ok": true,
+    "detail": {
+      "loadingShown": 1,
+      "me": [
+        "82.6s 500",
+        "84.7s 500",
+        "88.7s 200"
+      ]
+    }
+  },
+  {
+    "name": "두 탭 동시 만료: refresh 2회 모두 200(직렬화), 두 탭 로그인 유지",
+    "ok": true,
+    "detail": [
+      "90.6s 200",
+      "90.9s 200"
+    ]
+  },
+  {
+    "name": "refresh 401 이면 로그인 안내로 바뀌고 토큰 삭제",
+    "ok": true,
+    "detail": [
+      "GET /members/me 401",
+      "POST /auth/refresh 401"
+    ]
+  }
+]

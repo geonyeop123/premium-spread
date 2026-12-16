@@ -269,6 +269,26 @@ describe('apiClient 401 재시도', () => {
     expect(changed).toHaveBeenCalledTimes(1);
   });
 
+  it('계정이 바뀐 뒤 늦게 온 이전 회원 요청의 401 은 새 회원 토큰으로 재요청하지 않는다', async () => {
+    const jwt = (memberId: number) => `h.${btoa(JSON.stringify({ memberId })).replace(/=+$/, '')}.s`;
+    api.setAccessToken(jwt(1));
+    const late = deferred<Response>();
+    const calls = stubFetch((c) => {
+      if (isRefresh(c)) return json(200, { accessToken: jwt(2) });
+      if (c.url.endsWith('/positions')) return late.promise;
+      return unauthorized();
+    });
+    const slow = api.apiClient('/positions');
+    await vi.waitFor(() => expect(calls.length).toBe(1));
+
+    await expect(api.apiClient('/account-pnl/live')).rejects.toMatchObject({ status: 401 });
+    expect(api.getAccessToken()).toBe(jwt(2));
+
+    late.resolve(unauthorized());
+    await expect(slow).rejects.toMatchObject({ status: 401 });
+    expect(calls.filter((c) => c.url.endsWith('/positions'))).toHaveLength(1);
+  });
+
   it('세션 작업은 진행 중인 refresh 가 끝난 뒤 같은 락 안에서 실행한다', async () => {
     api.setAccessToken('old');
     const lockNames: string[] = [];

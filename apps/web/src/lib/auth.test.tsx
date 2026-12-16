@@ -284,4 +284,58 @@ describe('AuthProvider 세션', () => {
 
     await waitFor(() => expect(result.current.user).toEqual(OTHER));
   });
+
+  it('계정 변경을 확인하는 동안 이전 사용자를 보이지 않고, 확인이 500 이면 다시 시도한다', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const jwt = (memberId: number) => `h.${btoa(JSON.stringify({ memberId })).replace(/=+$/, '')}.s`;
+    const OTHER = { id: 2, email: 'b@x.y', nickname: 'b' };
+    api.setAccessToken(jwt(1));
+    let otherMeCalls = 0;
+    stubFetch((c) => {
+      if (c.path === '/members/me') {
+        if (c.auth !== `Bearer ${jwt(2)}`) return json(200, USER);
+        otherMeCalls += 1;
+        return otherMeCalls === 1 ? serverError() : json(200, OTHER);
+      }
+      if (c.path === '/auth/refresh') return json(200, { accessToken: jwt(2) });
+      return unauthorized();
+    });
+    const { result } = renderAuth();
+    await flush();
+    expect(result.current.user).toEqual(USER);
+
+    await act(async () => {
+      await api.apiClient('/account-pnl/live').catch(() => undefined);
+    });
+    await flush();
+
+    expect(result.current.user).toBeNull();
+    expect(result.current.loading).toBe(true);
+    expect(window.sessionStorage.getItem(TOKEN_KEY)).toBe(jwt(2));
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    await flush();
+
+    expect(result.current.user).toEqual(OTHER);
+    expect(result.current.loading).toBe(false);
+  });
+
+  it('복원 중 계정이 바뀌면 로그아웃하지 않고 새 회원으로 복원한다', async () => {
+    const jwt = (memberId: number) => `h.${btoa(JSON.stringify({ memberId })).replace(/=+$/, '')}.s`;
+    const OTHER = { id: 2, email: 'b@x.y', nickname: 'b' };
+    api.setAccessToken(jwt(1));
+    stubFetch((c) => {
+      if (c.path === '/members/me') return c.auth === `Bearer ${jwt(2)}` ? json(200, OTHER) : unauthorized();
+      if (c.path === '/auth/refresh') return json(200, { accessToken: jwt(2) });
+      return unauthorized();
+    });
+
+    const { result } = renderAuth();
+
+    await waitFor(() => expect(result.current.user).toEqual(OTHER));
+    expect(result.current.loading).toBe(false);
+    expect(window.sessionStorage.getItem(TOKEN_KEY)).toBe(jwt(2));
+  });
 });
