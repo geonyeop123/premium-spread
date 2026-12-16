@@ -5,4 +5,4 @@
            "note": "표준 리뷰 0건, 집중 리뷰 2건. [high] 대문자 scheme은 수정, 같은 항목의 문자열 연결 URL은 보류(정적 스캐너로 판정 불가). [medium] 동적 include는 Gradle leaf project 대조로 수정"},
  "claude_review": {"findings": 8, "fixed": 6, "held": 2,
                    "note": "Low 6건(6번이 3갈래라 8항목). 보류: 문자열 연결 URL, 다른 테스트 JVM의 timezone 교차 확인(루트 build.gradle.kts verifyTestIsolationPolicy는 맡는 파일 밖)"},
- "dod_verdict": "PASS", "mr_url": null}
+ "dod_verdict": "PASS", "mr_url": "https://github.com/geonyeop123/premium-spread/pull/234"}
