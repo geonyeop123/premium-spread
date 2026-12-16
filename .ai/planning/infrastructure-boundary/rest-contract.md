@@ -9,11 +9,9 @@
 | GET | `/api/v1/members/me` | 200 | `MemberResponse.Detail` |
 | POST | `/api/v1/auth/refresh` | 200 | `accessToken`; rotated refresh cookie |
 | POST | `/api/v1/auth/logout` | 204 | empty; expired refresh cookie |
-| POST | `/api/v1/tickers` | 201 | `TickerResponse.Detail` |
-| POST | `/api/v1/premiums/calculate/{symbol}` | 200 | `PremiumResponse.Detail` |
 | GET | `/api/v1/premiums/current/{symbol}` | 200 | `PremiumResponse.Current` |
 | GET | `/api/v1/premiums/history/{symbol}` | 200 | `PremiumResponse.Detail[]` |
-| GET | `/api/v1/premiums/aggregation/{symbol}` | 200 | `{data,hasMore}` |
+| GET | `/api/v1/premiums/aggregation/{symbol}` | 200 | `{data}` |
 | POST | `/api/v1/positions/auto` | 201 | `PositionResponse.Detail` |
 | POST | `/api/v1/positions/manual` | 201 | `PositionResponse.Detail` |
 | GET | `/api/v1/positions` | 200 | `PositionResponse.Detail[]` |
@@ -27,6 +25,11 @@
 | GET | `/api/v1/notifications/subscriptions/{id}` | 200 | subscription detail |
 | PATCH | `/api/v1/notifications/subscriptions/{id}` | 200 | subscription detail |
 | DELETE | `/api/v1/notifications/subscriptions/{id}` | 204 | empty |
+
+김프 조회 범위는 `[from,to)`다(issue #219). `from >= to`이면 history·aggregation·box 모두 400 `INVALID_ARGUMENT`이고,
+지원하지 않는 interval은 422 `INVALID_PREMIUM_INPUT`이다. 최대 범위는 history 24h, aggregation 1m 24h·1h 30d·1d 365d이며
+넘으면 오류 없이 `to` 쪽 최근 구간으로 잘라 돌려준다. aggregation은 `[from,to)`와 겹치는 버킷만 `{data}`로 돌려주고 다음 페이지 표시는 없다.
+box는 60일을 넘으면 400 `INVALID_ARGUMENT`다.
 
 알림 구독의 create/update/detail은 `koreaExchange`와 `foreignExchange`를 canonical pair로 보존한다. 기존 create
 요청이 두 필드를 생략하면 BITHUMB/BINANCE를 사용하며, update에서는 두 필드를 함께 제공해야 한다. enum 또는
