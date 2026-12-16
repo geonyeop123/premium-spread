@@ -132,7 +132,7 @@ class LoggingAutoConfigurationTest {
     fun `prd JSON appender는 실제 출력의 message MDC stacktrace 민감정보를 마스킹한다`() {
         val loggerContext = LoggerContext()
         try {
-            configureProductionLogging(loggerContext)
+            configureLogging(loggerContext, "prd")
             val rootLogger = loggerContext.getLogger(Logger.ROOT_LOGGER_NAME)
             val appender =
                 rootLogger.getAppender("CONSOLE_JSON") as OutputStreamAppender<ILoggingEvent>
@@ -172,13 +172,60 @@ class LoggingAutoConfigurationTest {
         }
     }
 
-    private fun configureProductionLogging(loggerContext: LoggerContext) {
+    @Test
+    fun `텍스트 appender는 예외와 cause 메시지의 민감정보를 마스킹한다`() {
+        val loggerContext = LoggerContext()
+        try {
+            configureLogging(loggerContext, "local")
+            val rootLogger = loggerContext.getLogger(Logger.ROOT_LOGGER_NAME)
+            val appender = rootLogger.getAppender("CONSOLE") as OutputStreamAppender<ILoggingEvent>
+            val cause = IllegalArgumentException("refresh_token=cause-secret")
+            val event =
+                LoggingEvent().apply {
+                    loggerName = "io.premiumspread.logging.text-probe"
+                    level = Level.ERROR
+                    message = "가입 실패"
+                    threadName = "text-logging-test"
+                    timeStamp = System.currentTimeMillis()
+                    setThrowableProxy(
+                        ch.qos.logback.classic.spi.ThrowableProxy(
+                            IllegalStateException("duplicate email user@example.com", cause),
+                        ),
+                    )
+                }
+
+            val text = String(checkNotNull(appender.encoder).encode(event), StandardCharsets.UTF_8)
+
+            assertThat(text).contains("가입 실패", "***MASKED***", "IllegalStateException", "Caused by", "\tat ")
+            assertThat(text).doesNotContain("user@example.com", "cause-secret")
+        } finally {
+            loggerContext.stop()
+        }
+    }
+
+    @Test
+    fun `io premiumspread DEBUG는 prd에서 적용되지 않는다`() {
+        assertThat(premiumSpreadLoggerLevel("prd")).isNotEqualTo(Level.DEBUG)
+        assertThat(premiumSpreadLoggerLevel("local")).isEqualTo(Level.DEBUG)
+    }
+
+    private fun premiumSpreadLoggerLevel(profile: String): Level {
+        val loggerContext = LoggerContext()
+        try {
+            configureLogging(loggerContext, profile)
+            return loggerContext.getLogger("io.premiumspread").effectiveLevel
+        } finally {
+            loggerContext.stop()
+        }
+    }
+
+    private fun configureLogging(loggerContext: LoggerContext, profile: String) {
         val environment =
             MockEnvironment()
-                .withProperty("spring.profiles.active", "prd")
+                .withProperty("spring.profiles.active", profile)
                 .withProperty("LOG_PATH", "build/test-logs")
                 .withProperty("APP_NAME", "logging-test")
-        environment.setActiveProfiles("prd")
+        environment.setActiveProfiles(profile)
         val constructor =
             Class.forName("org.springframework.boot.logging.logback.SpringBootJoranConfigurator")
                 .getDeclaredConstructor(LoggingInitializationContext::class.java)
