@@ -77,11 +77,17 @@ internal object AlertFormat {
     /** 음수 `-`, 그 밖 `+`. */
     fun sign(value: BigDecimal): String = if (value.signum() < 0) "-" else "+"
 
-    /** `+1.11%` / `-0.10%`. */
-    fun percent(value: BigDecimal): String = sign(value) + format("0.00", value.abs()) + "%"
+    /** `+1.11%` / `-0.10%`. 소수 둘째 자리 반올림 후 부호 — 반올림 0 이면 `+0.00%`. */
+    fun percent(value: BigDecimal): String = signedHundredths(value) + "%"
 
-    /** `+1.25%p`. */
-    fun percentPoint(value: BigDecimal): String = sign(value) + format("0.00", value.abs()) + "%p"
+    /** `+1.25%p`. 소수 둘째 자리 반올림 후 부호 — 반올림 0 이면 `+0.00%p`. */
+    fun percentPoint(value: BigDecimal): String = signedHundredths(value) + "%p"
+
+    // 부호를 반올림 전 값으로 정하면 -0.004 가 `-0.00` 으로 찍힌다. 반올림한 값으로 부호와 숫자를 함께 정한다.
+    private fun signedHundredths(value: BigDecimal): String {
+        val rounded = value.setScale(2, RoundingMode.HALF_UP)
+        return sign(rounded) + format("0.00", rounded.abs())
+    }
 
     /** `1.78%` / `-0.50%` (양수 부호 없음). 반올림 후 0 이면 부호 없이 `0.00%`. */
     fun premium(value: BigDecimal): String {

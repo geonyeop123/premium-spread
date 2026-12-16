@@ -1,0 +1,5 @@
+{"workflow": "feature-track", "version": 2, "mode": "orca-worker", "track": "S", "track_reason": "원인·위치 특정(AlertFormat.percent·percentPoint), 2파일, 필드·엔드포인트 추가 없음",
+ "upgraded_from": null, "user_override": false, "delegated_tasks": 0,
+ "codex": {"mode": "quick", "spec_rounds": 0, "findings": 0, "fixed": 0, "held": 0, "timeout": false},
+ "claude_review": {"findings": null, "fixed": null},
+ "dod_verdict": "n/a", "mr_url": null}
