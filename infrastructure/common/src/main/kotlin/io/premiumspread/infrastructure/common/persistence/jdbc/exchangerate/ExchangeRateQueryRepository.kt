@@ -1,5 +1,6 @@
 package io.premiumspread.infrastructure.common.persistence.jdbc.exchangerate
 
+import io.premiumspread.domain.exchangerate.ExchangeRateSnapshot as DomainExchangeRateSnapshot
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
 import java.math.BigDecimal
@@ -43,4 +44,12 @@ data class ExchangeRateSnapshot(
     val quoteCurrency: String,
     val rate: BigDecimal,
     val observedAt: Instant,
-)
+) {
+    /** source 는 저장하지 않으므로 domain 기본값(FX_PROVIDER)을 쓴다. */
+    fun toDomain(): DomainExchangeRateSnapshot = DomainExchangeRateSnapshot(
+        baseCurrency = baseCurrency,
+        quoteCurrency = quoteCurrency,
+        rate = rate,
+        observedAt = observedAt,
+    )
+}

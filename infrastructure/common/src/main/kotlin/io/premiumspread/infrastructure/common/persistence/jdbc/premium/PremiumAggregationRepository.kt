@@ -112,48 +112,4 @@ class PremiumAggregationRepository(private val jdbcTemplate: JdbcTemplate, priva
             Timestamp.from(clock.instant()),
         )
     }
-
-    fun findLatestMinute(pair: MarketPair): PremiumAggregation? {
-        val results = jdbcTemplate.query(
-            "SELECT * FROM premium_minute WHERE korea_exchange = ? AND foreign_exchange = ? AND symbol = ? ORDER BY minute_at DESC LIMIT 1",
-            { rs, _ -> mapToAggregation(rs) },
-            pair.koreaExchange.name,
-            pair.foreignExchange.name,
-            pair.symbol.code,
-        )
-        return results.firstOrNull()
-    }
-
-    fun findLatestHour(pair: MarketPair): PremiumAggregation? {
-        val results = jdbcTemplate.query(
-            "SELECT * FROM premium_hour WHERE korea_exchange = ? AND foreign_exchange = ? AND symbol = ? ORDER BY hour_at DESC LIMIT 1",
-            { rs, _ -> mapToAggregation(rs) },
-            pair.koreaExchange.name,
-            pair.foreignExchange.name,
-            pair.symbol.code,
-        )
-        return results.firstOrNull()
-    }
-
-    fun findLatestDay(pair: MarketPair): PremiumAggregation? {
-        val results = jdbcTemplate.query(
-            "SELECT * FROM premium_day WHERE korea_exchange = ? AND foreign_exchange = ? AND symbol = ? ORDER BY day_at DESC LIMIT 1",
-            { rs, _ -> mapToAggregation(rs) },
-            pair.koreaExchange.name,
-            pair.foreignExchange.name,
-            pair.symbol.code,
-        )
-        return results.firstOrNull()
-    }
-
-    private fun mapToAggregation(rs: java.sql.ResultSet) = PremiumAggregation(
-        symbol = rs.getString("symbol"),
-        high = rs.getBigDecimal("high"),
-        low = rs.getBigDecimal("low"),
-        open = rs.getBigDecimal("open"),
-        close = rs.getBigDecimal("close"),
-        avg = rs.getBigDecimal("avg"),
-        count = rs.getInt("count"),
-        fxRate = rs.getBigDecimal("fx_rate"),
-    )
 }

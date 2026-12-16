@@ -41,17 +41,7 @@ class JpaPremiumRepositoryAdapter(
         val cached = premiumCacheReader?.get(pair)
         if (cached != null && pair == cached.pair) {
             log.debug("Premium snapshot cache hit: {}", symbol.code)
-            return PremiumSnapshot(
-                pair = cached.pair,
-                premiumRate = cached.premiumRate,
-                koreaPrice = cached.koreaPrice,
-                foreignPrice = cached.foreignPrice,
-                foreignPriceInKrw = cached.foreignPriceInKrw,
-                fxRate = cached.fxRate,
-                observedAt = cached.observedAt,
-                fxSource = cached.fxSource,
-                fxObservedAt = cached.fxObservedAt,
-            )
+            return cached.toDomain()
         }
 
         log.debug("Premium snapshot cache miss, falling back to pair DB JOIN query: {}", pair)
@@ -86,9 +76,11 @@ class JpaPremiumRepositoryAdapter(
             return persisted
         }
 
-        // 현재 Redis payload에는 범위가 완전히 적재됐음을 증명하는 coverage marker가 없다.
-        // eviction/rebuild 중의 부분 cache가 DB의 과거 bucket을 가리지 않도록 병합하되,
-        // 같은 시각의 bucket은 영속 데이터(DB)를 정본으로 삼는다.
+        // cache hit 여도 DB 를 조회해 병합한다. cache 만으로 끝내지 않는 이유는 셋이다.
+        // 1) coverage 판정 불가: payload 에 범위가 다 적재됐다는 표식이 없다. 빈 bucket 이 eviction 때문인지,
+        //    batch 정지로 원래 없는지, 아직 진행 중인 마지막 bucket 인지 구별할 수 없다.
+        // 2) DB 정본: 같은 시각 bucket 은 DB 값을 쓴다. 백필·재집계로 DB 를 고친 경우 cache 가 그 값을 가리면 안 된다.
+        // 3) 범위 상한: interval 별 조회 범위에 상한이 있어 DB 조회 비용이 작다.
         log.debug(
             "Aggregation cache/DB merge: {} {} (cache={}, DB={})",
             symbol.code,

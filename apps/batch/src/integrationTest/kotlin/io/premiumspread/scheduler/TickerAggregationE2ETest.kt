@@ -1,8 +1,8 @@
 package io.premiumspread.interfaces.scheduling
 
 import io.premiumspread.application.job.aggregation.TickerAggregationJob
-import io.premiumspread.infrastructure.common.persistence.jdbc.ticker.TickerAggregationRepository
 import io.premiumspread.application.job.aggregation.AggregationWindowPolicy
+import io.premiumspread.support.AggregationRowQueries
 import io.premiumspread.support.BatchIntegrationTestBase
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.DisplayName
@@ -20,8 +20,7 @@ class TickerAggregationE2ETest : BatchIntegrationTestBase() {
     @Autowired
     lateinit var tickerAggregationJob: TickerAggregationJob
 
-    @Autowired
-    lateinit var aggregationRepository: TickerAggregationRepository
+    private val aggregationRows by lazy { AggregationRowQueries(jdbcTemplate) }
 
     @Autowired
     lateinit var clock: Clock
@@ -94,7 +93,7 @@ class TickerAggregationE2ETest : BatchIntegrationTestBase() {
             tickerAggregationJob.aggregateMinute()
 
             // then - DB 검증
-            val result = aggregationRepository.findLatestMinute("bithumb", "btc")
+            val result = aggregationRows.findLatestMinute("bithumb", "btc")
             assertThat(result).isNotNull
             assertThat(result!!.high).isEqualByComparingTo("130000000")
             assertThat(result.low).isEqualByComparingTo("129555000")
@@ -116,8 +115,8 @@ class TickerAggregationE2ETest : BatchIntegrationTestBase() {
             tickerAggregationJob.aggregateMinute()
 
             // then - 모든 거래소/심볼 저장 없음
-            assertThat(aggregationRepository.findLatestMinute("bithumb", "btc")).isNull()
-            assertThat(aggregationRepository.findLatestMinute("binance", "btc")).isNull()
+            assertThat(aggregationRows.findLatestMinute("bithumb", "btc")).isNull()
+            assertThat(aggregationRows.findLatestMinute("binance", "btc")).isNull()
         }
 
         @Test
@@ -133,8 +132,8 @@ class TickerAggregationE2ETest : BatchIntegrationTestBase() {
             tickerAggregationJob.aggregateMinute()
 
             // then
-            assertThat(aggregationRepository.findLatestMinute("bithumb", "btc")).isNull()
-            val binanceResult = aggregationRepository.findLatestMinute("binance", "btc")
+            assertThat(aggregationRows.findLatestMinute("bithumb", "btc")).isNull()
+            val binanceResult = aggregationRows.findLatestMinute("binance", "btc")
             assertThat(binanceResult).isNotNull
             assertThat(binanceResult!!.high).isEqualByComparingTo("89500")
             assertThat(binanceResult.low).isEqualByComparingTo("89277")
@@ -175,7 +174,7 @@ class TickerAggregationE2ETest : BatchIntegrationTestBase() {
             tickerAggregationJob.aggregateHour()
 
             // then
-            val result = aggregationRepository.findLatestHour("bithumb", "btc")
+            val result = aggregationRows.findLatestHour("bithumb", "btc")
             assertThat(result).isNotNull
             assertThat(result!!.high).isEqualByComparingTo("131000000")
             assertThat(result.low).isEqualByComparingTo("129000000")
@@ -205,7 +204,7 @@ class TickerAggregationE2ETest : BatchIntegrationTestBase() {
             tickerAggregationJob.aggregateDay()
 
             // then - day는 캐시 저장 없이 DB만
-            val result = aggregationRepository.findLatestDay("bithumb", "btc")
+            val result = aggregationRows.findLatestDay("bithumb", "btc")
             assertThat(result).isNotNull
             assertThat(result!!.high).isEqualByComparingTo("132000000")
             assertThat(result.low).isEqualByComparingTo("128000000")

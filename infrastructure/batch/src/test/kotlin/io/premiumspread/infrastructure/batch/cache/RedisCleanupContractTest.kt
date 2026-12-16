@@ -7,6 +7,9 @@ import io.premiumspread.infrastructure.common.cache.premium.PremiumCacheReader
 import io.premiumspread.infrastructure.common.cache.premium.PremiumCacheWriter
 import io.premiumspread.infrastructure.common.cache.ticker.TickerCacheReader
 import io.premiumspread.infrastructure.common.cache.ticker.TickerCacheWriter
+import io.premiumspread.infrastructure.common.persistence.jdbc.notification.ActiveSubscriptionReadRepository
+import io.premiumspread.infrastructure.common.persistence.jdbc.premium.PremiumAggregationRepository
+import io.premiumspread.infrastructure.common.persistence.jdbc.ticker.TickerAggregationRepository
 import io.premiumspread.redis.RedisKeyGenerator
 import io.premiumspread.redis.RedisTtl
 import org.assertj.core.api.Assertions.assertThat
@@ -65,6 +68,14 @@ class RedisCleanupContractTest {
         listOf(PremiumCacheWriter::class.java, TickerCacheWriter::class.java, FxCacheWriter::class.java).forEach { writer ->
             assertThat(methodNames(writer)).describedAs(writer.simpleName).doesNotContain("saveAfterCommit")
         }
+    }
+
+    @Test
+    fun `aggregation and subscription repositories drop the test only latest and symbol only reads`() {
+        val latest = arrayOf("findLatestMinute", "findLatestHour", "findLatestDay")
+        assertThat(methodNames(PremiumAggregationRepository::class.java)).doesNotContain(*latest)
+        assertThat(methodNames(TickerAggregationRepository::class.java)).doesNotContain(*latest)
+        assertThat(methodNames(ActiveSubscriptionReadRepository::class.java)).doesNotContain("findActiveBySymbol")
     }
 
     private fun methodNames(type: Class<*>): Set<String> = type.declaredMethods.map { it.name }.toSet()

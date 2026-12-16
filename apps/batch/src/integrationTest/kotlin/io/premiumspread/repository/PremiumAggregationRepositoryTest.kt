@@ -5,6 +5,7 @@ import io.premiumspread.domain.ticker.Exchange
 import io.premiumspread.domain.ticker.Symbol
 import io.premiumspread.infrastructure.common.persistence.jdbc.premium.PremiumAggregation
 import io.premiumspread.infrastructure.common.persistence.jdbc.premium.PremiumAggregationRepository
+import io.premiumspread.support.AggregationRowQueries
 import io.premiumspread.support.BatchIntegrationTestBase
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.DisplayName
@@ -21,6 +22,8 @@ class PremiumAggregationRepositoryTest : BatchIntegrationTestBase() {
 
     @Autowired
     lateinit var repository: PremiumAggregationRepository
+
+    private val rows by lazy { AggregationRowQueries(jdbcTemplate) }
 
     private val minuteAt = Instant.parse("2024-01-29T12:00:00Z")
     private val hourAt = Instant.parse("2024-01-29T12:00:00Z")
@@ -54,7 +57,7 @@ class PremiumAggregationRepositoryTest : BatchIntegrationTestBase() {
             repository.saveMinute(pair, minuteAt, agg())
 
             // then
-            val result = repository.findLatestMinute(pair)
+            val result = rows.findLatestMinute(pair)
             assertThat(result).isNotNull
             assertThat(result!!.high).isEqualByComparingTo("2.00")
             assertThat(result.low).isEqualByComparingTo("1.50")
@@ -77,7 +80,7 @@ class PremiumAggregationRepositoryTest : BatchIntegrationTestBase() {
             repository.saveMinute(pair, minuteAt, agg(high = "3.00", count = 15))
 
             // then - 갱신된 값 반환
-            val result = repository.findLatestMinute(pair)
+            val result = rows.findLatestMinute(pair)
             assertThat(result!!.high).isEqualByComparingTo("3.00")
             assertThat(result.count).isEqualTo(15)
             val count = jdbcTemplate.queryForObject(
@@ -94,7 +97,7 @@ class PremiumAggregationRepositoryTest : BatchIntegrationTestBase() {
             repository.saveMinute(pair, minuteAt.plusSeconds(60), agg(high = "3.00"))
 
             // when
-            val result = repository.findLatestMinute(pair)
+            val result = rows.findLatestMinute(pair)
 
             // then - 더 나중 시각의 데이터
             assertThat(result!!.high).isEqualByComparingTo("3.00")
@@ -102,7 +105,7 @@ class PremiumAggregationRepositoryTest : BatchIntegrationTestBase() {
 
         @Test
         fun `데이터가 없으면 null을 반환한다`() {
-            assertThat(repository.findLatestMinute(pair)).isNull()
+            assertThat(rows.findLatestMinute(pair)).isNull()
         }
 
         @Test
@@ -111,8 +114,8 @@ class PremiumAggregationRepositoryTest : BatchIntegrationTestBase() {
             repository.saveMinute(pair, minuteAt, agg(high = "2.00"))
             repository.saveMinute(upbitPair, minuteAt, agg(high = "7.00"))
 
-            assertThat(repository.findLatestMinute(pair)!!.high).isEqualByComparingTo("2.00")
-            assertThat(repository.findLatestMinute(upbitPair)!!.high).isEqualByComparingTo("7.00")
+            assertThat(rows.findLatestMinute(pair)!!.high).isEqualByComparingTo("2.00")
+            assertThat(rows.findLatestMinute(upbitPair)!!.high).isEqualByComparingTo("7.00")
         }
     }
 
@@ -126,7 +129,7 @@ class PremiumAggregationRepositoryTest : BatchIntegrationTestBase() {
             repository.saveHour(pair, hourAt, agg(high = "3.00", count = 60))
 
             // then
-            val result = repository.findLatestHour(pair)
+            val result = rows.findLatestHour(pair)
             assertThat(result).isNotNull
             assertThat(result!!.high).isEqualByComparingTo("3.00")
             assertThat(result.count).isEqualTo(60)
@@ -146,13 +149,13 @@ class PremiumAggregationRepositoryTest : BatchIntegrationTestBase() {
             repository.saveHour(pair, hourAt, agg(high = "3.50", count = 65))
 
             // then
-            val result = repository.findLatestHour(pair)
+            val result = rows.findLatestHour(pair)
             assertThat(result!!.high).isEqualByComparingTo("3.50")
         }
 
         @Test
         fun `데이터가 없으면 null을 반환한다`() {
-            assertThat(repository.findLatestHour(pair)).isNull()
+            assertThat(rows.findLatestHour(pair)).isNull()
         }
     }
 
@@ -166,7 +169,7 @@ class PremiumAggregationRepositoryTest : BatchIntegrationTestBase() {
             repository.saveDay(pair, dayAt, agg(high = "4.00", count = 1440))
 
             // then
-            val result = repository.findLatestDay(pair)
+            val result = rows.findLatestDay(pair)
             assertThat(result).isNotNull
             assertThat(result!!.high).isEqualByComparingTo("4.00")
             assertThat(result.count).isEqualTo(1440)
@@ -181,13 +184,13 @@ class PremiumAggregationRepositoryTest : BatchIntegrationTestBase() {
             repository.saveDay(pair, dayAt, agg(high = "5.00"))
 
             // then
-            val result = repository.findLatestDay(pair)
+            val result = rows.findLatestDay(pair)
             assertThat(result!!.high).isEqualByComparingTo("5.00")
         }
 
         @Test
         fun `데이터가 없으면 null을 반환한다`() {
-            assertThat(repository.findLatestDay(pair)).isNull()
+            assertThat(rows.findLatestDay(pair)).isNull()
         }
     }
 }
