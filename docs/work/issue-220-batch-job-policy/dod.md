@@ -3,7 +3,7 @@ feature: batch Job 실행 정책(알림 억제·zone·FX 주입) · 테스트 �
 slug: issue-220-batch-job-policy
 status: FROZEN
 frozen_at: 2026-12-16 (코디네이터 승인 msg_34e69e779169)
-verdict_commit:
+verdict_commit: 8b1fca544aebdb8de0428db231fc8171a93ea23c
 source: https://github.com/geonyeop123/premium-spread/issues/220
 ---
 
@@ -242,6 +242,23 @@ source: https://github.com/geonyeop123/premium-spread/issues/220
 - GREEN: `./gradlew :apps:batch:test --offline` → 544 tests, 0 failed. ktlint·detekt exit 0.
 - 남는 위험: `BoundedOperatorAlertAdapter` 는 큐가 차면 예외 없이 버린다(metric `outcome=dropped`). 그 경우는 넘김 성공으로 보여 되돌리지 못한다.
 
+### Gate 2 (2026-12-16, HEAD 8b1fca54 — origin/dev 95cd00aa 에 rebase 한 뒤)
+
+- AC12: `./gradlew test architectureTest :apps:batch:integrationTest --parallel --continue --offline --no-daemon` → exit 0. 모듈별(JUnit XML 합계, 실패 0·skip 0):
+  domain 890 · apps:api 177 · apps:batch test 544 · apps:batch integrationTest 153 · infrastructure:batch 313 · infrastructure:common 64 ·
+  infrastructure:api 37 · modules:jpa 7 · modules:redis 18 · supports:email 12 · supports:logging 12 · supports:monitoring 25 · architectureTest 46 → 합계 2,298.
+  (AC11 필터 실행이 apps:batch integrationTest·infrastructure:batch XML 을 덮어써서, 두 task 만 필터 없이 `./gradlew :apps:batch:integrationTest :infrastructure:batch:test --offline --no-daemon` 로 다시 돌려 153·313 을 셌다. exit 0)
+- AC1~AC8: 기준별 테스트 클래스가 AC12 실행 안에서 모두 돌았고 실패 0이다(XML 기준 tests 수): `JobFailureAlertPolicyTest` 8 · `JobExecutorTest` 12 · `domain.job.CancellationTest` 6 · `AccountPnlMonitorJobTest` 41 · `AccountRealizedPnlJobTest` 44 · `AccountPnlMonitorWiringTest` 57 · `AccountRealizedPnlWiringTest` 11 · `OwnerMarketSignalJobTest` 56 · `BatchJobPropertiesTest` 5 · `BatchConfigurationContractTest` 7 · `SchedulingDisabledContextTest` 3 · `ScheduledTriggerValidationContractTest` 1 · `TestOnlyPathRemovalTest` 7 · `ExchangeRateClientTest` 19 · `DiscordWebhookSenderAdapterTest` 21 · `OwnerAlertChannelConfigurationTest` 7.
+- AC11: 계약서의 명령 그대로 → exit 0. 52 + 14 tests, 실패 0:
+  `DuplicateJobLockIntegrationTest` 2 · `FxIngestionJobIntegrationTest` 4 · `PremiumAggregationJobIntegrationTest` 9 · `PremiumRealtimeJobIntegrationTest` 4 ·
+  `TickerAggregationJobIntegrationTest` 8 · `TradePreparationEvaluationJobIntegrationTest` 10 · `TradePreparationReconcileJobIntegrationTest` 8 ·
+  `DurableNotificationDeliveryIntegrationTest` 6 · `NotificationDisabledIntegrationTest` 1 · `WebSocketConnectionManagerRegressionTest` 14
+- AC9 (rebase 뒤 재실행): 9a 1줄(`domain/.../job/Cancellation.kt:13`) · 9b 1줄(testFixtures `MutableClock.kt:13`) · 9c~9f 출력 없음 ·
+  9g 2줄(`WebSocketConnectionManagerRegressionTest.kt:281`·`:310`, mock 서버 메시지 간격) · 9h 디렉터리 없음 · 9i `assertThat` 3줄 → 표의 기대값과 일치.
+- AC10: `git diff origin/dev...HEAD -U0 -- apps/batch infrastructure/batch domain` 의 `^\+.*(sleep\(|delay\()` 매치 0건.
+- R2: ktlint·detekt(quality-gate 명령 그대로) exit 0. R3: `bash docs/check-documentation.sh` exit 0.
+- 판정 뒤 커밋은 `docs/work/issue-220-batch-job-policy/` 문서(README·dod·run.json·understanding)만 바꾼다. gate 결과는 바뀌지 않는다.
+
 ## 사람 확인 (T4)
 
 해당 없음 (T4 기준 없음).
@@ -255,11 +272,11 @@ source: https://github.com/geonyeop123/premium-spread/issues/220
 ## 최종 판정
 
 ```
-DoD VERDICT: issue-220-batch-job-policy @ <commit SHA>
+DoD VERDICT: issue-220-batch-job-policy @ 8b1fca54
   수용기준 표:     12개  (T1 10 · T2 2 · T3 0 · T4 0)
-  T1/T2 자동:      12개 중 <p>개 PASS
+  T1/T2 자동:      12개 중 12개 PASS
   T3 기록 제출:    0개 중 0건
   T4 사람 확인:    0개 중 0건 완료, 0건 대기
-  변경 요청:       <k>건
-  =>
+  변경 요청:       1건
+  => VERIFIED
 ```

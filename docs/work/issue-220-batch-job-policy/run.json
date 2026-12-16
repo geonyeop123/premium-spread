@@ -1,0 +1,5 @@
+{"workflow": "feature-track", "version": 2, "mode": "orca-worker", "track": "L", "track_reason": "JobExecutor 실패 알림 공유 상태(동시성) 변경 + 3모듈(apps:batch·infrastructure:batch·domain)",
+ "upgraded_from": null, "user_override": false, "delegated_tasks": 2,
+ "codex": {"mode": "focused", "spec_rounds": 1, "findings": 1, "fixed": 1, "held": 0, "timeout": false},
+ "claude_review": {"findings": 9, "fixed": 3},
+ "dod_verdict": "PASS", "mr_url": null}
