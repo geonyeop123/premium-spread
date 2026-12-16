@@ -63,7 +63,7 @@ domain 모듈에 몇 가지 코드가 쌓여 있다.
 | # | 대상 | 결정 |
 |---|---|---|
 | D19 | `AuthPortsTest`의 getter-only 테스트(`refresh session은 원문 대신 hash와 family generation을 보유한다`), `PremiumPairContractTest`의 abstract-method 리플렉션 테스트 | 지운다. 컴파일러가 이미 보장하는 것만 단언한다 |
-| D20 | `OwnerAlertRoutingTest`의 `EMAIL_ONLY 는 모든 종류가 메일만`·`메일과 Discord 를 모두 쓰면 기본 표대로` | 지운다(이슈 결정). `resolve`는 종류와 무관한 한 식이고, 같은 단언을 종류별 테스트(`OwnerOpsAlertKindTest`·`OwnerMarketAlertKindTest`·`OwnerAccountAlertKindTest`의 EMAIL_ONLY 테스트와 email+discord 라우팅 테스트)가 이미 한다 |
+| D20 | `OwnerAlertRoutingTest`의 `EMAIL_ONLY 는 모든 종류가 메일만`·`메일과 Discord 를 모두 쓰면 기본 표대로` | 지운다(이슈 결정). `resolve`는 종류와 무관한 한 식이고, 같은 단언을 종류별 테스트(`OwnerOpsAlertKindTest`·`OwnerMarketAlertKindTest`·`OwnerAccountAlertKindTest`의 EMAIL_ONLY 테스트와 email+discord 라우팅 테스트)가 이미 한다. (리뷰 정정) 종류별 테스트는 27종 중 14종만 돈다. 남는 근거는 `resolve`와 `EMAIL_ONLY` 구성(`entries.associateWith`)에 종류 분기가 없다는 점이다 |
 | D21 | `accountpnl/*Test.kt`의 private `korea(`·`foreign(`·`pnl(` 빌더 | 같은 패키지 `LedgerFixtures.kt`(이미 `ledgerEpisode` 공용 빌더가 있다)에 named-parameter 빌더를 둔다. `koreaSpot(...)`·`foreignPerp(...)`는 모든 필드가 이름 붙은 기본값을 가진다. leg용은 `koreaLeg(q, avg)`·`foreignLeg(q, entry)`다. 테스트마다 다른 기본값은 호출할 때 인자로 넘겨 **단언값이 그대로**이게 한다. `pnl(...)`은 테스트마다 시그니처가 크게 달라, 공용 빌더 조합으로 줄어드는 것만 옮기고 고유 조립은 남긴다. `DomainTestFixtures`(루트 패키지)는 ticker·premium 전용이라 accountpnl 빌더를 넣지 않는다 |
 
 ## 영향 밖

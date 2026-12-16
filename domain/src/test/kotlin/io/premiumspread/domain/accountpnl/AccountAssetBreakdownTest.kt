@@ -14,6 +14,7 @@ class AccountAssetBreakdownTest {
     private fun level() = PriceLevel(BigDecimal.ONE, BigDecimal.ONE)
 
     private val koreaBase = koreaSpot(
+        quantity = BigDecimal.ONE,
         averageBuyPrice = BigDecimal.ONE,
         sellFeeRate = BigDecimal.ONE,
         bidLevels = listOf(level()),
@@ -24,6 +25,7 @@ class AccountAssetBreakdownTest {
     )
 
     private val foreignBase = foreignPerp(
+        signedQuantity = BigDecimal.ONE.negate(),
         entryPrice = BigDecimal.ONE,
         takerFeeRate = BigDecimal.ONE,
         askLevels = listOf(level()),
