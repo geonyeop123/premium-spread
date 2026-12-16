@@ -29,11 +29,15 @@
 - **Skipped 는 streak 을 바꾸지 않는다.** lock 미획득은 다른 인스턴스가 돌고 있다는 뜻이고 shutdown 은 장애가 아니다. 둘 다 건강 신호가 아니다.
 - **상태는 프로세스 메모리**(`ConcurrentHashMap<JobId, State>` + `compute`)다. 같은 JobId 의 결과는 직렬로 오지만(lock), timeout 경로(:93)는 action 이 끝나기 전에 결과를 내므로 원자 갱신이 필요하다. 재기동하면 상태가 비어 첫 실패를 다시 알린다 — 재기동 직후 1건은 허용한다.
 - 정책 판정이 예외를 내면 알림을 보낸다(억제가 알림을 삼키는 쪽으로 실패하지 않게).
+- **정책에 넣는 결과는 `recordCompletion` 에 넘기는 결과와 같은 것 하나뿐이다.** 실행 경로별로 정리하면 다음과 같다(codex 스펙 리뷰 ISSUE-1).
+  - lock 획득 예외(:66-73)·정상 완료(:101, release 실패 포함): 그 결과를 넣는다.
+  - timeout(:87-98): 즉시 만든 `Failure(JobExecutionTimeoutException)` 를 넣는다. 그 뒤 남은 action 의 최종 결과는 지금도 기록하지 않으므로 정책에도 넣지 않는다. 이 streak 은 **다음 회차의 Success** 로 복구된다. timeout 으로 lock 을 쥔 동안의 회차는 `Skipped("lock")` 이라 streak 을 바꾸지 않는다.
+  - shutdown: `shuttingDown` 이 true 이면 정책을 아예 거치지 않는다. Failure 는 지금처럼 `Skipped(SHUTDOWN)` 으로 바뀌고, 종료 신호 뒤 끝난 **Success 도 복구 알림을 내지 않는다**(종료 중 알림은 운영 신호가 아니다).
 - 운영 신호 Job 의 JobRunRecorder 연속 실패 감시(#91)는 `runRecorder` 기록을 읽으므로 영향이 없다. 기록은 지금처럼 매 회차 남긴다.
 
 ### D2. `AccountPnlMonitorJob` zone 주입과 생성자 기본값
 
-- `AccountPnlMonitorConfiguration` 이 `@Value("\${aggregation.zone:Asia/Seoul}")` 로 받은 `ZoneId` 를 넘긴다(다른 owner Job 설정과 같은 방식).
+- `AccountPnlMonitorConfiguration` 이 `@Value("\${aggregation.zone:Asia/Seoul}")` 로 받은 `ZoneId` 를 넘긴다(다른 owner Job 설정과 같은 방식). `BatchZoneConsistencyValidator` 가 `batch.scheduling.zone == aggregation.zone` 을 강제하므로 검증 테스트는 두 키를 같은 값(UTC)으로 준다.
 - 생성자에서 `zone`·`hourlyReportEnabled` 기본값을 **모두** 없앤다. zone 기본값을 남기면 이번 결함(설정이 안 넘겨도 컴파일됨)이 다시 생길 수 있다.
 - `accountAlerts: AccountAlertSettings?` 를 non-null 필수로 바꾸고 `?: AccountAlertDecision(loaded.account, emptyList())` 분기를 지운다(이슈 "운영에서 닿지 않는 분기"). null 을 넘기던 테스트는 계정 알림이 발생하지 않는 설정이나 결과 단언 조정으로 고친다.
 
