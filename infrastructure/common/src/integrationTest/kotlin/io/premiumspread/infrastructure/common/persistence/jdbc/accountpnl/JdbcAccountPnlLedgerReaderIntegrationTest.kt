@@ -1,6 +1,7 @@
 package io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl
 
 import io.premiumspread.domain.accountpnl.LedgerCursor
+import io.premiumspread.domain.accountpnl.LedgerEpisodeStatus
 import io.premiumspread.domain.accountpnl.LedgerState
 import io.premiumspread.domain.accountpnl.SettlementFailure
 import io.premiumspread.domain.accountpnl.SettlementStatus
@@ -108,14 +109,14 @@ class JdbcAccountPnlLedgerReaderIntegrationTest {
         val episodes = reader.page(null, null, null, 10).episodes.associateBy { it.id }
 
         val b = episodes.getValue(bare)
-        assertThat(b.status).isEqualTo("OPEN")
+        assertThat(b.status).isEqualTo(LedgerEpisodeStatus.OPEN)
         assertThat(b.closedAt).isNull()
         assertThat(b.koreaSettlement).isNull()
         assertThat(b.settledSeq).isNull()
         assertThat(b.totalRealizedKrw).isNull()
         assertThat(b.fxRate).isNull()
         val f = episodes.getValue(full)
-        assertThat(f.status).isEqualTo("CLOSED")
+        assertThat(f.status).isEqualTo(LedgerEpisodeStatus.CLOSED)
         assertThat(f.closedAt).isEqualTo(at(11).plusSeconds(60))
         assertThat(f.koreaSettlement).isEqualTo(SettlementStatus.CONFIRMED)
         assertThat(f.foreignSettlement).isEqualTo(SettlementStatus.MANUAL)

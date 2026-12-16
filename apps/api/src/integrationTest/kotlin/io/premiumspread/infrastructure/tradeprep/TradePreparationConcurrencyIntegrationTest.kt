@@ -97,7 +97,6 @@ class TradePreparationConcurrencyIntegrationTest @Autowired constructor(
                             desiredEntryPremiumRate = BigDecimal("3.00"),
                             boundBalanceSnapshotId = "declared-1",
                             boundBalanceBasis = BalanceBasis.UNVERIFIED,
-                            at = Instant.parse("2026-08-30T00:00:00Z"),
                         )
                         tradePreparationRepository.save(plan)
                         Unit
@@ -127,7 +126,6 @@ class TradePreparationConcurrencyIntegrationTest @Autowired constructor(
             desiredEntryPremiumRate = BigDecimal("3.00"),
             boundBalanceSnapshotId = "recorded-1",
             boundBalanceBasis = BalanceBasis.FRESH,
-            at = Instant.parse("2026-08-30T00:00:00Z"),
         )
         tradePreparationRepository.save(armed)
         val reloadedArmed = tradePreparationRepository.findById(armed.id)!!
@@ -143,7 +141,6 @@ class TradePreparationConcurrencyIntegrationTest @Autowired constructor(
             desiredEntryPremiumRate = BigDecimal("2.00"),
             boundBalanceSnapshotId = "declared-2",
             boundBalanceBasis = BalanceBasis.UNVERIFIED,
-            at = Instant.parse("2026-08-30T00:00:02Z"),
         )
 
         assertThatThrownBy { tradePreparationRepository.save(challenger) }
@@ -160,7 +157,6 @@ class TradePreparationConcurrencyIntegrationTest @Autowired constructor(
             desiredEntryPremiumRate = BigDecimal("3.00"),
             boundBalanceSnapshotId = "recorded-2",
             boundBalanceBasis = BalanceBasis.FRESH,
-            at = Instant.parse("2026-08-30T00:00:00Z"),
         )
         tradePreparationRepository.save(saved)
 

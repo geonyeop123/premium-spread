@@ -243,7 +243,6 @@ class TradePreparationEvaluationServiceTest {
             desiredEntryPremiumRate = BigDecimal("1.50"),
             boundBalanceSnapshotId = "snap-1",
             boundBalanceBasis = basis,
-            at = now,
         )
         return plan
     }

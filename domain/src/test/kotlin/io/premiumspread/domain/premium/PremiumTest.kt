@@ -187,7 +187,7 @@ class PremiumTest {
             ticker(Exchange.FX_PROVIDER, Quote.fx(Currency.USD, Currency.KRW), fxRate.toPlainString(), observedAt),
         )
 
-        val expected = PremiumPolicy.calculate(koreaPrice, foreignPrice, fxRate).entityPremiumRate
+        val expected = PremiumPolicy.calculate(koreaPrice, foreignPrice, fxRate).displayPremiumRate
 
         assertThat(premium.premiumRate).isEqualByComparingTo(expected)
     }

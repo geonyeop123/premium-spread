@@ -168,4 +168,17 @@ class AccountAlertStateTest {
         assertThatThrownBy { AccountAlertSettings(referenceStepWidth = bd("-0.5")) }
             .isInstanceOf(IllegalArgumentException::class.java)
     }
+
+    @Test
+    fun `PositionLegs 는 두 leg 조합으로 열림·헤지·flat 을 판정한다`() {
+        val korea = KoreaLeg.of(bd("0.3"), bd("100000000"))
+        val short = ForeignLeg.of(bd("-0.3"), bd("70000"))
+
+        fun state(legs: PositionLegs) = listOf(legs.isOpen, legs.hedged, legs.isFlat)
+
+        assertThat(state(PositionLegs(KoreaLeg.EMPTY, ForeignLeg.FLAT))).containsExactly(false, false, true)
+        assertThat(state(PositionLegs(korea, ForeignLeg.FLAT))).containsExactly(true, false, false)
+        assertThat(state(PositionLegs(KoreaLeg.EMPTY, short))).containsExactly(true, false, false)
+        assertThat(state(PositionLegs(korea, short))).containsExactly(true, true, false)
+    }
 }

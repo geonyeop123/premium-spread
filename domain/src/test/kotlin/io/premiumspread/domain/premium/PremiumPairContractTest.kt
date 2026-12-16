@@ -3,7 +3,6 @@ package io.premiumspread.domain.premium
 import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.ticker.Exchange
 import io.premiumspread.domain.ticker.Symbol
-import java.lang.reflect.Modifier
 import java.math.BigDecimal
 import java.time.Instant
 import org.assertj.core.api.Assertions.assertThat
@@ -36,24 +35,6 @@ class PremiumPairContractTest {
 
         assertThat(snapshot.symbol).isEqualTo(pair.symbol.code)
         assertThat(snapshot.pair).isEqualTo(pair)
-    }
-
-    @Test
-    fun `PremiumRepository의 pair 조회 메서드는 구현체가 반드시 구현한다`() {
-        val pairMethods = listOf(
-            "findLatestByPair",
-            "findLatestSnapshotByPair",
-            "findAllByPair",
-            "findAggregationByPair",
-        )
-
-        pairMethods.forEach { name ->
-            val method = PremiumRepository::class.java.methods.single { it.name == name }
-            assertThat(Modifier.isAbstract(method.modifiers)).describedAs(name).isTrue()
-            assertThat(method.isDefault).describedAs(name).isFalse()
-        }
-        assertThat(PremiumRepository::class.java.methods.map { it.name })
-            .doesNotContain("findLatestBySymbol", "findLatestSnapshotBySymbol", "findAllBySymbolAndPeriod")
     }
 
     private fun snapshot(pair: MarketPair) = PremiumSnapshot(

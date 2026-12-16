@@ -277,7 +277,7 @@ class AccountLivePositionTest {
     fun `열린 건이 없으면 FLAT 이고 마지막 정리 건 막대는 장부 값으로 합이 확정 손익이다`() {
         val closed = LedgerEpisode(
             id = 3,
-            status = "CLOSED",
+            status = LedgerEpisodeStatus.CLOSED,
             openedAt = Instant.parse("2026-11-13T00:00:00Z"),
             closedAt = Instant.parse("2026-11-14T02:30:00Z"),
             koreaSettlement = SettlementStatus.CONFIRMED,
@@ -325,7 +325,7 @@ class AccountLivePositionTest {
     @Test
     fun `확정 전 마지막 정리 건은 막대 값이 모두 null 이다`() {
         val pending = LedgerEpisode(
-            3, "CLOSED", openedAt, observedAt, SettlementStatus.PENDING, SettlementStatus.PENDING,
+            3, LedgerEpisodeStatus.CLOSED, openedAt, observedAt, SettlementStatus.PENDING, SettlementStatus.PENDING,
             null, null, null, null, null, null, null, null, null, null,
         )
         val last = live(AccountLiveSnapshot(null, null, null, null, emptyList(), null, null, null, null, pending))

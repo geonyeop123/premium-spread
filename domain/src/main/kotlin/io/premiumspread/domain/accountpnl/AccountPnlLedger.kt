@@ -9,13 +9,13 @@ import java.time.ZoneId
 /** 확정 손익 장부의 건 분류 (design D4). */
 enum class LedgerState { CONFIRMED, MANUAL, PENDING, NONE }
 
-/**
- * 장부의 한 건(`account_position_episode` 한 행)의 읽기 모델. 금액은 실계정 값이므로 toString 에 넣지 않는다.
- * [status] 는 `OPEN` 또는 `CLOSED`.
- */
+/** 건의 열림·닫힘. DB `account_position_episode.status` CHECK 와 같은 두 값이다. */
+enum class LedgerEpisodeStatus { OPEN, CLOSED }
+
+/** 장부의 한 건(`account_position_episode` 한 행)의 읽기 모델. 금액은 실계정 값이므로 toString 에 넣지 않는다. */
 data class LedgerEpisode(
     val id: Long,
-    val status: String,
+    val status: LedgerEpisodeStatus,
     val openedAt: Instant,
     val closedAt: Instant?,
     val koreaSettlement: SettlementStatus?,
@@ -35,7 +35,7 @@ data class LedgerEpisode(
     val hasPendingEvent: Boolean
         get() = koreaSettlement == SettlementStatus.PENDING ||
             foreignSettlement == SettlementStatus.PENDING ||
-            (status == STATUS_CLOSED && settledSeq == null)
+            (status == LedgerEpisodeStatus.CLOSED && settledSeq == null)
 
     val ledgerState: LedgerState
         get() = when {
@@ -45,10 +45,6 @@ data class LedgerEpisode(
         }
 
     override fun toString(): String = "LedgerEpisode(id=$id, status=$status, ledgerState=$ledgerState)"
-
-    private companion object {
-        const val STATUS_CLOSED = "CLOSED"
-    }
 }
 
 /** 건 목록 커서. 정렬 키 `(openedAt, id)`. */

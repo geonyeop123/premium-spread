@@ -265,6 +265,18 @@ class MarketAlertModelTest {
             .hasMessage("expected must be at least 1.")
     }
 
+    @Test
+    fun `cooledDown 은 보낸 적이 없거나 cooldown 이 다 지났을 때만 참이다`() {
+        val cooldown = Duration.ofMinutes(30)
+        val sentAt = Instant.parse("2026-10-20T01:00:00Z")
+        val never = MarketAlertState.initial("market.a.swing-up", OwnerAlertKind.PREMIUM_SWING)
+        val sent = never.copy(lastNotifiedAt = sentAt)
+
+        assertThat(never.cooledDown(cooldown, sentAt)).isTrue()
+        assertThat(sent.cooledDown(cooldown, sentAt.plus(cooldown))).isTrue()
+        assertThat(sent.cooledDown(cooldown, sentAt.plus(cooldown).minusNanos(1))).isFalse()
+    }
+
     private fun snapshot(p: MarketPair, observedAt: Instant) = PremiumSnapshot(
         pair = p,
         premiumRate = BigDecimal("1.0"),

@@ -13,6 +13,23 @@ data class ReferenceLegs(
     val foreignEntryPrice: BigDecimal,
 ) {
     override fun toString(): String = "ReferenceLegs"
+
+    companion object {
+        fun of(legs: PositionLegs): ReferenceLegs = ReferenceLegs(
+            koreaQuantity = legs.korea.quantity,
+            koreaAveragePrice = legs.korea.averageBuyPrice,
+            foreignQuantity = legs.foreign.signedQuantity.abs(),
+            foreignEntryPrice = legs.foreign.entryPrice,
+        )
+
+        /** 스냅샷 원값을 그대로 쓴다 — [KoreaLeg.of] 의 dust 처리·stripTrailingZeros 를 거치지 않는다. */
+        fun of(position: AccountHedgePosition): ReferenceLegs = ReferenceLegs(
+            koreaQuantity = position.korea.quantity,
+            koreaAveragePrice = position.korea.averageBuyPrice,
+            foreignQuantity = position.foreign.signedQuantity.abs(),
+            foreignEntryPrice = position.foreign.entryPrice,
+        )
+    }
 }
 
 /** 열려 있는 포지션 한 건. */

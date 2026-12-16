@@ -183,7 +183,6 @@ class TradePreparationInvalidationTest {
             desiredEntryPremiumRate = BigDecimal("3.00"),
             boundBalanceSnapshotId = "snap-1",
             boundBalanceBasis = boundBalanceBasis,
-            at = observedAt,
         )
         return plan
     }
