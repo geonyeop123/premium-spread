@@ -72,6 +72,8 @@ aggregation이 이미 범위를 자르고 있으므로(`from = max(from, to - ma
 
 박스 호출(`kstBoxDateRange`, boxApi.ts:66)은 `to = KST 날짜(end) + 1일 > from`이다. 폭은 최대 57일(1d 첫 로드 56일 창 + 1, 과거 56일 덩어리 + 1)이라 60일 한도 안이다. 따라서 400 전환 대상(역전·같음·60일 초과)을 보내지 않는다. web은 status·code로 분기하지 않는다. 남는 것은 주석 :218("서버는 `to` 버킷도 돌려준다")과 `hasMore` 타입(:253)뿐이다. 둘 다 #223에 넘긴다.
 
+dev 머지(#223 포함, 67877dd4) 뒤 다시 대조했다. 위 줄 번호는 머지 전 기준이고 지금은 1~2줄 앞당겨졌다(`loadBoxChart` 호출 :157, 과거 덩어리 :212, 주석 :217). #223은 `hasMore` 타입을 지우고 `mergeAggregationRows`의 `'append'` 인자를 없앴다. 병합은 여전히 들어온 첫 행 시각부터 기존 행을 교체하고, `tailFrom`·`loadBoxHistory`의 `from`·`to` 계산은 바뀌지 않았다. 그래서 결론은 같다. 남은 것은 주석 :217 하나다.
+
 ### D5. symbol 진입점을 지운다
 
 | 대상 | 처리 |

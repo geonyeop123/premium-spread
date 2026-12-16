@@ -99,9 +99,7 @@ flowchart LR
 ## 7. 후속·리스크·함정
 
 - **외부 계약이 바뀐다.** 소비자는 web 하나이고, 호출별 대조는 design.md D4-a에 있다. 결론은 빠지는 버킷이 없고 `from >= to`를 보내지 않는다는 것이다.
-- **web 잔여(#223):**
-  - `boxChartData.ts` ~:218 주석 "서버는 `to` 버킷도 돌려준다"가 틀린 설명이 됐다.
-  - `boxChartData.ts` :253의 `hasMore` 타입과 `BoxChart.test.tsx` :80 mock이 남아 있다. 런타임 동작에는 영향이 없다.
+- **web 잔여:** #223 머지로 `hasMore` 타입·mock은 사라졌다. `boxChartData.ts:217` 주석 "서버는 `to` 버킷(기존 첫 행)도 돌려준다"만 틀린 설명으로 남았다. 동작은 맞다 — `prependRows`는 기존 첫 행보다 이른 행만 붙이고, `mergeAggregationRows`는 들어온 첫 행부터 교체한다.
 - **premium 원시 row writer가 없다.**
   - history 엔드포인트는 새 row가 쌓이지 않는 테이블을 읽는다.
   - `JpaPremiumRepositoryAdapter.kt:29`의 `save`는 호출자가 없고, `Premium.kt:18` `@Table(name="premium")`에 `INSERT`하는 곳도 없다.
@@ -110,6 +108,6 @@ flowchart LR
   - `VerifiedBalanceNoCacheArchitectureTest.kt:51,422`의 `CacheWarmupService` 문자열(#222).
   - 쓰는 곳이 없어진 `PremiumCommand.kt`(#218).
   - `PROJECT_STATUS.md:14`의 "cache warmup" 표기.
-- **커버리지:** Redis 테스트가 unit `test`에서 빠져 `RedisRefreshSessionStore`는 unit jacoco 집계(`test.exec`만 모은다)에서 빠진다. 로컬 `jacocoTestReport jacocoTestCoverageVerification`(f38a2d22)은 exit 0으로 기준을 넘었다. 최종 증거는 CI artifact다.
+- **커버리지:** Redis 테스트가 unit `test`에서 빠져 `RedisRefreshSessionStore`는 unit jacoco 집계(`test.exec`만 모은다)에서 빠진다. 로컬 `jacocoTestReport jacocoTestCoverageVerification`(f38a2d22, dev 머지 뒤 67877dd4)은 exit 0으로 기준을 넘었다. 최종 증거는 CI artifact다.
 - **함정:**
   - 테스트 파일 몇 개(`PremiumControllerE2ETest.kt`, `MemberControllerE2ETest.kt`, `PremiumRepositoryTest.kt`)는 CRLF/LF가 섞여 있다. 편집기가 줄바꿈을 통째로 바꾸면 diff가 파일 전체로 커진다.

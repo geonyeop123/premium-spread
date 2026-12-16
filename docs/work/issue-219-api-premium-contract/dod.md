@@ -152,6 +152,8 @@ source: https://github.com/geonyeop123/premium-spread/issues/219
 - AC14: `bash docs/check-documentation.sh` exit 0. premiums.http grep에 `[from,to)`·400·interval별 최대 범위·history 24h 샘플이 있고 `hasMore` 없음. rest-contract.md grep에 aggregation `{data}` 행(14)과 400 서술(29~32)이 있고 `hasMore`·`calculate` 없음. PROJECT_STATUS #219 행과 ARCHITECTURE_DESIGN:28은 41e07fea에서 맞췄다.
 - R2: ktlint·detekt exit 0 (f38a2d22 커밋 직전). R3·R7: `./gradlew harnessCheck harnessCheckTest verifyTestIsolationPolicy --offline --no-daemon` exit 0.
 
+- dev 머지 (67877dd4, #218·#221·#222·#223 포함): 충돌은 `.ai/PROJECT_STATUS.md`(양쪽 행 유지)와 `infrastructure/api/gradle.lockfile`(dev 쪽을 받고 `--write-locks`로 다시 생성, dev 대비 springmockk·mockk 추가분만 다름) 둘이었다. `./gradlew test architectureTest :apps:api:compileIntegrationTestKotlin :infrastructure:common:compileIntegrationTestKotlin :apps:batch:compileIntegrationTestKotlin --parallel --continue --offline --no-daemon` exit 0. 이어서 전체 실행(위와 같은 명령) exit 0 — unit·architecture task는 직전 실행과 같은 트리라 UP-TO-DATE, integrationTest 4개와 verifyMigrations는 다시 실행. test-results XML 합계 2665건, 실패 0·오류 0·건너뜀 0. `./gradlew jacocoTestReport jacocoTestCoverageVerification harnessCheck harnessCheckTest verifyTestIsolationPolicy --offline --no-daemon` exit 0. web `boxChartData.ts`를 다시 대조해 D4-a 결론이 같음을 design.md에 적었다.
+
 ## 사람 확인 (T4)
 
 해당 없음 (T4 기준 없음).
@@ -166,7 +168,7 @@ source: https://github.com/geonyeop123/premium-spread/issues/219
 ## 최종 판정
 
 ```
-DoD VERDICT: issue-219-api-premium-contract @ f38a2d22
+DoD VERDICT: issue-219-api-premium-contract @ 67877dd4
   수용기준 표:     15개  (T1 12 · T2 3 · T3 0 · T4 0)
   T1/T2 자동:      15개 중 15개 PASS
   T3 기록 제출:    0개 중 0건
