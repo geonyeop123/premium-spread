@@ -60,12 +60,21 @@ class TestIsolationArchitectureTest {
 
     private fun relative(path: Path): String = root().relativize(path).invariantSeparatorsPathString
 
-    /** 스캔 대상 모듈은 settings.gradle.kts가 정한다. 새 모듈을 include하면 자동으로 스캔된다. */
+    /**
+     * 스캔 대상 모듈은 Gradle이 평가한 subproject 목록이다. settings.gradle.kts의 include 리터럴 파싱 결과와
+     * 같아야 한다 — 변수나 반복문으로 include하면 파싱이 놓치므로 차이를 실패로 드러낸다.
+     */
     private fun projectPaths(): List<String> {
-        val paths = TestIsolationScanner.includedProjectPaths(Files.readString(root().resolve("settings.gradle.kts")))
-        val missing = paths.filterNot { path -> Files.isDirectory(root().resolve(path)) }
-        check(missing.isEmpty()) { "settings.gradle.kts includes projects without a directory: $missing" }
-        return paths
+        val gradlePaths =
+            System.getProperty("architecture.test-isolation.projects").orEmpty().split(',').filter(String::isNotBlank)
+        check(gradlePaths.isNotEmpty()) { "Missing system property: architecture.test-isolation.projects" }
+        val settingsPaths = TestIsolationScanner.includedProjectPaths(Files.readString(root().resolve("settings.gradle.kts")))
+        check(settingsPaths.toSet() == gradlePaths.toSet()) {
+            "settings.gradle.kts include literals $settingsPaths differ from Gradle projects $gradlePaths. Use string literals in include(...)."
+        }
+        val missing = gradlePaths.filterNot { path -> Files.isDirectory(root().resolve(path)) }
+        check(missing.isEmpty()) { "Gradle projects without a directory: $missing" }
+        return gradlePaths
     }
 
     private fun root(): Path = generateSequence(Path.of("").toAbsolutePath()) { it.parent }

@@ -198,6 +198,32 @@ class LoggingAutoConfigurationTest {
 
             assertThat(text).contains("가입 실패", "***MASKED***", "IllegalStateException", "Caused by", "\tat ")
             assertThat(text).doesNotContain("user@example.com", "cause-secret")
+            // 패턴의 %maskedEx 가 빠져 원문 %ex 가 암묵 추가되면 예외가 두 번 찍힌다.
+            assertThat(Regex("Caused by").findAll(text).count()).isEqualTo(1)
+        } finally {
+            loggerContext.stop()
+        }
+    }
+
+    @Test
+    fun `예외 메시지가 민감 키워드로 끝나도 다음 stack frame은 가리지 않는다`() {
+        val loggerContext = LoggerContext()
+        try {
+            configureLogging(loggerContext, "local")
+            val appender = loggerContext.getLogger(Logger.ROOT_LOGGER_NAME).getAppender("CONSOLE") as OutputStreamAppender<ILoggingEvent>
+            val event =
+                LoggingEvent().apply {
+                    loggerName = "io.premiumspread.logging.text-probe"
+                    level = Level.ERROR
+                    message = "검증 실패"
+                    threadName = "text-logging-test"
+                    timeStamp = System.currentTimeMillis()
+                    setThrowableProxy(ch.qos.logback.classic.spi.ThrowableProxy(IllegalStateException("invalid token")))
+                }
+
+            val text = String(checkNotNull(appender.encoder).encode(event), StandardCharsets.UTF_8)
+
+            assertThat(text).containsPattern("invalid token\\R\tat ")
         } finally {
             loggerContext.stop()
         }

@@ -5,7 +5,9 @@ package io.premiumspread.architecture
  * 파일 시스템 접근은 [TestIsolationArchitectureTest]가 맡고, 여기서는 문자열만 다룬다.
  */
 internal object TestIsolationScanner {
-    private val urlPattern = Regex("""(?:https?|wss?)://[^\s"')]*""")
+    // scheme 대소문자를 가리지 않는다. 구분자(`,;|<>` 등)에서 URL을 끊어 목록의 뒤쪽 URL도 따로 검사한다.
+    private val urlPattern = Regex("""(?:https?|wss?)://[^\s"'`)<>,;|]*""", RegexOption.IGNORE_CASE)
+    private val loopbackIpv4Pattern = Regex("""127(?:\.\d{1,3}){3}""")
     private val includeBlockPattern = Regex("""\binclude\s*\(([^)]*)\)""")
     private val projectPathPattern = Regex("""\"(:[^\"]+)\"""")
 
@@ -29,7 +31,7 @@ internal object TestIsolationScanner {
         host == "localhost" ||
             host == "0.0.0.0" ||
             host == "::1" ||
-            host.startsWith("127.") ||
+            loopbackIpv4Pattern.matches(host) ||
             host.endsWith(".localhost") ||
             host.endsWith(".example") ||
             host.endsWith(".example.com") ||

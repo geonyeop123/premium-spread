@@ -202,6 +202,13 @@ val architectureTest by tasks.registering(Test::class) {
         .withPropertyName("scannedTestSources")
     inputs.file(rootProject.layout.projectDirectory.file("settings.gradle.kts"))
         .withPropertyName("settingsScript")
+    systemProperty(
+        "architecture.test-isolation.projects",
+        // include(":apps:api")가 암묵으로 만드는 중간 project(:apps)는 소스가 없으므로 leaf만 넘긴다.
+        rootProject.subprojects.filter { it.childProjects.isEmpty() }.joinToString(",") { candidate ->
+            candidate.projectDir.relativeTo(rootProject.projectDir).invariantSeparatorsPath
+        },
+    )
 
     doFirst {
         architectureTargets.forEach { (propertySuffix, targetConfiguration) ->
