@@ -241,8 +241,10 @@ class JobExecutor(
         if (shuttingDown.get()) return
         when (result) {
             is JobResult.Failure -> {
+                val causeType = result.exception.javaClass.name
+                val decidedAt = clock.instant()
                 val decision = runCatching {
-                    alertPolicy.onFailure(config.jobId, result.exception.javaClass.name, clock.instant())
+                    alertPolicy.onFailure(config.jobId, causeType, decidedAt)
                 }.getOrElse {
                     // 억제 판정이 실패하면 알림을 삼키지 않고 보낸다.
                     log.warn("{} failure alert policy failed - sending alert", config.jobId.tag, it)
@@ -252,7 +254,10 @@ class JobExecutor(
                     log.debug("{} failure alert suppressed", config.jobId.tag)
                     return
                 }
-                enqueueFailureAlert(config, result, lockRetained, decision)
+                if (!enqueueFailureAlert(config, result, lockRetained, decision)) {
+                    runCatching { alertPolicy.onAlertNotSent(config.jobId, causeType, decidedAt, decision) }
+                        .onFailure { log.warn("{} failure alert policy failed on unsent alert", config.jobId.tag, it) }
+                }
             }
 
             JobResult.Success -> {
@@ -271,7 +276,7 @@ class JobExecutor(
         failure: JobResult.Failure,
         lockRetained: Boolean,
         decision: JobFailureAlertPolicy.FailureAlert,
-    ) {
+    ): Boolean {
         val streakAttributes = if (decision.consecutiveFailures > 1) {
             mapOf(
                 "consecutive_failures" to decision.consecutiveFailures.toString(),
@@ -280,7 +285,7 @@ class JobExecutor(
         } else {
             emptyMap()
         }
-        send(
+        return send(
             config,
             OperatorAlertMessage(
                 code = "BATCH_JOB_FAILED",
@@ -314,10 +319,11 @@ class JobExecutor(
         )
     }
 
-    private fun send(config: JobConfig, message: OperatorAlertMessage) {
+    /** 알림을 넘겼으면 true. 넘기다 예외가 나면 기록하고 false — 알림 실패가 Job 결과를 바꾸지 않는다. */
+    private fun send(config: JobConfig, message: OperatorAlertMessage): Boolean =
         runCatching { operatorAlert.send(message) }
             .onFailure { log.error("Failed to enqueue {} operator alert", config.jobId.tag, it) }
-    }
+            .isSuccess
 
     companion object {
         const val SHUTDOWN = "shutdown"

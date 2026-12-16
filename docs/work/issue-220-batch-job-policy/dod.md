@@ -232,6 +232,16 @@ source: https://github.com/geonyeop123/premium-spread/issues/220
 - 결과: 9b → 1줄(`infrastructure/batch/src/testFixtures/.../MutableClock.kt:13`). 9i → `assertThat` 3줄.
 - `./gradlew :apps:batch:test :infrastructure:batch:test :apps:batch:compileIntegrationTestKotlin` → exit 0, apps 542·infra 302 tests 0 failed. `./gradlew architectureTest` → exit 0.
 
+### 리뷰 수정 (2026-12-16, AC1 보강)
+
+- codex 집중 리뷰 [high]: 첫 `BATCH_JOB_FAILED` enqueue 가 예외로 실패해도 원인별 cooldown 이 시작돼 10분 동안 그 원인을 억제했다.
+- 수정: `JobExecutor.send` 가 넘김 성공 여부를 돌려주고, 실패면 `JobFailureAlertPolicy.onAlertNotSent` 가 그 결정을 되돌린다. 못 보낸 회차는 억제 건수에 넣는다.
+- RED: `./gradlew :apps:batch:test --tests '*JobFailureAlertPolicyTest' --tests '*JobExecutorTest'` → 20 tests, 2 failed (`expected: FailureAlert(consecutiveFailures=2, suppressed=1) but was: null`, `Expecting actual: [] to contain exactly ["BATCH_JOB_FAILED"]`)
+  - `JobFailureAlertPolicyTest.보내지 못한 실패 알림은 되돌려 다음 같은 원인 실패가 다시 알리고 못 보낸 회차를 억제 건수에 싣는다`
+  - `JobExecutorTest.첫 실패 알림 enqueue 가 거절되면 다음 실패 회차가 BATCH_JOB_FAILED 를 다시 보내고 결과는 바뀌지 않는다`
+- GREEN: `./gradlew :apps:batch:test --offline` → 544 tests, 0 failed. ktlint·detekt exit 0.
+- 남는 위험: `BoundedOperatorAlertAdapter` 는 큐가 차면 예외 없이 버린다(metric `outcome=dropped`). 그 경우는 넘김 성공으로 보여 되돌리지 못한다.
+
 ## 사람 확인 (T4)
 
 해당 없음 (T4 기준 없음).

@@ -248,6 +248,29 @@ class JobExecutorTest {
         assertThat(sent.map { it.code }).containsExactly("BATCH_JOB_FAILED")
     }
 
+    @Test
+    fun `첫 실패 알림 enqueue 가 거절되면 다음 실패 회차가 BATCH_JOB_FAILED 를 다시 보내고 결과는 바뀌지 않는다`() {
+        every { lock.tryAcquire(any(), any(), any(), any()) } returns true
+        every { lock.release(any(), any()) } returns Unit
+        val sent = java.util.concurrent.CopyOnWriteArrayList<OperatorAlertMessage>()
+        every { alert.send(any()) } throws IllegalStateException("alert queue down") andThenAnswer {
+            sent += firstArg<OperatorAlertMessage>()
+        }
+        val first = IllegalStateException("redis down 1")
+        val second = IllegalStateException("redis down 2")
+
+        val firstResult = executor.execute(config) { JobResult.Failure(first) }
+        val secondResult = executor.execute(config) { JobResult.Failure(second) }
+
+        assertThat(firstResult).isEqualTo(JobResult.Failure(first))
+        assertThat(secondResult).isEqualTo(JobResult.Failure(second))
+        assertThat(sent.map { it.code }).containsExactly("BATCH_JOB_FAILED")
+        assertThat(sent.single().severity).isEqualTo(AlertSeverity.CRITICAL)
+        assertThat(sent.single().attributes)
+            .containsEntry("consecutive_failures", "2")
+            .containsEntry("suppressed", "1")
+    }
+
     private fun captureAlerts(): MutableList<OperatorAlertMessage> {
         val sent = java.util.concurrent.CopyOnWriteArrayList<OperatorAlertMessage>()
         every { alert.send(capture(sent)) } returns Unit

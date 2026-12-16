@@ -83,4 +83,18 @@ class JobFailureAlertPolicyTest {
         assertThat(recoveredOther?.consecutiveFailures).isEqualTo(1)
         assertThat(policy.onFailure(JobId.FX_INGESTION, redisDown, t0.plusSeconds(2))).isNull()
     }
+
+    @Test
+    fun `보내지 못한 실패 알림은 되돌려 다음 같은 원인 실패가 다시 알리고 못 보낸 회차를 억제 건수에 싣는다`() {
+        policy.onFailure(JobId.FX_INGESTION, redisDown, t0)
+        policy.onAlertNotSent(JobId.FX_INGESTION, redisDown, t0, JobFailureAlertPolicy.FailureAlert(1, 0))
+
+        val retried = policy.onFailure(JobId.FX_INGESTION, redisDown, t0.plusSeconds(1))
+        val afterRetry = policy.onFailure(JobId.FX_INGESTION, redisDown, t0.plusSeconds(2))
+
+        assertThat(retried).isEqualTo(JobFailureAlertPolicy.FailureAlert(consecutiveFailures = 2, suppressed = 1))
+        assertThat(afterRetry).isNull()
+        assertThat(policy.onSuccess(JobId.FX_INGESTION))
+            .isEqualTo(JobFailureAlertPolicy.Recovery(consecutiveFailures = 3, suppressed = 2, failingSince = t0))
+    }
 }
