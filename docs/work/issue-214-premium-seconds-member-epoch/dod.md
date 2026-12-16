@@ -1,0 +1,78 @@
+---
+feature: premium seconds member에 관측 epoch 추가 · premium history ZSet 제거
+slug: issue-214-premium-seconds-member-epoch
+status: DRAFT
+frozen_at:
+verdict_commit:
+source: https://github.com/geonyeop123/premium-spread/issues/214
+---
+
+## 범위
+
+**포함**
+
+- premium seconds ZSet member에 관측 epoch ms 추가(`{epochMs}:rate:koreaPrice:foreignPrice:fxRate`)
+- reader가 옛 형식(4 segment)과 새 형식(5 segment)을 모두 읽음, 옛 형식 분기 삭제 시점 주석·runbook 기록
+- premium history ZSet 쓰기·읽기 제거(Job 호출, port, service, writer, reader, key·TTL 정의, 테스트)
+- `docs/runbooks/redis-contract.md` seconds·history 항목 갱신
+
+**제외** *(명시적으로 하지 않는 것 — scope creep 차단선)*
+
+- minutes·hours·days 포맷과 집계 Job(W1-e) 변경
+- 그 밖의 미사용 Redis key·reader 메서드·Redisson(W2-4), `PremiumWritePort`(W2-1)
+- ticker seconds 변경, `TimeSeriesCacheSupport` 동작 변경
+- 운영 Redis에 남은 history key 수동 삭제
+
+## 기존 gate 조사
+
+| 찾아본 것 | 있었나 | 쓸 수 있나 |
+|---|---|---|
+| architecture test | 있음 — root `architectureTest` (모듈 의존·import·bytecode 경계) | 회귀 방어선(R1)으로 쓴다. 이번 기준 자체를 재지는 않는다 |
+| lint 규칙 | 있음 — ktlint·detekt (`.github/workflows/quality-gate.yml`, `ci/bootstrap-quality-tools.sh`) | 회귀 방어선(R2) |
+| custom gradle/npm task | 있음 — `:apps:batch:integrationTest`(Redis·MySQL Testcontainers, `BatchIntegrationTestBase`), `:infrastructure:common:integrationTest`, `harnessCheck`, `docs/check-documentation.sh` | integrationTest 를 AC1~AC3·AC5 수단으로 쓴다. runbook↔코드 일치 검사는 `PremiumCacheTtlContractTest`(premium current TTL 한 줄)뿐이라 seconds·history 는 새 테스트가 필요하다 |
+| CI job | 있음 — `quality-gate.yml`(test·architectureTest·integrationTest·harness·문서 검사) | PR 에서 같은 gate 가 다시 돈다 |
+
+## 수용기준
+
+| # | 수용기준 (관찰 가능) | 근거 | 출처 | 티어 | 검증 수단 | 검증 명령 | 통과 조건 |
+|---|---|---|---|---|---|---|---|
+| AC1 | 실제 Redis에서 같은 pair로 관측 X(t0), Y(t1), X(t2)를 `PremiumCacheService.saveSecond`로 저장하면 seconds ZSet에 3건이 남고, `aggregateSecondsData(pair, t0, t2+1s)`가 open=X, close=X, count=3, avg=(2X+Y)/3(scale 4, HALF_UP)을 낸다 | 이슈 완료 기준 1·2 | `요구` | T1 | `신규테스트` `io.premiumspread.cache.PremiumSecondsCacheIntegrationTest` (같은 값 재관측 테스트) | `./gradlew :apps:batch:integrationTest --tests 'io.premiumspread.cache.PremiumSecondsCacheIntegrationTest' --offline --no-daemon` | exit 0 |
+| AC2 | 실제 Redis v2 seconds key에 옛 형식 member(`rate:korea:foreign:fx`)와 새 형식 member가 섞여 있으면 `getSecondsDataFull`이 둘 다 score 순서로 rate·fxRate를 복원해 반환하고 corrupt를 기록하지 않는다 | 이슈 완료 기준 3, 롤링 구간 | `요구` | T1 | `신규테스트` 같은 클래스 (옛·새 형식 혼재 테스트) | AC1 과 같음 | exit 0 |
+| AC3 | 실제 Redis에서 같은 `observedAt`으로 같은 snapshot을 두 번 저장하면 seconds는 1건이다 | 갱신 없는 ticker로 Job이 다시 돌 때 count가 부풀면 분봉 count·avg가 틀린다(D2) | `추론` | T1 | `신규테스트` 같은 클래스 (같은 관측 시각 재저장 테스트) | AC1 과 같음 | exit 0 |
+| AC4 | 새 형식인데 첫 segment가 정수가 아닌 member, 또는 segment 수가 4·5가 아닌 member가 범위 안에 하나라도 있으면 `getSecondsDataFull`이 빈 목록을 내고 `premium_seconds` CORRUPT를 기록하며 HIT를 기록하지 않는다 | runbook "corrupt row가 하나라도 있으면 부분 결과를 반환하지 않는다"를 새 형식에도 적용 | `추론` | T1 | `신규테스트` `io.premiumspread.infrastructure.batch.cache.PremiumCacheOperationsBranchTest` (새 형식 corrupt 테스트) | `./gradlew :infrastructure:batch:test --tests 'io.premiumspread.infrastructure.batch.cache.PremiumCacheOperationsBranchTest' --offline --no-daemon` | exit 0 |
+| AC5 | `PremiumRealtimeJob`을 실제 Redis로 한 번 돌리면 seconds member가 5 segment이고 첫 segment가 그 member의 score(epoch ms)와 같으며, `premium:bithumb:binance:btc:history` key가 존재하지 않는다 | 이슈 "정해진 것" — 새 member 형식, history 쓰기 제거 | `요구` | T1 | `신규테스트` `io.premiumspread.scheduler.PremiumSchedulerE2ETest` (seconds·history 테스트 갱신) | `./gradlew :apps:batch:integrationTest --tests 'io.premiumspread.scheduler.PremiumSchedulerE2ETest' --offline --no-daemon` | exit 0 |
+| AC6 | history 정의가 코드에서 사라진다: `RedisKeyGenerator`에 이름에 `History`가 든 메서드가 없고, `RedisTtl`에 `PREMIUM_HISTORY`가 없고, `PremiumRealtimeWritePort`·`PremiumCacheWriter`에 `saveHistory`로 시작하는 메서드가 없고, `PremiumCacheReader`에 `findAllArchived`·`getBtcHistory`가 없다 | 이슈 "정해진 것" — history 쓰기 제거와 reader·key·TTL 삭제 | `요구` | T1 | `신규테스트` `io.premiumspread.infrastructure.batch.cache.PremiumRedisContractTest` | `./gradlew :infrastructure:batch:test --tests 'io.premiumspread.infrastructure.batch.cache.PremiumRedisContractTest' --offline --no-daemon` | exit 0 |
+| AC7 | `docs/runbooks/redis-contract.md`의 seconds 행 member가 `{epochMs}:rate:koreaPrice:foreignPrice:fxRate`이고, `:history`를 담은 key 줄이 없으며, 옛 형식 분기 삭제 시점 문장이 있다. 같은 테스트가 `saveToSeconds`가 쓴 member를 문서 형식의 segment 수(5)와 대조한다 | 이슈 완료 기준 "runbook의 seconds payload 표와 history 항목이 코드와 일치" | `요구` | T1 | `신규테스트` `PremiumRedisContractTest` (runbook 대조 테스트) | AC6 과 같음 | exit 0 |
+| AC8 | 이슈 검증 명령이 통과한다 | 이슈 완료 기준 | `요구` | T1 | `기존` gradle task 조합(단일 Gradle 호출) | `./gradlew test architectureTest :infrastructure:common:integrationTest :apps:batch:integrationTest --offline --no-daemon` | exit 0 |
+
+**기준 개수**: 8개
+
+**분할하지 않는 이유**: (8개 이하 — 해당 없음)
+
+**티어 강등 사유**: 없음 (전부 T1)
+
+## 회귀 방어선
+
+| # | 지켜야 할 동작 | 검증 명령 |
+|---|---|---|
+| R1 | 모듈 경계·import 규칙 | `./gradlew architectureTest --offline --no-daemon` (AC8 에 포함) |
+| R2 | ktlint·detekt | `.github/workflows/quality-gate.yml` 의 ktlint·detekt 명령 |
+| R3 | 기존 seconds 집계 E2E(옛 형식으로 seed)가 그대로 통과 — 옛 형식 읽기 회귀 방어 | `./gradlew :apps:batch:integrationTest --tests 'io.premiumspread.scheduler.PremiumAggregationE2ETest' --offline --no-daemon` (AC8 에 포함) |
+| R4 | `PremiumRealtimeJob` 단위 테스트(current·second 저장, 임계치 평가 순서) | `./gradlew :apps:batch:test --tests '*PremiumRealtimeJobTest' --offline --no-daemon` |
+
+## 증거 로그
+
+> 구현 중 append only. 지우거나 고쳐 쓰지 말 것.
+
+## 사람 확인 (T4)
+
+해당 없음 (T4 기준 없음).
+
+## 변경 요청
+
+| 대상 | 변경 전 | 변경 후 | 사유 | 승인 |
+|---|---|---|---|---|
+
+## 최종 판정
+
+(Gate 2 에서 작성)
