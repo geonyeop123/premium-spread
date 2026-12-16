@@ -5,10 +5,17 @@ import io.premiumspread.application.common.ApplicationException
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.springframework.core.MethodParameter
 import org.springframework.http.HttpStatus
 import org.springframework.http.HttpMethod
+import org.springframework.http.MediaType
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.mock.http.MockHttpInputMessage
+import org.springframework.web.HttpMediaTypeNotAcceptableException
+import org.springframework.web.HttpMediaTypeNotSupportedException
+import org.springframework.web.bind.MissingPathVariableException
+import org.springframework.web.bind.MissingRequestHeaderException
+import org.springframework.web.server.ResponseStatusException
 import org.springframework.web.servlet.resource.NoResourceFoundException
 import java.time.Clock
 import java.time.Instant
@@ -85,4 +92,98 @@ class GlobalExceptionHandlerTest {
         assertThat(response.body!!.code).isEqualTo("INTERNAL_ERROR")
         assertThat(response.body!!.message).doesNotContain("SELECT")
     }
+
+    @Test
+    fun `지원하지 않는 Content-Type은 415 UNSUPPORTED_MEDIA_TYPE을 반환한다`() {
+        val response = handler.handleMediaTypeNotSupported(
+            HttpMediaTypeNotSupportedException(MediaType.TEXT_PLAIN, listOf(MediaType.APPLICATION_JSON)),
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+        assertThat(response.body!!.code).isEqualTo("UNSUPPORTED_MEDIA_TYPE")
+        assertThat(response.body!!.message).isEqualTo("지원하지 않는 요청 형식입니다.")
+    }
+
+    @Test
+    fun `응답할 수 없는 Accept는 406 NOT_ACCEPTABLE을 반환한다`() {
+        val response = handler.handleMediaTypeNotAcceptable(
+            HttpMediaTypeNotAcceptableException(listOf(MediaType.APPLICATION_JSON)),
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.NOT_ACCEPTABLE)
+        assertThat(response.headers.contentType).isEqualTo(MediaType.APPLICATION_JSON)
+        assertThat(response.body!!.code).isEqualTo("NOT_ACCEPTABLE")
+        assertThat(response.body!!.message).isEqualTo("요청한 응답 형식을 제공할 수 없습니다.")
+    }
+
+    @Test
+    fun `필수 header가 없으면 400 INVALID_ARGUMENT를 반환한다`() {
+        val response = handler.handleRequestBinding(
+            MissingRequestHeaderException("X-Request-Id", stringParameter()),
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(response.body!!.code).isEqualTo("INVALID_ARGUMENT")
+    }
+
+    @Test
+    fun `path variable이 없으면 400 INVALID_ARGUMENT를 반환한다`() {
+        val response = handler.handleRequestBinding(
+            MissingPathVariableException("id", stringParameter(), true),
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(response.body!!.code).isEqualTo("INVALID_ARGUMENT")
+    }
+
+    @Test
+    fun `ResponseStatusException 401은 UNAUTHORIZED 코드를 반환한다`() {
+        val response = handler.handleResponseStatusException(
+            ResponseStatusException(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
+        )
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.UNAUTHORIZED)
+        assertThat(response.body!!.code).isEqualTo("UNAUTHORIZED")
+        assertThat(response.body!!.message).isEqualTo("로그인이 필요합니다.")
+    }
+
+    @Test
+    fun `ResponseStatusException은 status를 그대로 반영하고 코드도 status에 맞춘다`() {
+        val cases = mapOf(
+            HttpStatus.BAD_REQUEST to "INVALID_ARGUMENT",
+            HttpStatus.NOT_FOUND to "NOT_FOUND",
+            HttpStatus.METHOD_NOT_ALLOWED to "METHOD_NOT_ALLOWED",
+            HttpStatus.NOT_ACCEPTABLE to "NOT_ACCEPTABLE",
+            HttpStatus.UNSUPPORTED_MEDIA_TYPE to "UNSUPPORTED_MEDIA_TYPE",
+            HttpStatus.FORBIDDEN to "REQUEST_REJECTED",
+            HttpStatus.CONFLICT to "REQUEST_REJECTED",
+            HttpStatus.SERVICE_UNAVAILABLE to "INTERNAL_ERROR",
+        )
+
+        cases.forEach { (status, code) ->
+            val response = handler.handleResponseStatusException(ResponseStatusException(status, "SELECT secret"))
+
+            assertThat(response.statusCode).isEqualTo(status)
+            assertThat(response.body!!.code).isEqualTo(code)
+            assertThat(response.body!!.message).isNotBlank().doesNotContain("SELECT")
+        }
+    }
+
+    @Test
+    fun `표준에 없는 status의 ResponseStatusException도 status를 그대로 반영한다`() {
+        val response = handler.handleResponseStatusException(ResponseStatusException(499, null, null))
+
+        assertThat(response.statusCode.value()).isEqualTo(499)
+        assertThat(response.body!!.code).isEqualTo("REQUEST_REJECTED")
+    }
+
+    @Test
+    fun `모든 에러 코드는 메시지가 있다`() {
+        listOf("UNSUPPORTED_MEDIA_TYPE", "NOT_ACCEPTABLE", "REQUEST_REJECTED").forEach {
+            assertThat(GlobalExceptionHandler.ERROR_MESSAGES).containsKey(it)
+        }
+    }
+
+    private fun stringParameter(): MethodParameter =
+        MethodParameter(String::class.java.getMethod("concat", String::class.java), 0)
 }

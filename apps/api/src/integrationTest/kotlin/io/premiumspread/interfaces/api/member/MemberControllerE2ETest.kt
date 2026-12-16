@@ -113,6 +113,24 @@ class MemberControllerE2ETest @Autowired constructor(
         }
 
         @Test
+        fun `@ 앞부분이 60자인 이메일로 가입하면 201이고 nickname은 50자로 자른다`() {
+            val localPart = "a".repeat(30) + "b".repeat(30)
+            val request = mapOf(
+                "email" to "$localPart@example.com",
+                "password" to "password123",
+            )
+
+            mockMvc.post("/api/v1/members/register") {
+                contentType = MediaType.APPLICATION_JSON
+                content = objectMapper.writeValueAsString(request)
+            }.andExpect {
+                status { isCreated() }
+                jsonPath("$.email") { value("$localPart@example.com") }
+                jsonPath("$.nickname") { value(localPart.take(50)) }
+            }
+        }
+
+        @Test
         fun `중복 이메일로 가입 시 409 반환`() {
             createMember(email = "dup@example.com")
 
@@ -169,6 +187,33 @@ class MemberControllerE2ETest @Autowired constructor(
             }.andExpect {
                 status { isUnauthorized() }
                 jsonPath("$.code") { value("AUTHENTICATION_FAILED") }
+            }
+        }
+
+        @Test
+        fun `text plain 로그인 요청은 415 UNSUPPORTED_MEDIA_TYPE 반환`() {
+            mockMvc.post("/api/v1/members/login") {
+                contentType = MediaType.TEXT_PLAIN
+                content = "email=login@example.com"
+            }.andExpect {
+                status { isUnsupportedMediaType() }
+                jsonPath("$.code") { value("UNSUPPORTED_MEDIA_TYPE") }
+            }
+        }
+
+        @Test
+        fun `JSON으로 응답할 수 없는 Accept의 로그인 요청은 406 NOT_ACCEPTABLE 반환`() {
+            createMember(email = "accept@example.com", rawPassword = "password123")
+            val request = mapOf("email" to "accept@example.com", "password" to "password123")
+
+            mockMvc.post("/api/v1/members/login") {
+                contentType = MediaType.APPLICATION_JSON
+                accept = MediaType.TEXT_PLAIN
+                content = objectMapper.writeValueAsString(request)
+            }.andExpect {
+                status { isNotAcceptable() }
+                content { contentTypeCompatibleWith(MediaType.APPLICATION_JSON) }
+                jsonPath("$.code") { value("NOT_ACCEPTABLE") }
             }
         }
 

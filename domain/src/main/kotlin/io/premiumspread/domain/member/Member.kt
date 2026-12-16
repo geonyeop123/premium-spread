@@ -14,7 +14,7 @@ class Member private constructor(
     val email: String,
     @Column(nullable = false)
     val password: String,
-    @Column(nullable = false, length = 50)
+    @Column(nullable = false, length = NICKNAME_MAX_LENGTH)
     val nickname: String,
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -22,13 +22,16 @@ class Member private constructor(
 ) : BaseEntity() {
 
     companion object {
+        /** `member.nickname` 컬럼 길이(V7 `VARCHAR(50)`). 이메일 @ 앞부분은 64자까지 올 수 있어 자른다. */
+        const val NICKNAME_MAX_LENGTH = 50
+
         fun create(
             email: String,
             encodedPassword: String,
         ): Member = Member(
                 email = email,
                 password = encodedPassword,
-                nickname = email.substringBefore("@"),
+                nickname = email.substringBefore("@").take(NICKNAME_MAX_LENGTH),
                 status = MemberStatus.ACTIVE,
             )
     }
