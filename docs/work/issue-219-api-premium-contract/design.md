@@ -35,7 +35,7 @@ aggregation이 이미 범위를 자르고 있으므로(`from = max(from, to - ma
 - web은 이 필드를 읽지 않는다. 타입 선언(`boxChartData.ts:253`)만 있다.
 - 그래서 고치기보다 지운다. 응답은 `{ "data": [...] }`로 남기고 wrapper도 유지한다. wrapper까지 바꾸면 web 파싱이 깨진다.
 - 자르기 계약은 http 샘플과 `.ai` 문서에 interval별 최대 범위로 적는다. 클라이언트는 최대 범위 안에서 덩어리로 나눠 요청한다. web은 이미 그렇게 한다.
-- web 타입에서 필드를 지우는 일은 #223의 몫이다.
+- web 타입에서 필드를 지우는 일은 #223의 몫이다. #223 본문이 "`hasMore` 필드를 지운다 … W2-2가 응답에서 정리한다"로 이 순서를 이미 정했다. TS 타입은 런타임 검증이 없고 읽는 곳이 없으므로 서버가 먼저 빼도 런타임 동작은 같다(codex 스펙 리뷰 ISSUE-2 반박).
 
 ### D4. 집계 범위는 `[from,to)`에 맞춘다 — 겹침 기준
 
@@ -138,6 +138,7 @@ aggregation이 이미 범위를 자르고 있으므로(`from = max(from, to - ma
 - 이름을 `ReadPathWarmupService`로 바꾸고, 로그를 "read path warmup"으로 고친다.
 - symbol 진입점 대신 `MarketPair.default`로 pair 메서드를 부른다.
 - 설정 prefix `warmup`과 `WarmupProperties`는 유지한다. 운영 env 호환을 위해서다.
+- 동작은 유지한다: symbols마다 premium `findLatestSnapshot(MarketPair.default(symbol))`, exchanges마다 `tickerService.findLatestSnapshot(exchange, symbol)`을 부르고, 한 조회의 실패가 다음 조회를 막지 않는다. 테스트는 ticker 경로와 실패 격리까지 단언한다(codex 스펙 리뷰 ISSUE-4).
 - 테스트는 MockK로 바꾼다.
 - `architecture-tests/.../VerifiedBalanceNoCacheArchitectureTest`의 `CACHE_ENTRY_POINTS`가 옛 이름 문자열을 갖고 있다. 이름이 바뀌어도 테스트는 통과하지만 목록이 낡는다. #222 소유이므로 보고만 한다.
 
@@ -164,10 +165,11 @@ aggregation이 이미 범위를 자르고 있으므로(`from = max(from, to - ma
 
 - `http/api/premiums.http`: history 샘플을 24시간 안으로 줄인다. 최대 범위·자르기·`[from,to)`·오류 status 주석을 단다.
 - `.ai/PROJECT_STATUS.md`의 이 이슈 행, `ARCHITECTURE_DESIGN.md`의 "cache warmup" 서술, `.ai/rules/testing.md` 명령은 tech-docs 단계에서 맞춘다.
+- `.ai/planning/infrastructure-boundary/rest-contract.md`: aggregation 성공 body를 `{data}`로, 범위 오류를 400으로 고치고, #212에서 삭제된 `POST /premiums/calculate/{symbol}` 행을 지운다. 이슈 완료 기준의 "`.ai` API 서술"에 해당한다(codex 스펙 리뷰 ISSUE-3).
 
 ## 5. 위험과 알려진 사실
 
-- **premium 원시 row에는 writer가 없다.** batch는 캐시만 쓰고, #212가 POST 계산을 지웠다. 그래서 history 엔드포인트는 새 row가 쌓이지 않는 테이블을 읽는다. 이번 범위는 계약 정리이고, 엔드포인트의 존폐는 보고한다.
+- **premium 원시 row에는 writer가 없다.** batch는 캐시만 쓰고, #212가 POST 계산을 지웠다. 그래서 history 엔드포인트는 새 row가 쌓이지 않는 테이블을 읽는다. 이번 범위는 계약 정리이고, 엔드포인트의 존폐는 보고한다. 상한은 writer 유무와 무관하게 LIMIT 없는 스캔을 막는 방어이므로 이슈 본문대로 둔다. writer 복원은 batch(#220) 쪽이고 엔드포인트 폐지는 이슈가 요구하지 않은 계약 삭제라 범위 밖이다(codex 스펙 리뷰 ISSUE-1 반박).
 - **외부 계약 변경**(400 전환, `from == to` 거절, `hasMore` 제거, aggregation `to` 버킷 제외)은 web 외 소비자가 있으면 깨진다. 이 저장소 밖에 다른 소비자는 없다.
 - **병렬 소유:**
   - domain의 다른 파일은 #218 소유다. 이번에 손대는 것은 `PremiumService`, 보조 생성자 2개, notification 3파일의 symbol 진입점뿐이다.
