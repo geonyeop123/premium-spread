@@ -33,7 +33,7 @@ member에 없다. `TimeSeriesCacheSupport.add`는 같은 score만 지우고 `ZAD
   그대로 두면 최대 5분 동안 분봉 집계가 비고 summary 1m·10m가 없을 수 있다. 옛 코드는 이미 배포돼 있어 이 PR로
   옛 reader를 바꿀 수 없고, 이슈의 사용자 결정은 forward 호환(옛 형식 읽기)만 요구한다. dual-write는 key·TTL·reader
   계약을 늘려 이번 범위를 넘는다.
-- 대신 runbook에 롤백 절차를 적는다: 새 batch 정지 → v2 seconds key(`premium:*:*:*:seconds`) `DEL` → 옛 batch 기동.
+- 대신 runbook에 롤백 절차를 적는다: 새 batch 정지 → 운영 중인 pair마다 seconds key `premium:{korea}:{foreign}:{symbol}:seconds`(예: `premium:bithumb:binance:btc:seconds`) `DEL` → 옛 batch 기동. runbook에는 실제 key 이름 그대로 적는다(코디네이터 승인 조건).
   옛 reader가 5-segment를 만나지 않으므로 공백은 롤백 시점의 진행 중 분봉(최대 1분 + 정지 시간)으로 준다.
   빠진 분봉은 #195 백필 절차로 메운다. 옛 바이너리를 테스트에서 돌릴 수 없어 롤백 자체의 자동 검증은 두지 않는다
   (codex 스펙 리뷰 ISSUE-2 MAINTAINED → Claude 결정, 계약 승인에서 보고).

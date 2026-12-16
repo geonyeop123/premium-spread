@@ -1,8 +1,8 @@
 ---
 feature: premium seconds member에 관측 epoch 추가 · premium history ZSet 제거
 slug: issue-214-premium-seconds-member-epoch
-status: DRAFT
-frozen_at:
+status: FROZEN
+frozen_at: 2026-12-16 (Orca 코디네이터 승인 msg_da338e567ae1 — 조건: runbook DEL 대상은 실제 key 이름, minutes 포맷·집계 Job 불변)
 verdict_commit:
 source: https://github.com/geonyeop123/premium-spread/issues/214
 ---
@@ -37,12 +37,12 @@ source: https://github.com/geonyeop123/premium-spread/issues/214
 | # | 수용기준 (관찰 가능) | 근거 | 출처 | 티어 | 검증 수단 | 검증 명령 | 통과 조건 |
 |---|---|---|---|---|---|---|---|
 | AC1 | 실제 Redis에서 같은 pair로 관측 X(t0), Y(t1), X(t2)를 `PremiumCacheService.saveSecond`로 저장하면 seconds ZSet에 3건이 남고, `aggregateSecondsData(pair, t0, t2+1s)`가 open=X, close=X, count=3, avg=(2X+Y)/3(scale 4, HALF_UP)을 낸다 | 이슈 완료 기준 1·2 | `요구` | T1 | `신규테스트` `io.premiumspread.cache.PremiumSecondsCacheIntegrationTest` (같은 값 재관측 테스트) | `./gradlew :apps:batch:integrationTest --tests 'io.premiumspread.cache.PremiumSecondsCacheIntegrationTest' --offline --no-daemon` | exit 0 |
-| AC2 | 실제 Redis v2 seconds key에 옛 형식 member(`rate:korea:foreign:fx`)와 새 형식 member가 섞여 있으면 `getSecondsDataFull`이 둘 다 score 순서로 rate·fxRate를 복원해 반환하고 corrupt를 기록하지 않는다 | 이슈 완료 기준 3, 롤링 구간 | `요구` | T1 | `신규테스트` 같은 클래스 (옛·새 형식 혼재 테스트) | AC1 과 같음 | exit 0 |
+| AC2 | 실제 Redis seconds key `premium:bithumb:binance:btc:seconds`에 옛 형식 member(`rate:korea:foreign:fx`)와 새 형식 member가 섞여 있으면 `getSecondsDataFull`이 둘 다 score 순서로 rate·fxRate를 복원해 반환하고 corrupt를 기록하지 않는다 | 이슈 완료 기준 3, 롤링 구간 | `요구` | T1 | `신규테스트` 같은 클래스 (옛·새 형식 혼재 테스트) | AC1 과 같음 | exit 0 |
 | AC3 | 실제 Redis에서 같은 `observedAt`으로 rate가 다른 snapshot A, B를 차례로 저장하면 seconds는 1건이고 그 rate는 B이며, 그 구간 `aggregateSecondsData`가 open=close=B, count=1을 낸다 | 관측 시각당 1표본·마지막 쓰기 우선(D2). 갱신 없는 ticker로 Job이 다시 돌 때 count가 부풀면 분봉이 틀린다 | `리뷰` | T1 | `신규테스트` 같은 클래스 (같은 관측 시각 재저장 테스트) | AC1 과 같음 | exit 0 |
 | AC4 | 범위 안에 다음 중 하나라도 있으면 `getSecondsDataFull`이 빈 목록을 내고 `premium_seconds` CORRUPT를 기록하며 HIT를 기록하지 않는다: (a) 5 segment인데 첫 segment가 정수가 아님, (b) 5 segment인데 epoch가 score와 다름, (c) 5 segment인데 rate·koreaPrice·foreignPrice·fxRate 중 하나가 숫자가 아님, (d) segment 수가 4·5가 아님, (e) score 없음 | runbook "corrupt row가 하나라도 있으면 부분 결과를 반환하지 않는다"를 새 형식에도 적용(D3) | `리뷰` | T1 | `신규테스트` `io.premiumspread.infrastructure.batch.cache.PremiumCacheOperationsBranchTest` (새 형식 corrupt 테스트) | `./gradlew :infrastructure:batch:test --tests 'io.premiumspread.infrastructure.batch.cache.PremiumCacheOperationsBranchTest' --offline --no-daemon` | exit 0 |
 | AC5 | `PremiumRealtimeJob`을 실제 Redis로 한 번 돌리면 seconds member가 5 segment이고 첫 segment가 그 member의 score(epoch ms)와 같으며, `premium:bithumb:binance:btc:history` key가 존재하지 않는다 | 이슈 "정해진 것" — 새 member 형식, history 쓰기 제거 | `요구` | T1 | `신규테스트` `io.premiumspread.scheduler.PremiumSchedulerE2ETest` (seconds·history 테스트 갱신) | `./gradlew :apps:batch:integrationTest --tests 'io.premiumspread.scheduler.PremiumSchedulerE2ETest' --offline --no-daemon` | exit 0 |
 | AC6 | history 정의가 코드에서 사라진다: `RedisKeyGenerator`에 이름에 `History`가 든 메서드가 없고, `RedisTtl`에 `PREMIUM_HISTORY`가 없고, `PremiumRealtimeWritePort`·`PremiumCacheWriter`에 `saveHistory`로 시작하는 메서드가 없고, `PremiumCacheReader`에 `findAllArchived`·`getBtcHistory`가 없다 | 이슈 "정해진 것" — history 쓰기 제거와 reader·key·TTL 삭제 | `요구` | T1 | `신규테스트` `io.premiumspread.infrastructure.batch.cache.PremiumRedisContractTest` | `./gradlew :infrastructure:batch:test --tests 'io.premiumspread.infrastructure.batch.cache.PremiumRedisContractTest' --offline --no-daemon` | exit 0 |
-| AC7 | `docs/runbooks/redis-contract.md`의 seconds 행 member가 `{epochMs}:rate:koreaPrice:foreignPrice:fxRate`이고, `:history`를 담은 key 줄이 없으며, 옛 형식 분기 삭제 시점 문장과 롤백 절차(seconds key `DEL` 후 옛 batch 기동) 문장이 있다. 같은 테스트가 `saveToSeconds`가 쓴 member를 문서 형식의 segment 수(5)와 대조한다 | 이슈 완료 기준 "runbook의 seconds payload 표와 history 항목이 코드와 일치" | `요구` | T1 | `신규테스트` `PremiumRedisContractTest` (runbook 대조 테스트) | AC6 과 같음 | exit 0 |
+| AC7 | `docs/runbooks/redis-contract.md`의 seconds 행 member가 `{epochMs}:rate:koreaPrice:foreignPrice:fxRate`이고, `:history`를 담은 key 줄이 없으며, 옛 형식 분기 삭제 시점 문장과 롤백 절차 문장(실제 key `premium:bithumb:binance:btc:seconds` `DEL` 후 옛 batch 기동)이 있다. 같은 테스트가 `saveToSeconds`가 쓴 member를 문서 형식의 segment 수(5)와 대조한다 | 이슈 완료 기준 "runbook의 seconds payload 표와 history 항목이 코드와 일치" | `요구` | T1 | `신규테스트` `PremiumRedisContractTest` (runbook 대조 테스트) | AC6 과 같음 | exit 0 |
 | AC8 | 이슈 검증 명령이 통과한다 | 이슈 완료 기준 | `요구` | T1 | `기존` gradle task 조합(단일 Gradle 호출) | `./gradlew test architectureTest :infrastructure:common:integrationTest :apps:batch:integrationTest --offline --no-daemon` | exit 0 |
 
 **기준 개수**: 8개
