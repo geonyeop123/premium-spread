@@ -80,11 +80,12 @@ class AccountPnlMonitorJobReferenceStepTest {
     private fun job(
         referencePositions: AccountReferencePositionReadPort? = null,
         history: AccountPositionHistoryStore? = null,
-        accountAlerts: AccountAlertSettings? = AccountAlertSettings(),
+        accountAlerts: AccountAlertSettings = AccountAlertSettings(),
     ) = AccountPnlMonitorJob(
         korea,
         foreign,
         Fx(clock),
+        testBatchMarket(),
         LastSuccess(clock),
         store,
         FakeMailSender(),
@@ -96,6 +97,7 @@ class AccountPnlMonitorJobReferenceStepTest {
         accountAlerts = accountAlerts,
         positionHistory = history,
         referencePositions = referencePositions,
+        hourlyReportEnabled = false,
     )
 
     private fun rows(prefix: String) = store.rows.filter { it.mail.eventKey.startsWith(prefix) }
@@ -232,23 +234,6 @@ class AccountPnlMonitorJobReferenceStepTest {
         assertThat(rows("account-pnl-reference-step-")).isEmpty()
         assertThat(store.state.account.position.legs).isNotNull()
         assertThat(output.all).contains("Account reference step judgment failed: error=ArithmeticException")
-    }
-
-    @Test
-    fun `accountAlerts 가 없으면 부트스트랩 조회와 단계 판정을 하지 않는다`() {
-        var calls = 0
-        val job = job(
-            AccountReferencePositionReadPort {
-            calls++
-            null
-        },
-            accountAlerts = null,
-        )
-
-        round(job, "100000000", holding = false)
-
-        assertThat(calls).isZero()
-        assertThat(store.state.account.step.reference).isNull()
     }
 
     // ---- fakes ----

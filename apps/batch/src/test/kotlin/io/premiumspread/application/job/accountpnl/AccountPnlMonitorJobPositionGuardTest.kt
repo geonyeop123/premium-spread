@@ -56,6 +56,7 @@ class AccountPnlMonitorJobPositionGuardTest {
             korea,
             foreign,
             FakeFx(clock),
+            testBatchMarket(),
             FakeLastSuccess(clock),
             store,
             FakeMailSender(),
@@ -66,6 +67,7 @@ class AccountPnlMonitorJobPositionGuardTest {
             discordSender = FakeDiscordSender(),
             accountAlerts = AccountAlertSettings(),
             openEpisodes = episodes,
+            hourlyReportEnabled = false,
         )
 
     private fun round(job: AccountPnlMonitorJob): JobResult {

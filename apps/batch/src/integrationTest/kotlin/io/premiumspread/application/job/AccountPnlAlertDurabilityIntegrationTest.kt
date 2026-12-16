@@ -3,6 +3,7 @@ package io.premiumspread.application.job
 import io.premiumspread.application.common.JobExecutor
 import io.premiumspread.application.common.JobResult
 import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJob
+import io.premiumspread.domain.accountpnl.AccountAlertSettings
 import io.premiumspread.domain.accountpnl.AccountHedgePosition
 import io.premiumspread.domain.accountpnl.AccountNetPnl
 import io.premiumspread.domain.accountpnl.AccountPnlAlertStore
@@ -68,7 +69,12 @@ class AccountPnlAlertDurabilityIntegrationTest : BatchIntegrationTestBase() {
 
     private fun newJob(): AccountPnlMonitorJob {
         val executor = JobExecutor(AlwaysLock, NoopRecorder, NoopAlert, clock).also { executors += it }
-        return AccountPnlMonitorJob(korea, foreign, fx, lastSuccess, store, sender, executor, clock)
+        return AccountPnlMonitorJob(
+            korea, foreign, fx, testBatchMarket(), lastSuccess, store, sender, executor, clock,
+            zone = ZoneId.of("Asia/Seoul"),
+            hourlyReportEnabled = false,
+            accountAlerts = AccountAlertSettings(),
+        )
     }
 
     @Test

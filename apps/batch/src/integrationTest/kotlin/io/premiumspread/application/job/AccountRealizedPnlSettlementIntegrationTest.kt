@@ -459,6 +459,7 @@ class AccountRealizedPnlSettlementIntegrationTest : BatchIntegrationTestBase() {
             foreign = foreign,
             store = store,
             fx = NoLatestFx,
+            market = testBatchMarket(),
             // 사건 시각 관측 행이 있으므로 최신 FX 경로는 타지 않는다
             lastSuccess = JobLastSuccessReadPort { clock.instant() },
             executor = executor,

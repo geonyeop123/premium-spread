@@ -74,6 +74,7 @@ class OwnerAccountAlertIntegrationTest : BatchIntegrationTestBase() {
             korea,
             foreign,
             fx,
+            testBatchMarket(),
             lastSuccess,
             store,
             mailSender,
@@ -89,6 +90,7 @@ class OwnerAccountAlertIntegrationTest : BatchIntegrationTestBase() {
             ),
             discordSender = discordSender,
             accountAlerts = AccountAlertSettings(),
+            zone = ZoneId.of("Asia/Seoul"),
         )
     }
 

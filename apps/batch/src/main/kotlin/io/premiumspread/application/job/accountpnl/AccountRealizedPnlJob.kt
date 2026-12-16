@@ -21,6 +21,7 @@ import io.premiumspread.domain.accountpnl.SettlementFailure
 import io.premiumspread.domain.accountpnl.SettlementOutcome
 import io.premiumspread.domain.accountpnl.SettlementStatus
 import io.premiumspread.domain.accountpnl.SettlementTarget
+import io.premiumspread.domain.batch.BatchMarketProvider
 import io.premiumspread.domain.exchangerate.FxIngestionFreshness
 import io.premiumspread.domain.job.JobId
 import io.premiumspread.domain.job.JobLastSuccessReadPort
@@ -28,7 +29,6 @@ import io.premiumspread.domain.job.isCancellation
 import io.premiumspread.domain.market.FxRateReadPort
 import io.premiumspread.domain.owneralert.OwnerAlertKind
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
-import io.premiumspread.domain.ticker.Currency
 import org.slf4j.LoggerFactory
 import java.time.Clock
 import java.time.Duration
@@ -55,6 +55,8 @@ class AccountRealizedPnlJob(
     private val foreign: ForeignPerpFillReadPort?,
     private val store: AccountRealizedPnlStore,
     private val fx: FxRateReadPort,
+    /** FX 조회 통화쌍(`batch.market.fx-base`·`fx-quote`)의 출처. */
+    private val market: BatchMarketProvider,
     private val lastSuccess: JobLastSuccessReadPort,
     private val executor: JobExecutor,
     private val clock: Clock,
@@ -174,7 +176,8 @@ class AccountRealizedPnlJob(
             log.warn("Account realized PnL fx is stale: lastIngestionSuccess={}", reference)
             return null
         }
-        return fx.findLatest(Currency.USD, Currency.KRW)?.let { AppliedFx(it.rate, it.observedAt) }
+        val pair = market.defaultMarket()
+        return fx.findLatest(pair.fxBase, pair.fxQuote)?.let { AppliedFx(it.rate, it.observedAt) }
     }
 
     private fun record(outcome: SettlementOutcome, nextAttemptAt: Instant): JobResult {

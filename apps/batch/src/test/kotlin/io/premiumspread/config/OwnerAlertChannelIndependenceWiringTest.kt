@@ -4,7 +4,9 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import io.mockk.mockk
 import io.premiumspread.application.common.JobExecutor
 import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJob
+import io.premiumspread.application.job.accountpnl.testBatchMarket
 import io.premiumspread.domain.accountpnl.AccountPnlAlertStore
+import io.premiumspread.domain.batch.BatchMarketProvider
 import io.premiumspread.domain.market.FxRateReadPort
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.email.EmailSender
@@ -133,6 +135,8 @@ class OwnerAlertChannelIndependenceWiringTest {
     @Configuration(proxyBeanMethods = false)
     class Stubs {
         @Bean fun clock(): Clock = Clock.fixed(Instant.parse("2026-10-28T00:00:00Z"), ZoneOffset.UTC)
+
+        @Bean fun market(): BatchMarketProvider = testBatchMarket()
 
         @Bean fun emailSender(): EmailSender = mockk(relaxed = true)
 

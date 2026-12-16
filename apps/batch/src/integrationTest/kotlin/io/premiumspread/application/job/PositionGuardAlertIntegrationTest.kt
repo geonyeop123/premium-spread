@@ -74,6 +74,7 @@ class PositionGuardAlertIntegrationTest : BatchIntegrationTestBase() {
             korea,
             foreign,
             FakeFx(clock),
+            testBatchMarket(),
             JobLastSuccessReadPort { clock.instant().minus(Duration.ofMinutes(10)) },
             store,
             AccountPnlMailSender {},
@@ -85,6 +86,7 @@ class PositionGuardAlertIntegrationTest : BatchIntegrationTestBase() {
             accountAlerts = AccountAlertSettings(),
             positionHistory = historyStore,
             openEpisodes = openEpisodes,
+            zone = ZoneId.of("Asia/Seoul"),
         )
     }
 

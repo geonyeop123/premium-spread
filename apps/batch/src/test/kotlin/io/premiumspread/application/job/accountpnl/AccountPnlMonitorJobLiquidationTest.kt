@@ -62,6 +62,7 @@ class AccountPnlMonitorJobLiquidationTest {
         Korea(clock),
         foreign,
         Fx(clock),
+        testBatchMarket(),
         LastSuccess(clock),
         store,
         FakeMailSender(),
@@ -71,6 +72,7 @@ class AccountPnlMonitorJobLiquidationTest {
         routing = BOTH,
         discordSender = FakeDiscordSender(),
         accountAlerts = AccountAlertSettings(),
+        hourlyReportEnabled = false,
     )
 
     private fun round(job: AccountPnlMonitorJob, mark: String, liquidation: String? = "80000") {

@@ -75,10 +75,11 @@ class AccountPnlMonitorJobTemplateRowsTest {
         discord = FakeDiscordSender()
     }
 
-    private fun job(kind: OwnerAlertKind, accountAlerts: AccountAlertSettings? = null) = AccountPnlMonitorJob(
+    private fun job(kind: OwnerAlertKind, accountAlerts: AccountAlertSettings = AccountAlertSettings()) = AccountPnlMonitorJob(
         korea,
         foreign,
         Fx(clock),
+        testBatchMarket(),
         LastSuccess(clock),
         store,
         mail,
@@ -91,6 +92,7 @@ class AccountPnlMonitorJobTemplateRowsTest {
         ),
         discordSender = discord,
         accountAlerts = accountAlerts,
+        hourlyReportEnabled = false,
     )
 
     @Test

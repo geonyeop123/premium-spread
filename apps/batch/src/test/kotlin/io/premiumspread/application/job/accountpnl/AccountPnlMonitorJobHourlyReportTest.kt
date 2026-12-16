@@ -11,6 +11,7 @@ import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.Fake
 import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.FakeSender
 import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.FakeStore
 import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.MutableClock
+import io.premiumspread.domain.accountpnl.AccountAlertSettings
 import io.premiumspread.domain.accountpnl.AccountReadException
 import io.premiumspread.domain.accountpnl.AccountReadFailureCategory
 import org.assertj.core.api.Assertions.assertThat
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 
 /** 정시 보고 메일: 1% 알림과 무관하게 계산 성공 회차에서 시간대 버킷당 한 통 (eventKey 중복 무시에 의존). */
 class AccountPnlMonitorJobHourlyReportTest {
@@ -40,7 +42,12 @@ class AccountPnlMonitorJobHourlyReportTest {
     }
 
     private fun job(enabled: Boolean = true) =
-        AccountPnlMonitorJob(korea, foreign, fx, lastSuccess, store, sender, executor, clock, hourlyReportEnabled = enabled)
+        AccountPnlMonitorJob(
+            korea, foreign, fx, testBatchMarket(), lastSuccess, store, sender, executor, clock,
+            zone = ZoneId.of("Asia/Seoul"),
+            hourlyReportEnabled = enabled,
+            accountAlerts = AccountAlertSettings(),
+        )
 
     private fun hourlyKeys() = store.rows.map { it.mail.eventKey }.filter { it.startsWith("account-pnl-hourly-") }
 

@@ -11,6 +11,7 @@ import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.Fake
 import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.FakeSender
 import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.FakeStore
 import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.MutableClock
+import io.premiumspread.domain.accountpnl.AccountAlertSettings
 import io.premiumspread.domain.accountpnl.AccountReadException
 import io.premiumspread.domain.accountpnl.AccountReadFailureCategory
 import io.premiumspread.domain.accountpnl.ForeignPerpAccountReadPort
@@ -22,6 +23,7 @@ import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import java.math.BigDecimal
 import java.time.Instant
+import java.time.ZoneId
 
 /** 회차별 순손익 INFO 로그 계약. 사용자가 배치 로그만 읽고 현재 순손익을 알 수 있어야 한다. */
 @ExtendWith(OutputCaptureExtension::class)
@@ -43,11 +45,15 @@ class AccountPnlMonitorJobObservationLogTest {
         korea,
         foreignPort,
         FakeFx(clock),
+        testBatchMarket(),
         FakeLastSuccess(clock),
         FakeStore(),
         FakeSender(),
         executor,
         clock,
+        zone = ZoneId.of("Asia/Seoul"),
+        hourlyReportEnabled = false,
+        accountAlerts = AccountAlertSettings(),
     )
 
     private fun observedLines(output: CapturedOutput) = output.all.lines().filter { "Account PnL observed" in it }

@@ -342,6 +342,7 @@ class AccountRealizedPnlSettledAlertIntegrationTest : BatchIntegrationTestBase()
             foreign = foreign,
             store = store,
             fx = NoLatestFx,
+            market = testBatchMarket(),
             lastSuccess = JobLastSuccessReadPort { clock.instant() },
             executor = executor,
             clock = clock,

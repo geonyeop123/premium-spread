@@ -77,12 +77,13 @@ class AccountPnlMonitorJobAccountAlertTest {
 
     private fun job(
         routing: OwnerAlertRouting = BOTH,
-        settings: AccountAlertSettings? = AccountAlertSettings(),
+        settings: AccountAlertSettings = AccountAlertSettings(),
         alertStore: AccountPnlAlertStore = store,
     ) = AccountPnlMonitorJob(
         korea,
         foreign,
         Fx(clock),
+        testBatchMarket(),
         LastSuccess(clock),
         alertStore,
         mail,
@@ -96,33 +97,6 @@ class AccountPnlMonitorJobAccountAlertTest {
     )
 
     private fun rows(prefix: String) = store.rows.filter { it.mail.eventKey.startsWith(prefix) }
-
-    @Test
-    fun `설정이 없으면 계정 알림을 만들지 않고 상태를 그대로 둔다`() {
-        val arbitrary = AccountAlertState(
-            PositionWatchState(PositionLegs(KoreaLeg(BigDecimal("0.5"), BigDecimal("100000000")), ForeignLeg(BigDecimal("-0.5"), BigDecimal("70000"))), true),
-            SwingState(Instant.parse("2026-10-19T23:00:00Z"), BigDecimal("0.10"), true, false),
-            ReminderState(Instant.parse("2026-10-18T15:00:00Z"), BigDecimal("3.2"), Instant.parse("2026-10-18T00:00:00Z")),
-        )
-        store.state = store.state.copy(account = arbitrary)
-        val job = job(settings = null)
-
-        job.run()
-        korea.quantity = BigDecimal("0.02")
-        clock.advance(Duration.ofMinutes(1))
-        job.run()
-        korea.bid = BigDecimal("101000000")
-        clock.advance(Duration.ofMinutes(1))
-        job.run()
-        korea.entryFeeKrw = null
-        clock.advance(Duration.ofHours(5))
-        job.run()
-
-        assertThat(rows("account-pnl-position-")).isEmpty()
-        assertThat(rows("account-pnl-swing-")).isEmpty()
-        assertThat(rows("account-pnl-reminder-")).isEmpty()
-        assertThat(store.state.account).isEqualTo(arbitrary)
-    }
 
     @Test
     fun `첫 회차는 leg 만 기록한다`() {

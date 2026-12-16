@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import io.premiumspread.application.common.JobExecutor
 import io.premiumspread.application.common.JobResult
 import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJob
+import io.premiumspread.domain.accountpnl.AccountAlertSettings
 import io.premiumspread.domain.accountpnl.AccountPnlAlertStore
 import io.premiumspread.domain.accountpnl.AccountPnlMail
 import io.premiumspread.domain.accountpnl.AccountPnlMailSender
@@ -88,6 +89,7 @@ class OwnerAlertDeliveryIntegrationTest : BatchIntegrationTestBase() {
             korea,
             foreign,
             fx,
+            testBatchMarket(),
             lastSuccess,
             store,
             mailSender,
@@ -98,6 +100,9 @@ class OwnerAlertDeliveryIntegrationTest : BatchIntegrationTestBase() {
                 mapOf(OwnerAlertKind.PROFIT to OwnerAlertRouteOverride(email = true)),
             ),
             discordSender = discord,
+            zone = ZoneId.of("Asia/Seoul"),
+            hourlyReportEnabled = false,
+            accountAlerts = AccountAlertSettings(),
         )
     }
 

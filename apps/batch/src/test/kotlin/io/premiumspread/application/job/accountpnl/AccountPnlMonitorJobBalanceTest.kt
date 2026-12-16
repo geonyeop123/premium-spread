@@ -11,6 +11,7 @@ import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.Fake
 import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.FakeSender
 import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.FakeStore
 import io.premiumspread.application.job.accountpnl.AccountPnlMonitorJobTest.MutableClock
+import io.premiumspread.domain.accountpnl.AccountAlertSettings
 import io.premiumspread.domain.accountpnl.ForeignPerpBalance
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 
 /** 잔고 조회 실패(null)가 Job 결과·알림 저장·중단 판정에 영향을 주지 않는다는 회귀 방어선. */
 class AccountPnlMonitorJobBalanceTest {
@@ -33,12 +35,15 @@ class AccountPnlMonitorJobBalanceTest {
             korea,
             foreign,
             FakeFx(clock),
+            testBatchMarket(),
             FakeLastSuccess(clock),
             store,
             sender,
             executor,
             clock,
             hourlyReportEnabled = true,
+            zone = ZoneId.of("Asia/Seoul"),
+            accountAlerts = AccountAlertSettings(),
         )
 
     @BeforeEach

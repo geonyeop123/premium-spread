@@ -123,6 +123,33 @@ source: https://github.com/geonyeop123/premium-spread/issues/220
 - GREEN: identity 집합 + 깊이 16 구현, apps 6곳·infra `DiscordWebhookSenderAdapter` 사본 삭제, `AccountBalanceLog` 는 스레드 인터럽트까지 보는 다른 판정이라 `isCancelledOrInterrupted` 로 이름을 바꿔 공용 함수를 호출. AC8 명령 + `:apps:batch:compileTestKotlin :apps:batch:compileIntegrationTestKotlin` → exit 0. `./gradlew :domain:test :apps:batch:test :infrastructure:batch:test` → exit 0.
 - 9a: `domain/src/main/kotlin/io/premiumspread/domain/job/Cancellation.kt:13:fun Throwable.isCancellation(): Boolean {` 1줄.
 
+### AC2·AC3 (T3)
+
+- RED: AC2·AC3 테스트 4클래스를 한 번에 실행 → `153 tests completed, 5 failed`. 다섯 건 모두 기대한 assertion 에서 실패했다.
+  - `AccountPnlMonitorWiringTest` 생성자 기본값 → `[zone 은 기본값이 없다] Expecting value to be false but was true`.
+  - `AccountPnlMonitorWiringTest` zone 주입 → `expected: UTC but was: Asia/Seoul`.
+  - `AccountPnlMonitorJobTest`·`AccountRealizedPnlJobTest` (d) FX pair → actual `[(USD, KRW)]`, expected exactly `[(KRW, USD)]`.
+  - `AccountRealizedPnlWiringTest` 경로 bean 부재 → `Expecting ... to have failed but context started successfully`.
+  - 두 Wiring 클래스의 "운영 바인딩을 검증기까지 통과한 provider" 테스트는 RED 에서도 통과했다. 변경 요청 조건 (1)의 가드라서 그렇다. 운영 `BatchInfrastructureAutoConfiguration` 의 provider·`BatchMarketStreamConsistencyValidator` bean 으로 `fx-base=KRW`·`fx-quote=USD` context 가 뜨고 provider 가 `(KRW, USD)` 를 낸다. 검증기는 symbol·quote 만 보고 fx 방향을 거절하지 않는다.
+- GREEN: 아래를 바꾼 뒤 AC2 명령과 AC3 명령의 4클래스를 실행 → `BUILD SUCCESSFUL`. 결과는 `AccountPnlMonitorWiringTest 57`, `AccountPnlMonitorJobTest 41`, `AccountRealizedPnlJobTest 44`, `AccountRealizedPnlWiringTest 11`, 실패 0.
+  - `AccountPnlMonitorJob`
+    - `zone`·`hourlyReportEnabled`·`accountAlerts` 를 기본값 없는 non-null 파라미터로 바꿨다.
+    - FX 는 `BatchMarketProvider.defaultMarket()` 의 `fxBase/fxQuote` 로 조회한다.
+  - `AccountRealizedPnlJob`
+    - FX 를 같은 방식(provider 의 `fxBase/fxQuote`)으로 조회한다.
+  - `AccountPnlMonitorConfiguration` 는 `aggregation.zone` 을 주입한다.
+  - `AccountRealizedPnlConfiguration`
+    - `OwnerAlertRouting` bean 을 직접 주입한다.
+    - 채널 없는 대체 경로 `NO_CHANNEL_ROUTING` 을 삭제했다.
+  - 관측 신선도 10초는 `MarketDataFreshness.MAX_OBSERVATION_AGE` 1벌로 모았다.
+  - `./gradlew :apps:batch:test --offline --no-daemon` → exit 0, 532 tests 0 failed.
+  - `:apps:batch:compileIntegrationTestKotlin` → exit 0.
+- 삭제한 테스트 2건: `accountAlerts = null` 경로 자체를 지웠으므로 그 경로를 재는 테스트도 지웠다.
+  - `AccountPnlMonitorJobAccountAlertTest` "설정이 없으면 계정 알림을 만들지 않고 상태를 그대로 둔다"
+  - `AccountPnlMonitorJobReferenceStepTest` "accountAlerts 가 없으면 부트스트랩 조회와 단계 판정을 하지 않는다"
+  - 운영 구성은 항상 설정을 넘겼으므로 운영 동작은 바뀌지 않는다.
+- 9c: 3파일 대상 `grep -n "ofSeconds(10)"` → 0줄 (exit 1). 기준선은 3줄.
+
 ## 사람 확인 (T4)
 
 해당 없음 (T4 기준 없음).
@@ -131,7 +158,7 @@ source: https://github.com/geonyeop123/premium-spread/issues/220
 
 | 대상 | 변경 전 | 변경 후 | 사유 | 승인 |
 |---|---|---|---|---|
-| AC2·AC3 (plan T3 테스트) | 비기본 FX pair 를 `fx-base=EUR`·`fx-quote=KRW` 로 주고 `findLatest(EUR, KRW)` 를 단언 | 비기본 pair 를 역방향 `fx-base=KRW`·`fx-quote=USD` 로 주고 `findLatest(KRW, USD)` 를 단언. 기본값 `USD/KRW` 를 하드코딩하면 실패한다는 판별력은 같다 | domain `Currency` enum 이 `KRW`·`USD` 둘뿐이라 `EUR` 은 바인딩·생성 자체가 안 된다. EUR 추가는 승인된 domain 변경 범위(Cancellation·MarketTickerStream·TickerSink) 밖이다 | 대기 |
+| AC2·AC3 (plan T3 테스트) | 비기본 FX pair 를 `fx-base=EUR`·`fx-quote=KRW` 로 주고 `findLatest(EUR, KRW)` 를 단언 | 비기본 pair 를 역방향 `fx-base=KRW`·`fx-quote=USD` 로 주고 `findLatest(KRW, USD)` 를 단언. 기본값 `USD/KRW` 를 하드코딩하면 실패한다는 판별력은 같다 | domain `Currency` enum 이 `KRW`·`USD` 둘뿐이라 `EUR` 은 바인딩·생성 자체가 안 된다. EUR 추가는 승인된 domain 변경 범위(Cancellation·MarketTickerStream·TickerSink) 밖이다 | 승인 (코디네이터 msg_72f4de5ea07e, 조건: KRW/USD 가 운영 바인딩·검증기를 통과함을 테스트로 보임, 단언은 정확히 `(KRW, USD)` 호출과 기본 pair 미호출) |
 
 ## 최종 판정
 

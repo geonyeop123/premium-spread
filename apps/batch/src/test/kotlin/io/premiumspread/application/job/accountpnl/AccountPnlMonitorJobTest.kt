@@ -7,6 +7,7 @@ import io.premiumspread.application.common.DefaultJobConfigProvider
 import io.premiumspread.application.common.JobConfig
 import io.premiumspread.application.common.JobExecutor
 import io.premiumspread.application.common.JobResult
+import io.premiumspread.domain.accountpnl.AccountAlertSettings
 import io.premiumspread.domain.accountpnl.AccountPnlAlertStore
 import io.premiumspread.domain.accountpnl.AccountPnlMail
 import io.premiumspread.domain.accountpnl.AccountPnlMailSender
@@ -23,6 +24,7 @@ import io.premiumspread.domain.accountpnl.KoreaSpotAccountSnapshot
 import io.premiumspread.domain.accountpnl.OutageState
 import io.premiumspread.domain.accountpnl.PnlAlertState
 import io.premiumspread.domain.accountpnl.PriceLevel
+import io.premiumspread.domain.batch.BatchMarketProvider
 import io.premiumspread.domain.exchangerate.ExchangeRateSnapshot
 import io.premiumspread.domain.exchangerate.FxIngestionFreshness
 import io.premiumspread.domain.job.JobId
@@ -74,7 +76,13 @@ class AccountPnlMonitorJobTest {
         job = newJob()
     }
 
-    private fun newJob() = AccountPnlMonitorJob(korea, foreign, fx, lastSuccess, store, sender, executor, clock)
+    private fun newJob(market: BatchMarketProvider = testBatchMarket()) =
+        AccountPnlMonitorJob(
+            korea, foreign, fx, market, lastSuccess, store, sender, executor, clock,
+            zone = ZoneId.of("Asia/Seoul"),
+            hourlyReportEnabled = false,
+            accountAlerts = AccountAlertSettings(),
+        )
 
     // ---- 정상 회차 ----
 
@@ -247,6 +255,14 @@ class AccountPnlMonitorJobTest {
 
         assertProfitMailSent()
         assertThat(sender.sent.single().body).contains("환율 1,400.00원/USD")
+    }
+
+    @Test
+    fun `FX 는 batch market 의 통화쌍으로만 조회한다`() {
+        newJob(testBatchMarket(fxBase = Currency.KRW, fxQuote = Currency.USD)).run()
+
+        assertThat(fx.calls).containsExactly(Currency.KRW to Currency.USD)
+        assertThat(fx.calls).doesNotContain(Currency.USD to Currency.KRW)
     }
 
     @Test
@@ -709,9 +725,12 @@ class AccountPnlMonitorJobTest {
         var missing = false
         var observedAt: () -> Instant = { clock.instant().minus(Duration.ofMinutes(1)) }
 
+        /** [findLatest] 에 넘어온 (base, quote) 를 호출 순서대로 담는다. */
+        val calls = mutableListOf<Pair<Currency, Currency>>()
+
         override fun findLatest(base: Currency, quote: Currency): ExchangeRateSnapshot? {
-            check(base == Currency.USD && quote == Currency.KRW) { "unexpected pair $base/$quote" }
-            return if (missing) null else ExchangeRateSnapshot("USD", "KRW", BigDecimal("1400"), observedAt())
+            calls += base to quote
+            return if (missing) null else ExchangeRateSnapshot(base.code, quote.code, BigDecimal("1400"), observedAt())
         }
     }
 
