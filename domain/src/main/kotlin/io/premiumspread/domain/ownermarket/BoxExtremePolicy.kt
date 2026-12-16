@@ -28,16 +28,11 @@ object BoxExtremePolicy {
             val up = direction == MarketDirection.UP
             val state = if (up) states.high else states.low
             val broken = if (up) input.close > input.box.high else input.close < input.box.low
-            if (broken && cooledDown(state, cooldown, now)) {
+            if (broken && state.cooledDown(cooldown, now)) {
                 next += state.copy(lastNotifiedAt = now)
                 notices += MarketNotice.BoxExtreme(input.pair, now, input.box, direction, input.close, input.barAt, cooldown)
             }
         }
         return if (notices.isEmpty()) MarketDecision.NONE else MarketDecision(next, notices)
-    }
-
-    private fun cooledDown(state: MarketAlertState, cooldown: Duration, now: Instant): Boolean {
-        val last = state.lastNotifiedAt ?: return true
-        return Duration.between(last, now) >= cooldown
     }
 }

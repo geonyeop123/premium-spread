@@ -192,4 +192,43 @@ class PositionEpisodePolicyTest {
             .isEqualTo("EpisodeDecision(type=null, closes=false)")
         assertThat(opened.event.toString()).doesNotContain("0.3").doesNotContain("70000")
     }
+
+    @Test
+    fun `ReferenceLegs of(legs) 는 바이낸스 수량을 숏·롱 모두 절댓값으로 담는다`() {
+        assertThat(ReferenceLegs.of(both("0.3"))).isEqualTo(ref("0.3"))
+        assertThat(ReferenceLegs.of(legs(korea("0.3"), long("0.3")))).isEqualTo(ref("0.3"))
+    }
+
+    @Test
+    fun `ReferenceLegs of(position) 은 스냅샷 원값을 쓰고 바이낸스 수량은 숏·롱 모두 절댓값이다`() {
+        // dust 미만 빗썸 수량도 EMPTY 로 바꾸지 않고 원값 그대로 담는다
+        val dust = BigDecimal("0.00001")
+        val expected = ReferenceLegs(dust, BigDecimal("100000000"), BigDecimal("0.30"), BigDecimal("70000"))
+
+        assertThat(ReferenceLegs.of(hedgePosition(dust, BigDecimal("-0.30")))).isEqualTo(expected)
+        assertThat(ReferenceLegs.of(hedgePosition(dust, BigDecimal("0.30")))).isEqualTo(expected)
+    }
+
+    private fun hedgePosition(koreaQuantity: BigDecimal, signedQuantity: BigDecimal) = AccountHedgePosition(
+        KoreaSpotAccountSnapshot(
+            quantity = koreaQuantity,
+            averageBuyPrice = BigDecimal("100000000"),
+            averageBuyPriceModified = false,
+            entryFeeKrw = null,
+            sellFeeRate = BigDecimal("0.0004"),
+            bidLevels = emptyList(),
+            lastPrice = BigDecimal("100000000"),
+            bidObservedAt = at,
+        ),
+        ForeignPerpAccountSnapshot(
+            signedQuantity = signedQuantity,
+            entryPrice = BigDecimal("70000"),
+            entryCommissionUsdt = null,
+            fundingUsdt = null,
+            takerFeeRate = BigDecimal("0.0005"),
+            askLevels = emptyList(),
+            lastPrice = BigDecimal("70000"),
+            askObservedAt = at,
+        ),
+    )
 }

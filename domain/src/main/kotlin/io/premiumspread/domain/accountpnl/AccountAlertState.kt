@@ -48,7 +48,17 @@ data class ForeignLeg(val signedQuantity: BigDecimal, val entryPrice: BigDecimal
     }
 }
 
+/** 두 leg. 판정 프로퍼티는 받은 leg 그대로 본다 — 바이낸스 롱을 빼려면 먼저 `PositionEpisodePolicy.normalize` 를 거친다. */
 data class PositionLegs(val korea: KoreaLeg, val foreign: ForeignLeg) {
+    /** 한쪽이라도 잡혀 있다. */
+    val isOpen: Boolean get() = !korea.isEmpty || !foreign.isFlat
+
+    /** 두 leg 모두 잡혀 있다. */
+    val hedged: Boolean get() = !korea.isEmpty && !foreign.isFlat
+
+    /** 두 leg 모두 비었다 — [isOpen] 의 반대. */
+    val isFlat: Boolean get() = !isOpen
+
     companion object {
         fun of(korea: KoreaSpotAccountSnapshot, foreign: ForeignPerpAccountSnapshot): PositionLegs =
             PositionLegs(KoreaLeg.of(korea), ForeignLeg.of(foreign))

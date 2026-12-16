@@ -1,6 +1,7 @@
 package io.premiumspread.domain.ownermarket
 
 import io.premiumspread.domain.accountpnl.AccountPnlLatest
+import io.premiumspread.domain.common.time.HourBucket
 import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.premium.PremiumAggregationSnapshot
 import io.premiumspread.domain.premium.PremiumSnapshot
@@ -8,7 +9,6 @@ import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 
 /** 직전 1시간 `[from, from+1h)` 의 분봉 OHLC. */
 data class HourBar(val from: Instant, val open: BigDecimal, val high: BigDecimal, val low: BigDecimal, val close: BigDecimal)
@@ -37,12 +37,16 @@ object BoxHourlyPolicy {
     /** 이번 시간에 아직 보내지 않았는가. 입력 읽기 전에 부른다. key 는 검사하지 않는다. */
     fun due(state: MarketAlertState, now: Instant, zone: ZoneId): Boolean {
         val last = state.lastNotifiedAt ?: return true
-        return floorHour(last, zone) < floorHour(now, zone)
+        return HourBucket.start(last, zone) < HourBucket.start(now, zone)
     }
 
-    /** 직전 마지막 분봉(정시 − 1분)이 있으면 참. */
+    /**
+     * 직전 마지막 분봉(정시 − 1분)이 있으면 참.
+     * 설정 zone 기준으로 정시를 내리지만 분 창(`MarketWindows`)은 UTC 정시에서 시작한다.
+     * 오프셋이 정수 시간인 zone(예: Asia/Seoul)을 전제하며, 30분 오프셋 zone 은 마지막 1시간 분봉이 잘릴 수 있다.
+     */
     fun lastBarReady(minutes: List<PremiumAggregationSnapshot>?, now: Instant, zone: ZoneId): Boolean {
-        val lastBarAt = floorHour(now, zone).minus(ONE_MINUTE)
+        val lastBarAt = HourBucket.start(now, zone).minus(ONE_MINUTE)
         return minutes?.any { it.observedAt == lastBarAt } == true
     }
 
@@ -51,13 +55,13 @@ object BoxHourlyPolicy {
      * [current] 는 호출자가 이미 신선도를 거른 값이다. 유예가 지나면 current 가 없어도 참이라 '확인 불가'로 나간다.
      */
     fun ready(minutes: List<PremiumAggregationSnapshot>?, current: PremiumSnapshot?, now: Instant, zone: ZoneId): Boolean {
-        val hour = floorHour(now, zone)
+        val hour = HourBucket.start(now, zone)
         return (lastBarReady(minutes, now, zone) && current != null) || now >= hour.plus(READY_GRACE)
     }
 
     /** `[정시 − 1h, 정시)` 분봉이 80%(48개) 이상일 때만 OHLC. 아니면 null. */
     fun lastHour(minutes: List<PremiumAggregationSnapshot>?, now: Instant, zone: ZoneId): HourBar? {
-        val to = floorHour(now, zone)
+        val to = HourBucket.start(now, zone)
         val from = to.minus(ONE_HOUR)
         val bars = minutes.orEmpty().filter { it.observedAt >= from && it.observedAt < to }.sortedBy { it.observedAt }
         if (bars.isEmpty() || !MarketEvidence.sufficient(bars.size, BARS_PER_HOUR)) return null
@@ -77,7 +81,7 @@ object BoxHourlyPolicy {
         val notice = MarketNotice.BoxHourly(
             pair,
             now,
-            floorHour(now, zone),
+            HourBucket.start(now, zone),
             input.box,
             input.currentRate,
             input.lastHour,
@@ -86,10 +90,4 @@ object BoxHourlyPolicy {
         )
         return MarketDecision(listOf(state.copy(lastNotifiedAt = now)), listOf(notice))
     }
-
-    /**
-     * 설정 zone 기준으로 정시를 내리지만 분 창(`MarketWindows`)은 UTC 정시에서 시작한다.
-     * 오프셋이 정수 시간인 zone(예: Asia/Seoul)을 전제하며, 30분 오프셋 zone 은 마지막 1시간 분봉이 잘릴 수 있다.
-     */
-    private fun floorHour(at: Instant, zone: ZoneId): Instant = at.atZone(zone).truncatedTo(ChronoUnit.HOURS).toInstant()
 }
