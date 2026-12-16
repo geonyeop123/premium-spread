@@ -112,6 +112,11 @@ source: https://github.com/geonyeop123/premium-spread/issues/220
   3. `ObservedNotificationDeliveryPort` 를 고쳤다면 PR 본문에 적는다(#221 과 겹칠 수 있음).
 - #218 이 먼저 머지되면 dev 에 rebase 하고 domain 컴파일·테스트를 다시 돌린다.
 
+### AC1 (T1)
+
+- RED: 현재 동작(매 실패 알림·복구 없음)을 재현하는 골격 정책으로 AC1 명령 실행 → `18 tests completed, 8 failed` (정책 테스트 5건, JobExecutorTest 억제·skipped·timeout 3건이 기대 알림 목록 불일치로 실패. shutdown 뒤 성공 무알림 케이스는 복구 알림이 아직 없어 통과 — 회귀 가드).
+- GREEN: 정책 구현·`JobExecutor.notifyOutcome` 연결 뒤 AC1 명령 + `JobExecutorShutdownTest` → `BUILD SUCCESSFUL`. `./gradlew :apps:batch:test` → `BUILD SUCCESSFUL`.
+
 ## 사람 확인 (T4)
 
 해당 없음 (T4 기준 없음).
