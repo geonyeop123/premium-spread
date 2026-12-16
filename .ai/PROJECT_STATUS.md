@@ -14,7 +14,7 @@
 | `infrastructure:api` | Active | JWT/cookie/refresh-session Security, cache warmup |
 | `infrastructure:batch` | Active | 거래소/FX/WebSocket, cache/lock/metric/email adapter |
 | `modules:jpa` | Stable | 표준 DataSource/JPA/auditing foundation |
-| `modules:redis` | Stable | 표준 Redis/Redisson, key/TTL/time-series foundation |
+| `modules:redis` | Stable | Spring Data Redis(Lettuce), key/TTL/time-series foundation |
 | `supports:*` | Active | logging, monitoring, email auto-configuration |
 | `architecture-tests` | Active | 모듈/계층/의존 그래프 회귀 방지 |
 

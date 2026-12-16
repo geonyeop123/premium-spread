@@ -52,7 +52,7 @@ grep(`--include=*.kt`, `build/` 제외)으로 main 소스 호출이 0인 것만 
 
 이슈가 허용한 두 안(key에 quote 포함 / 저장된 quote가 다르면 miss) 중 **key에 quote를 넣는다.** 현재 ticker 시계열 payload에는 currency가 없어서(`high:low:open:close:avg:count`, `{epochMs}:{price}`) 두 번째 안은 payload 포맷까지 바꿔야 하고, 같은 거래소·심볼에 quote가 둘인 시장(예: 업비트 KRW·USDT)이 한 key를 나눠 쓰는 문제를 남긴다.
 
-- 새 key: `ticker:{seconds|minutes|hours}:{exchange}:{symbol}:{quote}` — 모두 소문자. 예: `ticker:minutes:bithumb:btc:krw`, `ticker:minutes:binance:btc:usdt`.
+- 새 key: `ticker:{seconds|minutes|hours}:{exchange}:{symbol}:{quote}` — 모두 소문자. 예: `ticker:minutes:bithumb:btc:krw`, `ticker:minutes:binance:btc:usd`. quote 는 `Currency.code` 소문자이고, Binance USDT 시장은 수집 단계(`TickerData.toMarketTick`)에서 `USD`로 정규화되므로 `usd`다. `Currency`가 KRW·USD 둘뿐이라 같은 거래소의 USD·USDT 시장은 key로 갈리지 않는다(리뷰 반영, 남은 위험).
 - member·TTL·score는 바꾸지 않는다.
 - quote는 이미 호출 경로에 있다(`TickerAggregateAdapter`의 `quote.currency.code`, `MarketTick.quote`). `apps/batch`·`domain` 시그니처는 바뀌지 않는다.
 
@@ -64,7 +64,7 @@ grep(`--include=*.kt`, `build/` 제외)으로 main 소스 호출이 0인 것만 
 선택지:
 
 - **(a) 공백 수용 (권장)** — 수동 단계 없이 배포한다. 위 3건의 부분 집계를 받아들인다. runbook에 그 사실과 근거를 적는다.
-- **(b) 배포 때 RENAME** — batch를 멈춘 뒤 옛 minutes·hours key를 새 이름으로 `RENAME`하고(거래소→quote: bithumb·upbit→krw, binance→usdt) 새 batch를 띄운다. runbook에 명령을 적는다. 자동 배포 스크립트(`deploy-local.sh`)는 이 단계를 모르므로 사람이 끼어들어야 한다.
+- **(b) 배포 때 RENAME** — batch를 멈춘 뒤 옛 minutes·hours key를 새 이름으로 `RENAME`하고(거래소→quote: bithumb·upbit→krw, binance→usd) 새 batch를 띄운다. runbook에 명령을 적는다. 자동 배포 스크립트(`deploy-local.sh`)는 이 단계를 모르므로 사람이 끼어들어야 한다.
 
 코드 안 dual-read는 하지 않는다. 이 이슈가 지우는 종류의 cutover 분기를 새로 만드는 것이고, 영향(읽는 곳 없는 집계 row 3건)에 비해 비용이 크다.
 
@@ -74,7 +74,7 @@ grep(`--include=*.kt`, `build/` 제외)으로 main 소스 호출이 0인 것만 
 
 **codex 스펙 리뷰 처리.** ISSUE-1(DB quote 한계) 수용 — 위 "보장하지 않는 것" 절. ISSUE-2 일부 수용(배포·롤백 순서, 부분 row 영향 기록), 나머지 반박 유지 — 이행 방식 확정은 계약 승인에서 사용자가 하고, 옛·새 writer 혼재 테스트와 롤백 시 DB bucket 복구 절차는 위 근거(단일 인스턴스 정지→기동, `close` 정확성)로 두지 않는다. codex는 REBUT 라운드에서 MAINTAINED였고 Claude가 최종 결정했다.
 
-**이 결정이 보장하지 않는 것 — DB 집계 테이블의 quote.** `ticker_minute`·`ticker_hour`·`ticker_day`의 unique key는 `(exchange, symbol, bucket)`이고 `currency`가 빠져 있다(V6). 같은 거래소·심볼에서 quote 두 개를 수집하면 DB row는 서로 덮어쓴다. 지금은 거래소마다 quote가 하나라(Bithumb·Upbit KRW, Binance USDT) 충돌이 없다. 이 이슈의 결정은 Redis 시계열 key 범위이고, DB unique key 변경은 migration이 필요한 별개 작업이라 하지 않는다. 별도 이슈로 제안한다(완료 보고에 기록). 최신 ticker hash(`ticker:{exchange}:{symbol}`)도 key에 quote가 없지만 payload에 currency가 있고 `TickerReadAdapter`가 요청 quote와 다르면 miss로 처리하므로(이슈의 두 번째 안과 같은 방식) 이 이슈에서 바꾸지 않는다.
+**이 결정이 보장하지 않는 것 — DB 집계 테이블의 quote.** `ticker_minute`·`ticker_hour`·`ticker_day`의 unique key는 `(exchange, symbol, bucket)`이고 `currency`가 빠져 있다(V6). 같은 거래소·심볼에서 quote 두 개를 수집하면 DB row는 서로 덮어쓴다. 지금은 거래소마다 quote가 하나라(Bithumb·Upbit KRW, Binance USD — USDT를 USD로 정규화) 충돌이 없다. 이 이슈의 결정은 Redis 시계열 key 범위이고, DB unique key 변경은 migration이 필요한 별개 작업이라 하지 않는다. 별도 이슈로 제안한다(완료 보고에 기록). 최신 ticker hash(`ticker:{exchange}:{symbol}`)도 key에 quote가 없지만 payload에 currency가 있고 `TickerReadAdapter`가 요청 quote와 다르면 miss로 처리하므로(이슈의 두 번째 안과 같은 방식) 이 이슈에서 바꾸지 않는다.
 
 ### D2. `TimeSeriesCacheSupport.add`를 Lua 한 번으로 원자화한다
 

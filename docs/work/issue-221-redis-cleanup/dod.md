@@ -3,7 +3,7 @@ feature: cache·redis 정리 — 쓰지 않는 Redisson·락·Redis key·reader 
 slug: issue-221-redis-cleanup
 status: FROZEN
 frozen_at: 2026-12-16 (Orca 코디네이터 승인 msg_1c1b1a17c44f — D1 (a) 공백 수용. 조건: PR 본문에 배포 직후 부분 집계 minute·hour·day row와 옛 key TTL 소멸 시점 기록, #220 소유 파일 미수정(필요 시 먼저 알림), ticker unique key currency 결함은 PR '남은 위험'에 파일:라인 근거로 기록)
-verdict_commit:
+verdict_commit: 9515a8e1 (코드 기준. 이후 커밋은 문서·run.json 만)
 source: https://github.com/geonyeop123/premium-spread/issues/221
 ---
 
@@ -75,3 +75,59 @@ source: https://github.com/geonyeop123/premium-spread/issues/221
 ## 증거 로그
 
 > 구현 중 append only. 지우거나 고쳐 쓰지 말 것.
+
+### 2026-12-16 AC9 runbook ↔ 코드 표 대조 (a44118f3 기준)
+
+| runbook 행 | 코드 정의 | 일치 |
+|---|---|---|
+| `ticker:{exchange}:{symbol}` 5초 | `RedisKeyGenerator.tickerKey`, `RedisTtl.TICKER`=5s | O |
+| `fx:{base}:{quote}` 40분 | `fxKey`, `RedisTtl.FX`=40m | O |
+| `premium:{korea}:{foreign}:{symbol}` 15초 | `premiumV2Key`, `RedisTtl.PREMIUM`=15s | O |
+| `ticker:seconds:{exchange}:{symbol}:{quote}` 5분 `{epochMs}:{price}` | `tickerTimeSeriesKey`, `TickerAggregationTimeUnit.SECONDS.ttl`=`SECONDS_DATA` 5m, `parseTickerSeconds` 2 segment | O |
+| `ticker:minutes:…:{quote}` 25시간 / `ticker:hours:…:{quote}` 31일 | `MINUTES_DATA` 25h / `HOURS_DATA` 31d | O |
+| `premium:{korea}:{foreign}:{symbol}:seconds` 5분 5 segment | `premiumV2SecondsKey`, `SECONDS_DATA`, `PremiumSecondsCacheOperationsImpl` 5 segment 만 | O |
+| premium `:minutes` 25시간 / `:hours` 31일 / `:days` 366일 | `premiumV2AggregationKey`, `AggregationTimeUnit` ttl, `DAYS_DATA`=366d | O |
+| summary `1m` 10초 / `10m` 30초 / `1h` 1분 / `1d` 5분 | `premiumV2SummaryKey`, `RedisTtl.Summary` | O |
+| legacy `premium:{symbol}`, `premium:{minutes,hours,days}:{symbol}`, `summary:{interval}:{symbol}` | `premiumKey`, `premiumLegacyAggregationKey`(reader `toTimeUnit` 은 1m·1h·1d 만 — seconds legacy 읽기 없음), `summaryKey` | O |
+| `batch:last_run:{job}` 5분 | `batchLastRunKey`, `RedisTtl.BATCH_HEALTH`=5m | O |
+
+부재 문자열(`Redisson`, `REDIS_POOL_SIZE`, `lock:fx`, `lock:premium`, `batch:health`, `premium:seconds:{symbol}`, `4 segment`): `PremiumRedisContractTest` 5/5 통과(`./gradlew :infrastructure:batch:test --tests '*PremiumRedisContractTest' --offline --no-daemon` exit 0). `bash docs/check-documentation.sh` → `documentation check passed (20 files, 15 required paths)`.
+
+### 2026-12-16 R2 ktlint·detekt (quality-gate.yml 명령 그대로)
+
+- 첫 실행: ktlint 1건(`PremiumCacheReader.kt:86` blank-line-between-when-conditions), detekt 1건(`parseTickerSeconds` ReturnCount 7>4) → 9515a8e1 에서 수정.
+- 재실행: ktlint exit 0, detekt exit 0(code smells 0).
+
+### 2026-12-16 AC10 전체 스위트 (9515a8e1 + 미커밋 문서만)
+
+- 명령: `./gradlew test architectureTest :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest :apps:api:integrationTest :apps:batch:integrationTest --parallel --continue --offline --no-daemon`
+- 결과: exit 0, `BUILD SUCCESSFUL in 2m 38s`. `:modules:redis:test` 만 UP-TO-DATE(같은 입력으로 직전 통과), 나머지 task 실행.
+- `build/test-results/*/*.xml` 합계: **2625 tests, failures 0, errors 0, skipped 0**.
+  - apps/api integrationTest 154 · test 177 / apps/batch integrationTest 152 · test 516 / architectureTest 36 / domain test 888
+  - infrastructure/api test 37 / infrastructure/batch test 314 / infrastructure/common integrationTest 220 · test 64
+  - modules/jpa 7 / modules/redis 18 / supports/email 12 · logging 9 · monitoring 21
+
+### 2026-12-16 AC별 실측
+
+| AC | 확인 | 결과 |
+|---|---|---|
+| AC1 | `:apps:api`·`:apps:batch` `runtimeClasspath` dependencies 에서 `redisson` | 0건·0건. `RedisFoundationAutoConfigurationTest` 4/0 |
+| AC2 | apps/api·apps/batch integrationTest XML system-out/err 에서 `redisson` | 0건 |
+| AC3 | `RedisCleanupContractTest` / main src 에서 제거 심볼 grep | 5/0 / 0건 |
+| AC4 | `PremiumCacheOperationsBranchTest` · `PremiumSecondsCacheIntegrationTest` | 20/0 · 3/0 |
+| AC5 | `TickerCacheServiceBranchTest` | 13/0 |
+| AC6 | `PremiumCacheCutoverTest` · `PremiumAggregationCacheReaderTest` | 11/0 · 6/0 |
+| AC7 | `TickerAggregationE2ETest` aggregateMinute · aggregateHour · aggregateDay | 5/0 · 2/0 · 1/0 |
+| AC8 | `TimeSeriesCacheSupportIntegrationTest` | 5/0 |
+| AC9 | `PremiumRedisContractTest` + 표 대조(위) | 5/0 |
+| AC11a | 세 adapter 의 snapshot 생성자 grep | cache hit 분기는 모두 `cached.toDomain()`(Premium:44, Ticker:40, ExchangeRate:22). 남은 `TickerSnapshot(`(Ticker:48·72)은 집계·ticker 테이블 fallback 분기 |
+| AC11b | `JpaPremiumRepositoryAdapter` 주석 | :80 coverage 판정 불가 · :82 DB 정본 · :83 범위 상한 |
+| AC11c | `MySQLContainer(` 직접 생성 grep | 출력 없음 |
+
+### 2026-12-16 리뷰
+
+- codex 표준(review-mxprelr6-pzifal): "No actionable regressions."
+- codex 집중(review-mxprhjps-0omly8): 1건(retention cutoff 를 app Clock 으로 계산) → REBUT(dev 도 `clock.instant()` 후 별도 왕복, retention ≥ 5분, `[from,to)` 조회, 고정 Clock 결정성) → codex ACCEPTED, approve.
+- Claude 새 컨텍스트 리뷰: Critical 0 · Major 0 · Minor 2(정본 문서 Redisson 언급 잔존, design 예시 usdt) → 둘 다 수정.
+
+### Gate 2 판정: **PASS** — AC1~AC11 전부 실측 충족, R2·R4 통과, R3 은 AC10 에 포함.
