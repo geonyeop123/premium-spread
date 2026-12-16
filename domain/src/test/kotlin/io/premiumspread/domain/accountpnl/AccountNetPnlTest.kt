@@ -20,44 +20,34 @@ class AccountNetPnlTest {
     private val calculatedAt = Instant.parse("2026-10-20T00:00:05Z")
     private val fxRate = BigDecimal("1328.5")
 
-    private fun korea(
-        bidLevels: List<PriceLevel> = listOf(level("109500000", "1.0")),
-        entryFeeKrw: BigDecimal? = BigDecimal("12000"),
-    ) = KoreaSpotAccountSnapshot(
+    private val koreaBase = koreaSpot(
         quantity = BigDecimal("0.266"),
         averageBuyPrice = BigDecimal("113016278"),
-        averageBuyPriceModified = false,
-        entryFeeKrw = entryFeeKrw,
-        sellFeeRate = BigDecimal("0.0004"),
-        bidLevels = bidLevels,
+        entryFeeKrw = BigDecimal("12000"),
+        bidLevels = listOf(level("109500000", "1.0")),
         lastPrice = BigDecimal("109575000"),
         bidObservedAt = observedAt,
     )
 
-    private fun foreign(
-        askLevels: List<PriceLevel> = listOf(level("81580", "5.0")),
-        entryCommissionUsdt: BigDecimal? = BigDecimal("8.9"),
-        fundingUsdt: BigDecimal? = BigDecimal("3.2"),
-    ) = ForeignPerpAccountSnapshot(
+    private val foreignBase = foreignPerp(
         signedQuantity = BigDecimal("-0.266"),
         entryPrice = BigDecimal("83549.4"),
-        entryCommissionUsdt = entryCommissionUsdt,
-        fundingUsdt = fundingUsdt,
-        takerFeeRate = BigDecimal("0.0005"),
-        askLevels = askLevels,
+        entryCommissionUsdt = BigDecimal("8.9"),
+        fundingUsdt = BigDecimal("3.2"),
+        askLevels = listOf(level("81580", "5.0")),
         lastPrice = BigDecimal("81577"),
         askObservedAt = observedAt,
     )
 
     private fun level(price: String, quantity: String) = PriceLevel(BigDecimal(price), BigDecimal(quantity))
 
-    private fun calculate(korea: KoreaSpotAccountSnapshot = korea(), foreign: ForeignPerpAccountSnapshot = foreign()) =
+    private fun calculate(korea: KoreaSpotAccountSnapshot = koreaBase, foreign: ForeignPerpAccountSnapshot = foreignBase) =
         AccountNetPnl.calculate(AccountHedgePosition(korea, foreign), fxRate, fxObservedAt, calculatedAt)
 
     @Test
     fun `최우선 잔량이 부족하면 다음 레벨까지 VWAP 로 청산가를 계산한다`() {
         val result = calculate(
-            korea = korea(bidLevels = listOf(level("109500000", "0.1"), level("109490000", "0.2"))),
+            korea = koreaBase.copy(bidLevels = listOf(level("109500000", "0.1"), level("109490000", "0.2"))),
         )
 
         // (109500000×0.1 + 109490000×0.166) / 0.266 = 29125340 / 0.266, DECIMAL128(34자리) 로 나눈다
@@ -68,7 +58,7 @@ class AccountNetPnlTest {
     @Test
     fun `바이낸스 매도호가도 앞 레벨부터 소화한다`() {
         val result = calculate(
-            foreign = foreign(askLevels = listOf(level("81580", "0.2"), level("81590", "0.066"), level("81600", "9"))),
+            foreign = foreignBase.copy(askLevels = listOf(level("81580", "0.2"), level("81590", "0.066"), level("81600", "9"))),
         )
 
         // (81580×0.2 + 81590×0.066) / 0.266 = 21700.94 / 0.266, DECIMAL128(34자리) 로 나눈다
@@ -77,15 +67,15 @@ class AccountNetPnlTest {
 
     @Test
     fun `호가 깊이가 수량보다 부족하면 INSUFFICIENT_DEPTH`() {
-        assertThatThrownBy { calculate(korea = korea(bidLevels = listOf(level("109500000", "0.1")))) }
+        assertThatThrownBy { calculate(korea = koreaBase.copy(bidLevels = listOf(level("109500000", "0.1")))) }
             .isInstanceOfSatisfying(AccountReadException::class.java) {
                 assertThat(it.category).isEqualTo(AccountReadFailureCategory.INSUFFICIENT_DEPTH)
             }
-        assertThatThrownBy { calculate(foreign = foreign(askLevels = listOf(level("81580", "0.265")))) }
+        assertThatThrownBy { calculate(foreign = foreignBase.copy(askLevels = listOf(level("81580", "0.265")))) }
             .isInstanceOfSatisfying(AccountReadException::class.java) {
                 assertThat(it.category).isEqualTo(AccountReadFailureCategory.INSUFFICIENT_DEPTH)
             }
-        assertThatThrownBy { calculate(foreign = foreign(askLevels = emptyList())) }
+        assertThatThrownBy { calculate(foreign = foreignBase.copy(askLevels = emptyList())) }
             .isInstanceOfSatisfying(AccountReadException::class.java) {
                 assertThat(it.category).isEqualTo(AccountReadFailureCategory.INSUFFICIENT_DEPTH)
             }
@@ -138,7 +128,7 @@ class AccountNetPnlTest {
 
     @Test
     fun `진입 수수료 이력 미확보면 0 과 플래그`() {
-        val koreaMissing = calculate(korea = korea(entryFeeKrw = null))
+        val koreaMissing = calculate(korea = koreaBase.copy(entryFeeKrw = null))
         // entryFee = 0 + 8.9×1328.5 = 11823.65, net = −285019.06759 + 12000 = −273019.06759
         assertThat(koreaMissing.entryFeeKrw).isEqualByComparingTo(BigDecimal("11823.65"))
         assertThat(koreaMissing.netKrw).isEqualByComparingTo(BigDecimal("-273019.06759"))
@@ -146,12 +136,12 @@ class AccountNetPnlTest {
         assertThat(koreaMissing.foreignEntryFeeUnrecovered).isFalse()
         assertThat(koreaMissing.fundingUnrecovered).isFalse()
 
-        val foreignMissing = calculate(foreign = foreign(entryCommissionUsdt = null))
+        val foreignMissing = calculate(foreign = foreignBase.copy(entryCommissionUsdt = null))
         assertThat(foreignMissing.entryFeeKrw).isEqualByComparingTo(BigDecimal("12000"))
         assertThat(foreignMissing.foreignEntryFeeUnrecovered).isTrue()
         assertThat(foreignMissing.koreaEntryFeeUnrecovered).isFalse()
 
-        val fundingMissing = calculate(foreign = foreign(fundingUsdt = null))
+        val fundingMissing = calculate(foreign = foreignBase.copy(fundingUsdt = null))
         // net = −285019.06759 − 4251.2 = −289270.26759
         assertThat(fundingMissing.fundingKrw).isEqualByComparingTo(BigDecimal.ZERO)
         assertThat(fundingMissing.netKrw).isEqualByComparingTo(BigDecimal("-289270.26759"))
@@ -161,7 +151,7 @@ class AccountNetPnlTest {
 
     @Test
     fun `펀딩 지급은 손실로 반영한다`() {
-        val result = calculate(foreign = foreign(fundingUsdt = BigDecimal("-3.2")))
+        val result = calculate(foreign = foreignBase.copy(fundingUsdt = BigDecimal("-3.2")))
 
         // fundingKrw = −3.2×1328.5 = −4251.2, net = −285019.06759 − 2×4251.2 = −293521.46759
         assertThat(result.fundingKrw).isEqualByComparingTo(BigDecimal("-4251.2"))

@@ -13,38 +13,28 @@ class AccountAssetBreakdownTest {
 
     private fun level() = PriceLevel(BigDecimal.ONE, BigDecimal.ONE)
 
-    private fun korea(krw: String? = "1234567", usdt: String? = "1412") = KoreaSpotAccountSnapshot(
-        quantity = BigDecimal.ONE,
+    private val koreaBase = koreaSpot(
         averageBuyPrice = BigDecimal.ONE,
-        averageBuyPriceModified = false,
-        entryFeeKrw = null,
         sellFeeRate = BigDecimal.ONE,
         bidLevels = listOf(level()),
         lastPrice = BigDecimal.ONE,
         bidObservedAt = observedAt,
-        krwBalance = krw?.let(::BigDecimal),
-        usdtLastPriceKrw = usdt?.let(::BigDecimal),
+        krwBalance = BigDecimal("1234567"),
+        usdtLastPriceKrw = BigDecimal("1412"),
     )
 
-    private fun foreign(
-        bal: ForeignPerpBalance? = balance,
-        source: ForeignPerpPositionSource = ForeignPerpPositionSource.EXCHANGE_API,
-    ) = ForeignPerpAccountSnapshot(
-        signedQuantity = BigDecimal.ONE.negate(),
+    private val foreignBase = foreignPerp(
         entryPrice = BigDecimal.ONE,
-        entryCommissionUsdt = null,
-        fundingUsdt = null,
         takerFeeRate = BigDecimal.ONE,
         askLevels = listOf(level()),
         lastPrice = BigDecimal.ONE,
         askObservedAt = observedAt,
-        positionSource = source,
-        balance = bal,
+        balance = balance,
     )
 
     private fun of(
-        k: KoreaSpotAccountSnapshot = korea(),
-        f: ForeignPerpAccountSnapshot = foreign(),
+        k: KoreaSpotAccountSnapshot = koreaBase,
+        f: ForeignPerpAccountSnapshot = foreignBase,
         rate: BigDecimal = fx,
     ) = AccountAssetBreakdown.of(k, f, koreaValue, rate)
 
@@ -67,7 +57,7 @@ class AccountAssetBreakdownTest {
 
     @Test
     fun `반올림 없이 곱의 scale 을 그대로 둔다`() {
-        val f = foreign(ForeignPerpBalance(BigDecimal("0.00000001"), BigDecimal.ZERO))
+        val f = foreignBase.copy(balance = ForeignPerpBalance(BigDecimal("0.00000001"), BigDecimal.ZERO))
         val rate = BigDecimal("1400.123456")
         val a = of(f = f, rate = rate)
         val expected = BigDecimal("0.00000001").multiply(rate)
@@ -77,13 +67,13 @@ class AccountAssetBreakdownTest {
 
     @Test
     fun `krw 잔고가 0 이면 총 자산은 평가액과 증거금 원화의 합이다`() {
-        val a = of(k = korea(krw = "0"))
+        val a = of(k = koreaBase.copy(krwBalance = BigDecimal("0")))
         assertSame(a.totalKrw, "56161700.00")
     }
 
     @Test
     fun `krw 잔고가 null 이면 총 자산만 null 이고 바이낸스 값은 계산한다`() {
-        val a = of(k = korea(krw = null))
+        val a = of(k = koreaBase.copy(krwBalance = null))
         assertThat(a.totalKrw).isNull()
         assertThat(a.bithumbKrwBalance).isNull()
         assertSame(a.marginBalanceKrw, "14000700.00")
@@ -92,7 +82,7 @@ class AccountAssetBreakdownTest {
 
     @Test
     fun `바이낸스 잔고가 null 이면 바이낸스 값과 총 자산이 null 이다`() {
-        val a = of(f = foreign(bal = null))
+        val a = of(f = foreignBase.copy(balance = null))
         assertThat(a.totalKrw).isNull()
         assertThat(a.marginBalanceUsdt).isNull()
         assertThat(a.marginBalanceKrw).isNull()
@@ -103,7 +93,7 @@ class AccountAssetBreakdownTest {
 
     @Test
     fun `수동 모드는 snapshot 에 잔고가 있어도 바이낸스 값과 총 자산이 null 이다`() {
-        val a = of(f = foreign(source = ForeignPerpPositionSource.MANUAL_ENV))
+        val a = of(f = foreignBase.copy(positionSource = ForeignPerpPositionSource.MANUAL_ENV))
         assertThat(a.totalKrw).isNull()
         assertThat(a.marginBalanceUsdt).isNull()
         assertThat(a.marginBalanceKrw).isNull()
@@ -114,7 +104,7 @@ class AccountAssetBreakdownTest {
     @Test
     fun `USDT 시세가 null 이어도 총 자산은 같다`() {
         val withPrice = of()
-        val without = of(k = korea(usdt = null))
+        val without = of(k = koreaBase.copy(usdtLastPriceKrw = null))
         assertThat(without.usdtLastPriceKrw).isNull()
         assertThat(without.totalKrw!!.compareTo(withPrice.totalKrw!!)).isZero()
     }

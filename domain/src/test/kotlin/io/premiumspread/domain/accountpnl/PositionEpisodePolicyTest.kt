@@ -16,12 +16,11 @@ class PositionEpisodePolicyTest {
 
     private val at = Instant.parse("2026-11-10T00:00:00Z")
 
-    private fun korea(qty: String, avg: String = "100000000") = KoreaLeg.of(BigDecimal(qty), BigDecimal(avg))
     private fun short(qty: String, entry: String = "70000") = ForeignLeg.of(BigDecimal("-$qty"), BigDecimal(entry))
     private fun long(qty: String, entry: String = "70000") = ForeignLeg.of(BigDecimal(qty), BigDecimal(entry))
     private fun legs(k: KoreaLeg, f: ForeignLeg) = PositionLegs(k, f)
     private fun both(kq: String, fq: String = kq, kAvg: String = "100000000", fEntry: String = "70000") =
-        legs(korea(kq, kAvg), short(fq, fEntry))
+        legs(koreaLeg(kq, kAvg), short(fq, fEntry))
 
     private fun ref(kq: String, fq: String = kq) =
         // KoreaLeg.of/ForeignLeg.of 가 stripTrailingZeros 한 값과 같은 표현으로 비교한다
@@ -50,12 +49,12 @@ class PositionEpisodePolicyTest {
 
     @Test
     fun `빗썸만 먼저 잡으면 OPENED 미헤지이고 다음 회차 양쪽이면 INCREASED 로 reference 가 채워진다`() {
-        val first = decide(null, legs(korea("0.3"), ForeignLeg.FLAT))
+        val first = decide(null, legs(koreaLeg("0.3"), ForeignLeg.FLAT))
         assertThat(first.event!!.type).isEqualTo(OPENED)
         assertThat(first.event!!.hedged).isFalse()
         assertThat(first.reference).isNull()
 
-        val second = decide(episode(legs(korea("0.3"), ForeignLeg.FLAT), null), both("0.3"))
+        val second = decide(episode(legs(koreaLeg("0.3"), ForeignLeg.FLAT), null), both("0.3"))
         assertThat(second.event!!.type).isEqualTo(INCREASED)
         assertThat(second.event!!.hedged).isTrue()
         assertThat(second.reference).isEqualTo(ref("0.3"))
@@ -160,7 +159,7 @@ class PositionEpisodePolicyTest {
 
     @Test
     fun `헤지가 아닌 변경은 직전 reference 를 유지한다`() {
-        val d = decide(episode(both("0.3")), legs(korea("0.3"), ForeignLeg.FLAT))
+        val d = decide(episode(both("0.3")), legs(koreaLeg("0.3"), ForeignLeg.FLAT))
 
         assertThat(d.event!!.type).isEqualTo(REDUCED)
         assertThat(d.reference).isEqualTo(ref("0.3"))
@@ -175,7 +174,7 @@ class PositionEpisodePolicyTest {
 
     @Test
     fun `normalize 는 롱만 FLAT 으로 바꾼다`() {
-        assertThat(PositionEpisodePolicy.normalize(legs(korea("0.3"), long("0.2"))).foreign).isEqualTo(ForeignLeg.FLAT)
+        assertThat(PositionEpisodePolicy.normalize(legs(koreaLeg("0.3"), long("0.2"))).foreign).isEqualTo(ForeignLeg.FLAT)
         assertThat(PositionEpisodePolicy.normalize(both("0.3"))).isEqualTo(both("0.3"))
     }
 
@@ -196,7 +195,7 @@ class PositionEpisodePolicyTest {
     @Test
     fun `ReferenceLegs of(legs) 는 바이낸스 수량을 숏·롱 모두 절댓값으로 담는다`() {
         assertThat(ReferenceLegs.of(both("0.3"))).isEqualTo(ref("0.3"))
-        assertThat(ReferenceLegs.of(legs(korea("0.3"), long("0.3")))).isEqualTo(ref("0.3"))
+        assertThat(ReferenceLegs.of(legs(koreaLeg("0.3"), long("0.3")))).isEqualTo(ref("0.3"))
     }
 
     @Test
