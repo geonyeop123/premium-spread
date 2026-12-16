@@ -7,14 +7,6 @@ spring:
       host: ${REDIS_MASTER_HOST}
       port: ${REDIS_MASTER_PORT}
 
-server:
-  servlet:
-    session:
-      cookie:
-        http-only: true
-        secure: true
-        same-site: strict
-
 auth:
   cookie:
     secure: true

@@ -159,25 +159,3 @@ migration:
 
 warmup:
   enabled: false
-
----
-spring:
-  config:
-    activate:
-      on-profile: dev
-
----
-spring:
-  config:
-    activate:
-      on-profile: qa
-
----
-spring:
-  config:
-    activate:
-      on-profile: prd
-
-springdoc:
-  api-docs:
-    enabled: false

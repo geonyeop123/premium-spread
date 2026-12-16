@@ -4,6 +4,9 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.core.io.ClassPathResource
 import org.yaml.snakeyaml.Yaml
+import java.io.InputStream
+import java.nio.file.Files
+import java.nio.file.Path
 
 class Phase1ConfigurationContractTest {
 
@@ -85,17 +88,40 @@ class Phase1ConfigurationContractTest {
     }
 
     @Test
-    fun `API와 Batch는 동일한 aggregation zone 환경변수 계약을 사용한다`() {
-        val yaml = ClassPathResource("application.yml").inputStream.bufferedReader().use { it.readText() }
+    fun `API application yml에는 비어 있는 dev qa prd 프로필 블록이 없다`() {
+        val profiles = yamlDocuments(ClassPathResource("application.yml").inputStream).map(::profileOf)
 
-        assertThat(yaml).contains("zone: \${AGGREGATION_ZONE:Asia/Seoul}")
+        assertThat(profiles).doesNotContain("dev", "qa", "prd")
+        assertThat(profiles).contains(COMMON_PROFILE, "local", "test")
+    }
+
+    /** API는 stateless JWT 라 servlet session 을 쓰지 않는다. 쓰지 않는 session cookie 설정은 보안 설정처럼 읽혀 오해를 낳는다. */
+    @Test
+    fun `prd 설정에 쓰지 않는 servlet session 설정이 없다`() {
+        val prd = yamlDocuments(ClassPathResource("application-prd.yml").inputStream).single()
+
+        assertThat(valueAt(prd, "server", "servlet", "session")).isNull()
     }
 
     @Test
     fun `prd에서는 API 문서와 상세 health 정보를 공개하지 않는다`() {
-        val yaml = ClassPathResource("application-prd.yml").inputStream.bufferedReader().use { it.readText() }
+        val prd = yamlDocuments(ClassPathResource("application-prd.yml").inputStream).single()
 
-        assertThat(yaml).contains("api-docs:", "swagger-ui:", "enabled: false", "show-details: never")
+        assertThat(valueAt(prd, "springdoc", "api-docs", "enabled")).isEqualTo(false)
+        assertThat(valueAt(prd, "springdoc", "swagger-ui", "enabled")).isEqualTo(false)
+        assertThat(valueAt(prd, "management", "endpoint", "health", "show-details")).isEqualTo("never")
+    }
+
+    /** 두 앱이 다른 zone 으로 일·시 버킷을 자르면 batch 가 쓴 집계를 api 가 다른 경계로 읽는다. */
+    @Test
+    fun `API와 Batch는 동일한 aggregation zone 환경변수 계약을 사용한다`() {
+        val api = yamlDocuments(ClassPathResource("application.yml").inputStream).first()
+        val batch = Files.newInputStream(repositoryRoot().resolve("apps/batch/src/main/resources/application.yml"))
+            .let(::yamlDocuments)
+            .first()
+
+        assertThat(valueAt(api, "aggregation", "zone")).isEqualTo("\${AGGREGATION_ZONE:Asia/Seoul}")
+        assertThat(valueAt(batch, "aggregation", "zone")).isEqualTo("\${AGGREGATION_ZONE:Asia/Seoul}")
     }
 
     @Test
@@ -113,6 +139,17 @@ class Phase1ConfigurationContractTest {
 
     private companion object {
         const val COMMON_PROFILE = "(common)"
+
+        fun yamlDocuments(input: InputStream): List<Map<String, Any?>> = input.use { stream ->
+            Yaml().loadAll(stream).map {
+                @Suppress("UNCHECKED_CAST")
+                it as Map<String, Any?>
+            }
+        }
+
+        /** Gradle 은 test 작업 디렉터리를 모듈 디렉터리로 두지만, 그 가정에 기대지 않고 settings 파일로 루트를 찾는다. */
+        fun repositoryRoot(): Path = generateSequence(Path.of("").toAbsolutePath()) { it.parent }
+            .first { Files.exists(it.resolve("settings.gradle.kts")) }
 
         /** `spring.config.activate.on-profile` 는 flat key 와 nested map 두 형태로 쓰인다. */
         fun profileOf(document: Map<String, Any?>): String =
