@@ -197,6 +197,19 @@ source: https://github.com/geonyeop123/premium-spread/issues/220
   - `ExchangeRateClientTest` 10곳은 `fetch("USD", "KRW")` 로 바꿨다.
 - `./gradlew :apps:batch:test :infrastructure:batch:test :apps:batch:compileIntegrationTestKotlin` → exit 0. apps 536 tests 0 failed(535 − `AggregationJobTest` 6 + 7), infra 302 tests 0 failed.
 
+### AC6 (T6)
+
+- RED: `LockOverride` 를 쓰는 두 단언(타입이 없어 컴파일 불가)을 잠시 빼고 AC6 명령 → `5 tests completed, 2 failed`.
+  - yml 블록 → `Expecting all elements of: [(batch.jobs.fx-ingestion.lock-key, ${FX_JOB_LOCK_KEY:lock:fx}), (batch.jobs.fx-ingestion.lease, ${FX_JOB_LEASE:35s}) ...`. 기본값이 yml 에 있어서다.
+  - 빈 lock key → `IllegalArgumentException: lockKey must not be blank.` 빈 env 를 미지정으로 보지 않아서다.
+  - env 비움(20개 JobId 전부 `DefaultJobConfigProvider` 와 같음)·env override(`FX_JOB_LEASE=40s`·`FX_JOB_LOCK_KEY=lock:fx2`)·조합 거부 3건은 변경 전에도 통과했다. 승인 조건 1 의 "변경 전과 같다" 기준선이다.
+- GREEN: 다음을 바꾼 뒤 뺀 단언을 되돌리고 AC6 명령 → `BUILD SUCCESSFUL`. `BatchJobPropertiesTest` 5 tests 0 failed.
+  - `BatchJobProperties` 필드를 `LockOverride(lockKey: String?, lease: Duration?, executionTimeout: Duration?)` 로 바꿨다. 기본은 전부 null 이고 `get(jobId)` 는 `DefaultJobConfigProvider.get(jobId)` 위에 지정한 필드만 덮는다. 빈 lock key 는 미지정이다.
+  - init 에서 20개 Job 을 모두 합쳐 봐서 `JobConfig` 검증(lease > timeout 등)을 바인딩 시점에 그대로 건다. `FX_JOB_LEASE=20s`(timeout 기본 30s) 는 바인딩에서 거부된다.
+  - yml `batch.jobs` 60개 값을 `"${ENV:}"` 로 비웠다. env 이름은 그대로다.
+- 관련 테스트 `OwnerAlertJobConfigTest` 3·`OwnerMarketJobConfigTest` 7·`OwnerMarketBoxPropertiesTest` 13 → 0 failed. `./gradlew :apps:batch:test :apps:batch:compileIntegrationTestKotlin` → exit 0, apps 540 tests 0 failed.
+- 통합 테스트 4곳의 `batch.jobs.trade-preparation-*.lease/execution-timeout` override 는 두 필드를 함께 주므로 의미가 같다. `docs/runbooks/deployment.md:196` 의 기본 30s·35s 도 그대로 맞다.
+
 ## 사람 확인 (T4)
 
 해당 없음 (T4 기준 없음).
