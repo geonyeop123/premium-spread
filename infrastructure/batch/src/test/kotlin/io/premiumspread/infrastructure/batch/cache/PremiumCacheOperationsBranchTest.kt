@@ -44,7 +44,7 @@ class PremiumCacheOperationsBranchTest {
         operations.saveToSeconds(snapshot)
 
         verify(exactly = 1) {
-            timeSeries.add(key, "1.25:100:90:1400", from, RedisTtl.SECONDS_DATA)
+            timeSeries.add(key, "${from.toEpochMilli()}:1.25:100:90:1400", from, RedisTtl.SECONDS_DATA)
         }
     }
 
@@ -116,6 +116,59 @@ class PremiumCacheOperationsBranchTest {
         assertThat(result).isEmpty()
         verify(exactly = 1) { metrics.record("premium_seconds", CacheReadOutcome.CORRUPT) }
         verify(exactly = 0) { metrics.record("premium_seconds", CacheReadOutcome.HIT) }
+    }
+
+    @Test
+    fun `seconds epoch member is parsed with score timestamp and records hit`() {
+        val timeSeries = mockk<TimeSeriesCacheSupport>()
+        val metrics = mockk<CacheReadMetrics>(relaxed = true)
+        val legacy = tuple("1.10:100:90:1400", from)
+        val epoch = tuple("${from.plusSeconds(1).toEpochMilli()}:1.25:100:90:1410", from.plusSeconds(1))
+        every { timeSeries.rangeByTime(any(), from, to) } returns listOf(legacy, epoch)
+        every { timeSeries.extractTimestamp(legacy) } returns from
+        every { timeSeries.extractTimestamp(epoch) } returns from.plusSeconds(1)
+
+        val result = secondsOperations(timeSeries = timeSeries, metrics = metrics)
+            .getSecondsDataFull(pair, from, to)
+
+        assertThat(result).containsExactly(
+            PremiumCacheService.SecondsEntry(from, BigDecimal("1.10"), BigDecimal("1400")),
+            PremiumCacheService.SecondsEntry(from.plusSeconds(1), BigDecimal("1.25"), BigDecimal("1410")),
+        )
+        verify(exactly = 1) { metrics.record("premium_seconds", CacheReadOutcome.HIT) }
+        verify(exactly = 0) { metrics.record("premium_seconds", CacheReadOutcome.CORRUPT) }
+    }
+
+    @Test
+    fun `seconds corrupt epoch members are rejected atomically and never record hit`() {
+        val epochMs = from.plusSeconds(1).toEpochMilli()
+        val corruptMembers = mapOf(
+            "epoch not integer" to tuple("abc:1.25:100:90:1400", from.plusSeconds(1)),
+            "epoch differs from score" to tuple("${epochMs + 1}:1.25:100:90:1400", from.plusSeconds(1)),
+            "rate not numeric" to tuple("$epochMs:x:100:90:1400", from.plusSeconds(1)),
+            "korea price not numeric" to tuple("$epochMs:1.25:x:90:1400", from.plusSeconds(1)),
+            "foreign price not numeric" to tuple("$epochMs:1.25:100:x:1400", from.plusSeconds(1)),
+            "fx rate not numeric" to tuple("$epochMs:1.25:100:90:x", from.plusSeconds(1)),
+            "six segments" to tuple("$epochMs:1.25:100:90:1400:1", from.plusSeconds(1)),
+            "missing score" to nullScoreTuple("$epochMs:1.25:100:90:1400"),
+        )
+
+        corruptMembers.forEach { (case, corrupt) ->
+            val timeSeries = mockk<TimeSeriesCacheSupport>()
+            val metrics = mockk<CacheReadMetrics>(relaxed = true)
+            val valid = tuple("${from.toEpochMilli()}:1.25:100:90:1400", from)
+            every { timeSeries.rangeByTime(any(), from, to) } returns listOf(valid, corrupt)
+            every { timeSeries.extractTimestamp(any()) } answers {
+                firstArg<TypedTuple<String>>().score?.toLong()?.let(Instant::ofEpochMilli)
+            }
+
+            val result = secondsOperations(timeSeries = timeSeries, metrics = metrics)
+                .getSecondsDataFull(pair, from, to)
+
+            assertThat(result).describedAs(case).isEmpty()
+            verify(exactly = 1) { metrics.record("premium_seconds", CacheReadOutcome.CORRUPT) }
+            verify(exactly = 0) { metrics.record("premium_seconds", CacheReadOutcome.HIT) }
+        }
     }
 
     @Test
@@ -421,6 +474,11 @@ class PremiumCacheOperationsBranchTest {
         "current_ts" to from.toEpochMilli().toString(),
         "updated_at" to to.toEpochMilli().toString(),
     )
+
+    private fun nullScoreTuple(value: String): TypedTuple<String> = mockk<TypedTuple<String>>().also { tuple ->
+        every { tuple.value } returns value
+        every { tuple.score } returns null
+    }
 
     private fun tuple(value: String, timestamp: Instant): TypedTuple<String> = mockk<TypedTuple<String>>().also { tuple ->
         every { tuple.value } returns value

@@ -96,11 +96,12 @@ class PremiumSchedulerE2ETest : BatchIntegrationTestBase() {
 
             val members = redisTemplate.opsForZSet().rangeWithScores("premium:bithumb:binance:btc:seconds", 0, -1)
             assertThat(members).isNotEmpty
-            // value format: "rate:koreaPrice:foreignPrice:fxRate"
+            // value format: "{epochMs}:rate:koreaPrice:foreignPrice:fxRate" — epochMs 는 score 와 같다 (#214)
             val entry = members!!.first()
             val parts = entry.value!!.split(":")
-            assertThat(parts).hasSize(4)
-            assertThat(BigDecimal(parts[0])).isPositive() // premiumRate
+            assertThat(parts).hasSize(5)
+            assertThat(parts[0].toLong()).isEqualTo(entry.score!!.toLong())
+            assertThat(BigDecimal(parts[1])).isPositive() // premiumRate
         }
 
         @Test
