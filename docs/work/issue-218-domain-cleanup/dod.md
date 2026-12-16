@@ -1,8 +1,8 @@
 ---
 feature: domain 쓰지 않는 포트·메서드·분기 제거, 중복 헬퍼 통합
 slug: issue-218-domain-cleanup
-status: DRAFT
-frozen_at:
+status: FROZEN
+frozen_at: 2026-12-16 (Orca 코디네이터 승인 msg_f04dc3b0dadf — 조건: 다른 모듈은 design.md 영향 밖의 컴파일 추종 줄만, 먼저 머지된 PR과 충돌하면 dev rebase 후 재검증)
 verdict_commit:
 source: https://github.com/geonyeop123/premium-spread/issues/218
 ---
