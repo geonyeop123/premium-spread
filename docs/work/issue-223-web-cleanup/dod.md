@@ -1,0 +1,78 @@
+---
+feature: web 쓰지 않는 코드 제거, 중복 포맷터·차트 통합, 신선도 판정
+slug: issue-223-web-cleanup
+status: draft
+frozen_at:
+verdict_commit:
+source: https://github.com/geonyeop123/premium-spread/issues/223
+---
+
+## 범위
+
+**포함**
+
+- 동작 3건: 김프 카드 신선도 서버 시각 판정(D1·D2), 손익 차트 첫 로드 때만 맞춤(D3·D4), 손익 접근 판별 재시도(D5)
+- 삭제: axios, `public/` svg 5개, 안 쓰는 export 3개, 테스트 전용 코드, 옛 주석, README 재작성(D6~D9)
+- 중복 통합: 부호 색·금액 포맷터·KST·상태 표식·화면 알림·손익 차트, 큰 파일 분할, 매직 넘버, `LedgerState` 타입(D10~D17)
+- 테스트 정리 4건(D18~D20)
+
+**제외**
+
+- 백엔드 전부(stale 필드 추가 포함), `.ai/PROJECT_STATUS.md`의 다른 이슈 줄
+- 화면 문구·레이아웃 변경(통합으로 생기는 원화 0 표기·색 외)
+
+## 기존 gate 조사
+
+| 찾아본 것 | 있었나 | 쓸 수 있나 |
+|---|---|---|
+| architecture test | 있음(`./gradlew architectureTest`) — Kotlin 모듈 대상 | 아니오. web 파일은 대상이 아니다 |
+| lint 규칙 | 있음 — `apps/web/eslint.config.mjs`, `npm run lint` | 예 (AC17) |
+| custom npm task | `npm test`(vitest, jsdom), `npm run build`(next build) | 예 |
+| CI job | `quality-gate.yml`이 Node 24로 `npm ci`·lint·test·audit, Docker image job이 web 이미지 빌드(`apps/web/Dockerfile`) | 예. PR CI 결과로 Dockerfile 변경(D6)을 확인한다 |
+| 색 토큰 검사 | `noHexColors.test.ts`·`noPaletteColors.test.ts` | 예 — 새 컴포넌트도 `npm test`로 같이 검사된다 |
+
+## 수용기준
+
+검증 명령은 `apps/web`에서 Node 24로 실행한다(이 머신은 `~/.cache/node24`의 Node 24.24.0을 PATH 앞에 둔다).
+
+| # | 수용기준 (관찰 가능) | 근거 | 출처 | 티어 | 검증 수단 | 검증 명령 | 통과 조건 |
+|---|---|---|---|---|---|---|---|
+| AC1 | 응답 `Date` 헤더가 PC 시각보다 30초 앞서면 `serverNow()`가 `Date.now()+30초`(±1초)를 돌려준다. 헤더가 없거나 읽히지 않으면 offset을 바꾸지 않는다 | D1 | `요구` | T1 | `신규테스트` `src/lib/serverClock.test.ts` › `Date 헤더로 서버 시각 차이를 기록한다`, `헤더가 없거나 깨졌으면 차이를 바꾸지 않는다` | `npx vitest run src/lib/serverClock.test.ts` | exit 0, 2 passed 이상 |
+| AC2 | `apiClient` 응답(성공·실패 모두)의 `Date` 헤더가 `serverNow()`에 반영된다 | D1 | `추론` | T1 | `신규테스트` `src/lib/api.test.ts` › `응답 Date 헤더로 서버 시각을 기록한다` | `npx vitest run src/lib/api.test.ts -t "Date 헤더"` | exit 0, 1 passed |
+| AC3 | PC 시각이 서버보다 30초 늦고 시세 `observedAt`이 서버 시각 5초 전이면 김프 카드가 "실시간", 서버 시각 15초 전이면 "지연"을 보인다(PC 시각으로는 반대 판정) | D1 | `요구` | T1 | `신규테스트` `src/components/dashboard/PremiumCard.test.tsx` › `신선도는 PC 시계가 아니라 서버 시각으로 판정한다` | `npx vitest run src/components/dashboard/PremiumCard.test.tsx -t "서버 시각"` | exit 0, 1 passed |
+| AC4 | 손익 차트는 첫 데이터에서 `fitContent()`를 1번 부르고, 이후 점이 바뀌어도(폴링) 다시 부르지 않으며 `setData`만 한다 | D3·D4 | `요구` | T1 | `신규테스트` `src/components/chart/PnlLineChart.test.tsx` › `처음 데이터에서만 화면을 맞추고 갱신 때는 줌을 둔다` | `npx vitest run src/components/chart/PnlLineChart.test.tsx` | exit 0, 1 passed 이상 |
+| AC5 | `NetPnlChart.tsx`·`PnlCurveChart.tsx`가 없고 두 화면이 `PnlLineChart`를 쓴다. `netPnlPoints`·`curvePoints`가 `toLinePoints` 하나로 바뀌고, 순서가 섞인 입력을 시각 오름차순·같은 초 마지막 값으로 낸다 | D4 | `요구` | T1 | `신규테스트` `src/lib/chart/linePoints.test.ts` + 파일 부재 | `npx vitest run src/lib/chart/linePoints.test.ts && test ! -e src/components/stats/NetPnlChart.tsx && test ! -e src/components/pnl/PnlCurveChart.tsx && ! grep -rnE "netPnlPoints\|curvePoints" src` | exit 0 |
+| AC6 | 손익 접근 판별이 5xx로 실패하면 `PNL_ACCESS_RETRY_MS`(30초) 뒤 summary를 다시 조회하고, 200이면 owner가 된다. 그 사이 로그아웃하면 재조회하지 않는다 | D5 | `요구` | T1 | `신규테스트` `src/lib/pnl/usePnlAccess.test.tsx` › `판별이 일시 실패하면 30초 뒤 다시 조회한다`, `재시도 대기 중 로그아웃하면 다시 조회하지 않는다` | `npx vitest run src/lib/pnl/usePnlAccess.test.tsx` | exit 0, 기존 7 + 신규 2 passed |
+| AC7 | `axios`가 `package.json`·`package-lock.json`·`src`에 없고 `npm ls axios`가 비어 있다 | D6 | `요구` | T1 | `기존` npm | `npm ls axios; ! grep -rn axios package.json src` | `npm ls` 출력에 axios 없음(`(empty)`), grep 0건 |
+| AC8 | `public/`의 svg 5개와 `Dockerfile`의 public COPY 줄이 없고, CI web 이미지 빌드가 통과한다 | D6 | `요구` | T1 | `기존` CI Docker image job | `test ! -e public && ! grep -n public Dockerfile` + PR CI `docker image (web)` | exit 0, CI 녹색 |
+| AC9 | `DashboardView`·`StatsCurrentView`·`getAccessToken`이 export되지 않는다 | D7 | `요구` | T1 | `신규스크립트` grep | `! grep -rnE "export (function\|const) (DashboardView\|StatsCurrentView\|getAccessToken)" src && ! grep -rn "DashboardView" src` | exit 0 |
+| AC10 | `StatTile`에 `href`·`status` prop이 없고, `mergeAggregationRows`에 `mode` 인자가 없고, `hasMore`가 `src`에 없고, `liveFixtures.ts`가 `src/test/`에만 있다 | D8 | `요구` | T1 | `신규스크립트` grep | `! grep -nE "href\|status" src/components/StatTile.tsx && ! grep -rn "'prepend'\|hasMore" src && test -e src/test/liveFixtures.ts && test ! -e src/lib/account/liveFixtures.ts` | exit 0 |
+| AC11 | 옛 대시보드 주석이 없고 README가 create-next-app 기본 문구가 아니며 실행·standalone 배포·`/api` rewrite를 설명한다 | D9 | `요구` | T1 | `신규스크립트` grep | `! grep -rn "옛 대시보드" src && ! grep -n "create-next-app\|vercel" README.md && grep -n "standalone" README.md && grep -n "/api" README.md` | exit 0 |
+| AC12 | 부호 색 판정이 `toneOf` 하나다. 원화는 정수 반올림 뒤 판정·표시한다(0.4 → `0원`·flat, −0.6 → `-1원`·down) | D10 | `요구` | T1 | `신규테스트` `src/lib/format.test.ts` › `toneOf 는 보이는 자릿수로 반올림해 판정한다`, `formatSignedKrw 는 정수로 반올림한 뒤 부호를 붙인다` + grep | `npx vitest run src/lib/format.test.ts && ! grep -rnE "function (krwTone\|signTone)\|const krwTone" src` | exit 0 |
+| AC13 | 금액 포맷터가 `format.ts`에 모이고 로컬 `num`·`usdt`·`usdtAmount`·`formatKrwOrDash`가 없다. 환율 표시(BoxChart 툴팁, 김프 카드 환율)가 `formatFxRate`를 쓴다 | D11 | `요구` | T1 | `신규테스트` `src/lib/format.test.ts` › `formatFxRate`·`orDash` + grep | `npx vitest run src/lib/format.test.ts && ! grep -rnE "function (num\|usdt\|usdtAmount\|formatKrwOrDash)\b\|const (num\|usdt\|usdtAmount) =" src && ! grep -n "formatUsd" src/components/BoxChart.tsx src/lib/dashboard/premiumCard.ts` | exit 0 |
+| AC14 | KST 오프셋 상수가 `lib/time.ts` 한 곳에만 있고, `kstDate`라는 이름이 없으며 `kstDay`·`kstMonthDay`가 있다 | D12 | `요구` | T1 | `신규테스트` `src/lib/time.test.ts` + grep | `npx vitest run src/lib/time.test.ts && [ "$(grep -rnE '9 \* (60 \* 60\|HOUR_MS\|3600)' src --include=*.ts --include=*.tsx \| grep -v test \| wc -l)" = 1 ] && ! grep -rn "kstDate\b" src` | exit 0 |
+| AC15 | `StatusKind`·`STATUS_DOT_CLASS`가 `lib/status.ts`에만 정의되고 `src/lib`가 `@/components`를 import하지 않는다 | D13 | `요구` | T1 | `신규스크립트` grep | `[ "$(grep -rnE '(type StatusKind\|STATUS_DOT_CLASS)\s*[=:]' src \| wc -l)" = 2 ] && ! grep -rn "@/components" src/lib --include=*.ts --include=*.tsx \| grep -v "\.test\."` | exit 0 |
+| AC16 | 화면 알림·인증 흐름이 `ScreenNotice`로 모이고, `StatsCurrent.tsx`·`BoxChart.tsx`가 각 300줄 이하이며, 매직 넘버(`'BTC'`·`size: '20'`·`30_000`·"60초" 문구 리터럴)가 상수로 바뀌고, `as LedgerState` 캐스트가 없다 | D14~D17 | `요구` | T1 | `신규스크립트` wc·grep | `[ $(wc -l < src/components/stats/StatsCurrent.tsx) -le 300 ] && [ $(wc -l < src/components/BoxChart.tsx) -le 300 ] && ! grep -rn "as LedgerState\|size: '20'\|function Notice" src && ! grep -n "'BTC'" src/components/BoxChart.tsx && ! grep -n "30_000" src/components/position/PositionCard.tsx && ! grep -rn "60초" src --include=*.tsx \| grep -v test` | exit 0 |
+| AC17 | web lint가 통과한다 | 이슈 완료 기준 | `요구` | T1 | `기존` | `npm run lint` | exit 0 |
+| AC18 | web 테스트 전체가 통과한다(정리한 테스트 D18~D20 포함: BoxChart 고정 시각·가짜 interval, 칩 개수/진입선 분리, redirect 경로 매칭, StatTile 링크 테스트 제거) | 이슈 완료 기준, D18~D20 | `요구` | T1 | `기존` + 바뀐 테스트 | `npm test` | exit 0, 실패 0 |
+| AC19 | web 빌드가 통과한다 | 이슈 완료 기준 | `요구` | T1 | `기존` | `npm run build` | exit 0 |
+| AC20 | 실제 화면: 손익 차트(/stats)를 확대·이동한 뒤 60초 폴링이 한 번 지나도 보이는 시간 범위가 그대로다. 대시보드 김프 카드는 브라우저 시계를 30초 앞당기거나 늦춰도 신선한 시세를 "실시간"으로 보인다 | 이슈 완료 기준 | `요구` | T3 | `신규스크립트` 범위 밖 — 기록된 관찰: Playwright headless chromium 스크린샷·로그 (`docs/work/issue-223-web-cleanup/evidence/`) | 실행 절차는 증거 로그에 기록 | 폴링 전후 visible range 같음, 시계 ±30초에서 "실시간" |
+
+**기준 개수**: 20개
+
+**분할하지 않는 이유**: 이슈 하나(#223)가 동작 3건·삭제·통합·테스트 정리를 한 단위로 정했다. 통합 대상(포맷터·KST·상태 표식·손익 차트)이 같은 화면 파일(`StatsCurrent`·`PnlScreen`·`PositionCard`·`BoxChart`)에 겹쳐 있어, 나누면 같은 파일을 여러 PR이 고친다.
+
+**티어 강등 사유**
+
+- AC20 → T3: 상시 web(3000)·api(8080)는 내리거나 재시작할 수 없고 `/stats` 손익 차트는 owner 로그인이 필요하다(로그인은 상시 api의 Redis에 refresh session을 쓴다). 그래서 #211처럼 자체 node:24 컨테이너 안에서 web 개발 서버를 띄우고, 컨테이너 안 `localhost:8080`에 `/members/me`·`/account-pnl/*`·`/premiums/*`를 흉내 내는 mock api(응답 `Date` 헤더는 실제 시각)를 둬서 Playwright로 관찰한다. 브라우저 시계는 Playwright `clock`으로 ±30초 옮긴다. 60초 폴링은 실제로 기다린다.
+
+## 회귀 방어선
+
+| # | 지켜야 할 동작 | 검증 명령 |
+|---|---|---|
+| R1 | 기존 web 테스트(409건, 이 작업에서 지우거나 옮긴 테스트 제외)가 통과한다. 화면 분할(D15) 뒤에도 `StatsCurrent.test.tsx`·`BoxChart.test.tsx`·`PnlScreen.test.tsx`·`Dashboard.test.tsx`가 같은 단언으로 통과한다 | `npm test` (AC18과 같은 실행) |
+| R2 | 색 토큰 검사(hex·팔레트 금지)가 새 파일에도 통과한다 | `npx vitest run src/lib/noHexColors.test.ts src/lib/noPaletteColors.test.ts` |
+
+## 증거 로그
+
+> 구현 중 append only.
