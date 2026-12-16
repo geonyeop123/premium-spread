@@ -1,8 +1,8 @@
 ---
 feature: 티커 적재·김프 계산 POST endpoint 제거와 공개 경로 정리
 slug: issue-212-remove-ticker-premium-post
-status: DRAFT
-frozen_at:
+status: FROZEN
+frozen_at: 2026-12-16 (코디네이터 승인 msg_a7ca36917e5c)
 verdict_commit:
 source: https://github.com/geonyeop123/premium-spread/issues/212
 ---
