@@ -6,7 +6,7 @@ import java.time.Instant
 import java.time.LocalDate
 
 class PremiumResponse private constructor() {
-    data class AggregationPage(val data: List<Aggregation>, val hasMore: Boolean)
+    data class AggregationPage(val data: List<Aggregation>)
 
     data class Aggregation(
         val symbol: String,

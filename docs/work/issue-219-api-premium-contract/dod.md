@@ -130,6 +130,8 @@ source: https://github.com/geonyeop123/premium-spread/issues/219
 - T2 (AC6) RED: `./gradlew :apps:api:test --tests 'io.premiumspread.application.MarketPairEntryPointContractTest'` → 5개 중 3개 실패. (c) `NotificationSubscription` create 파라미터에 `java.lang.String`이 있다. (d) `Command.Create` 파라미터에 `MarketPair`가 없고 `String`·`DefaultConstructorMarker`가 있다. (e) `PremiumFacade` 생성자에 `io.premiumspread.config.AggregationProperties`가 있다. (a)(b)는 T1 커밋 뒤에 테스트를 써서 처음부터 통과했다. T1 이전 코드에서는 `findAllBySymbolAndPeriod`와 `String` 생성자가 있었다(T1 RED 참조).
 - T3 (AC7) RED: `./gradlew :apps:api:test --tests 'io.premiumspread.application.notification.NotificationSubscriptionFacadeTest'` → 10개 중 4개 실패. (b) service IAE가 `ApplicationException: DOMAIN_ERROR`로 바뀌었다. (c)(d) Facade가 구독을 먼저 읽지 않고 `service.update`를 바로 불렀다(mock 응답 없음). (e) `Result.Detail` 필드에 `memberId`가 있다.
 - T3 GREEN: 같은 명령 exit 0. AC6 (c)(d)도 통과로 바뀌었다. `:domain:test :apps:api:test` → 186개 중 실패 1개. 그 1개는 AC6 (e)로, T4에서 GREEN이 된다.
+- T4 (AC4·AC5·AC6(e)) RED: 생성자·설정만 바꾼 상태에서 `./gradlew :apps:api:test --tests 'io.premiumspread.application.premium.*' --tests '*PremiumControllerTest' --tests '*MarketPairEntryPointContractTest'` → 37개 중 8개 실패. box·history·aggregation 범위 오류가 400 대신 422를 냈고, `from == to`가 통과했고, `AggregationPage`에 `hasMore` 필드가 있었고, 응답 최상위 키가 `data` 하나가 아니었다. AC6 (e)는 이 단계에서 통과로 바뀌었다.
+- T4 GREEN: 같은 명령 exit 0. AC6 (a)~(e) 5개가 모두 통과한다. `:domain:test :apps:api:test :infrastructure:api:test :apps:api:compileIntegrationTestKotlin :infrastructure:common:compileIntegrationTestKotlin` → exit 0.
 
 ## 사람 확인 (T4)
 

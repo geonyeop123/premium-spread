@@ -2,8 +2,8 @@ package io.premiumspread.application.premium
 
 import io.premiumspread.application.common.ApplicationError
 import io.premiumspread.application.common.ApplicationException
-import io.premiumspread.config.AggregationProperties
 import io.premiumspread.domain.InvalidPremiumInputException
+import io.premiumspread.domain.aggregation.AggregationZone
 import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.ownermarket.BoxPosition
 import io.premiumspread.domain.ownermarket.MarketEvidence
@@ -18,7 +18,6 @@ import io.premiumspread.domain.ticker.Symbol
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
-import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -26,7 +25,7 @@ import java.time.temporal.ChronoUnit
 @Service
 class PremiumFacade(
     private val premiumService: PremiumService,
-    private val aggregationProperties: AggregationProperties,
+    private val aggregationZone: AggregationZone,
     private val premiumBoxStore: PremiumBoxStore,
     private val clock: Clock,
 ) {
@@ -39,7 +38,7 @@ class PremiumFacade(
 
     @Transactional(readOnly = true)
     fun findByPeriod(criteria: PremiumCriteria.FindHistory): PremiumResult.Details = translateInvalidInput {
-        requireValidRange(criteria.from <= criteria.to)
+        requireValidRange(criteria.from < criteria.to)
         PremiumResult.Details(
             premiumService.findAll(MarketPair.default(parseSymbol(criteria.symbol)), criteria.from, criteria.to)
                 .map(::toDetail),
@@ -50,24 +49,20 @@ class PremiumFacade(
     fun findAggregation(criteria: PremiumCriteria.FindAggregation): PremiumResult.AggregationPage =
         translateInvalidInput {
             requireValidRange(criteria.from < criteria.to)
-            val maxRange = MAX_RANGE[criteria.interval]
-                ?: throw ApplicationException(ApplicationError.INVALID_PREMIUM_INPUT)
-            val data = premiumService.findAggregation(
-                pair = MarketPair.default(parseSymbol(criteria.symbol)),
-                interval = criteria.interval,
-                from = criteria.from,
-                to = criteria.to,
-                zone = aggregationProperties.aggregationZone,
-            ).map(::toAggregation)
             PremiumResult.AggregationPage(
-                data = data,
-                hasMore = criteria.from > criteria.to.minus(maxRange),
+                premiumService.findAggregation(
+                    pair = MarketPair.default(parseSymbol(criteria.symbol)),
+                    interval = criteria.interval,
+                    from = criteria.from,
+                    to = criteria.to,
+                    zone = aggregationZone,
+                ).map(::toAggregation),
             )
         }
 
     @Transactional(readOnly = true)
     fun findBoxes(criteria: PremiumCriteria.FindBoxes): PremiumResult.BoxRange = translateInvalidInput {
-        requireValidRange(criteria.from <= criteria.to)
+        requireValidRange(criteria.from < criteria.to)
         requireValidRange(ChronoUnit.DAYS.between(criteria.from, criteria.to) <= MAX_BOX_RANGE_DAYS)
         val pair = MarketPair.default(parseSymbol(criteria.symbol))
         val boxes = premiumBoxStore.findRange(pair, criteria.from, criteria.to)
@@ -143,8 +138,9 @@ class PremiumFacade(
             throw ApplicationException(ApplicationError.INVALID_PREMIUM_INPUT, ex)
         }
 
+    /** 범위 계약(`from < to`, 최대 기간) 위반은 바인딩 오류와 같은 400 `INVALID_ARGUMENT` 다. */
     private fun requireValidRange(valid: Boolean) {
-        if (!valid) throw ApplicationException(ApplicationError.INVALID_PREMIUM_INPUT)
+        if (!valid) throw ApplicationException(ApplicationError.INVALID_ARGUMENT)
     }
 
     private fun toDetail(premium: Premium): PremiumResult.Detail = PremiumResult.Detail(
@@ -183,11 +179,5 @@ class PremiumFacade(
     private companion object {
         const val MAX_BOX_RANGE_DAYS = 60L
         val KST: ZoneId = ZoneId.of("Asia/Seoul")
-
-        val MAX_RANGE = mapOf(
-            "1m" to Duration.ofHours(24),
-            "1h" to Duration.ofDays(30),
-            "1d" to Duration.ofDays(365),
-        )
     }
 }

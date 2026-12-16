@@ -2,7 +2,7 @@ package io.premiumspread.application.premium
 
 import io.mockk.every
 import io.mockk.mockk
-import io.premiumspread.config.AggregationProperties
+import io.premiumspread.domain.aggregation.AggregationZone
 import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.ownermarket.BoxLevel
 import io.premiumspread.domain.ownermarket.PremiumBox
@@ -28,7 +28,7 @@ class PremiumFacadeTodayBoxTest {
     private fun today(at: Instant = now): PremiumResult.BoxToday =
         PremiumFacade(
             premiumService,
-            AggregationProperties("UTC"),
+            AggregationZone.of("UTC"),
             store,
             Clock.fixed(at, ZoneOffset.UTC),
         ).findTodayBox(PremiumCriteria.FindTodayBox("BTC"))

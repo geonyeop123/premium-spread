@@ -5,8 +5,10 @@ import io.mockk.mockk
 import io.premiumspread.PremiumFixtures
 import io.premiumspread.application.common.ApplicationError
 import io.premiumspread.application.common.ApplicationException
-import io.premiumspread.config.AggregationProperties
+import io.mockk.verify
+import io.premiumspread.domain.InvalidPremiumInputException
 import io.premiumspread.domain.aggregation.AggregationZone
+import io.premiumspread.domain.ownermarket.PremiumBoxStore
 import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.premium.PremiumAggregationSnapshot
 import io.premiumspread.domain.premium.PremiumService
@@ -19,19 +21,24 @@ import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 
 class PremiumFacadeTest {
     private lateinit var premiumService: PremiumService
+    private lateinit var boxStore: PremiumBoxStore
     private lateinit var facade: PremiumFacade
+    private val pair = MarketPair.default(Symbol("BTC"))
+    private val utc = AggregationZone.of("UTC")
 
     @BeforeEach
     fun setUp() {
         premiumService = mockk()
+        boxStore = mockk()
         facade = PremiumFacade(
             premiumService,
-            AggregationProperties("UTC"),
-            mockk(),
+            utc,
+            boxStore,
             Clock.fixed(Instant.parse("2026-11-30T00:00:00Z"), ZoneOffset.UTC),
         )
     }
@@ -50,33 +57,28 @@ class PremiumFacadeTest {
     }
 
     @Test
-    fun `기간 조회는 Details로 감싸고 역전 범위는 422 오류로 변환한다`() {
+    fun `기간 조회는 Details로 감싸고 from 이 to 이상이면 400 INVALID_ARGUMENT 이며 domain 을 부르지 않는다`() {
         val from = Instant.parse("2024-01-01T00:00:00Z")
         val to = Instant.parse("2024-01-02T00:00:00Z")
-        every { premiumService.findAll(MarketPair.default(Symbol("BTC")), from, to) } returns
-            listOf(PremiumFixtures.premium(id = 1L))
+        every { premiumService.findAll(pair, from, to) } returns listOf(PremiumFixtures.premium(id = 1L))
 
         assertThat(facade.findByPeriod(PremiumCriteria.FindHistory("BTC", from, to)).items).hasSize(1)
-        assertApplicationError(ApplicationError.INVALID_PREMIUM_INPUT) {
+        assertApplicationError(ApplicationError.INVALID_ARGUMENT) {
             facade.findByPeriod(PremiumCriteria.FindHistory("BTC", to, from))
         }
+        assertApplicationError(ApplicationError.INVALID_ARGUMENT) {
+            facade.findByPeriod(PremiumCriteria.FindHistory("BTC", from, from))
+        }
+        verify(exactly = 1) { premiumService.findAll(any(), any(), any()) }
     }
 
     @Test
-    fun `집계 페이지와 hasMore를 Facade가 계산한다`() {
+    fun `집계 조회는 criteria 범위를 그대로 domain 에 넘기고 data 만 돌려준다`() {
         val from = Instant.parse("2024-01-01T00:00:00Z")
-        val to = Instant.parse("2024-01-01T01:00:00Z")
-        every {
-            premiumService.findAggregation(
-                MarketPair.default(Symbol("BTC")),
-                "1m",
-                from,
-                to,
-                AggregationZone.of("UTC"),
-            )
-        } returns listOf(
+        val to = Instant.parse("2024-01-03T00:00:00Z")
+        every { premiumService.findAggregation(pair, "1m", from, to, utc) } returns listOf(
             PremiumAggregationSnapshot(
-                pair = MarketPair.default(Symbol("BTC")),
+                pair = pair,
                 high = BigDecimal("2"),
                 low = BigDecimal.ONE,
                 open = BigDecimal.ONE,
@@ -90,15 +92,53 @@ class PremiumFacadeTest {
         val result = facade.findAggregation(PremiumCriteria.FindAggregation("BTC", "1m", from, to))
 
         assertThat(result.data).hasSize(1)
-        assertThat(result.hasMore).isTrue()
+        verify(exactly = 1) { premiumService.findAggregation(pair, "1m", from, to, utc) }
     }
 
     @Test
-    fun `지원하지 않는 집계 interval은 422 오류로 변환한다`() {
-        val now = Instant.parse("2024-01-01T00:00:00Z")
-        assertApplicationError(ApplicationError.INVALID_PREMIUM_INPUT) {
-            facade.findAggregation(PremiumCriteria.FindAggregation("BTC", "5m", now, now))
+    fun `집계 결과 타입에는 hasMore 가 없다`() {
+        val names = PremiumResult.AggregationPage::class.java.declaredFields.map { it.name }
+
+        assertThat(names).containsExactly("data")
+    }
+
+    @Test
+    fun `집계 from 이 to 이상이면 400 INVALID_ARGUMENT 이며 domain 을 부르지 않는다`() {
+        val at = Instant.parse("2024-01-01T00:00:00Z")
+        assertApplicationError(ApplicationError.INVALID_ARGUMENT) {
+            facade.findAggregation(PremiumCriteria.FindAggregation("BTC", "1m", at, at))
         }
+        assertApplicationError(ApplicationError.INVALID_ARGUMENT) {
+            facade.findAggregation(PremiumCriteria.FindAggregation("BTC", "1m", at.plusSeconds(60), at))
+        }
+        verify(exactly = 0) { premiumService.findAggregation(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `domain 의 InvalidPremiumInputException 은 422 INVALID_PREMIUM_INPUT 이다`() {
+        val from = Instant.parse("2024-01-01T00:00:00Z")
+        val to = from.plusSeconds(3600)
+        every { premiumService.findAggregation(pair, "5m", from, to, utc) } throws
+            InvalidPremiumInputException("Invalid interval: 5m")
+
+        assertApplicationError(ApplicationError.INVALID_PREMIUM_INPUT) {
+            facade.findAggregation(PremiumCriteria.FindAggregation("BTC", "5m", from, to))
+        }
+    }
+
+    @Test
+    fun `box 는 from 이 to 이상이거나 61일이면 400 INVALID_ARGUMENT 이며 store 를 부르지 않는다`() {
+        val day = LocalDate.parse("2026-10-01")
+        assertApplicationError(ApplicationError.INVALID_ARGUMENT) {
+            facade.findBoxes(PremiumCriteria.FindBoxes("BTC", day, day))
+        }
+        assertApplicationError(ApplicationError.INVALID_ARGUMENT) {
+            facade.findBoxes(PremiumCriteria.FindBoxes("BTC", day.plusDays(1), day))
+        }
+        assertApplicationError(ApplicationError.INVALID_ARGUMENT) {
+            facade.findBoxes(PremiumCriteria.FindBoxes("BTC", day, day.plusDays(61)))
+        }
+        verify(exactly = 0) { boxStore.findRange(any(), any(), any()) }
     }
 
     @Test
