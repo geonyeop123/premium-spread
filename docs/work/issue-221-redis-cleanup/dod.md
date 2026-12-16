@@ -131,3 +131,9 @@ source: https://github.com/geonyeop123/premium-spread/issues/221
 - Claude 새 컨텍스트 리뷰: Critical 0 · Major 0 · Minor 2(정본 문서 Redisson 언급 잔존, design 예시 usdt) → 둘 다 수정.
 
 ### Gate 2 판정: **PASS** — AC1~AC11 전부 실측 충족, R2·R4 통과, R3 은 AC10 에 포함.
+
+### 2026-12-16 PR #236 · dev 병합 · CI
+
+- PR https://github.com/geonyeop123/premium-spread/pull/236 생성 직후 dev(#232·#233·#234 머지분)와 `modules/redis/gradle.lockfile` 충돌 → `--theirs` 뒤 `./gradlew :modules:redis:dependencies --write-locks --offline` 로 재생성(redisson 계열 제거 + #222 의 testcontainers 테스트 의존 제거를 함께 반영). 병합 커밋 85398237.
+- 병합 후 로컬: `./gradlew test architectureTest compileIntegrationTestKotlin --parallel --continue --offline --no-daemon` → unit 2066/0, integrationTest 컴파일 성공. architectureTest 1건 실패는 `PrivateAccountReadOnlyArchitectureTest` 가 `infrastructure/api` 디렉터리를 순회하는 동안 병렬 테스트 JVM 의 임시 `.attach_pid*` 파일이 사라진 경합(`NoSuchFileException`). 단독 재실행 `./gradlew architectureTest --offline --no-daemon` → 46/0.
+- CI(run 49765884995, 85398237): Compile+architecture · Unit+coverage · API integration · Batch integration · Common integration · ktlint+detekt · Dependency+security scan · Docker image(api·batch·web) 전부 pass.

@@ -1,6 +1,6 @@
 # 개발자 이해문서 — refactor: cache·redis 미사용 Redisson·락·key·reader 제거와 옛 포맷 분기·metadata 합성 정리
 
-- PR: (생성 전 — PR 본문에 링크)
+- PR: https://github.com/geonyeop123/premium-spread/pull/236
 - 브랜치: refactor/issue-221-redis-cleanup ← dev
 - 이슈: #221 (#210 전수조사 wave 2, W2-4)
 - 작성: 2026-12-16 · 문맥: warm
