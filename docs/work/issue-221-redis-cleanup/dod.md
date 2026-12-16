@@ -1,8 +1,8 @@
 ---
 feature: cache·redis 정리 — 쓰지 않는 Redisson·락·Redis key·reader 제거, 옛 포맷 분기와 metadata 합성 정리
 slug: issue-221-redis-cleanup
-status: DRAFT
-frozen_at:
+status: FROZEN
+frozen_at: 2026-12-16 (Orca 코디네이터 승인 msg_1c1b1a17c44f — D1 (a) 공백 수용. 조건: PR 본문에 배포 직후 부분 집계 minute·hour·day row와 옛 key TTL 소멸 시점 기록, #220 소유 파일 미수정(필요 시 먼저 알림), ticker unique key currency 결함은 PR '남은 위험'에 파일:라인 근거로 기록)
 verdict_commit:
 source: https://github.com/geonyeop123/premium-spread/issues/221
 ---
