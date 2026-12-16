@@ -2,6 +2,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import { act, render, screen, within } from '@testing-library/react';
 import type { Box, BoxToday } from '@/lib/box/boxApi';
 import type { CurrentPremium } from '@/lib/dashboard/premiumCardApi';
+import { resetServerClock } from '@/lib/serverClock';
 import { PremiumCard, PremiumCardView } from './PremiumCard';
 
 const OBSERVED = '2026-12-15T05:42:22.000Z';
@@ -209,6 +210,7 @@ describe('시세 상태 — 폴링', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    resetServerClock();
   });
 
   it('다음 응답이 멈춰 있어도 시계가 흘러 10초 뒤 지연으로 바뀐다', async () => {
@@ -235,5 +237,39 @@ describe('시세 상태 — 폴링', () => {
       await vi.advanceTimersByTimeAsync(15_000);
     });
     expect(screen.getByTestId('premium-status')).toHaveTextContent('지연');
+  });
+});
+
+describe('시세 상태 — 서버 시각', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    resetServerClock();
+  });
+
+  // 서버 시각 SERVER 에 시세가 serverLag 전 관측됐다. PC 시계는 SERVER + pcSkew 다.
+  it.each([
+    { pcSkew: 30_000, serverLag: 5_000, expected: '실시간' },
+    { pcSkew: -30_000, serverLag: 15_000, expected: '지연' },
+  ])('신선도는 PC 시계가 아니라 서버 시각으로 판정한다 (PC $pcSkew ms, 서버 기준 $serverLag ms 전 → $expected)', async ({ pcSkew, serverLag, expected }) => {
+    const SERVER = Date.parse('2026-12-15T05:42:30.000Z');
+    vi.useFakeTimers({ now: SERVER + pcSkew });
+    const observed = new Date(SERVER - serverLag).toISOString();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        const body = url.includes('/premiums/current') ? { ...premium(1.58), observedAt: observed } : today(1.58);
+        // Date 헤더는 응답 시점의 서버 시각 — PC 시계에서 skew 를 뺀 값
+        const date = new Date(Date.now() - pcSkew).toUTCString();
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { Date: date } }));
+      }),
+    );
+
+    render(<PremiumCard />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_100);
+    });
+
+    expect(screen.getByTestId('premium-status')).toHaveTextContent(expected);
   });
 });

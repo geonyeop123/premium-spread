@@ -1,7 +1,6 @@
-import { formatKrw, type Tone } from '@/lib/format';
-import { toKstChartTime } from '@/lib/chart/time';
-import { EMPTY_AMOUNT, formatSignedKrw } from '@/lib/pnl/pnlView';
-import type { AccountLive, HedgeStatus, LiveSeriesPoint } from './accountLiveApi';
+import { EMPTY_AMOUNT, formatSignedAmount, formatSignedKrw, toneOf, type Tone } from '@/lib/format';
+import type { AccountLive, HedgeStatus } from './accountLiveApi';
+import type { StatusKind } from '@/lib/status';
 
 /**
  * 내 포지션 카드·거래통계 현재 탭의 순수 표시 함수 (docs/work/issue-201-position-stats/design.md D3·D4·D9).
@@ -17,17 +16,11 @@ export interface LegBar {
   widthPct: number;
 }
 
-export type LiveStatusKind = 'ok' | 'warn' | 'crit' | 'failed';
+export type LiveStatusKind = StatusKind | 'failed';
 
 export interface LiveStatus {
   kind: LiveStatusKind;
   label: string;
-}
-
-export type StatusKind = 'ok' | 'warn' | 'crit';
-
-function signTone(v: number): Tone {
-  return v > 0 ? 'up' : v < 0 ? 'down' : 'neutral';
 }
 
 /** 거래소별 손익 막대. 길이 = |값| / 최대 |값|, 색 = 부호(D4). 0 을 가운데 두지 않는다(시안 legsHtml). */
@@ -36,7 +29,7 @@ export function legBars(rows: { label: string; value: number | null }[]): LegBar
   return rows.map(({ label, value }) => {
     if (value == null) return { label, text: EMPTY_AMOUNT, tone: 'neutral', widthPct: 0 };
     const widthPct = max === 0 ? 0 : Math.round((Math.abs(value) / max) * 10000) / 100;
-    return { label, text: formatSignedKrw(value), tone: signTone(value), widthPct };
+    return { label, text: formatSignedKrw(value), tone: toneOf(value, 0), widthPct };
   });
 }
 
@@ -59,6 +52,9 @@ export function liveStatus(hasData: boolean, error: boolean, stale: boolean): Li
   if (stale) return { kind: 'warn', label: '지연' };
   return { kind: 'ok', label: '실시간' };
 }
+
+/** 보유 기간 표시(`holdingDuration`)를 다시 그리는 주기 */
+export const HOLDING_CLOCK_MS = 30_000;
 
 /** 보유 기간: `n일 n시간` / `n시간 n분` / `n분` / `1분 미만`. */
 export function holdingDuration(openedAt: string, now: number): string {
@@ -100,55 +96,21 @@ export function marginTypeText(type: string | null): string {
   return type === 'ISOLATED' ? '격리' : type === 'CROSSED' ? '교차' : type;
 }
 
-/** ISO(UTC) 를 KST 로 보정한 Date — UTC getter 로만 읽는다(시스템 시간대 무관). */
-function kst(iso: string): Date {
-  return new Date(toKstChartTime(iso) * 1000);
-}
-
-const p2 = (n: number) => String(n).padStart(2, '0');
-
-export function kstClock(iso: string): string {
-  const d = kst(iso);
-  return `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())}`;
-}
-
-export function kstDate(iso: string): string {
-  const d = kst(iso);
-  return `${p2(d.getUTCMonth() + 1)}/${p2(d.getUTCDate())}`;
-}
-
-export function kstShort(iso: string): string {
-  const d = kst(iso);
-  return `${kstDate(iso)} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`;
-}
-
 /** BTC 수량: 소수 최대 8자리, 뒤 0 없음. */
 export function formatQuantity(v: number): string {
   return v.toLocaleString('en-US', { maximumFractionDigits: 8 });
 }
 
-/** USDT 가격: 소수 최대 2자리. */
-export function formatUsdtPrice(v: number): string {
-  return v.toLocaleString('en-US', { maximumFractionDigits: 2 });
-}
-
-/** 원 없이 부호와 천 단위(`+86,163`). 표 제목에 단위를 쓰는 칸에 쓴다. */
-export function signedAmount(v: number): string {
-  const body = formatKrw(Math.abs(v));
-  if (body === '0') return '0';
-  return v > 0 ? `+${body}` : `-${body}`;
-}
-
 /** 수수료(크기, 양수)는 나간 돈이라 −로 보인다. 미확보면 "미확보". */
 export function feeText(fee: number | null, unrecovered: boolean): string {
   if (unrecovered || fee == null) return '미확보';
-  return signedAmount(-fee);
+  return formatSignedAmount(-fee);
 }
 
 /** 펀딩은 받은 돈이 + 라 부호 그대로. 미확보면 "미확보". */
 export function fundingText(funding: number | null, unrecovered: boolean): string {
   if (unrecovered || funding == null) return '미확보';
-  return signedAmount(funding);
+  return formatSignedAmount(funding);
 }
 
 /**
@@ -167,20 +129,3 @@ export function bucketText(seconds: number): string {
   return `${seconds}초`;
 }
 
-export interface NetPnlPoint {
-  time: ReturnType<typeof toKstChartTime>;
-  value: number;
-}
-
-/**
- * 순손익 추이 점. 시각은 기존 차트와 같은 KST 보정 초(`toKstChartTime`)이고, 같은 초에 여러 점이 있으면
- * 뒤 점이 이긴다(lightweight-charts 는 시각이 엄격 오름차순이어야 한다 — `curvePoints` 와 같은 규칙).
- */
-export function netPnlPoints(points: LiveSeriesPoint[]): NetPnlPoint[] {
-  const byTime = new Map<number, number>();
-  const sorted = [...points].sort((a, b) => Date.parse(a.observedAt) - Date.parse(b.observedAt));
-  for (const p of sorted) byTime.set(toKstChartTime(p.observedAt), p.netKrw);
-  return [...byTime.keys()]
-    .sort((a, b) => a - b)
-    .map((time) => ({ time: time as NetPnlPoint['time'], value: byTime.get(time) as number }));
-}

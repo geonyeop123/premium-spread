@@ -1,7 +1,7 @@
 import type { CandlestickData, UTCTimestamp } from 'lightweight-charts';
 import type { AggregationRow } from './premiumSeries';
 import { withAlpha } from './boxZonesPrimitive';
-import { toKstChartTime } from './time';
+import { toKstChartTime } from '@/lib/time';
 
 /**
  * 백필 판정 기준: 버킷의 분당 평균 표본 수가 이 값 이하면 백필이다(#199 D5, 근거 #195).

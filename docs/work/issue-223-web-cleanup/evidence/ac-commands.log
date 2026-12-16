@@ -1,0 +1,73 @@
+=== AC1: npx vitest run src/lib/serverClock.test.ts
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+--- AC1 exit=0
+=== AC2: npx vitest run src/lib/api.test.ts -t "Date 헤더"
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+ Test Files  1 passed (1)
+      Tests  2 passed | 22 skipped (24)
+--- AC2 exit=0
+=== AC3: npx vitest run src/components/dashboard/PremiumCard.test.tsx -t "서버 시각"
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+ Test Files  1 passed (1)
+      Tests  2 passed | 16 skipped (18)
+--- AC3 exit=0
+=== AC4: npx vitest run src/components/chart/PnlLineChart.test.tsx
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+--- AC4 exit=0
+=== AC5: npx vitest run src/lib/chart/linePoints.test.ts && test ! -e src/components/stats/NetPnlChart.tsx && test ! -e src/components/pnl/PnlCurveChart.tsx && ! grep -rnE "netPnlPoints|curvePoints" src
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+--- AC5 exit=0
+=== AC6: npx vitest run src/lib/pnl/usePnlAccess.test.tsx
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+--- AC6 exit=0
+=== AC7: npm ls axios; ! grep -rn axios package.json src
+web@0.1.0 /home/yeop/orca/workspaces/premium-spread/refactor-issue-223-web-cleanup/apps/web
+└── (empty)
+--- AC7 exit=0
+=== AC8: test ! -e public && ! grep -n public Dockerfile
+--- AC8 exit=0
+=== AC9: ! grep -rnE "export (function|const) (DashboardView|StatsCurrentView|getAccessToken)" src && ! grep -rn "DashboardView" src
+--- AC9 exit=0
+=== AC10: ! grep -nE "href|status" src/components/StatTile.tsx && ! grep -rn "'prepend'\|hasMore" src && test -e src/test/liveFixtures.ts && test ! -e src/lib/account/liveFixtures.ts
+--- AC10 exit=0
+=== AC11: ! grep -rn "옛 대시보드" src && ! grep -n "create-next-app\|vercel" README.md && grep -n "standalone" README.md && grep -n "/api" README.md
+14:npm run build  # 프로덕션 빌드(standalone)
+25:`next.config.ts`가 `output: 'standalone'`이라 `npm run build`가 `.next/standalone`에 `server.js`와 필요한 의존성만 묶는다.
+19:화면은 API를 같은 출처의 `/api/...`로 부른다. `next.config.ts`의 rewrite가 `/api/:path*`를 `http://localhost:8080/api/:path*`로
+--- AC11 exit=0
+=== AC12: npx vitest run src/lib/format.test.ts && ! grep -rnE "function (krwTone|signTone)|const krwTone" src
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+--- AC12 exit=0
+=== AC13: npx vitest run src/lib/format.test.ts src/lib/dashboard/premiumCard.test.ts && ! grep -rnE "function (num|usdt|usdtAmount|formatKrwOrDash)\b|const (num|usdt|usdtAmount) =" src && ! grep -n "formatUsd" src/components/BoxChart.tsx
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+ Test Files  2 passed (2)
+      Tests  39 passed (39)
+--- AC13 exit=0
+=== AC14: npx vitest run src/lib/time.test.ts && [ "$(grep -rnE '9 \* (60 \* 60|HOUR_MS|3600)' src --include=*.ts --include=*.tsx | grep -v test | wc -l)" = 1 ] && ! grep -rn 'kstDate\b' src
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+--- AC14 exit=0
+=== AC15: [ "$(grep -rnE '(type StatusKind|STATUS_DOT_CLASS)\s*[=:]' src | wc -l)" = 2 ] && ! grep -rn '@/components' src/lib --include=*.ts --include=*.tsx | grep -v '\.test\.'
+--- AC15 exit=0
+=== AC16: [ $(wc -l < src/components/stats/StatsCurrent.tsx) -le 300 ] && [ $(wc -l < src/components/BoxChart.tsx) -le 300 ] && ! grep -rn "as LedgerState\|size: '20'\|function Notice" src && ! grep -n "'BTC'" src/components/BoxChart.tsx && ! grep -n '30_000' src/components/position/PositionCard.tsx && ! grep -rn '60초' src --include=*.tsx | grep -v test
+--- AC16 exit=0

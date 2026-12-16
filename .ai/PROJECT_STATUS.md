@@ -212,6 +212,12 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   refresh·로그인·로그아웃은 세션 락(탭 안 순서 큐 + Web Locks)으로 직렬화한다. 세션 복원은 401 일 때만 로그아웃하고 그 밖엔
   토큰·로딩을 유지한 채 2s→30s 백오프로 재시도하며, 다른 회원 토큰을 받으면 재요청 없이 사용자 정보를 다시 불러온다.
   백엔드·API·DB·Redis 변경은 없다. [설계](../docs/work/issue-211-web-token-refresh-retry/design.md)를 따른다.
+- apps/web 쓰지 않는 코드 제거·중복 통합·신선도 판정(#223, 구현·검증 완료, PR 대기): 응답 `Date` 헤더로 서버 시각 offset 을 기록하는
+  `serverClock` 으로 김프 카드 신선도를 판정한다(PC 시계가 어긋나도 맞다). 손익 차트 `NetPnlChart`·`PnlCurveChart` 를 `PnlLineChart` 로
+  합쳐 폴링이 사용자가 맞춘 줌을 되돌리지 않는다(처음 데이터를 받을 때만 fitContent). 손익 접근 판별이 일시 실패하면 30초 뒤 다시 판별한다.
+  `axios`·`public/` svg·안 쓰는 export 를 지우고, 포맷터·KST 헬퍼·상태 표식을 `lib/format.ts`·`lib/time.ts`·`lib/status.ts` 로 모았고
+  `StatsCurrent`·`BoxChart` 를 분할했다. 표시 변경: 0.5원 미만 원화 손익이 `+0원`(초록)에서 `0원`(중립색)으로 바뀐다.
+  백엔드·API·DB·Redis 변경은 없다. [설계](../docs/work/issue-223-web-cleanup/design.md)를 따른다.
 - 실계정 포지션 기록과 매분 관측 이력(#129, 구현·검증 완료, PR 예정, owner 로컬 실계정 확인 AC8 대기): 모니터 회차가 상태를
   저장한 뒤 포지션 건(0→0)·사건(OPENED/INCREASED/REDUCED/ADJUSTED/CLOSED)·매분 관측(HOLDING/FLAT)을 `account_position_episode`·
   `account_position_event`·`account_pnl_observation`(V24)에 남긴다. 기록 실패·취소는 회차 결과에 영향이 없고

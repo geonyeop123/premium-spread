@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CandlestickSeries } from 'lightweight-charts';
 import { TOGGLES_STORAGE_KEY } from '@/lib/chart/chartToggles';
@@ -62,10 +62,16 @@ vi.mock('lightweight-charts', async (importOriginal) => {
   };
 });
 
-/** 집계 3행(마지막 행 = 지금 시각 근처). 1시간봉 첫 조회 창(30일) 안에 들게 지금 기준으로 만든다 */
+/**
+ * 테스트의 "지금". `Date` 를 이 시각으로 고정하고 폴링 주기(`setInterval`)도 가짜로 둬 실행 시각·속도와 무관하게 한다.
+ * `setTimeout` 은 React 가 쓰므로 그대로 둔다. 기다림은 가짜 interval 에 묶이지 않는 `vi.waitFor` 로 한다(testing-library
+ * `waitFor` 는 전역 `setInterval` 로 다시 확인해 DOM 변화가 없는 단언에서 멈춘다).
+ */
+const FIXED = Date.parse('2026-12-16T03:30:00Z');
 const HOUR_MS = 3_600_000;
+/** 집계 3행: 고정 시각 직전 세 정시. 1시간봉 첫 조회 창(30일) 안에 든다 */
 const ROWS = [3, 2, 1].map((h) => ({
-  observedAt: new Date(Math.floor(Date.now() / HOUR_MS) * HOUR_MS - h * HOUR_MS).toISOString(),
+  observedAt: new Date(Math.floor(FIXED / HOUR_MS) * HOUR_MS - h * HOUR_MS).toISOString(),
   open: 1,
   high: 2,
   low: 0.5,
@@ -77,7 +83,7 @@ const ROWS = [3, 2, 1].map((h) => ({
 
 vi.mock('@/lib/api', () => ({
   apiClient: vi.fn(async (url: string) =>
-    url.includes('/box/') ? { boxes: [], missingDates: [] } : { data: ROWS, hasMore: false },
+    url.includes('/box/') ? { boxes: [], missingDates: [] } : { data: ROWS },
   ),
 }));
 
@@ -100,13 +106,17 @@ const chips = () => within(screen.getByRole('group', { name: '표시' })).getAll
 const chip = (name: string) => within(screen.getByRole('group', { name: '표시' })).getByRole('button', { name });
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: FIXED });
   series.length = 0;
   localStorage.clear();
 });
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe('BoxChart — 토글 칩·봉/선·간격 (#199 AC7)', () => {
-  it('(a) 진입 김프가 없으면 칩 6개, 있으면 내 진입 김프 칩까지 7개', async () => {
+  it('(a) 진입 김프가 없으면 칩 6개, 있으면 내 진입 김프 칩까지 7개', () => {
     render(<BoxChart />);
     expect(chips().map((b) => b.textContent)).toEqual(['김프', 'P30', 'P50', 'P80', '최고/최저', '환율']);
     cleanup();
@@ -121,7 +131,11 @@ describe('BoxChart — 토글 칩·봉/선·간격 (#199 AC7)', () => {
       '내 진입 김프',
       '환율',
     ]);
-    await waitFor(() => expect(visibleOf(byTitle('진입'))).toBe(true));
+  });
+
+  it('진입 김프가 있으면 진입선이 보인다', async () => {
+    render(<BoxChart entryPremium={1.3} />);
+    await vi.waitFor(() => expect(visibleOf(byTitle('진입'))).toBe(true));
   });
 
   it('(b) 첫 렌더에서 최고/최저 칩만 꺼져 있고 최고·최저 선이 숨는다', async () => {
@@ -129,7 +143,7 @@ describe('BoxChart — 토글 칩·봉/선·간격 (#199 AC7)', () => {
     expect(chips().filter((b) => b.getAttribute('aria-pressed') === 'false').map((b) => b.textContent)).toEqual([
       '최고/최저',
     ]);
-    await waitFor(() => {
+    await vi.waitFor(() => {
       expect(visibleOf(byTitle('최고'))).toBe(false);
       expect(visibleOf(byTitle('최저'))).toBe(false);
       expect(visibleOf(byTitle('P30'))).toBe(true);
@@ -140,25 +154,25 @@ describe('BoxChart — 토글 칩·봉/선·간격 (#199 AC7)', () => {
     render(<BoxChart />);
     fireEvent.click(chip('P30'));
     expect(chip('P30').getAttribute('aria-pressed')).toBe('false');
-    await waitFor(() => expect(visibleOf(byTitle('P30'))).toBe(false));
+    await vi.waitFor(() => expect(visibleOf(byTitle('P30'))).toBe(false));
     expect(JSON.parse(localStorage.getItem(TOGGLES_STORAGE_KEY)!).entry).toBe(false);
   });
 
   it('(d) 저장된 선택을 다음 방문(마운트)에 읽는다', async () => {
     localStorage.setItem(TOGGLES_STORAGE_KEY, JSON.stringify({ extreme: true }));
     render(<BoxChart />);
-    await waitFor(() => expect(chip('최고/최저').getAttribute('aria-pressed')).toBe('true'));
-    await waitFor(() => expect(visibleOf(byTitle('최고'))).toBe(true));
+    await vi.waitFor(() => expect(chip('최고/최저').getAttribute('aria-pressed')).toBe('true'));
+    await vi.waitFor(() => expect(visibleOf(byTitle('최고'))).toBe(true));
   });
 
   it('(e) 기본은 봉, 선을 누르면 김프 선만 보인다', async () => {
     render(<BoxChart />);
-    await waitFor(() => {
+    await vi.waitFor(() => {
       expect(visibleOf(candle())).toBe(true);
       expect(visibleOf(premiumLine())).toBe(false);
     });
     fireEvent.click(within(screen.getByRole('group', { name: '봉 모양' })).getByRole('button', { name: '선' }));
-    await waitFor(() => {
+    await vi.waitFor(() => {
       expect(visibleOf(candle())).toBe(false);
       expect(visibleOf(premiumLine())).toBe(true);
     });
@@ -182,8 +196,8 @@ describe('BoxChart — 토글 칩·봉/선·간격 (#199 AC7)', () => {
 
   it('(h) 내 진입 김프 선은 김프 시각마다 같은 값 점이고 봉 시각 밖의 시각을 만들지 않는다', async () => {
     render(<BoxChart entryPremium={1.3} />);
-    await waitFor(() => expect(candle().data.at(-1)).toHaveLength(3));
+    await vi.waitFor(() => expect(candle().data.at(-1)).toHaveLength(3));
     const candleTimes = candle().data.at(-1)!.map((p) => p.time);
-    await waitFor(() => expect(byTitle('진입').data.at(-1)).toEqual(candleTimes.map((time) => ({ time, value: 1.3 }))));
+    await vi.waitFor(() => expect(byTitle('진입').data.at(-1)).toEqual(candleTimes.map((time) => ({ time, value: 1.3 }))));
   });
 });

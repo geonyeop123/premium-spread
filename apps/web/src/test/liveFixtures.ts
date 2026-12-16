@@ -1,4 +1,4 @@
-import type { AccountLive, AccountLiveSeries } from './accountLiveApi';
+import type { AccountLive, AccountLiveSeries } from '@/lib/account/accountLiveApi';
 import type { PnlSummary } from '@/lib/pnl/pnlApi';
 
 /**

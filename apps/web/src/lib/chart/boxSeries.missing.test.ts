@@ -3,7 +3,7 @@ import type { UTCTimestamp } from 'lightweight-charts';
 import type { Box, BoxRange } from '@/lib/box/boxApi';
 import { boxDayStart, toBoxOverlay, type BoxLine } from './boxSeries';
 import { toPremiumSeries, type AggregationRow } from './premiumSeries';
-import { toKstChartTime } from './time';
+import { toKstChartTime } from '@/lib/time';
 
 function box(boxDate: string, base: number): Box {
   return {
