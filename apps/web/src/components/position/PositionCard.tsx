@@ -20,7 +20,8 @@ import { usePnlAccess } from '@/lib/pnl/usePnlAccess';
 import { usePolling } from '@/lib/usePolling';
 import { cn } from '@/lib/utils';
 import { LegBars } from './LegBars';
-import { LiveStatusMark, STATUS_TEXT_CLASS } from './LiveStatusMark';
+import { STATUS_TEXT_CLASS } from '@/lib/status';
+import { LiveStatusMark } from './LiveStatusMark';
 import { kstClock, kstMonthDay } from '@/lib/time';
 
 const LEDGER_TEXT: Record<string, string> = { MANUAL: '수동', PENDING: '미확정', NONE: '미정리' };

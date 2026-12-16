@@ -19,10 +19,9 @@ import { formatSignedPercent, TONE_TEXT_CLASS, toneOf } from '@/lib/format';
 import { serverNow } from '@/lib/serverClock';
 import { usePolling } from '@/lib/usePolling';
 import { cn } from '@/lib/utils';
+import { STATUS_DOT_CLASS } from '@/lib/status';
 
 const POLL_MS = 5000;
-
-const STATUS_DOT_CLASS = { ok: 'bg-status-ok', warn: 'bg-status-warn', crit: 'bg-status-crit' } as const;
 
 const BADGE_CLASS: Record<Zone | 'none', string> = {
   entry: 'border-entry/40 bg-entry/10 text-entry',

@@ -1,6 +1,7 @@
 import { EMPTY_AMOUNT, formatSignedAmount, formatSignedKrw, toneOf, type Tone } from '@/lib/format';
 import { toKstChartTime } from '@/lib/time';
 import type { AccountLive, HedgeStatus, LiveSeriesPoint } from './accountLiveApi';
+import type { StatusKind } from '@/lib/status';
 
 /**
  * 내 포지션 카드·거래통계 현재 탭의 순수 표시 함수 (docs/work/issue-201-position-stats/design.md D3·D4·D9).
@@ -16,14 +17,12 @@ export interface LegBar {
   widthPct: number;
 }
 
-export type LiveStatusKind = 'ok' | 'warn' | 'crit' | 'failed';
+export type LiveStatusKind = StatusKind | 'failed';
 
 export interface LiveStatus {
   kind: LiveStatusKind;
   label: string;
 }
-
-export type StatusKind = 'ok' | 'warn' | 'crit';
 
 /** 거래소별 손익 막대. 길이 = |값| / 최대 |값|, 색 = 부호(D4). 0 을 가운데 두지 않는다(시안 legsHtml). */
 export function legBars(rows: { label: string; value: number | null }[]): LegBar[] {

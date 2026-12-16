@@ -6,7 +6,8 @@ import { useAuth } from '@/lib/auth';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { ChartPanelState } from '@/components/chart/ChartPanelState';
-import { LiveStatusMark, STATUS_TEXT_CLASS } from '@/components/position/LiveStatusMark';
+import { LiveStatusMark } from '@/components/position/LiveStatusMark';
+import { STATUS_TEXT_CLASS } from '@/lib/status';
 import { NET_PNL_CHART_HEIGHT, NetPnlChart } from './NetPnlChart';
 import { POSITION_POLL_MS, useAccountLive } from '@/lib/account/useAccountLive';
 import {

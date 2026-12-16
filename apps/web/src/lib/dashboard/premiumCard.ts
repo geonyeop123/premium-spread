@@ -1,4 +1,4 @@
-import type { StatusKind } from '@/components/StatTile';
+import type { StatusKind } from '@/lib/status';
 import type { Box, BoxToday } from '@/lib/box/boxApi';
 import { positionText } from '@/lib/box/boxTiles';
 import { formatFxRate, formatKrw, formatPercent, formatSignedPercentPoint, formatUsd, toneOf, type Tone } from '@/lib/format';

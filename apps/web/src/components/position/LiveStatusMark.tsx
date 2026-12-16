@@ -1,17 +1,6 @@
-import type { LiveStatus, StatusKind } from '@/lib/account/positionView';
+import type { LiveStatus } from '@/lib/account/positionView';
+import { STATUS_DOT_CLASS, STATUS_TEXT_CLASS } from '@/lib/status';
 import { cn } from '@/lib/utils';
-
-export const STATUS_DOT_CLASS: Record<StatusKind, string> = {
-  ok: 'bg-status-ok',
-  warn: 'bg-status-warn',
-  crit: 'bg-status-crit',
-};
-
-export const STATUS_TEXT_CLASS: Record<StatusKind, string> = {
-  ok: 'text-status-ok',
-  warn: 'text-status-warn',
-  crit: 'text-status-crit',
-};
 
 /**
  * 상태 점(design D3). 실시간은 점만, 지연·갱신 실패는 점 + 문구 — 카드 텍스트를 늘리지 않으려고 정상일 때는 문구를 뺀다.
