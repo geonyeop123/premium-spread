@@ -59,6 +59,19 @@ aggregation이 이미 범위를 자르고 있으므로(`from = max(from, to - ma
 
 `boxChartData.ts`(~219행)의 주석 "서버는 `to` 버킷(기존 첫 행)도 돌려준다"는 이 변경 뒤 틀린 설명이 된다. web 파일이므로 고치지 않고 #223에 넘긴다(worker_done 보고).
 
+### D4-a. web 호출 대조 — 바뀐 계약에서 빠지는 버킷이 없다
+
+계약 승인 조건(코디네이터 msg_a5e7941a749b)으로 유일한 소비자 `apps/web/src/lib/box/boxChartData.ts`의 `fetchAggregation` 호출을 대조했다. domain 순서는 지금과 같이 "원시 `from`을 `to - max`로 자르기 → 버킷 정규화"다. web `floorTo`는 1m·1h에서 UTC 내림과 같고(KST 오프셋이 단위의 배수), 1d는 KST 자정 내림이다.
+
+| 호출 | from | to | 바뀐 계약의 결과 | 빠지는 버킷 | from>=to |
+|---|---|---|---|---|---|
+| 첫 로드 `loadBoxChart`(:154 `full`) | `windowStart = floorTo(now - windowMs)` | `now`(경계 밖) | 1m·1h는 폭이 상한을 단위 미만만큼 넘는다. 자르기가 `from`을 `now - max`로 옮기지만 `floor`하면 다시 `windowStart`다. `ceil(now)`가 `now`가 든 버킷을 포함한다. 이전 `truncate(now)+1`과 같은 범위다 | 없음 | 없음: `windowStart < now` |
+| 폴링 `tailFrom`(:239) | `tail = floorTo(now - tailMs)` 또는 마지막 행 버킷 또는 `windowStart` | `now` | `[from, ceil(now))`. `now`가 경계와 정확히 같을 때만 `now`에 시작하는 버킷이 빠진다. 그 버킷은 막 시작해 표본이 없고, 다음 폴링(from이 그 이전)에서 들어온다 | 없음 | 없음: 마지막 행 버킷이 `tail` 이상이면 `tail`을 쓰고, `tail = floor(now - tailMs) < now`다. 아니면 `last < tail < now` 또는 `windowStart < now` |
+| 과거 덩어리 `loadBoxHistory`(:204-213) | `max(windowFrom - chunkMs, limit)` (경계 정렬) | `windowFrom` (경계 정렬) | `to` 버킷(기존 첫 행)이 빠진다. `prependRows`(:94)는 기존 첫 행보다 이른 행만 붙이고, 끝 판정(:219)도 그 수로 하므로 결과가 같다. 폭은 `chunkMs`이고 상한과 같거나 작다(1m 24h=24h, 1h 30d=30d, 1d 56d≤365d). 그래서 잘리지 않는다 | 없음 | 없음: :206이 `to <= limit`면 호출하지 않는다. 그래서 `from = max(to - chunk, limit) < to`다 |
+| 끝 `from == limit`(:228) | — | — | `historyEnd`가 켜진다. 다음 호출은 `to = limit`이므로 :206에서 멈춘다 | — | 요청 없음 |
+
+박스 호출(`kstBoxDateRange`, boxApi.ts:66)은 `to = KST 날짜(end) + 1일 > from`이다. 폭은 최대 57일(1d 첫 로드 56일 창 + 1, 과거 56일 덩어리 + 1)이라 60일 한도 안이다. 따라서 400 전환 대상(역전·같음·60일 초과)을 보내지 않는다. web은 status·code로 분기하지 않는다. 남는 것은 주석 :218("서버는 `to` 버킷도 돌려준다")과 `hasMore` 타입(:253)뿐이다. 둘 다 #223에 넘긴다.
+
 ### D5. symbol 진입점을 지운다
 
 | 대상 | 처리 |

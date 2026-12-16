@@ -1,8 +1,8 @@
 ---
 feature: api 김프 조회 계약 정리(history 상한·hasMore·범위 단일화), 에러 매핑 통일, 테스트 정리
 slug: issue-219-api-premium-contract
-status: DRAFT
-frozen_at:
+status: FROZEN
+frozen_at: 2026-12-16 (계약 승인 orca msg_a5e7941a749b, 질문 msg_b9b27f5c4b72)
 verdict_commit:
 source: https://github.com/geonyeop123/premium-spread/issues/219
 ---
