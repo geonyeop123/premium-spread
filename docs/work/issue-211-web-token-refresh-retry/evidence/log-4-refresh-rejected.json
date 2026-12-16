@@ -1,0 +1,16 @@
+[
+  {
+    "t": "92.6",
+    "method": "GET",
+    "path": "/members/me",
+    "auth": "232c4479",
+    "status": 401
+  },
+  {
+    "t": "92.6",
+    "method": "POST",
+    "path": "/auth/refresh",
+    "auth": "232c4479",
+    "status": 401
+  }
+]
