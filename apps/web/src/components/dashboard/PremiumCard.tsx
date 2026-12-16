@@ -20,6 +20,7 @@ import { serverNow } from '@/lib/serverClock';
 import { usePolling } from '@/lib/usePolling';
 import { cn } from '@/lib/utils';
 import { STATUS_DOT_CLASS } from '@/lib/status';
+import { DEFAULT_SYMBOL } from '@/lib/symbol';
 
 const POLL_MS = 5000;
 
@@ -268,7 +269,7 @@ function useServerNow(intervalMs = 1000): number {
  * 김프 카드 — 현재 김프와 오늘 박스를 5초마다 조회해 `PremiumCardView` 에 넘긴다. 진입 김프는 조립하는 쪽이 준다.
  * 신선도는 서버 시각으로 흐르는 시계로 판정한다 — 다음 응답이 멈춰 있어도 10초가 지나면 지연으로 바뀐다.
  */
-export function PremiumCard({ symbol = 'BTC', entryPremium }: { symbol?: string; entryPremium?: number }) {
+export function PremiumCard({ symbol = DEFAULT_SYMBOL, entryPremium }: { symbol?: string; entryPremium?: number }) {
   const current = usePolling(() => fetchCurrentPremium(symbol), POLL_MS, `premium-card-current:${symbol}`);
   const today = usePolling(() => fetchTodayBox(symbol), POLL_MS, `premium-card-today:${symbol}`);
   const now = useServerNow();
