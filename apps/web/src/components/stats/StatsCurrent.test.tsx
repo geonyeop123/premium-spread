@@ -3,7 +3,7 @@ import { act, render, screen, within } from '@testing-library/react';
 import { StatsCurrent } from './StatsCurrent';
 import { ApiError } from '@/lib/api';
 import { resetPnlAccess } from '@/lib/pnl/usePnlAccess';
-import { FIXTURE_OBSERVED_AT, FIXTURE_SERIES, flatLive, holdingLive } from '@/lib/account/liveFixtures';
+import { FIXTURE_OBSERVED_AT, FIXTURE_SERIES, flatLive, holdingLive } from '@/test/liveFixtures';
 import type { AccountLive } from '@/lib/account/accountLiveApi';
 
 const auth = vi.hoisted(() => ({

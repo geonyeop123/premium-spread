@@ -77,7 +77,7 @@ const ROWS = [3, 2, 1].map((h) => ({
 
 vi.mock('@/lib/api', () => ({
   apiClient: vi.fn(async (url: string) =>
-    url.includes('/box/') ? { boxes: [], missingDates: [] } : { data: ROWS, hasMore: false },
+    url.includes('/box/') ? { boxes: [], missingDates: [] } : { data: ROWS },
   ),
 }));
 

@@ -22,7 +22,7 @@ function storage(): Storage | null {
   return typeof window === 'undefined' ? null : window.sessionStorage;
 }
 
-export function getAccessToken(): string | null {
+function getAccessToken(): string | null {
   if (!accessTokenHydrated) {
     try {
       accessToken = storage()?.getItem(ACCESS_TOKEN_STORAGE_KEY) ?? null;

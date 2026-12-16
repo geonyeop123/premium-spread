@@ -8,7 +8,7 @@ import {
   FIXTURE_SUMMARY,
   flatLive,
   holdingLive,
-} from '@/lib/account/liveFixtures';
+} from '@/test/liveFixtures';
 import type { AccountLive } from '@/lib/account/accountLiveApi';
 
 const auth = vi.hoisted(() => ({

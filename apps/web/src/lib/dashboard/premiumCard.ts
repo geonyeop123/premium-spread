@@ -6,7 +6,7 @@ import type { CurrentPremium } from './premiumCardApi';
 
 /** 김프 카드 계산 (docs/work/issue-200-premium-card/design.md D2~D9). 화면과 무관한 순수 함수만 둔다. */
 
-/** 현재값 신선도 기준 — 옛 대시보드 시세 칸·박스 설계 D2 와 같다. */
+/** 현재값 신선도 기준 — 박스 설계 D2 와 같다. */
 export const FRESH_MS = 10_000;
 
 export interface CardStatus {

@@ -163,7 +163,7 @@ export async function loadBoxChart(
     agg.status === 'fulfilled'
       ? full
         ? agg.value
-        : mergeAggregationRows(prev!.rows, agg.value, 'append')
+        : mergeAggregationRows(prev!.rows, agg.value)
       : prev!.rows;
   const historyLoaded = prev?.historyLoaded ?? false;
   const cutoff = historyLoaded ? new Date(prev!.windowFrom) : windowStart;
@@ -249,7 +249,6 @@ function tailFrom(
 
 interface AggregationResponse {
   data: AggregationRow[];
-  hasMore: boolean;
 }
 
 /** 실제 API 로 묶은 의존성. 심볼은 BTC 하나(대시보드 차트와 같다). */
