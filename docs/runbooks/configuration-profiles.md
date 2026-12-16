@@ -27,8 +27,8 @@
 - `prd` runtime 값은 저장소, image 또는 배포 bundle에 넣지 않고 operator-controlled host secret source에서
   `docker/deploy.sh` 실행 직전에 주입한다. CI는 이 값을 공급하거나 host에 전달하지 않는다.
 - DataSource SSOT는 `spring.datasource`, Redis SSOT는 `spring.data.redis`다.
-- Hikari는 `DB_POOL_*`, Redisson은 `REDIS_POOL_*`/`REDIS_*_TIMEOUT`으로 tuning하며 typed
-  property의 범위·교차 검증을 통과해야 한다.
+- Hikari는 `DB_POOL_*`로 tuning하며 typed property의 범위·교차 검증을 통과해야 한다. Redis는 Spring Data
+  Redis(Lettuce) 단일 접속이며 `REDIS_MASTER_HOST`·`REDIS_MASTER_PORT`·`REDIS_PASSWORD`만 받는다.
 - Docker management port 9080/9081은 healthcheck·Prometheus·rollback smoke의 하나의 고정 계약이다.
   변경하려면 Compose mapping, healthcheck, Prometheus target, deploy smoke를 함께 변경해야 한다.
 - 설정이 없거나 local fallback이 `prd`에 유입되면 요청 처리 전 startup에서 실패해야 한다.

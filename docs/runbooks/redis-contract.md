@@ -9,6 +9,11 @@
 - payload identity가 요청 key와 다르거나 필수 필드가 없거나 숫자/시각 파싱에 실패하면 `corrupt`다.
 - corrupt time-series row가 하나라도 있으면 부분 결과를 반환하지 않는다.
 - Redis 장애는 bounded `cache.read.total{cache,outcome=error}`를 남기고 가능한 조회만 DB로 fallback한다.
+- 한 번의 읽기는 `cache.read.total`에 outcome 하나만 남긴다(`hit`·`legacy_hit`·`corrupt`·`miss`·`error` 중 하나).
+  v2 key miss 뒤 legacy key를 읽으면 legacy에서 찾았을 때 `legacy_hit`(파싱 실패면 `corrupt`)만, legacy도 없거나
+  legacy를 읽지 않는 pair면 `miss`만 남긴다.
+- 시계열 ZSet 쓰기(같은 score 제거 → `ZADD` → `PEXPIRE` → retention 이전 member 제거)는 Lua 스크립트 하나로
+  원자적으로 실행한다. 같은 key·score에 동시에 써도 그 score에는 마지막 member 하나만 남는다.
 
 ## Latest Hash
 
@@ -43,13 +48,17 @@ miss/corrupt로 처리하고 현재 시각이나 기본 pair를 합성하지 않
 
 | Key | TTL | Member | Score |
 |---|---:|---|---|
-| `ticker:seconds:{exchange}:{symbol}` | 5분 | `{epochMs}:{price}` | sampled epoch ms |
-| `ticker:minutes:{exchange}:{symbol}` | 25시간 | `high:low:open:close:avg:count` | bucket epoch ms |
-| `ticker:hours:{exchange}:{symbol}` | 31일 | `high:low:open:close:avg:count` | bucket epoch ms |
+| `ticker:seconds:{exchange}:{symbol}:{quote}` | 5분 | `{epochMs}:{price}` | sampled epoch ms |
+| `ticker:minutes:{exchange}:{symbol}:{quote}` | 25시간 | `high:low:open:close:avg:count` | bucket epoch ms |
+| `ticker:hours:{exchange}:{symbol}:{quote}` | 31일 | `high:low:open:close:avg:count` | bucket epoch ms |
 | `premium:{korea}:{foreign}:{symbol}:seconds` | 5분 | `{epochMs}:rate:koreaPrice:foreignPrice:fxRate` | observed epoch ms |
 | `premium:{korea}:{foreign}:{symbol}:minutes` | 25시간 | `high:low:open:close:avg:count:fxRate` | bucket epoch ms |
 | `premium:{korea}:{foreign}:{symbol}:hours` | 31일 | 같은 형식 | bucket epoch ms |
 | `premium:{korea}:{foreign}:{symbol}:days` | 366일 | 같은 형식 | bucket epoch ms |
+
+Ticker 시계열 key의 `{quote}`는 시세 통화 코드 소문자다(예: `ticker:minutes:bithumb:btc:krw`,
+`ticker:minutes:binance:btc:usd`). 같은 거래소·심볼이라도 quote가 다르면 key가 갈려 집계가 섞이지 않는다.
+ticker seconds member의 첫 segment는 score와 같은 epoch ms여야 하고, 아니면 `corrupt`다.
 
 Ticker day 집계는 DB에만 저장한다. flat price가 반복돼도 ticker seconds member에 epoch ms가 포함되므로
 ZSet member collision로 관측값이 사라지지 않는다. Premium aggregation의 nullable `fxRate`는 마지막 빈 segment로
@@ -61,15 +70,10 @@ Premium seconds member도 첫 segment에 관측 epoch ms를 둔다. 같은 김�
 겹치지 않아 분봉 open·count·avg가 모든 초를 센다. 같은 관측 시각(score)에 두 번 쓰면 writer가 그 score의 기존
 member를 지우고 새로 넣으므로 마지막 값 하나만 남는다.
 
-- reader는 5 segment(새 형식)와 4 segment(옛 형식 `rate:koreaPrice:foreignPrice:fxRate`)를 모두 읽는다.
-  새 형식의 epoch는 그 member의 score와 같아야 한다.
-- epoch가 정수가 아니거나 score와 다르거나, 숫자가 아닌 segment가 있거나, segment 수가 4·5가 아니거나,
+- reader는 5 segment `{epochMs}:rate:koreaPrice:foreignPrice:fxRate`만 읽는다. epoch는 그 member의 score와
+  같아야 한다.
+- epoch가 정수가 아니거나 score와 다르거나, 숫자가 아닌 segment가 있거나, segment 수가 5가 아니거나,
   score가 없으면 corrupt다. 범위 전체를 버리고 `corrupt`를 기록한다.
-- 옛 4 segment 분기는 #214 배포 뒤 `SECONDS_DATA`(5분)가 지나면 key 안에 옛 member가 남지 않으므로 그 뒤
-  배포에서 지워도 된다.
-- 롤백: #214 이전 batch는 5 segment member를 corrupt로 보고 그 key의 seconds 범위 전체를 버린다. 새 batch를 내린
-  뒤 `DEL premium:bithumb:binance:btc:seconds`(운영 pair마다 실제 key)로 새 형식 member를 지우고 옛 batch 를 기동한다.
-  그 사이 비는 분봉은 premium 백필(#195)로 채운다.
 
 Premium history ZSet은 #214에서 제거했다. 운영에서 읽는 곳이 없었고, API 이력 조회는 DB를 읽는다. 배포 전에
 쓰인 key는 TTL(1시간)이 지나면 사라진다.
@@ -95,7 +99,6 @@ Legacy symbol-only key는 다음 형태다.
 
 ```text
 premium:{symbol}
-premium:seconds:{symbol}
 premium:minutes:{symbol}
 premium:hours:{symbol}
 premium:days:{symbol}
@@ -108,6 +111,34 @@ summary:{interval}:{symbol}
 - legacy hit은 남은 TTL이 없거나 5초보다 길 때만 최대 5초로 줄인다. 조회로 TTL을 연장하지 않는다.
 - partial metadata, 잘못된 version/숫자/시각은 legacy라도 corrupt로 폐기한다.
 - `cache.read.total`의 `legacy_hit`을 cutover 관찰에 사용하고 0이 유지된 뒤 외부 consumer 의존을 제거한다.
+
+## Ticker 시계열 key 이행 (#221)
+
+#221에서 ticker 시계열 key에 `{quote}`를 붙였다. 옛 key `ticker:{seconds|minutes|hours}:{exchange}:{symbol}`는
+새 코드가 읽지도 쓰지도 않는다. 수동 이행(RENAME·dual-read)은 하지 않고, 옛 key는 TTL로 사라진다.
+
+| 옛 key | 마지막 쓰기 뒤 사라지는 시점 |
+|---|---|
+| `ticker:seconds:{exchange}:{symbol}` | 5분 |
+| `ticker:minutes:{exchange}:{symbol}` | 25시간 |
+| `ticker:hours:{exchange}:{symbol}` | 31일 |
+
+배포 순간 새 key는 비어 있다. 그래서 거래소·심볼마다 아래 DB row가 한 번씩 부분 집계로 만들어진다.
+
+- 배포 시각이 속한 분의 `ticker_minute` row: 배포 뒤 초 데이터만으로 집계한다.
+- 배포 시각이 속한 시간의 `ticker_hour` row: 배포 뒤 minute 집계만으로 집계한다.
+- 배포 시각이 속한 날의 `ticker_day` row: 배포 뒤 hour 집계만으로 집계한다.
+
+운영에서 이 테이블을 읽는 곳은 API ticker cache miss fallback(최신 `ticker_minute` row의 `close`)뿐이다.
+부분 minute의 `close`도 그 분의 마지막 초 가격이라 값이 맞다. high·low·open·avg·count가 틀린 row는 읽는 곳이
+없고, 초 데이터는 5분 TTL이라 사후 재집계도 할 수 없으므로 복구 절차를 두지 않는다.
+
+배포는 옛 batch를 내린 뒤 새 batch를 띄운다(단일 인스턴스, 롤링 없음). 옛 writer와 새 writer가 동시에 다른
+key를 쓰는 구간은 없다. 롤백은 옛 batch를 다시 띄우는 것이다. 옛 key는 TTL 안이면 남아 있고 배포 이후 구간만
+비어 있어, 롤백 시점의 minute·hour·day에 같은 부분 집계 row가 한 번 더 생긴다. 새 key는 TTL로 사라진다.
+
+`ticker_minute`·`ticker_hour`·`ticker_day`의 unique key에는 아직 currency가 없다(V6). 지금은 거래소마다
+quote가 하나라 충돌하지 않지만, 같은 거래소·심볼에서 quote 두 개를 수집하면 DB row는 서로 덮어쓴다.
 
 ## Auth와 Job operational key
 
