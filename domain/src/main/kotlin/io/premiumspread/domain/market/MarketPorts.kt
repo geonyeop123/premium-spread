@@ -4,17 +4,12 @@ import io.premiumspread.domain.exchangerate.ExchangeRateSnapshot
 import io.premiumspread.domain.ticker.Currency
 import io.premiumspread.domain.ticker.Exchange
 import io.premiumspread.domain.ticker.Quote
-import io.premiumspread.domain.ticker.Ticker
 import io.premiumspread.domain.ticker.TickerSnapshot
 import java.math.BigDecimal
 import java.time.Instant
 
 interface TickerReadPort {
     fun findLatest(exchange: Exchange, quote: Quote): TickerSnapshot?
-}
-
-interface TickerWritePort {
-    fun save(ticker: Ticker): Ticker
 }
 
 interface FxRateReadPort {

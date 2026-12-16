@@ -179,7 +179,6 @@ class TradePreparation private constructor(
         desiredEntryPremiumRate: BigDecimal,
         boundBalanceSnapshotId: String,
         boundBalanceBasis: BalanceBasis,
-        at: Instant,
     ) {
         if (!isRegisterable) {
             throw InvalidTradePreparationException("registerTarget requires DRAFT status, was $status")

@@ -13,12 +13,10 @@ object PositionEpisodePolicy {
     /** [legs] 는 정규화 전 값을 받는다. */
     fun decide(open: OpenEpisode?, legs: PositionLegs, source: ForeignPerpPositionSource, at: Instant): EpisodeDecision {
         val now = normalize(legs)
-        val isOpen = !now.korea.isEmpty || !now.foreign.isFlat
-        val hedged = !now.korea.isEmpty && !now.foreign.isFlat
 
-        if (open == null) return opening(now, isOpen, hedged, source, at)
+        if (open == null) return opening(now, source, at)
 
-        if (!isOpen) {
+        if (!now.isOpen) {
             val event = PositionEvent(PositionEventType.CLOSED, EMPTY_LEGS, false, source, at)
             return EpisodeDecision(event, open.reference, true)
         }
@@ -35,27 +33,14 @@ object PositionEpisodePolicy {
             koreaCmp <= 0 && foreignCmp <= 0 && (koreaCmp < 0 || foreignCmp < 0) -> PositionEventType.REDUCED
             else -> PositionEventType.ADJUSTED
         }
-        val event = PositionEvent(type, now, hedged, source, at)
-        return EpisodeDecision(event, if (hedged) referenceOf(now) else open.reference, false)
+        val event = PositionEvent(type, now, now.hedged, source, at)
+        return EpisodeDecision(event, if (now.hedged) ReferenceLegs.of(now) else open.reference, false)
     }
 
     /** 열린 건이 없는 회차: 열림 조건이면 `OPENED`, 아니면 사건 없음. */
-    private fun opening(
-        now: PositionLegs,
-        isOpen: Boolean,
-        hedged: Boolean,
-        source: ForeignPerpPositionSource,
-        at: Instant,
-    ): EpisodeDecision {
-        if (!isOpen) return EpisodeDecision(null, null, false)
-        val event = PositionEvent(PositionEventType.OPENED, now, hedged, source, at)
-        return EpisodeDecision(event, if (hedged) referenceOf(now) else null, false)
+    private fun opening(now: PositionLegs, source: ForeignPerpPositionSource, at: Instant): EpisodeDecision {
+        if (!now.isOpen) return EpisodeDecision(null, null, false)
+        val event = PositionEvent(PositionEventType.OPENED, now, now.hedged, source, at)
+        return EpisodeDecision(event, if (now.hedged) ReferenceLegs.of(now) else null, false)
     }
-
-    private fun referenceOf(legs: PositionLegs) = ReferenceLegs(
-        koreaQuantity = legs.korea.quantity,
-        koreaAveragePrice = legs.korea.averageBuyPrice,
-        foreignQuantity = legs.foreign.signedQuantity.abs(),
-        foreignEntryPrice = legs.foreign.entryPrice,
-    )
 }

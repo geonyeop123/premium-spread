@@ -3,6 +3,7 @@ package io.premiumspread.infrastructure.common.persistence.jdbc.accountpnl
 import io.premiumspread.domain.accountpnl.AccountPnlLedgerReadPort
 import io.premiumspread.domain.accountpnl.LedgerCursor
 import io.premiumspread.domain.accountpnl.LedgerEpisode
+import io.premiumspread.domain.accountpnl.LedgerEpisodeStatus
 import io.premiumspread.domain.accountpnl.LedgerPage
 import io.premiumspread.domain.accountpnl.SettlementFailure
 import io.premiumspread.domain.accountpnl.SettlementStatus
@@ -74,7 +75,7 @@ internal const val LEDGER_EPISODE_COLUMNS =
 
 internal fun ResultSet.toLedgerEpisode(): LedgerEpisode = LedgerEpisode(
     id = getLong("id"),
-    status = getString("status"),
+    status = LedgerEpisodeStatus.valueOf(getString("status")),
     openedAt = instant("opened_at")!!,
     closedAt = instant("closed_at"),
     koreaSettlement = getString("korea_settlement")?.let(SettlementStatus::valueOf),

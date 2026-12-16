@@ -272,6 +272,7 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   새 member 는 `{epochMs}:rate:koreaPrice:foreignPrice:fxRate` 이고 reader 는 옛 `rate:koreaPrice:foreignPrice:fxRate` 도 함께 읽는다. 새 형식은 epoch 가 score 와 정확히 같아야 하고 그 밖의 형식은 corrupt 로 본다.
   premium history ZSet(`premium:{pair}:history`)의 쓰기·읽기·key·TTL 은 제거했다. minutes 형식과 집계 Job 은 무변경이고 DB·migration 도 무변경이다.
   롤백 절차는 [runbook](../docs/runbooks/redis-contract.md)을, 설계는 [설계](../docs/work/issue-214-premium-seconds-member-epoch/design.md)를 따른다.
+- domain 미사용 코드 삭제·중복 병합(#218, 구현 완료, 동작 보존 리팩터링): 쓰는 곳 없는 Ticker/Premium 집계·쓰기 port 5개, `DeliveryStatus`, `ExchangeRateService`, `PremiumPolicy.calculateRate` 등을 지우고 중복 헬퍼를 한 곳으로 모았으며 `LedgerEpisode.status` 를 `LedgerEpisodeStatus` enum 으로 바꿨다. API·DB·Redis·알림 문구 무변경. [설계](../docs/work/issue-218-domain-cleanup/design.md)를 따른다.
 - supports·build 정리(#222, 구현·검증 완료, PR 대기): 항상 0이던 Prometheus gauge(`premium.rate.current`·`ticker.price.current`·`fx.rate.current`)와
   미사용 `StructuredLogger`·`BatchHealthIndicator`를 삭제했다. 텍스트 로그의 stack trace 마스킹을 추가하고 `io.premiumspread` DEBUG를 prd 밖으로 옮겼다.
   readiness 정책이 모르는 `spring.application.name`이면 기동에 실패한다. `modules:jpa`의 domain 의존을 제거했고, 테스트 JVM 기본 timezone을 UTC로 바꿨다.

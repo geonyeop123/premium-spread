@@ -163,7 +163,6 @@ class TradePreparationReconcileRollbackIntegrationTest : BatchIntegrationTestBas
             desiredEntryPremiumRate = BigDecimal("1.50"),
             boundBalanceSnapshotId = "snap-bound",
             boundBalanceBasis = BalanceBasis.FRESH,
-            at = NOW,
         )
         return planRepository.save(plan).id
     }
