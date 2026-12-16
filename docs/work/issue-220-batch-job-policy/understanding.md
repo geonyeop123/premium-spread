@@ -1,6 +1,6 @@
 # 개발자 이해문서 — refactor: batch Job 실행 정책·테스트 전용 경로 제거·중복 통합 (#220)
 
-- PR/MR: (생성 전) · 이슈 https://github.com/geonyeop123/premium-spread/issues/220
+- PR/MR: https://github.com/geonyeop123/premium-spread/pull/238 · 이슈 https://github.com/geonyeop123/premium-spread/issues/220
 - 브랜치: `refactor/issue-220-batch-job-policy` ← `dev`
 - 작성: 2026-12-16 · 문맥: warm (구현 세션이 직접 작성)
 - 같은 폴더: [design.md](design.md) · [plan.md](plan.md) · [dod.md](dod.md)

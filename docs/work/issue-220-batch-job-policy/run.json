@@ -2,4 +2,4 @@
  "upgraded_from": null, "user_override": false, "delegated_tasks": 2,
  "codex": {"mode": "focused", "spec_rounds": 1, "findings": 1, "fixed": 1, "held": 0, "timeout": false},
  "claude_review": {"findings": 9, "fixed": 3},
- "dod_verdict": "PASS", "mr_url": null}
+ "dod_verdict": "PASS", "mr_url": "https://github.com/geonyeop123/premium-spread/pull/238"}
