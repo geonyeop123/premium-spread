@@ -210,6 +210,17 @@ source: https://github.com/geonyeop123/premium-spread/issues/220
 - 관련 테스트 `OwnerAlertJobConfigTest` 3·`OwnerMarketJobConfigTest` 7·`OwnerMarketBoxPropertiesTest` 13 → 0 failed. `./gradlew :apps:batch:test :apps:batch:compileIntegrationTestKotlin` → exit 0, apps 540 tests 0 failed.
 - 통합 테스트 4곳의 `batch.jobs.trade-preparation-*.lease/execution-timeout` override 는 두 필드를 함께 주므로 의미가 같다. `docs/runbooks/deployment.md:196` 의 기본 30s·35s 도 그대로 맞다.
 
+### AC7 (T7)
+
+- RED: `OwnerMarketSignalJobTest` 에 두 테스트를 더하고 AC7 명령 → `56 tests completed, 2 failed`.
+  - `회차 입력 - 박스 신호 정시 보고 요약이 모두 평가되는 회차에 손익과 열린 에피소드를 한 번씩만 읽는다` → `expected: 1 but was: 3`. 09:00:30 KST 회차에서 박스 관측·요약·정시 보고가 손익을 각각 읽었다.
+  - `회차 입력 - 손익 읽기 예외면 박스는 포지션 모름으로 진행하고 정시 보고와 요약은 보류한다` → `expected: 1 but was: 3`. 같은 이유다.
+- GREEN: 다음을 바꾼 뒤 AC7 명령 → `BUILD SUCCESSFUL`, 56 tests 0 failed.
+  - 회차 입력 `RoundReads` 가 `pnlLatest.find()`·`findOpenEpisode()` 를 `lazy` 로 한 번 읽는다. 박스 신호가 켜져 있으면 손익은 관측 단계에서 읽는다(관측을 끝낸 뒤 판정). 실패는 `attempt` 가 `Result.failure` 로 담아 박스는 null 로, hourly·summary 는 보류로 쓴다. 취소는 다시 던진다.
+  - `evaluate` 를 `stateKeys`(적재 키)·`observeRound`(관측)·`decide`(판정)·`save`(저장)로 나눴다. 판정 순서와 저장 결과는 그대로다. 박스 관측 로그 원천 이름 `pnl-latest` 는 `pnl` 하나로 합쳤다.
+  - 증가분: 한 회차의 손익 읽기가 3회 → 1회, 열린 에피소드 읽기가 2회 → 1회. 읽기 예외 로그도 3줄 → 1줄(`source=pnl`).
+- `./gradlew :apps:batch:test :apps:batch:compileIntegrationTestKotlin` → exit 0, apps 542 tests 0 failed.
+
 ## 사람 확인 (T4)
 
 해당 없음 (T4 기준 없음).

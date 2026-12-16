@@ -1010,6 +1010,51 @@ class OwnerMarketSignalJobTest {
         assertThat(store.states.keys).doesNotContain(key("box-hourly"))
     }
 
+    // ---- 회차 입력 1회 읽기 (#220 AC7) ----
+
+    /** 09:00:30 KST - 박스 신호·정시 보고·일일 요약이 한 회차에 모두 평가된다. */
+    private fun atSummaryAndHourly(): AccountOpenEpisodeReadPort {
+        atSummaryHolding()
+        clock.advance(Duration.ofSeconds(30))
+        return object : AccountOpenEpisodeReadPort {
+            override fun findOpenEpisode(): OpenEpisodeRef? {
+                episodeReads++
+                return episode()
+            }
+        }
+    }
+
+    private var episodeReads = 0
+
+    @Test
+    fun `회차 입력 - 박스 신호 정시 보고 요약이 모두 평가되는 회차에 손익과 열린 에피소드를 한 번씩만 읽는다`() {
+        val episodes = atSummaryAndHourly()
+
+        assertThat(summaryBoxJob(episodes).run()).isEqualTo(JobResult.Success)
+
+        assertThat(summaryRows().filter { it.channel == OwnerAlertChannel.DISCORD }).hasSize(1)
+        assertThat(hourlyRows().filter { it.channel == OwnerAlertChannel.DISCORD }).hasSize(1)
+        assertThat(boxes.finds).containsExactly(boxDate)
+        assertThat(pnl.finds).isEqualTo(1)
+        assertThat(episodeReads).isEqualTo(1)
+    }
+
+    @Test
+    fun `회차 입력 - 손익 읽기 예외면 박스는 포지션 모름으로 진행하고 정시 보고와 요약은 보류한다`(output: CapturedOutput) {
+        val episodes = atSummaryAndHourly()
+        pnl.latest = { throw fail() }
+
+        assertThat(summaryBoxJob(episodes).run()).isEqualTo(JobResult.Success)
+
+        assertThat(pnl.finds).isEqualTo(1)
+        assertThat(boxes.finds).containsExactly(boxDate)
+        assertThat(boxStates()).isEmpty()
+        assertThat(summaryRows()).isEmpty()
+        assertThat(hourlyRows()).isEmpty()
+        assertThat(store.states.keys).doesNotContain(key("daily-summary"), key("box-hourly"))
+        assertThat(Regex("Owner market observation failed: source=pnl").findAll(output.all).count()).isEqualTo(1)
+    }
+
     private companion object {
         const val PARTIAL_MINUTES = 10
     }
