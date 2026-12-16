@@ -6,16 +6,14 @@ import org.flywaydb.core.Flyway
 import org.flywaydb.core.api.MigrationVersion
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
-import org.testcontainers.containers.MySQLContainer
-import org.testcontainers.junit.jupiter.Container
-import org.testcontainers.junit.jupiter.Testcontainers
 import java.sql.DriverManager
 import java.sql.ResultSet
 import java.sql.SQLException
+import io.premiumspread.infrastructure.common.support.SharedMySqlContainer
+import io.premiumspread.infrastructure.common.support.TestDatabase
 
 /** `V24` — 실계정 포지션 이력(#129) 테이블 3개와 제약. 기존 account_pnl_* 행은 그대로여야 한다. */
 @Tag("integration")
-@Testcontainers
 class V24AccountPositionHistoryMigrationIntegrationTest {
 
     @Test
@@ -125,11 +123,6 @@ class V24AccountPositionHistoryMigrationIntegrationTest {
     companion object {
         private val NEW_TABLES = arrayOf("account_position_episode", "account_position_event", "account_pnl_observation")
 
-        @Container
-        @JvmStatic
-        val mysql: MySQLContainer<*> = MySQLContainer("mysql:8.0")
-            .withDatabaseName("premiumspread_position_history_migration")
-            .withUsername("test")
-            .withPassword("test")
+        val mysql: TestDatabase = SharedMySqlContainer.database("premiumspread_position_history_migration")
     }
 }

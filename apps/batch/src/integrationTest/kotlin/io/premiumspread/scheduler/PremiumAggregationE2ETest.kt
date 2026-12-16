@@ -34,11 +34,11 @@ class PremiumAggregationE2ETest : BatchIntegrationTestBase() {
 
     /**
      * pair-aware v2 seconds ZSet에 초당 데이터 seed
-     * value format: "rate:koreaPrice:foreignPrice:fxRate"
+     * value format: "{epochMs}:rate:koreaPrice:foreignPrice:fxRate" (epochMs 는 score 와 같다)
      */
     private fun seedSecondsData(timestamp: Instant, rate: String) {
         val key = "premium:bithumb:binance:btc:seconds"
-        val value = "$rate:129555000:89277.10:1432.60"
+        val value = "${timestamp.toEpochMilli()}:$rate:129555000:89277.10:1432.60"
         redisTemplate.opsForZSet().add(key, value, timestamp.toEpochMilli().toDouble())
     }
 
