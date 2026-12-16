@@ -1,0 +1,7 @@
+[premium] browser clock +30s, Date header O → "실시간" PASS (premium-card_skew+30s_date.png)
+[premium] browser clock -30s, Date header O → "실시간" PASS (premium-card_skew-30s_date.png)
+[premium] control: browser clock +30s, Date header X → "지연" PASS (expected 지연) (premium-card_skew+30s_nodate.png)
+[stats] zoom/pan changed the chart: PASS
+[stats] series poll fired after 61s: PASS (requests 2 → 3)
+[stats] visible range kept after poll (pixel-identical): PASS
+AC20 RESULT: PASS

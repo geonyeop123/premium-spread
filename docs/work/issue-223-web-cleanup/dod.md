@@ -94,3 +94,12 @@ source: https://github.com/geonyeop123/premium-spread/issues/223
 ## 증거 로그
 
 > 구현 중 append only.
+
+| 시각 | 기준 | 명령 / 절차 | 결과 |
+|---|---|---|---|
+| 2026-12-16 | AC1~AC16 | `evidence/ac-commands.log` (HEAD bb60608a, apps/web, Node 24.24.0) | 16건 모두 exit 0. AC1 6 passed, AC2 2 passed, AC3 2 passed, AC4 2 passed, AC5 2 passed, AC6 11 passed(기존 7·신규 2 포함), AC7 `npm ls axios` → `(empty)`, AC12 14 passed, AC13 39 passed(CR1 개정 명령), AC14 5 passed, grep 기준(AC8~AC11·AC15·AC16) 위반 0건 |
+| 2026-12-16 | AC17·AC18·AC19·R1 | `npm run lint && npm test && npm run build` 한 번(리뷰 수정 뒤) | exit 0. lint 오류 0, vitest 52 files / 438 tests passed, next build 성공(라우트 /, /login, /register, /stats, /stats/history) |
+| 2026-12-16 | AC20 (T3, 기록된 관찰) | `evidence/ac20/ac20.mjs`, 로그 `evidence/ac20/ac20.log`, 스크린샷 6장 | PASS. 김프 카드: 브라우저 시계 +30초·−30초에서 "실시간", 대조군(Date 헤더 없음, +30초)은 "지연". /stats 순손익 추이: 줌·이동으로 화면이 바뀐 뒤 60초 폴링 1회(series 요청 2→3) 전후 차트 픽셀 동일 |
+| 2026-12-16 | AC20 절차 차이 | 강등 사유에 적은 "컨테이너 안 mock api + 60초 실제 대기" 대신 호스트 `next dev -p 3223`(Node 24) + Playwright `page.route`로 브라우저의 `/api/v1/**` 요청을 가로채 mock 응답(실제 시각 `Date` 헤더) + `page.clock.install`·`runFor(61000)`로 폴링 1회 | 관찰 대상(신선도 판정, 폴링 뒤 visible range)은 같다. 요청이 브라우저 밖으로 나가지 않아 상시 api(8080)·web(3000)에 닿지 않는다. chromium은 캐시된 Chrome for Testing 151 |
+| 2026-12-16 | AC21 | `evidence/docker-build.log`: 루트에서 `docker build -f apps/web/Dockerfile -t ps-web-223 .` → `docker run -d -p 13223:3000` → curl → `docker rm -f` | build exit=0, HTTP 200, 컨테이너·이미지 정리 |
+| 2026-12-16 | 리뷰 | codex 표준 리뷰 0건. 새 컨텍스트 Claude 리뷰 6건 → 수정 2(USDT 센트 반올림 회귀, 장부 상태 fallback), 해소 확인 1(AC13 — CR1 승인 반영 전 상태를 본 지적), 보류 3(Date 헤더 없을 때 0 복귀는 계약 승인 조건 2가 정한 동작, 첫 1초 지연 표시는 design D2가 인정한 범위, 사용자 전환 시 남는 재시도 타이머는 관측 가능한 동작 차이 없음) | 수정 커밋 bb60608a, 신규 테스트 2건 |
