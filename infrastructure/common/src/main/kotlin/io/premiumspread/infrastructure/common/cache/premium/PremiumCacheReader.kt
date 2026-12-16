@@ -14,7 +14,6 @@ import io.premiumspread.redis.RedisTtl
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DataAccessException
 import org.springframework.data.redis.core.StringRedisTemplate
-import org.springframework.data.redis.core.ZSetOperations
 import org.springframework.stereotype.Component
 import java.math.BigDecimal
 import java.time.Instant
@@ -44,13 +43,6 @@ data class CachedPremium(
     )
 }
 
-data class PremiumHistoryEntry(
-    val premiumRate: BigDecimal,
-    val koreaPrice: BigDecimal,
-    val foreignPrice: BigDecimal,
-    val timestamp: Instant,
-)
-
 private fun MarketPair.v2Key(): String = RedisKeyGenerator.premiumV2Key(
     koreaExchange.name,
     foreignExchange.name,
@@ -72,20 +64,6 @@ class PremiumCacheReader(private val redisTemplate: StringRedisTemplate, private
     fun get(symbol: String): CachedPremium? = get(MarketPair.default(Symbol(symbol)))
 
     fun getBtc(): CachedPremium? = get("btc")
-
-    fun findAllArchived(pair: MarketPair, limit: Long = 100): List<PremiumHistoryEntry> {
-        val selected = selectHistory(pair, limit) ?: return emptyList()
-        val parsed = selected.value.map { entry ->
-            parseHistoryEntry(entry) ?: return corruptHistory(selected.key)
-        }
-        metrics.record(HISTORY_CACHE_NAME, selected.hitOutcome)
-        return parsed
-    }
-
-    fun findAllArchived(symbol: String, limit: Long = 100): List<PremiumHistoryEntry> =
-        findAllArchived(MarketPair.default(Symbol(symbol)), limit)
-
-    fun getBtcHistory(limit: Long = 100): List<PremiumHistoryEntry> = findAllArchived("btc", limit)
 
     fun exists(pair: MarketPair): Boolean = try {
         redisTemplate.hasKey(pair.v2Key()) ||
@@ -130,59 +108,6 @@ class PremiumCacheReader(private val redisTemplate: StringRedisTemplate, private
     } catch (exception: DataAccessException) {
         recordReadError(CACHE_NAME, key, exception)
         RedisRead.Failed
-    }
-
-    private fun selectHistory(pair: MarketPair, limit: Long): CacheSelection<Set<ZSetOperations.TypedTuple<String>>>? {
-        val v2Key = RedisKeyGenerator.premiumV2HistoryKey(
-            pair.koreaExchange.name,
-            pair.foreignExchange.name,
-            pair.symbol.code,
-        )
-        return when (val read = readHistory(v2Key, limit)) {
-            is RedisRead.Found -> CacheSelection(v2Key, read.value, CacheReadOutcome.HIT)
-            RedisRead.Failed -> null
-            RedisRead.Missing -> selectLegacyHistory(pair, limit)
-        }
-    }
-
-    private fun selectLegacyHistory(
-        pair: MarketPair,
-        limit: Long,
-    ): CacheSelection<Set<ZSetOperations.TypedTuple<String>>>? {
-        metrics.record(HISTORY_CACHE_NAME, CacheReadOutcome.MISS)
-        if (pair != MarketPair.default(pair.symbol)) return null
-
-        val legacyKey = RedisKeyGenerator.premiumHistoryKey(pair.symbol.code)
-        return when (val read = readHistory(legacyKey, limit)) {
-            is RedisRead.Found -> {
-                redisTemplate.shortenTtl(legacyKey, RedisTtl.PREMIUM_LEGACY_READ_WINDOW)
-                CacheSelection(legacyKey, read.value, CacheReadOutcome.LEGACY_HIT)
-            }
-
-            RedisRead.Failed, RedisRead.Missing -> null
-        }
-    }
-
-    private fun readHistory(key: String, limit: Long): RedisRead<Set<ZSetOperations.TypedTuple<String>>> = try {
-        redisTemplate.opsForZSet().reverseRangeWithScores(key, 0, limit - 1)
-            ?.takeUnless(Set<ZSetOperations.TypedTuple<String>>::isEmpty)
-            ?.let { entries -> RedisRead.Found(entries) }
-            ?: RedisRead.Missing
-    } catch (exception: DataAccessException) {
-        recordReadError(HISTORY_CACHE_NAME, key, exception)
-        RedisRead.Failed
-    }
-
-    @Suppress("ReturnCount")
-    private fun parseHistoryEntry(entry: ZSetOperations.TypedTuple<String>): PremiumHistoryEntry? {
-        val parts = entry.value?.split(":") ?: return null
-        if (parts.size < 3) return null
-        return PremiumHistoryEntry(
-            premiumRate = parts[0].toBigDecimalOrNull() ?: return null,
-            koreaPrice = parts[1].toBigDecimalOrNull() ?: return null,
-            foreignPrice = parts[2].toBigDecimalOrNull() ?: return null,
-            timestamp = entry.score?.toLong()?.let(Instant::ofEpochMilli) ?: return null,
-        )
     }
 
     private fun parseSafely(
@@ -243,12 +168,6 @@ class PremiumCacheReader(private val redisTemplate: StringRedisTemplate, private
         metrics.record(cacheName, CacheReadOutcome.ERROR)
     }
 
-    private fun corruptHistory(key: String): List<PremiumHistoryEntry> {
-        log.warn("Corrupt premium history cache entry: {}", key)
-        metrics.record(HISTORY_CACHE_NAME, CacheReadOutcome.CORRUPT)
-        return emptyList()
-    }
-
     private data class CacheSelection<T>(
         val key: String,
         val value: T,
@@ -269,6 +188,5 @@ class PremiumCacheReader(private val redisTemplate: StringRedisTemplate, private
 
     private companion object {
         const val CACHE_NAME = "premium"
-        const val HISTORY_CACHE_NAME = "premium_history"
     }
 }

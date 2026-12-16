@@ -78,6 +78,17 @@ source: https://github.com/geonyeop123/premium-spread/issues/214
 - E2E `./gradlew :apps:batch:integrationTest --tests 'io.premiumspread.interfaces.scheduling.PremiumSchedulerE2ETest'` exit 0 (seconds member 5 segment·`parts[0]==score` 단언으로 갱신 후).
 - 모듈 `./gradlew :infrastructure:batch:test` exit 0 — 300건, 실패 0.
 
+### T2 — premium history 제거 (2026-12-16)
+
+- RED `./gradlew :infrastructure:batch:test --tests '*PremiumRedisContractTest'` → 2건 중 2건 실패.
+  - `history key and ttl definitions are gone`: `RedisKeyGenerator` 메서드 목록에 `premiumHistoryKey`·`premiumV2HistoryKey`가 있어 실패.
+  - `history write and read methods are gone`: `Expecting no elements of [saveHistory, saveCurrent, saveSecond] ... "saveHistory"`.
+- RED `./gradlew :apps:batch:integrationTest --tests 'io.premiumspread.interfaces.scheduling.PremiumSchedulerE2ETest'` → 4건 중 1건 실패.
+  - `실행 후 premium 히스토리 ZSet은 만들어지지 않는다`: `Expecting value to be false but was true` — Job이 아직 `premium:bithumb:binance:btc:history`를 씀.
+- 구현: `PremiumRealtimeWritePort.saveHistory`·Job 호출·`PremiumCacheService.saveHistory`·`PremiumCacheWriter.saveHistory*`(쓰이지 않게 된 `TimeSeriesCacheSupport` 의존 포함)·`PremiumCacheReader` history 읽기 전부·`RedisKeyGenerator` history key 2개·`RedisTtl.PREMIUM_HISTORY` 삭제. history 전용 기존 테스트(`PremiumRealtimeJobTest` history 실패 격리, `PremiumCacheCutoverTest` history 2건, `RedisKeyGeneratorTest` history 단언)는 대상 코드와 함께 삭제.
+- GREEN `PremiumRedisContractTest` 2/2 PASS, `PremiumSchedulerE2ETest` 4/4 PASS, `PremiumCacheTransactionIntegrationTest` 2/2 PASS (exit 0).
+- 모듈 `./gradlew :domain:test :modules:redis:test :infrastructure:common:test :infrastructure:batch:test :apps:batch:test --parallel --continue` exit 0 — domain 884·redis 18·common 62·infra batch 302·apps batch 507건, 실패 0.
+
 ## 사람 확인 (T4)
 
 해당 없음 (T4 기준 없음).

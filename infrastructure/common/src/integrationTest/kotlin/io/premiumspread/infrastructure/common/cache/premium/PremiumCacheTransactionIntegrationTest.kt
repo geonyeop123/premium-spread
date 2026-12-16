@@ -5,7 +5,6 @@ import io.premiumspread.domain.premium.PremiumSnapshot
 import io.premiumspread.domain.ticker.Symbol
 import io.premiumspread.infrastructure.common.cache.AfterCommitCacheExecutor
 import io.premiumspread.redis.RedisKeyGenerator
-import io.premiumspread.redis.support.TimeSeriesCacheSupport
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
@@ -24,9 +23,7 @@ import io.premiumspread.infrastructure.common.support.TestDatabase
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import java.math.BigDecimal
-import java.time.Clock
 import java.time.Instant
-import java.time.ZoneOffset
 
 @Tag("integration")
 @Testcontainers
@@ -42,11 +39,7 @@ class PremiumCacheTransactionIntegrationTest {
         RedisStandaloneConfiguration(redis.host, redis.firstMappedPort),
     ).also { it.afterPropertiesSet() }
     private val redisTemplate = StringRedisTemplate(redisConnectionFactory).also { it.afterPropertiesSet() }
-    private val writer = PremiumCacheWriter(
-        redisTemplate,
-        TimeSeriesCacheSupport(redisTemplate, Clock.fixed(OBSERVED_AT, ZoneOffset.UTC)),
-        AfterCommitCacheExecutor(),
-    )
+    private val writer = PremiumCacheWriter(redisTemplate, AfterCommitCacheExecutor())
 
     @BeforeEach
     fun setUp() {

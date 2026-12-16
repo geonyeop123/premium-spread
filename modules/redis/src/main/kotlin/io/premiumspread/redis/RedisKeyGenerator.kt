@@ -23,15 +23,9 @@ object RedisKeyGenerator {
     fun premiumKey(symbol: String): String =
         "premium:${canonical(symbol)}"
 
-    fun premiumHistoryKey(symbol: String): String =
-        "premium:${canonical(symbol)}:history"
-
     /** Pair-aware premium v2 key. Legacy symbol-only keys remain read-only during cutover. */
     fun premiumV2Key(koreaExchange: String, foreignExchange: String, symbol: String): String =
         "premium:${canonical(koreaExchange)}:${canonical(foreignExchange)}:${canonical(symbol)}"
-
-    fun premiumV2HistoryKey(koreaExchange: String, foreignExchange: String, symbol: String): String =
-        "${premiumV2Key(koreaExchange, foreignExchange, symbol)}:history"
 
     fun premiumV2SecondsKey(koreaExchange: String, foreignExchange: String, symbol: String): String =
         "${premiumV2Key(koreaExchange, foreignExchange, symbol)}:seconds"
