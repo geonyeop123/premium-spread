@@ -38,7 +38,7 @@
 | D6 | `<logger name="io.premiumspread" level="DEBUG"/>`를 `<springProfile name="!prd">` 블록 안으로 옮긴다 | prd만 빼면 local·test·dev·default의 현재 동작이 그대로다 |
 | D7 | readiness 정책은 `MonitoringAutoConfiguration`의 **무조건 bean** `dependencyReadinessPolicy`(타입 `DependencyReadinessHealthIndicator.ApplicationPolicy`)가 한 번 정한다. `spring.application.name`이 `api`→API, `premium-spread-batch`→BATCH, 그 밖(미설정 포함)은 `IllegalStateException`으로 **기동 실패**. `AVAILABILITY_ONLY` 정책은 없앤다. `readinessStateHealthIndicator` bean(`@ConditionalOnMissingBean` 유지)은 이 정책 bean을 생성자로 받는다. 따라서 readiness bean을 다른 곳에서 재정의해도 이름 검증은 건너뛰지 않는다. 기존 `MonitoringAutoConfigurationAlertServiceTest` 컨텍스트는 `spring.application.name=api`를 선언하도록 고친다(MonitoringAutoConfiguration을 띄우는 테스트는 이것뿐 — grep 확인) | 이슈가 허용한 두 안 중 "모르는 이름이면 기동 실패". 명시 property 안은 `apps/**` yml을 고쳐야 해 병렬 PR(#219·#220)과 충돌 지점이 생긴다. 이름이 바뀌면 조용히 UP으로 떨어지는 대신 기동이 멈춘다. 검증을 조건부 bean 안에만 두면 재정의로 우회된다(codex 스펙 리뷰 ISSUE-1) |
 | D8 | `modules:jpa`의 `implementation(project(":domain"))`을 지우고, `JpaAuditingConfiguration`은 `DateTimeProvider { Optional.of(clock.instant()) }`를 직접 만든다. architecture snapshot의 `:modules:jpa [implementation] -> :domain` 줄을 지운다 | foundation 모듈은 domain을 모른다(`.ai/rules/architecture.md` 모듈 경계) |
-| D9 | 테스트 JVM `user.timezone`을 `UTC`로 바꾼다. 깨지는 테스트는 원인(기본 zone 의존)을 고친다. 깨진 운영 코드가 W2-4(#221) 소유(`infrastructure/common/**`)면 최소 수정하고 PR 본문에 적는다 | 이슈 "정해진 것". 업무 zone 기본값(Asia/Seoul)과 다르게 둬야 기본 zone 의존 버그가 드러난다 |
+| D9 | 테스트 JVM `user.timezone`을 `UTC`로 바꾼다. 깨지는 테스트는 원인(기본 zone 의존)을 고친다. 깨진 곳이 #221(cache·redis·`infrastructure/common/**`)·#220(batch) 소유 운영 코드면 운영 코드는 고치지 않고 테스트 쪽(고정 Clock·명시 zone)으로 푼다. 운영 코드를 고쳐야만 풀리면 고치기 전에 코디네이터에게 알린다(승인 조건 C2) | 이슈 "정해진 것". 업무 zone 기본값(Asia/Seoul)과 다르게 둬야 기본 zone 의존 버그가 드러난다 |
 | D10 | `TestIsolationArchitectureTest`: (a) URL host를 `URI.create` 대신 정규식으로 authority에서 직접 뽑는다 — path·query의 템플릿과 무관하게 host를 검사하고, host 자체가 템플릿(`$`·`{`)이면 위반으로 본다(정적으로 격리를 증명 못 함). host가 비면 연결 대상이 아니므로 건너뛴다. (b) 스캔한 테스트 소스 파일 수가 하한(현재 수의 절반 수준 고정값) 미만이면 실패. (c) 모듈 목록은 `settings.gradle.kts`의 `include(...)`를 파싱해 얻고, 파싱 결과가 비거나 디렉터리가 없으면 실패. (d) `architectureTest` task 입력에 모든 subproject의 테스트 소스 디렉터리와 `settings.gradle.kts`를 추가한다 | 이슈 세 구멍 + (d)는 같은 구멍의 Gradle 측: 지금은 production source만 입력이라 테스트 파일에 위반을 넣어도 UP-TO-DATE로 건너뛴다 |
 | D11 | 순수 로직(host 추출·격리 host 판정·settings 파싱·하한 판정)은 `TestIsolationScanner` object로 빼고 `TestIsolationScannerTest`가 픽스처로 세 위반(템플릿 외부 URL, 대상 0개, settings에 새 모듈)을 잡는지 확인한다. 픽스처 문자열은 스캐너 자신에게 걸리지 않게 scheme을 분리해 조립한다 | 완료 기준 "픽스처로 확인" |
 | D12 | coverage exclusion: `**/generated/**`, `**/*Generated*.*`, `**/*Dto*.*`, `**/*Dtos*.*`를 지운다(매칭 0). `**/config/**`를 `**/*Config.*`로 바꾼다(`ClockConfig`·`WebMvcConfig`만 유지 제외, validator 2개·Condition 5종·`OwnerAlertReadiness`는 측정 대상). 루트 `build.gradle.kts`의 `approvedCoverageExclusions`를 같은 집합으로 맞춘다 | testing.md: exclusion은 generated·순수 wiring·field-only DTO로 제한, 비즈니스 분기(validator·condition)는 넣지 않는다. application `*Criteria`/`*Result`는 `from()` 매핑이 있어 field-only가 아니므로 새 DTO 패턴을 만들지 않는다. `approvedCoverageExclusions`는 `verifyCoverageExclusions` 게이트의 짝이라 같이 바꿔야 한다(맡는 파일 밖이지만 이 블록만 고친다) |
@@ -46,7 +46,7 @@
 
 ## 영향 밖
 
-- `domain/.../ClockDateTimeProvider.kt`: D8 뒤 main 사용처가 0이 된다. `domain/**`은 맡는 파일이 아니다 → 계약 승인에서 처리 방법을 묻는다.
+- `domain/.../ClockDateTimeProvider.kt`: D8 뒤 main 사용처가 0이 된다. `domain/**`은 맡는 파일이 아니다 → 승인 결과: 남긴다. 정리는 코디네이터 후속(#218이 domain을 병렬 수정 중).
 - `modules/redis/src/**`(W2-4), `apps/**` 기능 코드, `infrastructure/batch/.../cache/**`는 건드리지 않는다.
 - `.ai/rules/testing.md` Coverage 절의 "현재 허용 범위" 문구는 문서 최신화 단계에서 실제 패턴에 맞춘다.
 

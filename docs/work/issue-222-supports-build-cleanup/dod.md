@@ -1,8 +1,8 @@
 ---
 feature: supports·빌드 정리 (미사용 metrics·logger 제거, 로그 마스킹, 테스트 timezone, 아키텍처 테스트 구멍, coverage 패턴)
 slug: issue-222-supports-build-cleanup
-status: DRAFT
-frozen_at:
+status: FROZEN
+frozen_at: 2026-12-16 (코디네이터 승인 msg_16a869cc1628)
 verdict_commit:
 source: https://github.com/geonyeop123/premium-spread/issues/222
 ---
@@ -60,6 +60,13 @@ source: https://github.com/geonyeop123/premium-spread/issues/222
 
 - AC2 → T2: "파일이 없다"는 사실은 테스트가 참조할 수 없는 대상이다. `git ls-files` 출력 0줄로 재현한다.
 - AC11 → T2: `verifyCoverageExclusions`는 집합 일치만 보고, validator가 측정 대상인지는 report XML을 봐야 한다. 새 gate를 만들면 루트 build 파일(맡는 파일 밖)을 더 고쳐야 한다.
+
+## 승인 조건 (msg_16a869cc1628)
+
+- C1: readiness 이름 검증 — 테스트 컨텍스트가 `spring.application.name`을 다른 값으로 쓰는지 grep으로 확인하고, api·batch를 실제 이름으로 띄운 컨텍스트 테스트가 readiness UP을 보이는 것을 증거 로그에 남긴다.
+- C2: UTC 전환으로 깨진 곳이 #221(cache·redis·`infrastructure/common/**`)이나 #220(batch) 소유 운영 코드면 운영 코드를 고치지 않고 테스트 쪽(고정 Clock·명시 zone)으로 푼다. 운영 코드를 고쳐야만 풀리면 고치기 전에 코디네이터에게 알린다. (design D9의 "최소 수정"을 이 조건이 대체한다.)
+- C3: coverage 변경 전후 수치(overall·domain·application)를 PR 본문에 남긴다.
+- [A] 루트 `build.gradle.kts` `approvedCoverageExclusions` 블록 수정 승인. [B] domain `ClockDateTimeProvider`는 남긴다(코디네이터 후속).
 
 ## 회귀 방어선
 
