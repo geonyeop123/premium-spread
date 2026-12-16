@@ -22,7 +22,7 @@
 |---|---|
 | `apps/web/src/lib/api.ts` | 1회 요청을 `send()`로 뺐다. `apiClient`가 401을 받으면 single-flight `refreshAccessToken()` 뒤 재요청한다. 공개 함수 `onSessionExpired`·`onSessionChanged`·`withSessionLock`이 생겼다. 세션 epoch를 둬서 늦게 도착한 refresh 결과를 버린다. refresh 전후 JWT `memberId`를 비교해 계정이 바뀐 것을 감지한다 |
 | `apps/web/src/lib/auth.tsx` | 복원은 이제 `apiClient('/members/me')` 한 번이다(401 재시도는 apiClient가 한다). 401이면 로그아웃하고, 그 밖이면 토큰과 `loading=true`를 둔 채 2s→4s→8s→16s→30s로 다시 시도한다. 로그인·로그아웃은 `withSessionLock` 안에서 보내고, 로그인이 실패하면 복원을 다시 시작한다. 만료·계정 변경 알림을 구독한다 |
-| `api.test.ts`·`auth.test.tsx` (신규) | 각각 20건·12건. fetch stub에 실제 모듈을 붙였다. 백오프 검증에는 가짜 타이머를 쓴다 |
+| `api.test.ts`·`auth.test.tsx` (신규) | 각각 22건·12건. fetch stub에 실제 모듈을 붙였다. 백오프 검증에는 가짜 타이머를 쓴다 |
 
 `AuthContextType`(`user, loading, login, logout, register`)은 바뀌지 않아 소비 컴포넌트는 그대로다.
 
@@ -82,15 +82,15 @@ flowchart TD
   - 늦게 도착한 A 토큰 요청의 401도 이미 저장된 B 토큰으로 재요청하지 않는다(D4 경로에도 같은 비교).
   - 확인하는 동안 화면은 이전 사용자를 지우고 "로딩 중"을 보인다. 확인이 5xx면 복원과 같은 백오프로 다시 시도한다.
   - 진행 중이던 복원 요청(이전 회원의 401)은 물려받지 않는다. 물려받으면 방금 받은 B 토큰까지 지운다(codex 2라운드에서 드러난 버그).
-  - JWT로 읽히지 않는 토큰이면 비교를 건너뛴다.
+  - 한쪽 토큰이라도 `memberId`를 읽지 못하면 비교하지 않고 예전처럼 재요청한다(테스트로 고정). memberId는 서명 검증 없이 디코드하므로 이 비교에만 쓰고 인증·권한 판단에는 쓰지 않는다.
   - 이 예외는 동결 AC1·AC8 문구를 좁혀서 dod에 변경 요청으로 남겼다.
 
 ## 6. 동작 확인 방법
 - 단위 테스트는 Node 24에서 돌린다. vitest worker가 Node 20에서 뜨지 않아서다.
   ```bash
   cd apps/web
-  npx vitest run src/lib/api.test.ts src/lib/auth.test.tsx   # 32 passed
-  npm run lint && npm test && npm run build                   # 48 files / 407 passed
+  npx vitest run src/lib/api.test.ts src/lib/auth.test.tsx   # 34 passed
+  npm run lint && npm test && npm run build                   # 48 files / 409 passed
   ```
 - 수용기준 표와 RED→GREEN 기록, 변형 확인은 `dod.md`의 증거 로그에 있다.
 - `npm run build`는 꼭 돌린다. vitest는 타입을 검사하지 않아, 리뷰 수정 중 생긴 타입 오류(TS2322)를 빌드만 잡았다.
@@ -104,6 +104,7 @@ flowchart TD
 ## 7. 후속·리스크·함정
 - **Web Locks 미지원 브라우저:** 두 탭의 refresh가 겹치면 진 탭이 로그아웃될 수 있다. 새로고침하면 공유 cookie로 복원된다.
 - **락을 쥔 refresh가 멈춤(codex C4, 보류):** 다른 탭의 refresh·로그인·로그아웃이 그 요청이 끝날 때까지 기다린다. 락 timeout은 일부러 두지 않았다. 클라이언트에서 끊으면 서버만 회전된 상태가 되어 다음 refresh가 재사용 감지로 세션을 지운다. 새로고침·탭 닫기로 풀린다. 근본 해결은 서버 쪽 세대 기법이라 후속 이슈 후보다.
+- **memberId를 못 읽는 토큰:** 서버 토큰 형식이 바뀌어 `memberId` 클레임이 빠지면 계정 전환 감지가 조용히 꺼진다(재요청은 그대로 일어난다).
 - **401 아닌 4xx 복원 실패:** `MEMBER_NOT_FOUND` 같은 오류도 무한 백오프로 "로딩 중"에 머문다. 리뷰 R4로 보류했다. D7 계약을 그대로 따른 것이고, 바꾸려면 계약을 개정해야 한다.
 - **복원 실패를 "로딩 중"과 구분해 보여 주는 UI**는 없다. 맡지 않은 컴포넌트라서다.
 - **함정:**

@@ -36,14 +36,14 @@ source: https://github.com/geonyeop123/premium-spread/issues/211
 
 | # | 수용기준 (관찰 가능) | 근거 | 출처 | 티어 | 검증 수단 | 검증 명령 | 통과 조건 |
 |---|---|---|---|---|---|---|---|
-| AC1 | 보호 경로 요청이 401을 받으면 `apiClient`가 `POST /auth/refresh`를 1회 보내고, 받은 새 토큰을 Authorization에 넣어 원 요청을 다시 보내 그 응답 본문을 반환한다 | D1 | `요구` | T1 | `신규테스트` `src/lib/api.test.ts` › `401 을 받으면 refresh 뒤 새 토큰으로 원 요청을 한 번 다시 보낸다` | `npx vitest run src/lib/api.test.ts -t "401 을 받으면 refresh 뒤"` | exit 0, 1 passed |
+| AC1 | 보호 경로 요청이 401을 받으면 `apiClient`가 `POST /auth/refresh`를 1회 보내고, 받은 새 토큰을 Authorization에 넣어 원 요청을 다시 보내 그 응답 본문을 반환한다. *(변경 요청 승인: 단, refresh 전 토큰과 새 토큰의 `memberId`가 모두 읽히고 서로 다르면 재요청하지 않는다 — D12)* | D1 | `요구` | T1 | `신규테스트` `src/lib/api.test.ts` › `401 을 받으면 refresh 뒤 새 토큰으로 원 요청을 한 번 다시 보낸다` | `npx vitest run src/lib/api.test.ts -t "401 을 받으면 refresh 뒤"` | exit 0, 1 passed |
 | AC2 | 동시에 보낸 보호 경로 요청 3건이 모두 401을 받아도 refresh 요청은 1회이고, 3건 모두 재요청 응답을 반환한다 | D3 | `요구` | T1 | `신규테스트` `src/lib/api.test.ts` › `동시에 401 이 3건 나도 refresh 는 1회만 한다` | `npx vitest run src/lib/api.test.ts -t "동시에 401 이 3건"` | exit 0, 1 passed |
 | AC3 | refresh가 401로 거절되면 `apiClient`는 토큰을 지우고(`getAccessToken()===null`, sessionStorage 키 없음) 세션 만료 listener를 1회 부르고 401 `ApiError`를 던진다. 로그인된 `AuthProvider`에서 이 일이 나면 `user`가 `null`이 된다 | D5·D6 | `요구` | T1 | `신규테스트` `src/lib/api.test.ts` › `refresh 가 401 이면 토큰을 지우고 세션 만료를 알린다`, `src/lib/auth.test.tsx` › `로그인 상태에서 refresh 가 401 이면 로그아웃 상태가 된다` | `npx vitest run src/lib/api.test.ts src/lib/auth.test.tsx -t "refresh 가 401 이면"` | exit 0, 2 passed |
 | AC4 | `/auth/refresh`·`/members/login`·`/auth/logout`·`/members/register` 요청이 401을 받으면 refresh 없이(fetch 1회) 401 `ApiError`를 던진다 | D2 | `요구` | T1 | `신규테스트` `src/lib/api.test.ts` › `%s 요청의 401 은 재시도하지 않는다` (4 경로) | `npx vitest run src/lib/api.test.ts -t "요청의 401 은 재시도하지 않는다"` | exit 0, 4 passed |
 | AC5 | 세션 복원 중 `/members/me`가 500이면 토큰은 sessionStorage에 남고 `loading===true`·`user===null`이 유지되며 refresh는 호출되지 않는다. 2초 뒤 재시도한 `/members/me`가 200이면 `user`가 채워지고 `loading===false`가 된다 | D7 | `요구` | T1 | `신규테스트` `src/lib/auth.test.tsx` › `복원 중 500 이 나도 토큰을 지우지 않고 다시 복원한다` | `npx vitest run src/lib/auth.test.tsx -t "복원 중 500"` | exit 0, 1 passed |
 | AC6 | refresh 뒤 재요청도 401이면 refresh를 다시 하지 않고(refresh 총 1회) 401 `ApiError`를 던진다 | D1 "한 번만" | `요구` | T1 | `신규테스트` `src/lib/api.test.ts` › `재요청도 401 이면 다시 refresh 하지 않는다` | `npx vitest run src/lib/api.test.ts -t "재요청도 401"` | exit 0, 1 passed |
 | AC7 | refresh가 500이거나 네트워크 오류면 토큰을 지우지 않고 세션 만료 listener를 부르지 않으며, 그 오류(500 `ApiError` 또는 fetch 오류)를 던진다 | D5 | `추론` | T1 | `신규테스트` `src/lib/api.test.ts` › `refresh 가 일시 장애면 토큰을 유지한다` (500·네트워크 2건) | `npx vitest run src/lib/api.test.ts -t "refresh 가 일시 장애면"` | exit 0, 2 passed |
-| AC8 | 401을 받은 요청이 보낸 토큰과 현재 토큰이 다르면 refresh 없이 현재 토큰으로 1회 재요청한다 | D4 | `추론` | T1 | `신규테스트` `src/lib/api.test.ts` › `이미 갱신된 토큰이 있으면 refresh 없이 재요청한다` | `npx vitest run src/lib/api.test.ts -t "이미 갱신된 토큰"` | exit 0, 1 passed |
+| AC8 | 401을 받은 요청이 보낸 토큰과 현재 토큰이 다르면 refresh 없이 현재 토큰으로 1회 재요청한다. *(변경 요청 승인: 단, 두 토큰의 `memberId`가 모두 읽히고 서로 다르면 재요청하지 않는다 — D12. 한쪽을 읽지 못하면 그대로 재요청한다)* | D4 | `추론` | T1 | `신규테스트` `src/lib/api.test.ts` › `이미 갱신된 토큰이 있으면 refresh 없이 재요청한다` | `npx vitest run src/lib/api.test.ts -t "이미 갱신된 토큰"` | exit 0, 1 passed |
 | AC9 | refresh 진행 중 `setAccessToken(null)`(로그아웃)이 불리면, refresh가 200으로 끝나도 토큰은 `null`로 남고 원 요청은 401 `ApiError`로 끝난다 | D8 | `추론` | T1 | `신규테스트` `src/lib/api.test.ts` › `refresh 중 로그아웃되면 refresh 결과를 버린다` | `npx vitest run src/lib/api.test.ts -t "refresh 중 로그아웃되면"` | exit 0, 1 passed |
 | AC14 | refresh가 진행 중일 때 `login()`을 부르면 `/members/login` 요청은 그 refresh 응답이 끝난 뒤에 나간다 | D10 | `리뷰` | T1 | `신규테스트` `src/lib/auth.test.tsx` › `로그인은 진행 중인 refresh 가 끝난 뒤 보낸다` | `npx vitest run src/lib/auth.test.tsx -t "로그인은 진행 중인 refresh"` | exit 0, 1 passed |
 | AC15 | `navigator.locks`가 있으면 refresh 요청은 `premium-spread.auth-refresh` 락을 잡은 콜백 안에서 나가고, 락이 풀리기 전에는 refresh fetch가 시작되지 않는다 | D11 | `리뷰` | T1 | `신규테스트` `src/lib/api.test.ts` › `Web Locks 가 있으면 탭 간 락 안에서 refresh 한다` | `npx vitest run src/lib/api.test.ts -t "Web Locks 가 있으면"` | exit 0, 1 passed |
@@ -103,7 +103,7 @@ Tests 13 passed (13)
 
 | 대상 | 변경 전 | 변경 후 | 사유 | 승인 |
 |---|---|---|---|---|
-| AC1·AC8 | AC1 "받은 새 토큰을 Authorization에 넣어 원 요청을 다시 보내 그 응답 본문을 반환한다", AC8 "보낸 토큰과 현재 토큰이 다르면 refresh 없이 현재 토큰으로 1회 재요청한다" — 회원이 바뀐 경우를 따로 정하지 않음 | 두 기준 끝에 "단, 보낸(또는 refresh 전) 토큰과 새 토큰의 `memberId`가 모두 읽히고 서로 다르면 재요청하지 않고 401 `ApiError`를 던지며 세션 변경을 알린다(D12)"를 붙인다. 같은 회원 경로의 단언과 테스트는 그대로다 | 다른 탭이 다른 계정으로 로그인하면 공유 refresh cookie가 바뀌어, 문구대로 재요청하면 A로 보이는 화면이 B로 요청(쓰기 포함)을 보낸다. 이 변경이 새로 연 경로다(Claude 리뷰 R1, codex 2라운드 C3). 신규 테스트 api 2건·auth 3건 | 코디네이터 확인 요청 중 |
+| AC1·AC8 | AC1 "받은 새 토큰을 Authorization에 넣어 원 요청을 다시 보내 그 응답 본문을 반환한다", AC8 "보낸 토큰과 현재 토큰이 다르면 refresh 없이 현재 토큰으로 1회 재요청한다" — 회원이 바뀐 경우를 따로 정하지 않음 | 두 기준 끝에 "단, 보낸(또는 refresh 전) 토큰과 새 토큰의 `memberId`가 모두 읽히고 서로 다르면 재요청하지 않고 401 `ApiError`를 던지며 세션 변경을 알린다(D12)"를 붙인다. 같은 회원 경로의 단언과 테스트는 그대로다 | 다른 탭이 다른 계정으로 로그인하면 공유 refresh cookie가 바뀌어, 문구대로 재요청하면 A로 보이는 화면이 B로 요청(쓰기 포함)을 보낸다. 이 변경이 새로 연 경로다(Claude 리뷰 R1, codex 2라운드 C3). 신규 테스트 api 2건·auth 3건 | 승인 2026-12-16 코디네이터(msg_17d7a7c8e7f1). 조건: memberId 는 비교에만 쓰고 서명 검증·권한 판단에 쓰지 않는다 / 한쪽 memberId 를 읽지 못하면 재요청하는 동작을 테스트로 고정 / 한계를 PR 본문에 적는다 → 테스트 `refresh 로 받은 토큰의 회원을 읽지 못하면 회원 비교 없이 재요청한다`, `보낸 토큰의 회원을 읽지 못하면 이미 바뀐 토큰으로 회원 비교 없이 재요청한다` |
 
 ## 최종 판정
 
@@ -172,6 +172,7 @@ src/lib/auth.tsx(105,32): error TS2322: Type '() => boolean' is not assignable t
 ```
 $ npm run lint   → exit 0
 $ npm test       → exit 0, Test Files 48 passed (48), Tests 407 passed (407)   (기존 375 + 신규 32)
+  변경 요청 승인 조건 테스트 2건 추가 뒤 재실행: lint exit 0 · Tests 409 passed (409) (기존 375 + 신규 34) · build exit 0
 $ npm run build  → exit 0, Compiled successfully
 ```
 
@@ -194,10 +195,20 @@ exit 0
 
 | AC | 결과 | 근거 |
 |---|---|---|
-| AC1·AC2·AC3·AC4·AC6·AC7·AC8·AC9·AC15 | PASS | api.test.ts 해당 이름 테스트 통과(최종 32/32 목록) |
+| AC1·AC2·AC3·AC4·AC6·AC7·AC8·AC9·AC15 | PASS | api.test.ts 해당 이름 테스트 통과(최종 34/34) |
 | AC3(auth)·AC5·AC14·AC16 | PASS | auth.test.tsx 해당 이름 테스트 통과 |
-| AC10·AC11·AC12 | PASS | lint 0 · 407/407 · build 0 |
+| AC10·AC11·AC12 | PASS | lint 0 · 409/409 · build 0 |
 | AC13 (T3) | PASS(관찰) | evidence/ 스크린샷·요청 로그 |
 | R1·R2 | PASS | `복원 중 401 이면 refresh 로 세션을 되살린다` 통과, 기존 375건 포함 전체 통과 |
 
-판정: **PASS** — 단, AC1·AC8 변경 요청(D12 예외)은 코디네이터 확인 대기다. 거절되면 D12 예외를 되돌린다.
+판정: **PASS** — AC1·AC8 변경 요청(D12 예외)은 승인됐다(변경 요청 절).
+
+### 변경 요청 승인 조건 (memberId 를 못 읽는 경우)
+
+```
+$ npx vitest run src/lib/api.test.ts src/lib/auth.test.tsx
+✓ refresh 로 받은 토큰의 회원을 읽지 못하면 회원 비교 없이 재요청한다
+✓ 보낸 토큰의 회원을 읽지 못하면 이미 바뀐 토큰으로 회원 비교 없이 재요청한다
+Tests 34 passed (34)
+[변형 확인] isOtherMember 를 `left !== right`(못 읽으면 다르다고 봄)로 바꾸면 두 테스트 실패(2 failed | 20 passed). 원복 후 통과
+```

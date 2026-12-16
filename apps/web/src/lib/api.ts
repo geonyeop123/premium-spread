@@ -156,7 +156,10 @@ async function runRefresh(): Promise<RefreshOutcome> {
   return 'refreshed';
 }
 
-/** 두 토큰의 memberId 를 모두 읽을 수 있고 서로 다를 때만 true. */
+/**
+ * 두 토큰의 memberId 를 모두 읽을 수 있고 서로 다를 때만 true. 한쪽이라도 읽지 못하면 false(재요청을 막지 않는다).
+ * 화면이 다른 회원으로 요청하지 않게 하는 비교에만 쓴다. 서명을 검증하지 않으므로 인증·권한 판단에 쓰지 않는다.
+ */
 function isOtherMember(a: string | null, b: string | null): boolean {
   const left = memberIdOf(a);
   const right = memberIdOf(b);

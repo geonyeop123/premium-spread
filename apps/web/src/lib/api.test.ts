@@ -289,6 +289,39 @@ describe('apiClient 401 재시도', () => {
     expect(calls.filter((c) => c.url.endsWith('/positions'))).toHaveLength(1);
   });
 
+  it('refresh 로 받은 토큰의 회원을 읽지 못하면 회원 비교 없이 재요청한다', async () => {
+    const jwt = (memberId: number) => `h.${btoa(JSON.stringify({ memberId })).replace(/=+$/, '')}.s`;
+    api.setAccessToken(jwt(1));
+    const changed = vi.fn();
+    api.onSessionChanged(changed);
+    const calls = stubFetch((c) => {
+      if (isRefresh(c)) return json(200, { accessToken: 'opaque' });
+      return c.auth === 'Bearer opaque' ? json(200, { ok: true }) : unauthorized();
+    });
+
+    await expect(api.apiClient('/account-pnl/live')).resolves.toEqual({ ok: true });
+    expect(calls.map((c) => c.auth)).toEqual([`Bearer ${jwt(1)}`, `Bearer ${jwt(1)}`, 'Bearer opaque']);
+    expect(changed).not.toHaveBeenCalled();
+  });
+
+  it('보낸 토큰의 회원을 읽지 못하면 이미 바뀐 토큰으로 회원 비교 없이 재요청한다', async () => {
+    const jwt = (memberId: number) => `h.${btoa(JSON.stringify({ memberId })).replace(/=+$/, '')}.s`;
+    api.setAccessToken('opaque');
+    const first = deferred<Response>();
+    const calls = stubFetch((c) => {
+      if (c.auth === 'Bearer opaque') return first.promise;
+      return c.auth === `Bearer ${jwt(2)}` ? json(200, { ok: true }) : unauthorized();
+    });
+
+    const result = api.apiClient('/account-pnl/live');
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
+    api.setAccessToken(jwt(2));
+    first.resolve(unauthorized());
+
+    await expect(result).resolves.toEqual({ ok: true });
+    expect(refreshCount(calls)).toBe(0);
+  });
+
   it('세션 작업은 진행 중인 refresh 가 끝난 뒤 같은 락 안에서 실행한다', async () => {
     api.setAccessToken('old');
     const lockNames: string[] = [];
