@@ -1,8 +1,8 @@
 ---
 feature: web 쓰지 않는 코드 제거, 중복 포맷터·차트 통합, 신선도 판정
 slug: issue-223-web-cleanup
-status: draft
-frozen_at:
+status: FROZEN
+frozen_at: 2026-12-16 (코디네이터 승인 msg_f44a2f01d2e4, 조건 3개 반영: AC1·AC21·AC22)
 verdict_commit:
 source: https://github.com/geonyeop123/premium-spread/issues/223
 ---
@@ -37,7 +37,7 @@ source: https://github.com/geonyeop123/premium-spread/issues/223
 
 | # | 수용기준 (관찰 가능) | 근거 | 출처 | 티어 | 검증 수단 | 검증 명령 | 통과 조건 |
 |---|---|---|---|---|---|---|---|
-| AC1 | 응답 `Date` 헤더가 PC 시각보다 30초 앞서면 `serverNow()`가 `Date.now()+30초`(±1초)를 돌려준다. 헤더가 없거나 읽히지 않으면 offset을 바꾸지 않는다 | D1 | `요구` | T1 | `신규테스트` `src/lib/serverClock.test.ts` › `Date 헤더로 서버 시각 차이를 기록한다`, `헤더가 없거나 깨졌으면 차이를 바꾸지 않는다` | `npx vitest run src/lib/serverClock.test.ts` | exit 0, 2 passed 이상 |
+| AC1 | 응답 `Date` 헤더가 PC 시각보다 30초 앞서면 `serverNow()`가 `Date.now()+30초`(±1초)를 돌려준다. 헤더가 없거나 파싱되지 않으면 브라우저 시계(`Date.now()`)로 돌아간다. 304 응답이나 `Age` 헤더가 있는(캐시가 낸) 응답은 앞서 기록한 차이를 바꾸지 않는다 | D1, 계약 승인 조건 2 | `요구` | T1 | `신규테스트` `src/lib/serverClock.test.ts` › `Date 헤더로 서버 시각 차이를 기록한다`, `Date 헤더가 없거나 깨졌으면 브라우저 시계로 돌아간다`, `304 응답의 Date 로는 갱신하지 않는다`, `캐시가 낸 응답(Age)의 Date 로는 갱신하지 않는다` | `npx vitest run src/lib/serverClock.test.ts` | exit 0, 4 passed 이상 |
 | AC2 | `apiClient` 응답(성공·실패 모두)의 `Date` 헤더가 `serverNow()`에 반영된다 | D1 | `추론` | T1 | `신규테스트` `src/lib/api.test.ts` › `응답 Date 헤더로 서버 시각을 기록한다` | `npx vitest run src/lib/api.test.ts -t "Date 헤더"` | exit 0, 1 passed |
 | AC3 | PC 시각이 서버보다 30초 늦고 시세 `observedAt`이 서버 시각 5초 전이면 김프 카드가 "실시간", 서버 시각 15초 전이면 "지연"을 보인다(PC 시각으로는 반대 판정) | D1 | `요구` | T1 | `신규테스트` `src/components/dashboard/PremiumCard.test.tsx` › `신선도는 PC 시계가 아니라 서버 시각으로 판정한다` | `npx vitest run src/components/dashboard/PremiumCard.test.tsx -t "서버 시각"` | exit 0, 1 passed |
 | AC4 | 손익 차트는 첫 데이터에서 `fitContent()`를 1번 부르고, 이후 점이 바뀌어도(폴링) 다시 부르지 않으며 `setData`만 한다 | D3·D4 | `요구` | T1 | `신규테스트` `src/components/chart/PnlLineChart.test.tsx` › `처음 데이터에서만 화면을 맞추고 갱신 때는 줌을 둔다` | `npx vitest run src/components/chart/PnlLineChart.test.tsx` | exit 0, 1 passed 이상 |
@@ -57,8 +57,10 @@ source: https://github.com/geonyeop123/premium-spread/issues/223
 | AC18 | web 테스트 전체가 통과한다(정리한 테스트 D18~D20 포함: BoxChart 고정 시각·가짜 interval, 칩 개수/진입선 분리, redirect 경로 매칭, StatTile 링크 테스트 제거) | 이슈 완료 기준, D18~D20 | `요구` | T1 | `기존` + 바뀐 테스트 | `npm test` | exit 0, 실패 0 |
 | AC19 | web 빌드가 통과한다 | 이슈 완료 기준 | `요구` | T1 | `기존` | `npm run build` | exit 0 |
 | AC20 | 실제 화면: 손익 차트(/stats)를 확대·이동한 뒤 60초 폴링이 한 번 지나도 보이는 시간 범위가 그대로다. 대시보드 김프 카드는 브라우저 시계를 30초 앞당기거나 늦춰도 신선한 시세를 "실시간"으로 보인다 | 이슈 완료 기준 | `요구` | T3 | `신규스크립트` 범위 밖 — 기록된 관찰: Playwright headless chromium 스크린샷·로그 (`docs/work/issue-223-web-cleanup/evidence/`) | 실행 절차는 증거 로그에 기록 | 폴링 전후 visible range 같음, 시계 ±30초에서 "실시간" |
+| AC21 | `public/` COPY 줄을 지운 `apps/web/Dockerfile`로 저장소 루트에서 이미지를 빌드할 수 있고, 그 컨테이너가 기동해 HTTP 요청에 응답한다 | D6, 계약 승인 조건 1 (로컬 배포 스크립트가 이 Dockerfile을 쓴다) | `요구` | T2 | `신규스크립트` docker 실측 (`evidence/docker-build.log`) | `docker build -f apps/web/Dockerfile -t ps-web-223 .` 뒤 `docker run -d -p 13223:3000 ps-web-223` (상시 3000 포트와 겹치지 않게) → `curl -s -o /dev/null -w '%{http_code}' localhost:13223/` → 컨테이너 정리 | build exit 0, HTTP 200 |
+| AC22 | PR 본문에 "0.5원 미만 원화 손익 표시가 `+0원`(초록)에서 `0원`(회색)으로 바뀐다"는 표시 변경 절이 따로 있다 | D10, 계약 승인 조건 3 | `요구` | T1 | `신규스크립트` gh | `gh pr view --json body -q .body \| grep -n "0원"` | 표시 변경 절 1건 |
 
-**기준 개수**: 20개
+**기준 개수**: 22개
 
 **분할하지 않는 이유**: 이슈 하나(#223)가 동작 3건·삭제·통합·테스트 정리를 한 단위로 정했다. 통합 대상(포맷터·KST·상태 표식·손익 차트)이 같은 화면 파일(`StatsCurrent`·`PnlScreen`·`PositionCard`·`BoxChart`)에 겹쳐 있어, 나누면 같은 파일을 여러 PR이 고친다.
 
