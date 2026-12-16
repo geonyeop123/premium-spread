@@ -44,38 +44,22 @@ object RedisKeyGenerator {
         interval: String,
     ): String = "${premiumV2Key(koreaExchange, foreignExchange, symbol)}:summary:${canonical(interval)}"
 
-    // 초당 데이터 키 (ZSet)
-    fun tickerSecondsKey(exchange: String, symbol: String): String =
-        "ticker:seconds:$exchange:$symbol"
+    /**
+     * Ticker 시계열 ZSet key. 같은 거래소·심볼이라도 quote 가 다르면 다른 시장이므로 key 에 quote 를 담는다(#221).
+     * 시간 단위 enum([TickerAggregationTimeUnit])은 단위와 TTL 만 소유하고 형식은 여기에 위임한다.
+     */
+    fun tickerTimeSeriesKey(unit: String, exchange: String, symbol: String, quote: String): String =
+        "ticker:${canonical(unit)}:${canonical(exchange)}:${canonical(symbol)}:${canonical(quote)}"
 
-    fun premiumSecondsKey(symbol: String): String =
-        "premium:seconds:${canonical(symbol)}"
-
-    // 집계 데이터 키 (ZSet)
-    fun premiumMinutesKey(symbol: String): String =
-        "premium:minutes:${canonical(symbol)}"
-
-    fun premiumHoursKey(symbol: String): String =
-        "premium:hours:${canonical(symbol)}"
-
-    fun premiumDaysKey(symbol: String): String =
-        "premium:days:${canonical(symbol)}"
+    /** Legacy symbol-only premium 집계 ZSet key. cutover 동안 default pair 읽기 전용([AggregationTimeUnit]이 위임). */
+    fun premiumLegacyAggregationKey(unit: String, symbol: String): String =
+        "premium:${canonical(unit)}:${canonical(symbol)}"
 
     // 서머리 캐시 키 (Hash)
     fun summaryKey(interval: String, symbol: String): String =
         "summary:${canonical(interval)}:${canonical(symbol)}"
 
-    // Lock 키
-    fun lockFxKey(): String =
-        "lock:fx"
-
-    fun lockPremiumKey(): String =
-        "lock:premium"
-
-    // Batch 헬스 키
+    // Batch job 마지막 실행 기록 키
     fun batchLastRunKey(job: String): String =
         "batch:last_run:$job"
-
-    fun batchHealthKey(server: String): String =
-        "batch:health:$server"
 }

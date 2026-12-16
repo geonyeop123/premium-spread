@@ -4,16 +4,16 @@ import io.premiumspread.redis.support.TimeSeriesCacheSupport
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
-import org.redisson.api.RedissonClient
 import org.springframework.boot.autoconfigure.AutoConfigurations
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver
 import org.springframework.data.redis.core.StringRedisTemplate
+import org.springframework.util.ClassUtils
 import java.time.Clock
 
 class RedisFoundationAutoConfigurationTest {
     @Test
-    fun `foundation owns lock and time-series beans without component scanning`() {
+    fun `foundation owns time-series beans without component scanning`() {
         ApplicationContextRunner()
             .withConfiguration(
                 AutoConfigurations.of(
@@ -23,13 +23,22 @@ class RedisFoundationAutoConfigurationTest {
             )
             .withPropertyValues("redis.enabled=true")
             .withBean(StringRedisTemplate::class.java, { mock(StringRedisTemplate::class.java) })
-            .withBean(RedissonClient::class.java, { mock(RedissonClient::class.java) })
             .run { context ->
+                assertThat(context).hasNotFailed()
                 assertThat(context).hasSingleBean(RedisFoundationAutoConfiguration::class.java)
                 assertThat(context).hasSingleBean(TimeSeriesCacheSupport::class.java)
-                assertThat(context).hasSingleBean(DistributedLockManager::class.java)
                 assertThat(context).hasSingleBean(Clock::class.java)
+                assertThat(context.beanDefinitionNames.toList()).noneMatch { it.contains("redisson", ignoreCase = true) }
             }
+    }
+
+    @Test
+    fun `Redisson and the distributed lock manager are not on the classpath`() {
+        // 이슈 #221: 운영에서 쓰지 않던 Redisson 분산 락을 제거했다. job lock 은 StringRedisTemplate owner token 이다.
+        assertThat(ClassUtils.isPresent("org.redisson.api.RedissonClient", null)).isFalse()
+        assertThat(ClassUtils.isPresent("io.premiumspread.redis.DistributedLockManager", null)).isFalse()
+        assertThat(ClassUtils.isPresent("io.premiumspread.redis.RedissonConfig", null)).isFalse()
+        assertThat(ClassUtils.isPresent("io.premiumspread.redis.RedissonClientProperties", null)).isFalse()
     }
 
     @Test
@@ -45,7 +54,7 @@ class RedisFoundationAutoConfigurationTest {
     }
 
     @Test
-    fun `redis disabled context does not create custom Redis or Redisson infrastructure`() {
+    fun `redis disabled context does not create custom Redis infrastructure`() {
         ApplicationContextRunner()
             .withConfiguration(
                 AutoConfigurations.of(
@@ -56,8 +65,6 @@ class RedisFoundationAutoConfigurationTest {
             .withPropertyValues("redis.enabled=false")
             .run { context ->
                 assertThat(context).doesNotHaveBean(StringRedisTemplate::class.java)
-                assertThat(context).doesNotHaveBean(RedissonClient::class.java)
-                assertThat(context).doesNotHaveBean(DistributedLockManager::class.java)
                 assertThat(context).doesNotHaveBean(TimeSeriesCacheSupport::class.java)
             }
     }

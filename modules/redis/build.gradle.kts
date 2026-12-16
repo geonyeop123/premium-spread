@@ -10,9 +10,6 @@ dependencies {
     api("org.springframework.boot:spring-boot-starter-data-redis")
     implementation("org.springframework.boot:spring-boot-starter-validation")
 
-    // Redisson (분산 락)
-    api("org.redisson:redisson:${project.properties["redissonVersion"]}")
-
     // Test
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation("org.springframework.boot:spring-boot-starter-test")

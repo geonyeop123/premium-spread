@@ -24,7 +24,13 @@ class TickerCacheServiceScoreTest : BatchIntegrationTestBase() {
 
         scores.forEach { service.saveToSecondsWithScore(tick, it) }
 
-        val results = service.getSecondsData("BITHUMB", "BTC", tick.timestamp.minusSeconds(1), tick.timestamp.plusSeconds(10))
+        val results = service.getSecondsData(
+            "BITHUMB",
+            "BTC",
+            "KRW",
+            tick.timestamp.minusSeconds(1),
+            tick.timestamp.plusSeconds(10),
+        )
         assertThat(results).hasSize(5)
         assertThat(results.map { it.first }).containsExactlyElementsOf(scores)
     }
@@ -36,7 +42,7 @@ class TickerCacheServiceScoreTest : BatchIntegrationTestBase() {
         service.saveToSecondsWithScore(ticker(now.minusSeconds(300)), now.minusSeconds(300))
         service.saveToSecondsWithScore(ticker(now), now)
 
-        val results = service.getSecondsData("BITHUMB", "BTC", now.minusSeconds(600), now.plusMillis(1))
+        val results = service.getSecondsData("BITHUMB", "BTC", "KRW", now.minusSeconds(600), now.plusMillis(1))
         assertThat(results.map { it.first }).containsExactly(now)
     }
 

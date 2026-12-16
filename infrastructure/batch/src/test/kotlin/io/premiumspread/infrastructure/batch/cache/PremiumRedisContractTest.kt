@@ -55,7 +55,7 @@ class PremiumRedisContractTest {
         val observedAt = Instant.parse("2026-07-15T00:00:00Z")
         val timeSeries = mockk<TimeSeriesCacheSupport>(relaxed = true)
         val member = slot<String>()
-        PremiumSecondsCacheOperationsImpl(mockk(relaxed = true), timeSeries, mockk(relaxed = true))
+        PremiumSecondsCacheOperationsImpl(timeSeries, mockk(relaxed = true))
             .saveToSeconds(snapshot(observedAt))
         verify { timeSeries.add(any(), capture(member), observedAt, RedisTtl.SECONDS_DATA) }
 

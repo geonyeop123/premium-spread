@@ -69,20 +69,7 @@ class PremiumCacheService(
 
     fun get(symbol: String): PremiumCacheData? = get(MarketPair.default(Symbol(symbol)))
 
-    fun get(pair: MarketPair): PremiumCacheData? {
-        val cached = cacheReader.get(pair) ?: return null
-        return PremiumCacheData(
-            premiumRate = cached.premiumRate,
-            koreaPrice = cached.koreaPrice,
-            foreignPrice = cached.foreignPrice,
-            foreignPriceInKrw = cached.foreignPriceInKrw,
-            fxRate = cached.fxRate,
-            observedAt = cached.observedAt,
-            pair = cached.pair,
-            fxSource = cached.fxSource,
-            fxObservedAt = cached.fxObservedAt,
-        )
-    }
+    fun get(pair: MarketPair): PremiumCacheData? = cacheReader.get(pair)?.toDomain()?.let(PremiumCacheData::from)
 
     override fun saveSecond(snapshot: PremiumSnapshot) = secondsCache.saveToSeconds(snapshot)
 }

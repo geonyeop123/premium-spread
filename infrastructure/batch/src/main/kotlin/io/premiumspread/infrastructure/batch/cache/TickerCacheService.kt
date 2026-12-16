@@ -14,19 +14,15 @@ import io.premiumspread.redis.support.TimeSeriesCacheSupport
 import io.premiumspread.infrastructure.common.persistence.jdbc.ticker.TickerAggregation
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DataAccessException
-import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.data.redis.core.ZSetOperations.TypedTuple
 import org.springframework.stereotype.Service
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
-import java.time.Clock
 
 @Service
 class TickerCacheService(
-    private val redisTemplate: StringRedisTemplate,
     private val timeSeriesCache: TimeSeriesCacheSupport,
-    private val clock: Clock,
     private val cacheReader: TickerCacheReader,
     private val cacheWriter: TickerCacheWriter,
     private val metrics: CacheReadMetrics,
@@ -48,62 +44,36 @@ class TickerCacheService(
         saveToSecondsWithScore(tick.toTickerData(), sampledAt)
     }
 
-    /**
-     * 여러 티커 데이터 저장
-     */
-    fun saveAll(vararg tickers: TickerData) {
-        tickers.forEach { save(it) }
-    }
-
-    /**
-     * 티커 데이터 조회
-     */
-    fun get(exchange: String, symbol: String): TickerData? {
-        val cached = cacheReader.get(exchange, symbol) ?: return null
-        return TickerData(cached.exchange, cached.symbol, cached.currency, cached.price, cached.volume, cached.timestamp)
-    }
-
-    fun getSnapshot(exchange: String, symbol: String): TickerSnapshot? = get(exchange, symbol)?.toDomainSnapshot()
+    fun getSnapshot(exchange: String, symbol: String): TickerSnapshot? = cacheReader.get(exchange, symbol)?.toDomain()
 
     // ========== 초당 데이터 ZSet 저장 ==========
 
     /**
-     * 초당 데이터 ZSet에 저장 (score 명시 + 멤버에 timestamp 포함하여 유일성 보장).
+     * 초당 데이터 ZSet에 저장. 멤버 포맷은 `{epochMs}:{price}`이고 epochMs 는 score 와 같다.
      *
-     * - 멤버 포맷: `{epochMs}:{price}` — 같은 가격이 연속 flush돼도 distinct entries 누적.
-     * - Hash는 건드리지 않음 (Phase 3 freshness 5s TTL 의미 보존).
+     * 같은 score 교체·TTL·retention 은 [TimeSeriesCacheSupport.add]가 원자적으로 맡는다(premium seconds·집계와 같은 경로).
+     * Hash는 건드리지 않음 (Phase 3 freshness 5s TTL 의미 보존).
      */
     fun saveToSecondsWithScore(ticker: TickerData, scoreInstant: Instant) {
-        val key = TickerAggregationTimeUnit.SECONDS.keyFor(ticker.exchange, ticker.symbol)
-        val score = scoreInstant.toEpochMilli().toDouble()
+        val key = TickerAggregationTimeUnit.SECONDS.keyFor(ticker.exchange, ticker.symbol, ticker.currency)
         val member = "${scoreInstant.toEpochMilli()}:${ticker.price.toPlainString()}"
 
-        redisTemplate.opsForZSet().add(key, member, score)
-        redisTemplate.expire(key, RedisTtl.SECONDS_DATA)
+        timeSeriesCache.add(key, member, scoreInstant, RedisTtl.SECONDS_DATA)
 
-        // retention: TTL 이전 데이터 정리
-        val cutoff = clock.instant().minus(RedisTtl.SECONDS_DATA).toEpochMilli().toDouble()
-        redisTemplate.opsForZSet().removeRangeByScore(key, Double.NEGATIVE_INFINITY, cutoff)
-
-        log.debug("Saved ticker to seconds ZSet (member={}, score={}): {}", member, score, key)
+        log.debug("Saved ticker to seconds ZSet (member={}): {}", member, key)
     }
 
     /**
-     * 초당 데이터 ZSet에 저장 (ticker.timestamp를 score로 사용 — REST 경로 기본).
+     * 초당 데이터 조회 (시간 범위). member 가 하나라도 `{epochMs}:{price}`가 아니면 범위 전체를 corrupt 로 본다.
      */
-    fun saveToSeconds(ticker: TickerData) {
-        saveToSecondsWithScore(ticker, ticker.timestamp)
-    }
-
-    /**
-     * 초당 데이터 조회 (시간 범위).
-     *
-     * 멤버 포맷 호환:
-     * - 신: `{epochMs}:{price}` → `":"` 뒤가 price
-     * - 구: `{price}` 단독 → entry.value 전체가 price
-     */
-    fun getSecondsData(exchange: String, symbol: String, from: Instant, to: Instant): List<Pair<Instant, BigDecimal>> {
-        val key = TickerAggregationTimeUnit.SECONDS.keyFor(exchange, symbol)
+    fun getSecondsData(
+        exchange: String,
+        symbol: String,
+        currency: String,
+        from: Instant,
+        to: Instant,
+    ): List<Pair<Instant, BigDecimal>> {
+        val key = TickerAggregationTimeUnit.SECONDS.keyFor(exchange, symbol, currency)
         val entries = readTimeSeries(key, SECONDS_CACHE_NAME, from, to)
         return when {
             entries == null -> emptyList()
@@ -131,15 +101,16 @@ class TickerCacheService(
         timeUnit: TickerAggregationTimeUnit,
         exchange: String,
         symbol: String,
+        currency: String,
         timestamp: Instant,
         agg: TickerAggregation,
     ) {
-        val key = timeUnit.keyFor(exchange, symbol)
+        val key = timeUnit.keyFor(exchange, symbol, currency)
         val value = "${agg.high}:${agg.low}:${agg.open}:${agg.close}:${agg.avg}:${agg.count}"
 
         timeSeriesCache.add(key, value, timestamp, timeUnit.ttl)
 
-        log.debug("Saved ticker aggregation to {}: {}:{} at {}", timeUnit, exchange, symbol, timestamp)
+        log.debug("Saved ticker aggregation to {}: {}:{}:{} at {}", timeUnit, exchange, symbol, currency, timestamp)
     }
 
     /**
@@ -153,7 +124,7 @@ class TickerCacheService(
         from: Instant,
         to: Instant,
     ): List<Pair<Instant, TickerAggregation>> {
-        val key = timeUnit.keyFor(exchange, symbol)
+        val key = timeUnit.keyFor(exchange, symbol, currency)
         val entries = readTimeSeries(key, AGGREGATION_CACHE_NAME, from, to) ?: return emptyList()
         if (entries.isEmpty()) {
             metrics.record(AGGREGATION_CACHE_NAME, CacheReadOutcome.MISS)
@@ -221,7 +192,7 @@ class TickerCacheService(
      * 초당 데이터를 집계
      */
     fun aggregateSecondsData(exchange: String, symbol: String, currency: String, from: Instant, to: Instant): TickerAggregation? {
-        val data = getSecondsData(exchange, symbol, from, to)
+        val data = getSecondsData(exchange, symbol, currency, from, to)
         if (data.isEmpty()) return null
 
         val prices = data.map { it.second }
@@ -299,11 +270,17 @@ internal fun parseTickerSeconds(
 ): TickerSecondsParseResult {
     val parsed = mutableListOf<Pair<Instant, BigDecimal>>()
     entries.forEach { entry ->
-        val member = entry.value ?: return TickerSecondsParseResult.Corrupt
-        val priceText = if (":" in member) member.substringAfter(":") else member
-        val price = priceText.toBigDecimalOrNull() ?: return TickerSecondsParseResult.Corrupt
+        val parts = entry.value?.split(":") ?: return TickerSecondsParseResult.Corrupt
+        if (parts.size != TICKER_SECONDS_MEMBER_SEGMENTS) return TickerSecondsParseResult.Corrupt
+        val memberEpochMs = parts[0].toLongOrNull() ?: return TickerSecondsParseResult.Corrupt
+        val price = parts[1].toBigDecimalOrNull() ?: return TickerSecondsParseResult.Corrupt
         val timestamp = extractTimestamp(entry) ?: return TickerSecondsParseResult.Corrupt
+        // timestamp 는 score 를 정수로 자른 값이라 소수 score 를 놓친다. 원래 score 와 비교한다.
+        if (memberEpochMs.toDouble() != entry.score) return TickerSecondsParseResult.Corrupt
         parsed += timestamp to price
     }
     return TickerSecondsParseResult.Valid(parsed)
 }
+
+/** `{epochMs}:{price}` — 옛 `{price}` 단독 member 는 #221 에서 읽기 분기를 지웠다. */
+private const val TICKER_SECONDS_MEMBER_SEGMENTS = 2

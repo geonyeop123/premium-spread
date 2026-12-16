@@ -43,12 +43,26 @@ class TickerAggregateAdapter(private val cache: TickerCacheService, private val 
         when (unit) {
             AggregationUnit.MINUTE -> {
                 repository.saveMinute(snapshot.exchange.name, symbol, window.from, aggregate)
-                cache.saveAggregation(TickerAggregationTimeUnit.MINUTES, snapshot.exchange.name, symbol, window.from, aggregate)
+                cache.saveAggregation(
+                    TickerAggregationTimeUnit.MINUTES,
+                    snapshot.exchange.name,
+                    symbol,
+                    snapshot.quote.currency.code,
+                    window.from,
+                    aggregate,
+                )
             }
 
             AggregationUnit.HOUR -> {
                 repository.saveHour(snapshot.exchange.name, symbol, window.from, aggregate)
-                cache.saveAggregation(TickerAggregationTimeUnit.HOURS, snapshot.exchange.name, symbol, window.from, aggregate)
+                cache.saveAggregation(
+                    TickerAggregationTimeUnit.HOURS,
+                    snapshot.exchange.name,
+                    symbol,
+                    snapshot.quote.currency.code,
+                    window.from,
+                    aggregate,
+                )
             }
 
             AggregationUnit.DAY -> repository.saveDay(

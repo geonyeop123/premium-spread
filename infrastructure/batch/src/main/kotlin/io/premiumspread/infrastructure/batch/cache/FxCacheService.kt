@@ -6,7 +6,6 @@ import io.premiumspread.domain.market.FxRateCacheWritePort
 import io.premiumspread.infrastructure.common.cache.exchangerate.FxCacheReader
 import io.premiumspread.infrastructure.common.cache.exchangerate.FxCacheWriter
 import org.springframework.stereotype.Service
-import java.math.BigDecimal
 
 @Service
 class FxCacheService(private val cacheReader: FxCacheReader, private val cacheWriter: FxCacheWriter) : FxRateCacheWritePort {
@@ -28,13 +27,4 @@ class FxCacheService(private val cacheReader: FxCacheReader, private val cacheWr
         val cached = cacheReader.get(baseCurrency, quoteCurrency) ?: return null
         return FxRateData(cached.baseCurrency, cached.quoteCurrency, cached.rate, cached.timestamp, cached.source)
     }
-
-    /**
-     * USD/KRW 환율 조회
-     */
-    fun getUsdKrw(): BigDecimal? = get("usd", "krw")?.rate
-
-    fun getUsdKrwData(): FxRateData? = get("usd", "krw")
-
-    fun getUsdKrwSnapshot(): ExchangeRateSnapshot? = get("usd", "krw")?.toDomainSnapshot()
 }

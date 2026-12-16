@@ -13,14 +13,12 @@ import org.springframework.data.redis.core.StringRedisTemplate
 import java.time.Clock
 
 /**
- * Owns the Redis/Redisson foundation independently of an application's component scan.
+ * Owns the Redis foundation independently of an application's component scan.
  */
 @AutoConfiguration(before = [RedisAutoConfiguration::class])
-@EnableConfigurationProperties(RedisFeatureProperties::class, RedisRuntimeProperties::class, RedissonClientProperties::class)
+@EnableConfigurationProperties(RedisFeatureProperties::class, RedisRuntimeProperties::class)
 @Import(
     RedisConfig::class,
-    RedissonConfig::class,
-    DistributedLockManager::class,
     ProductionRedisSettingsValidator::class,
 )
 class RedisFoundationAutoConfiguration
