@@ -68,6 +68,15 @@ describe('보유 중 카드 펀딩 게이지', () => {
     expect(within(block).queryByTestId('funding-caption')).toBeNull();
   });
 
+  it('펀딩 0 이면 게이지는 비어 있고 캡션은 "회수 없음" 한 마디다', () => {
+    renderCard(holdingLive());
+
+    const block = screen.getByTestId('funding-gauge');
+    expect(within(block).getByTestId('funding-krw')).toHaveTextContent('0원');
+    expect(within(block).getByTestId('funding-fill')).toHaveStyle({ width: '0%' });
+    expect(within(block).getByTestId('funding-caption').textContent).toBe('회수 없음');
+  });
+
   it('breakdown 이 없는 관측이면 펀딩 블록을 그리지 않는다', () => {
     const live = holdingLive();
     live.holding!.observation!.breakdown = null;

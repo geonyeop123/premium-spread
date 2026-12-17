@@ -149,3 +149,22 @@ API 를 부르지 않는다(헤더의 로그인 상태 조회만 상시 api 읽�
 - 360px 폭에서는 캡션 두 부분이 한 줄에 다 들어가지 않아 두 줄로 줄바꿈된다(넘침·겹침 없음). 520px 이상에서는 한 줄.
 - next dev 가 apps/web/AGENTS.md 에 upgrade 블록을 써 넣어 `git checkout -- apps/web/AGENTS.md` 로 되돌렸다(범위 밖).
 ```
+
+### 리뷰 반영 — 테스트 보강 (AC1·AC2)
+
+```
+2026-12-17, 새 컨텍스트 Claude 리뷰(결함 0, 권장 2) 반영. codex 표준 리뷰는 지적 없음.
+추가 테스트:
+  fundingGauge.test.ts  '진입 수수료 미확보 플래그만 서고 값이 남아 있어도 그 값으로 합계를 만들지 않는다'
+  fundingGauge.test.ts  '펀딩 원화는 있고 USDT 원값이 없으면 USDT 만 빠진다'
+  FundingGauge.test.tsx '펀딩 0 이면 게이지는 비어 있고 캡션은 "회수 없음" 한 마디다'
+변이 확인: positionView.ts 에서 진입 수수료 플래그 검사를 임시로 지우고
+$ npx vitest run src/lib/account/fundingGauge.test.ts
+     × 진입 수수료 미확보 플래그만 서고 값이 남아 있어도 그 값으로 합계를 만들지 않는다
+      Tests  1 failed | 10 passed (11)
+원복 후
+$ npx vitest run src/lib/account/fundingGauge.test.ts src/components/position
+      Tests  34 passed (34)
+globals.css 대비 주석을 실측(게이지 바탕 --muted 대비 3.0)으로 고쳤다. 금색이 --status-warn 과 비슷하다는 권장은
+사용자가 승인한 색이라 보류한다(PR 본문에 남김).
+```

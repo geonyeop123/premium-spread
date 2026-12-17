@@ -83,6 +83,18 @@ describe('펀딩 게이지', () => {
     expect(fundingGauge(costs({ koreaEntryFeeKrw: null }), 5.61).gauge).toBeNull();
   });
 
+  it('진입 수수료 미확보 플래그만 서고 값이 남아 있어도 그 값으로 합계를 만들지 않는다', () => {
+    expect(fundingGauge(costs({ koreaEntryFeeUnrecovered: true }), 5.61).gauge).toBeNull();
+    expect(fundingGauge(costs({ foreignEntryFeeUnrecovered: true }), 5.61).gauge).toBeNull();
+  });
+
+  it('펀딩 원화는 있고 USDT 원값이 없으면 USDT 만 빠진다', () => {
+    const g = fundingGauge(costs(), null);
+    expect(g.usdtText).toBeNull();
+    expect(g.text).toBe('+7,660원');
+    expect(g.gauge?.fillPct).toBe(15.81);
+  });
+
   it('수수료 합계 0: 비율을 정할 수 없어 금액만 보이고 게이지는 없다', () => {
     const zero = costs({ koreaEntryFeeKrw: 0, foreignEntryFeeKrw: 0, koreaExitFeeKrw: 0, foreignExitFeeKrw: 0 });
     expect(fundingGauge(zero, 5.61)).toEqual({ text: '+7,660원', tone: 'up', usdtText: '+5.61 USDT', gauge: null });
