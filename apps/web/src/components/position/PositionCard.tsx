@@ -7,6 +7,7 @@ import type { AccountLive, LiveFlat, LiveHolding } from '@/lib/account/accountLi
 import { POSITION_POLL_MS, useAccountLive } from '@/lib/account/useAccountLive';
 import {
   entryPremiumOf,
+  fundingGauge,
   hedgeText,
   HOLDING_CLOCK_MS,
   holdingDuration,
@@ -20,6 +21,7 @@ import { fetchPnlSummary, type PnlSummary } from '@/lib/pnl/pnlApi';
 import { usePnlAccess } from '@/lib/pnl/usePnlAccess';
 import { usePolling } from '@/lib/usePolling';
 import { cn } from '@/lib/utils';
+import { FundingGauge } from './FundingGauge';
 import { LegBars } from './LegBars';
 import { STATUS_TEXT_CLASS } from '@/lib/status';
 import { LiveStatusMark } from './LiveStatusMark';
@@ -63,7 +65,7 @@ function Sep() {
 
 /**
  * 대시보드 내 포지션 카드 (docs/work/issue-201-position-stats/design.md D3~D5). 제목 없이 순손익(또는 "보유 없음")이 주인공이고,
- * 한 줄 요약과 빗썸 / 바이낸스 / 비용 3줄 막대. 카드 전체가 거래통계 › 현재 링크다. 데이터는 props 로만 받는다 — 폴링은 `PositionCard`.
+ * 한 줄 요약과 빗썸 / 바이낸스 / 비용 3줄 막대, 그 아래 펀딩 수익 게이지(#235). 카드 전체가 거래통계 › 현재 링크다. 데이터는 props 로만 받는다 — 폴링은 `PositionCard`.
  */
 export function PositionCardView({ live, liveError, summary, ownerKnown, now }: PositionCardViewProps) {
   if (live == null) {
@@ -144,6 +146,7 @@ function HoldingCard({ holding, status, now }: { holding: LiveHolding; status: L
       </div>
 
       {bars && <LegBars bars={bars} />}
+      {obs?.breakdown && <FundingGauge view={fundingGauge(obs.breakdown.costs, obs.breakdown.foreign.fundingUsdt)} />}
       {obs && !obs.breakdown && <div className="mt-2.5 font-mono text-xs text-muted-foreground">거래소별 손익 없음</div>}
     </CardShell>
   );

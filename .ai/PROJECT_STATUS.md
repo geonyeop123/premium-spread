@@ -218,6 +218,10 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   `axios`·`public/` svg·안 쓰는 export 를 지우고, 포맷터·KST 헬퍼·상태 표식을 `lib/format.ts`·`lib/time.ts`·`lib/status.ts` 로 모았고
   `StatsCurrent`·`BoxChart` 를 분할했다. 표시 변경: 0.5원 미만 원화 손익이 `+0원`(초록)에서 `0원`(중립색)으로 바뀐다.
   백엔드·API·DB·Redis 변경은 없다. [설계](../docs/work/issue-223-web-cleanup/design.md)를 따른다.
+- apps/web 내 포지션 카드 펀딩 수익 게이지(#235, 구현·검증 완료, PR 대기): 순수 함수 `fundingGauge`(`lib/account/positionView.ts`)가
+  펀딩 수익(원화·USDT)과 수수료 합계(진입 2 + 정리 예상 2) 대비 회수율(채움 0~100 클램프)을 계산하고, `FundingGauge` 가 3줄 막대 아래에
+  붙는다(3줄 막대 값·순서·스케일 불변, 색 토큰 `--funding`). 펀딩 미확보는 "미확보", 펀딩 0 이하는 "회수 없음"이다. API·DB·Redis 변경은 없다.
+  [설계](../docs/work/issue-235-funding-gauge/design.md)를 따른다.
 - 실계정 포지션 기록과 매분 관측 이력(#129, 구현·검증 완료, PR 예정, owner 로컬 실계정 확인 AC8 대기): 모니터 회차가 상태를
   저장한 뒤 포지션 건(0→0)·사건(OPENED/INCREASED/REDUCED/ADJUSTED/CLOSED)·매분 관측(HOLDING/FLAT)을 `account_position_episode`·
   `account_position_event`·`account_pnl_observation`(V24)에 남긴다. 기록 실패·취소는 회차 결과에 영향이 없고

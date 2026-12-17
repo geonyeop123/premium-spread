@@ -1,5 +1,13 @@
-import { EMPTY_AMOUNT, formatSignedAmount, formatSignedKrw, toneOf, type Tone } from '@/lib/format';
-import type { AccountLive, HedgeStatus } from './accountLiveApi';
+import {
+  EMPTY_AMOUNT,
+  formatKrw,
+  formatSignedAmount,
+  formatSignedKrw,
+  formatSignedUsdt,
+  toneOf,
+  type Tone,
+} from '@/lib/format';
+import type { AccountLive, HedgeStatus, LiveCosts } from './accountLiveApi';
 import type { StatusKind } from '@/lib/status';
 
 /**
@@ -129,3 +137,54 @@ export function bucketText(seconds: number): string {
   return `${seconds}초`;
 }
 
+
+/** 회수율 게이지: 채움(0~100, 소수 2자리)과 캡션 왼쪽·오른쪽. 오른쪽이 null 이면 왼쪽만 그린다. */
+export interface FundingGaugeFill {
+  fillPct: number;
+  left: string;
+  right: string | null;
+}
+
+/** 카드 펀딩 블록(#235 design D2). `gauge` 가 null 이면 게이지와 캡션을 그리지 않는다. */
+export interface FundingGauge {
+  /** 부호 있는 원화(`+7,660원`), 미확보면 "미확보" */
+  text: string;
+  tone: Tone;
+  /** 부호 있는 USDT 원값(`+5.61 USDT`), 없으면 null */
+  usdtText: string | null;
+  gauge: FundingGaugeFill | null;
+}
+
+/**
+ * 펀딩 수익과 수수료 합계 대비 회수율(#235 design D3·D4). 펀딩은 받은 돈이 + 이고(D1) 서버가 원으로 환산한 값을 그대로 쓴다.
+ * 수수료 합계를 모르면(진입 수수료 미확보) 추정하지 않고 게이지를 숨긴다. 합계가 0 이하면 비율을 정할 수 없어 숨긴다.
+ */
+export function fundingGauge(costs: LiveCosts, fundingUsdt: number | null): FundingGauge {
+  const funding = costs.fundingKrw;
+  if (costs.fundingUnrecovered || funding == null) {
+    return { text: '미확보', tone: 'neutral', usdtText: null, gauge: null };
+  }
+  const base = {
+    text: formatSignedKrw(funding),
+    tone: toneOf(funding, 0),
+    usdtText: fundingUsdt == null ? null : formatSignedUsdt(fundingUsdt),
+  };
+  const { koreaEntryFeeKrw, foreignEntryFeeKrw } = costs;
+  if (costs.koreaEntryFeeUnrecovered || costs.foreignEntryFeeUnrecovered || koreaEntryFeeKrw == null || foreignEntryFeeKrw == null) {
+    return { ...base, gauge: null };
+  }
+  const feeTotal = koreaEntryFeeKrw + foreignEntryFeeKrw + costs.koreaExitFeeKrw + costs.foreignExitFeeKrw;
+  if (feeTotal <= 0) return { ...base, gauge: null };
+  if (funding <= 0) return { ...base, gauge: { fillPct: 0, left: '회수 없음', right: null } };
+
+  const ratePct = (funding / feeTotal) * 100;
+  const remaining = feeTotal - funding;
+  return {
+    ...base,
+    gauge: {
+      fillPct: Math.round(Math.min(100, ratePct) * 100) / 100,
+      left: `수수료 ${formatKrw(feeTotal)}원 중 ${ratePct.toFixed(1)}% 회수`,
+      right: remaining <= 0 ? '수수료 전액 회수' : `수수료 전액 회수까지 ${formatKrw(remaining)}원`,
+    },
+  };
+}
