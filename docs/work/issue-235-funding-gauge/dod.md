@@ -3,7 +3,7 @@ feature: 내 포지션 카드 펀딩 수익 게이지(수수료 대비 회수율
 slug: issue-235-funding-gauge
 status: FROZEN
 frozen_at: 2026-12-17 (승인: 사용자 — 코디네이터 회신 msg_42b7641b6f5b "이대로 승인". 수수료 합계 0 게이지 숨김, 펀딩 0 이하 "회수 없음" 한 마디, 새 토큰 --funding 금색 승인. 수용기준 4개)
-verdict_commit:
+verdict_commit: 8c57e848
 source: https://github.com/geonyeop123/premium-spread/issues/235 · 이 디렉터리 design.md D1~D8
 ---
 
@@ -168,3 +168,29 @@ $ npx vitest run src/lib/account/fundingGauge.test.ts src/components/position
 globals.css 대비 주석을 실측(게이지 바탕 --muted 대비 3.0)으로 고쳤다. 금색이 --status-warn 과 비슷하다는 권장은
 사용자가 승인한 색이라 보류한다(PR 본문에 남김).
 ```
+
+### 최종 실행 (HEAD 8c57e848, Node 24.24.0, 저장소 루트)
+
+```
+$ npm --prefix apps/web run test -- src/lib/account/fundingGauge.test.ts          → Tests 11 passed (11), exit 0   (AC1)
+$ npm --prefix apps/web run test -- src/components/position/FundingGauge.test.tsx → Tests 4 passed (4), exit 0     (AC2)
+$ git diff --exit-code origin/dev -- apps/web/src/components/position/PositionCard.test.tsx → 출력 없음, exit 0 (AC3)
+$ npm --prefix apps/web run lint   → exit 0                                         (R1)
+$ npm --prefix apps/web run test   → Test Files 54 passed (54), Tests 453 passed (453), exit 0  (R2, 기준선 52/438 + 신규 2파일 15개)
+$ npm --prefix apps/web run build  → exit 0, 라우트 전부 정적 생성                  (R3)
+build 뒤 git status 깨끗함(apps/web/AGENTS.md 변경 없음).
+```
+
+## 판정
+
+```
+DoD VERIFIED: issue-235-funding-gauge @ 8c57e848
+  수용기준 표:     4개  (T1 3 · T2 0 · T3 1 · T4 0)
+  T1/T2 자동:      3개 중 3개 PASS
+  T3 기록 제출:    1개 중 1건
+  T4 사람 확인:    0개
+  변경 요청:       0건
+  => VERIFIED
+```
+
+owner 실계정 화면 확인은 이 계약의 기준이 아니다 — 머지·재배포 뒤 코디네이터가 한다.
