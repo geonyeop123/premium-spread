@@ -1,0 +1,5 @@
+{"workflow": "feature-track", "version": 2, "mode": "orca-worker", "track": "M", "track_reason": "apps/web만 — 순수 함수·컴포넌트·카드 연결·색 토큰·테스트 2파일, API·스키마·금액 계산 변경 없음",
+ "upgraded_from": null, "user_override": false, "delegated_tasks": 0,
+ "codex": {"mode": "standard", "spec_rounds": 0, "findings": 0, "fixed": 0, "held": 0, "timeout": false},
+ "claude_review": {"findings": 2, "fixed": 1},
+ "dod_verdict": "PASS", "mr_url": null}
