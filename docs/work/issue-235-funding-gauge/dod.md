@@ -1,8 +1,8 @@
 ---
 feature: 내 포지션 카드 펀딩 수익 게이지(수수료 대비 회수율)
 slug: issue-235-funding-gauge
-status: DRAFT
-frozen_at:
+status: FROZEN
+frozen_at: 2026-12-17 (승인: 사용자 — 코디네이터 회신 msg_42b7641b6f5b "이대로 승인". 수수료 합계 0 게이지 숨김, 펀딩 0 이하 "회수 없음" 한 마디, 새 토큰 --funding 금색 승인. 수용기준 4개)
 verdict_commit:
 source: https://github.com/geonyeop123/premium-spread/issues/235 · 이 디렉터리 design.md D1~D8
 ---
@@ -82,4 +82,25 @@ $ npm --prefix apps/web run test   (R2 기준선)
       Tests  438 passed (438)
 $ npx vitest run src/lib/account/positionView.test.ts -t "펀딩 게이지"   (맞는 테스트 없음)
 exit 0   ← -t 필터를 검증 명령으로 쓰지 않는 근거
+```
+
+### AC1 — `fundingGauge` 순수 함수 (T1)
+
+```
+[RED] 2026-12-17 (스텁 fundingGauge — 빈 text·gauge null 반환)
+$ npm --prefix apps/web run test -- src/lib/account/fundingGauge.test.ts
+     × 정상: 수수료 합계 대비 회수율을 채움·캡션으로 보인다
+     × 100% 초과: 채움은 100 으로 자르고 % 는 실제 값, 오른쪽은 "수수료 전액 회수"
+     × 정확히 100%: 펀딩 = 수수료 합계면 "수수료 전액 회수"
+     × 99.96% 처럼 100.0% 로 보여도 원 단위로 남았으면 남은 금액을 보인다
+     × 펀딩 0: 금액 "0원"(neutral), 채움 0, 캡션 "회수 없음" 한 마디
+     × 펀딩 음수(낸 펀딩이 더 많음): 금액은 그대로(down), 채움 0, "회수 없음"
+     × 펀딩 미확보: 플래그가 서거나 값이 null 이면 "미확보", USDT·게이지 없음
+     × 진입 수수료 미확보: 금액·USDT 는 보이고 게이지는 없다(합계를 추정하지 않는다)
+     × 수수료 합계 0: 비율을 정할 수 없어 금액만 보이고 게이지는 없다
+      Tests  9 failed (9)        ← 전부 AssertionError(expected … to deeply equal …)
+
+[GREEN] 2026-12-17
+$ npm --prefix apps/web run test -- src/lib/account/fundingGauge.test.ts
+      Tests  9 passed (9)
 ```
