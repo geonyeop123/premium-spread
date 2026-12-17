@@ -39,6 +39,7 @@
   --color-down: var(--down);
   --color-entry: var(--entry);
   --color-exit: var(--exit);
+  --color-funding: var(--funding);
   --color-status-ok: var(--status-ok);
   --color-status-warn: var(--status-warn);
   --color-status-crit: var(--status-crit);
@@ -83,6 +84,8 @@
   --down: #1f5fc9;
   --entry: #008f75;
   --exit: #d9591a;
+  /* 펀딩 회수율 게이지(#235 D6) — 손익 빨강·파랑, 상태 초록과 구분되는 금색. 흰 패널 대비 3.5 */
+  --funding: #a88400;
   --status-ok: #0a8a1f;
   --status-warn: #b7791f;
   --status-crit: #b42318;
@@ -120,6 +123,7 @@
   --down: #5c9df2;
   --entry: #00a888;
   --exit: #e76624;
+  --funding: #d9b13b;
   --status-ok: #0aac23;
   --status-warn: #fbb315;
   --status-crit: #ff5d4f;

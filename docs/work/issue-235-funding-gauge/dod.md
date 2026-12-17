@@ -104,3 +104,24 @@ $ npm --prefix apps/web run test -- src/lib/account/fundingGauge.test.ts
 $ npm --prefix apps/web run test -- src/lib/account/fundingGauge.test.ts
       Tests  9 passed (9)
 ```
+
+### AC2·AC3 — 카드 펀딩 블록 렌더, 기존 테스트 무변경 (T1)
+
+```
+[RED] 2026-12-17 (fundingGauge 구현 뒤, FundingGauge 컴포넌트·카드 연결 전)
+$ npm --prefix apps/web run test -- src/components/position/FundingGauge.test.tsx
+     × 정상: 3줄 막대 아래에 펀딩 금액·USDT·회수율 게이지·캡션을 보이고 막대 값과 합은 그대로다
+     × 펀딩 미확보: 금액 자리에 "미확보", 게이지·캡션·USDT 가 없다
+     ✓ breakdown 이 없는 관측이면 펀딩 블록을 그리지 않는다   ← 부재 단언이라 구현 전에도 통과(RED 없음). 블록이 생긴 뒤에도 통과하는 것이 이 테스트의 의미
+TestingLibraryElementError: Unable to find an element by: [data-testid="funding-gauge"]
+      Tests  2 failed | 1 passed (3)
+
+[GREEN] 2026-12-17
+$ npm --prefix apps/web run test -- src/components/position/FundingGauge.test.tsx
+      Tests  3 passed (3)
+$ git diff --exit-code origin/dev -- apps/web/src/components/position/PositionCard.test.tsx
+(출력 없음) exit 0
+$ npm --prefix apps/web run test -- src/components/position src/lib/account src/lib/noHexColors.test.ts src/lib/noPaletteColors.test.ts src/components/dashboard src/components/stats
+ Test Files  10 passed (10)
+      Tests  97 passed (97)
+```
