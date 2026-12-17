@@ -125,3 +125,27 @@ $ npm --prefix apps/web run test -- src/components/position src/lib/account src/
  Test Files  10 passed (10)
       Tests  97 passed (97)
 ```
+
+### AC4 — 화면 캡처 (T3)
+
+```
+2026-12-17, HEAD ce15ce71 + 임시 페이지 apps/web/src/app/tmp-funding-gauge/page.tsx(커밋하지 않음, 캡처 뒤 삭제)
+$ npx next dev -p 3235   (Node 24.24.0, apps/web)
+$ chrome-headless-shell (ms-playwright chromium_headless_shell-1234) --screenshot …/tmp-funding-gauge[?light]
+페이지는 liveFixtures 보유 중 응답에서 펀딩만 바꾼 PositionCardView 3개(정상 7,660원·5.61 USDT / 100% 초과 60,000원·45.08 USDT / 펀딩 미확보)를 그린다.
+API 를 부르지 않는다(헤더의 로그인 상태 조회만 상시 api 읽기).
+
+캡처 (workspace 밖):
+  /home/yeop/.orca/chat-scratch/716d39be53806346617e9ffb415c3be0/issue-235/funding-gauge-light.png      (520px, 라이트)
+  /home/yeop/.orca/chat-scratch/716d39be53806346617e9ffb415c3be0/issue-235/funding-gauge-dark.png       (520px, 다크 — 앱 기본 테마)
+  /home/yeop/.orca/chat-scratch/716d39be53806346617e9ffb415c3be0/issue-235/funding-gauge-narrow-360.png (360px, 라이트)
+
+관찰:
+- 세 카드 모두 3줄 막대(빗썸 +10,425 / 바이낸스 +75,738 / 비용 -48,441) 아래 점선 뒤에 펀딩 블록이 겹치지 않고 보인다. 막대 길이·색은 펀딩 값과 무관하게 세 카드에서 같다.
+- 정상: "펀딩 수익 +7,660원"(빨강) · 오른쪽 "+5.61 USDT", 금색 채움 약 16%, 캡션 한 줄 "수수료 48,441원 중 15.8% 회수 | 수수료 전액 회수까지 40,781원".
+- 100% 초과: "+60,000원" · "+45.08 USDT", 채움 끝까지, 캡션 "수수료 48,441원 중 123.9% 회수 | 수수료 전액 회수".
+- 미확보: "펀딩 수익 미확보" 한 줄, 게이지·캡션·USDT 없음.
+- 게이지 금색은 라이트·다크 모두 손익 빨강·파랑, 헤지 정상 초록과 구분된다.
+- 360px 폭에서는 캡션 두 부분이 한 줄에 다 들어가지 않아 두 줄로 줄바꿈된다(넘침·겹침 없음). 520px 이상에서는 한 줄.
+- next dev 가 apps/web/AGENTS.md 에 upgrade 블록을 써 넣어 `git checkout -- apps/web/AGENTS.md` 로 되돌렸다(범위 밖).
+```
