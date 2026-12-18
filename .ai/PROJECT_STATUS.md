@@ -295,6 +295,7 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   #212 후속 항목을 해소해 ApplicationError 코드(`INVALID_TICKER`·`INVALID_QUOTE`·`TICKER_NOT_FOUND`·`STALE_PREMIUM_SNAPSHOT`)와 `PremiumService`·`NotificationSubscription` 의 symbol-only 메서드를 삭제했다(MarketPair 만 identity).
   `CacheWarmupService` 는 `ReadPathWarmupService` 로 바꿨고(캐시를 채우지 않음), `:infrastructure:api:integrationTest` 태스크를 추가했다.
   [설계](../docs/work/issue-219-api-premium-contract/design.md)를 따른다.
+- ticker 집계 currency identity 수정(#239, 구현 완료): `ticker_minute`·`ticker_hour`·`ticker_day` unique key 에 currency 를 넣고(V35) upsert 가 `currency` 를 갱신하지 않으며, cache miss fallback 은 거래소 region(KOREA→KRW, 그 외 USD)의 currency 로만 집계·ticker 를 조회한다. [설계](../docs/work/issue-239-ticker-aggregate-currency-key/design.md)를 따른다.
 
 ## Migration 상태와 소유권
 
@@ -319,6 +320,7 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
 | V32 | `premium_box_baseline` 신규 | 30일 김프 박스 기준선(#159, 날짜·pair 당 1행, 저장 뒤 갱신 없음, CREATE TABLE only, 롤백 SQL 없음). API(Flyway) 먼저 배포 |
 | V33 | `account_pnl_monitor_state` 에 헤지 풀림·보유 기한 상태 5열(`guard_episode_id`·`unhedged_rounds`·`hedge_broken_sent`·`box_timeout_sent`·`guard_closed_observed_at`) + CHECK | 헤지 풀림·보유 기한 알림 상태(#163, additive, 롤백 SQL 없음, 이전 binary 는 새 열을 무시). **API(Flyway) 먼저 배포** — batch 가 먼저 뜨면 상태 로드가 실패한다 |
 | V34 | `account_pnl_observation_breakdown` 신규 | HOLDING 관측의 거래소별 손익·비용 분해(#198, CREATE TABLE only, 롤백 SQL 없음, 보존 정리가 관측과 함께 삭제). **API(Flyway) 먼저 배포** — batch 가 먼저 뜨면 HOLDING 회차의 breakdown INSERT 가 실패해 그 회차 이력이 롤백된다 |
+| V35 | `ticker_minute`·`ticker_hour`·`ticker_day` unique key 를 `(exchange, symbol, currency, {unit}_at)` 로 교체 | currency identity 보존(#239, 한 ALTER 에서 ADD+DROP, 데이터 변환 없음, 롤백 SQL 없음). API(Flyway) 먼저 배포 |
 
 - migration 파일과 Flyway 실행 owner는 `infrastructure:common`, runtime 실행 owner는 API 하나뿐이다.
 - Batch Flyway는 항상 비활성이다.
