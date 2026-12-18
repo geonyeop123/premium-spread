@@ -1,8 +1,8 @@
 ---
 feature: ticker 분·시·일 집계 unique key에 currency 포함
 slug: issue-239-ticker-aggregate-currency-key
-status: DRAFT
-frozen_at:
+status: FROZEN
+frozen_at: 2026-12-18 (사용자 '이대로 승인' — 코디네이터 msg_21df47aada93. V9 중복 lookup 인덱스 정리는 보류)
 verdict_commit:
 source: https://github.com/geonyeop123/premium-spread/issues/239
 ---
@@ -55,6 +55,35 @@ source: https://github.com/geonyeop123/premium-spread/issues/239
 ## 증거 로그
 
 > 구현 중 append only. 지우거나 고쳐 쓰지 말 것.
+
+### RED — 2026-12-18 (테스트만 추가, 구현 전. reader는 컴파일용으로 `currency: String? = null` 무시 인자만 둔 상태)
+
+```
+$ ./gradlew :infrastructure:common:integrationTest --tests '*V35TickerAggregateCurrencyKeyMigrationIntegrationTest' --tests '*TickerAggregationRepositoryIntegrationTest' --tests '*TickerAggregationQueryRepositoryIntegrationTest' :apps:api:test --tests '*JpaTickerRepositoryAdapterTest' :apps:batch:integrationTest --tests 'io.premiumspread.repository.TickerAggregationRepositoryTest' --continue --no-daemon
+(--offline은 build-logic이 spring-boot-gradle-plugin 3.5.16 캐시 부재로 실패해 빼고 실행)
+
+AC1 V35…빈 DB: Expecting actual ["exchange,symbol,minute_at"] to contain exactly ["exchange,symbol,currency,minute_at"]
+AC1 V35…V34→최신: SQLIntegrityConstraintViolationException: Duplicate entry 'BINANCE-BTC-2026-12-18 03:00:00' for key 'ticker_minute.uk_exchange_symbol_minute' (USDT INSERT)
+AC2 분·시·일 3건: Expecting actual ["USDT:200.00"] to contain exactly ["USD:100.00", "USDT:200.00"]
+AC3a 최신 row: expected "USD" but was "USDT" / 없음: expected null but was TickerAggregationSnapshot(currency=USDT …)
+AC3b JpaTickerRepositoryAdapterTest 6건: MockKException no answer found for findLatestMinute(bithumb, btc, null) 등 — 어댑터가 currency를 넘기지 않음
+AC4 batch fixture: Expecting actual ["USDT:89300.00"] to contain exactly ["USD:89277.00", "USDT:89300.00"]
+결과: api 7 중 6 실패, common 7 중 7 실패, batch 13 중 1 실패 — BUILD FAILED
+```
+
+### GREEN — 2026-12-18 (V35 + writer/reader/adapter + batch fixture 구현 후)
+
+```
+$ (RED와 같은 명령) + :infrastructure:common:verifyMigrations
+api JpaTickerRepositoryAdapterTest 7/7 PASS · batch TickerAggregationRepositoryTest 13/13 PASS · verifyMigrations PASS
+common 7건은 Testcontainers "Could not connect to Ryuk at localhost:59912"(SharedMySqlContainer 초기화, 동시 세션 Docker 경합)로 테스트 본문 진입 전 실패 → common만 재실행:
+
+$ ./gradlew :infrastructure:common:integrationTest --tests '*V35TickerAggregateCurrencyKeyMigrationIntegrationTest' --tests '*TickerAggregationRepositoryIntegrationTest' --tests '*TickerAggregationQueryRepositoryIntegrationTest' --no-daemon
+V35TickerAggregateCurrencyKeyMigrationIntegrationTest 2/2 · TickerAggregationRepositoryIntegrationTest 3/3 · TickerAggregationQueryRepositoryIntegrationTest 2/2 — BUILD SUCCESSFUL (exit 0)
+
+$ ./gradlew :infrastructure:common:test :infrastructure:batch:test :infrastructure:api:test :apps:api:test :apps:batch:test --continue --no-daemon
+BUILD SUCCESSFUL (exit 0)
+```
 
 ## 변경 요청
 
