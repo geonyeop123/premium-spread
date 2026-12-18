@@ -367,6 +367,25 @@ WHERE signal_key LIKE 'market.%.box-%';
 
 route override 값 의미는 [account-pnl-alert.md](account-pnl-alert.md#종류별-override-env)와 같다. migration·API 변경은 없다.
 
+## 인프라 정지 구간 김프 백필
+
+인프라가 멈춰 분봉이 비면 `PremiumBackfillJob`(#195, cron `40 * * * * *`)이 기동 직후와 `scan-interval` 마다 lookback 안의 공백 분을 빗썸·바이낸스·Twelve Data 과거 시세로 채운다. `premium_minute` 에는 없는 분만 넣고(`INSERT IGNORE`) Redis 분봉 캐시에도 쓴다. 채운 분은 표본 수 `count=4` 로 구분한다. migration·Redis 계약·API 변경은 없다.
+
+백필이 정리되기 전에는 일일 요약·`BOX_HOURLY` 판정과 `BOX_UNAVAILABLE` 알림을 미룬다(`PremiumBackfillGate`). `gate-max-wait` 가 지나면 degraded 로 열어 그 시점의 데이터로 판정한다. 원천이 끊기면 그 회차는 실패로 남고 다음 스캔에서 다시 시도한다.
+
+| env | property | 기본 | 의미 |
+|---|---|---|---|
+| `PREMIUM_BACKFILL_ENABLED` | `premium-backfill.enabled` | `true` | `false` 면 Job·Scheduler 가 없고 게이트는 처음부터 열려 있다 |
+| `PREMIUM_BACKFILL_CRON` | `batch.scheduling.premium-backfill.cron` | `40 * * * * *` | Job 호출 cron |
+| `PREMIUM_BACKFILL_LOOKBACK` | `premium-backfill.lookback` | `7d` | 공백을 찾는 범위(최소 1d) |
+| `PREMIUM_BACKFILL_SCAN_INTERVAL` | `premium-backfill.scan-interval` | `10m` | 스캔 주기 |
+| `PREMIUM_BACKFILL_GATE_MAX_WAIT` | `premium-backfill.gate-max-wait` | `30m` | 알림 게이트 최대 대기 |
+| `PREMIUM_BACKFILL_ROLLUP_SETTLE` | `premium-backfill.rollup-settle` | `2m` | 백필 뒤 집계가 따라잡기를 기다리는 시간 |
+| `PREMIUM_BACKFILL_FLAT_FILL_MAX_MINUTES` | `premium-backfill.flat-fill-max-minutes` | `5` | 원천 값이 없는 분을 직전 값으로 메우는 최대 분 수 |
+| `PREMIUM_BACKFILL_MAX_BATCHES_PER_SCAN` | `premium-backfill.max-batches-per-scan` | `3` | 스캔당 최대 배치 수 |
+| `PREMIUM_BACKFILL_BITHUMB_BASE_URL`·`_BINANCE_BASE_URL` | `premium-backfill.source.*` | 각 거래소 공개 API | 원천 주소 |
+| `PREMIUM_BACKFILL_LOCK_KEY`·`_LEASE`·`_TIMEOUT` | `batch.jobs.premium-backfill.*` | 빈 값(Job 기본) | Job lock |
+
 ## 배포
 
 - **V32(`premium_box_baseline` 신규 테이블)는 additive 다.** 순수 `CREATE TABLE` 이라 롤백 SQL 은 없다. V22 와 같이 **API 를 먼저 배포한다.**

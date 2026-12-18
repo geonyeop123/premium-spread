@@ -40,6 +40,8 @@ data class BatchSchedulingProperties(
     @field:Valid val accountRealizedPnl: FixedRate = FixedRate(Duration.ofSeconds(300)),
     /** 박스 기준선(#159 design B8) — 매분 30초. 분 집계(`0 * * * * *`)와 겹치지 않는다. */
     @field:Valid val premiumBox: Cron = Cron("30 * * * * *"),
+    /** 김프 백필(#195 design D1-A) — 매분 40초. 분 집계(0초)·박스 기준선(30초)과 겹치지 않는다. */
+    @field:Valid val premiumBackfill: PremiumBackfill = PremiumBackfill(),
     @field:NotBlank val zone: String = "Asia/Seoul",
 ) {
     data class FixedRate(val fixedRate: Duration) {
@@ -51,6 +53,12 @@ data class BatchSchedulingProperties(
     data class Cron(@field:NotBlank val cron: String) {
         init {
             validateCron(cron, "premiumBox.cron")
+        }
+    }
+
+    data class PremiumBackfill(@field:NotBlank val cron: String = "40 * * * * *") {
+        init {
+            validateCron(cron, "premiumBackfill.cron")
         }
     }
 

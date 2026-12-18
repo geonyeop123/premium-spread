@@ -58,6 +58,8 @@ batch:
       startup-delay: ${OWNER_MARKET_SIGNAL_STARTUP_DELAY:10s}
     premium-box:
       cron: ${PREMIUM_BOX_CRON:30 * * * * *}
+    premium-backfill:
+      cron: ${PREMIUM_BACKFILL_CRON:40 * * * * *}
     zone: ${AGGREGATION_ZONE:Asia/Seoul}
   # Job lock override. 기본값은 DefaultJobConfigProvider 가 정본이다 — env 를 비우면 그 값을 쓴다.
   jobs:
@@ -82,6 +84,7 @@ batch:
     account-realized-pnl: { lock-key: "${ACCOUNT_REALIZED_PNL_LOCK_KEY:}", lease: "${ACCOUNT_REALIZED_PNL_LEASE:}", execution-timeout: "${ACCOUNT_REALIZED_PNL_TIMEOUT:}" }
     account-observation-retention: { lock-key: "${ACCOUNT_OBSERVATION_RETENTION_LOCK_KEY:}", lease: "${ACCOUNT_OBSERVATION_RETENTION_LEASE:}", execution-timeout: "${ACCOUNT_OBSERVATION_RETENTION_TIMEOUT:}" }
     premium-box-baseline: { lock-key: "${PREMIUM_BOX_BASELINE_LOCK_KEY:}", lease: "${PREMIUM_BOX_BASELINE_LEASE:}", execution-timeout: "${PREMIUM_BOX_BASELINE_TIMEOUT:}" }
+    premium-backfill: { lock-key: "${PREMIUM_BACKFILL_LOCK_KEY:}", lease: "${PREMIUM_BACKFILL_LEASE:}", execution-timeout: "${PREMIUM_BACKFILL_TIMEOUT:}" }
 
 # 실계정 순손익 알림 (기본 꺼짐). credential 은 환경변수로만 주입하며 기본값을 두지 않는다.
 account-pnl-monitor:
@@ -322,6 +325,20 @@ exchange-rate:
 
 aggregation:
   zone: ${AGGREGATION_ZONE:Asia/Seoul}
+
+# 인프라 정지 구간 김프 백필(#195). 기동 직후와 scan-interval 마다 lookback 안의 분봉 공백을 거래소·환율 과거 시세로 채운다.
+# 꺼 두면(false) 일일 요약·박스 알림 게이트는 처음부터 열려 있다. Twelve Data 는 exchange-rate.endpoint·api-key 를 쓴다.
+premium-backfill:
+  enabled: ${PREMIUM_BACKFILL_ENABLED:true}
+  lookback: ${PREMIUM_BACKFILL_LOOKBACK:7d}
+  scan-interval: ${PREMIUM_BACKFILL_SCAN_INTERVAL:10m}
+  gate-max-wait: ${PREMIUM_BACKFILL_GATE_MAX_WAIT:30m}
+  rollup-settle: ${PREMIUM_BACKFILL_ROLLUP_SETTLE:2m}
+  flat-fill-max-minutes: ${PREMIUM_BACKFILL_FLAT_FILL_MAX_MINUTES:5}
+  max-batches-per-scan: ${PREMIUM_BACKFILL_MAX_BATCHES_PER_SCAN:3}
+  source:
+    bithumb-base-url: ${PREMIUM_BACKFILL_BITHUMB_BASE_URL:https://api.bithumb.com}
+    binance-base-url: ${PREMIUM_BACKFILL_BINANCE_BASE_URL:https://fapi.binance.com}
 
 notification:
   email:

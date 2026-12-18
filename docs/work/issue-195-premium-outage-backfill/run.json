@@ -1,0 +1,5 @@
+{"workflow": "feature-track", "version": 2, "mode": "orca-worker", "track": "L", "track_reason": "4개 모듈 + 게이트 순서·insert-if-absent",
+ "upgraded_from": null, "user_override": false, "delegated_tasks": 0,
+ "codex": {"mode": "focused", "spec_rounds": 2, "findings": 3, "fixed": 1, "held": 2, "timeout": false},
+ "claude_review": {"findings": 3, "fixed": 1},
+ "dod_verdict": "PASS", "mr_url": "https://github.com/geonyeop123/premium-spread/pull/244"}

@@ -4,6 +4,7 @@ import io.premiumspread.application.common.DefaultJobConfigProvider
 import io.premiumspread.application.common.JobConfigProvider
 import io.premiumspread.application.common.JobExecutor
 import io.premiumspread.application.common.JobResult
+import io.premiumspread.application.job.premium.PremiumBackfillGate
 import io.premiumspread.domain.accountpnl.AccountOpenEpisodeReadPort
 import io.premiumspread.domain.accountpnl.AccountPnlLatest
 import io.premiumspread.domain.accountpnl.AccountPnlLatestStore
@@ -83,6 +84,7 @@ class OwnerMarketSignalJob(
     private val jobConfigs: JobConfigProvider = DefaultJobConfigProvider,
     private val boxSignal: BoxSignalSource? = null,
     private val openEpisodes: AccountOpenEpisodeReadPort? = null,
+    private val backfillGate: PremiumBackfillGate = PremiumBackfillGate.OPEN,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -161,6 +163,8 @@ class OwnerMarketSignalJob(
         val pairKey = target.pairKey
         val observation = round.observation
         fun state(key: String, kind: OwnerAlertKind) = loaded[key] ?: MarketAlertState.initial(key, kind)
+        // 일일 요약·정시 보고는 지난 구간 집계를 그대로 읽는다 — 정지 구간 백필이 끝나기 전에는 보내지 않는다(#195 D3-A)
+        val backfillSettled = backfillGate.isOpen()
 
         val decisions = mutableListOf<MarketDecision>()
         decisions += PremiumSwingPolicy.decide(
@@ -192,15 +196,17 @@ class OwnerMarketSignalJob(
             now,
         )
         val summaryState = state(MarketKeys.dailySummary(pairKey), OwnerAlertKind.DAILY_SUMMARY)
-        if (DailySummaryPolicy.due(summaryState, settings, now, zone)) {
+        if (backfillSettled && DailySummaryPolicy.due(summaryState, settings, now, zone)) {
             summaryInput(target.batchMarket, round)?.let {
                 decisions += DailySummaryPolicy.decide(summaryState, pair, it, settings, now, zone)
             }
         }
 
         boxSignal?.let { source ->
-            hourlyDecision(state(MarketKeys.boxHourly(pairKey), OwnerAlertKind.BOX_HOURLY), pair, round, now)
-                ?.let { decisions += it }
+            if (backfillSettled) {
+                hourlyDecision(state(MarketKeys.boxHourly(pairKey), OwnerAlertKind.BOX_HOURLY), pair, round, now)
+                    ?.let { decisions += it }
+            }
             val box = round.boxRead.getOrNull()
             decisions += boxDecision(source, target, observation, box, round.reads.pnl.getOrNull(), loaded, now)
             decisions += extremeDecision(source, target, observation, box, loaded, now)

@@ -175,6 +175,17 @@ PremiumBoxBaselineScheduler (cron 매분 30초) → PremiumBoxBaselineJob (JobEx
 
 운영 절차는 [`docs/runbooks/owner-market-alert.md`](../../docs/runbooks/owner-market-alert.md#30일-김프-박스-기준선)를 따른다.
 
+인프라 정지 구간 백필(#195)은 별도 Job 이 맡는다.
+
+```text
+PremiumBackfillScheduler (cron 매분 40초) → PremiumBackfillJob (JobExecutor)
+  → Domain MinuteGaps(공백 분) → PremiumSourceHistoryPort(빗썸·바이낸스·Twelve Data 과거 시세)
+  → PremiumBackfillWritePort: premium_minute insert-if-absent + Redis 분봉 캐시 (count=4 표식)
+  → PremiumBackfillGate: 정리 전에는 일일요약·BOX_HOURLY·BOX_UNAVAILABLE 을 미룬다 (gate-max-wait 뒤 degraded 로 연다)
+```
+
+절차와 설정은 [runbook](../../docs/runbooks/owner-market-alert.md#인프라-정지-구간-김프-백필)을 따른다.
+
 박스 진입·정리·근접 신호(#161)는 시장 알림 Job 이 판정한다. 직전 완성 분봉 close 를 당일 박스(`PremiumBoxStore`)와 `account_pnl_latest` 포지션에 견줘 `BOX_ENTRY`·`BOX_EXIT`·`BOX_APPROACH` 를 enqueue 하고, 무장 상태는 `owner_market_alert_state` 의 `lastNotifiedAt` 으로 둔다(새 테이블 없음). 박스·포지션·분봉 중 하나라도 없거나 오래되면 그 회차는 판정을 보류하고 상태를 바꾸지 않는다. 절차는 [runbook](../../docs/runbooks/owner-market-alert.md#박스-진입정리근접-신호)을 따른다.
 
 박스 극값 알림·요약 확장(#162)도 같은 Job 이 맡는다. 직전 완성 분봉 close 가 당일 박스의 30일 최고를 넘거나 최저 아래면 `PREMIUM_BOX_EXTREME`(MARKET·SILENT·메일 없음)을 방향별 쿨다운으로 enqueue 하고, 상태는 `owner_market_alert_state` 의 `market.{pairKey}.box-extreme-high|low` 행이다(migration 없음). 일일 요약은 박스 P30·P80·폭·현재 위치와 보유 기간을 싣는다. 보유 기간은 Job 이 선택 주입받는 Domain port `AccountOpenEpisodeReadPort` 의 열린 에피소드 `opened_at` 에서 읽는다.

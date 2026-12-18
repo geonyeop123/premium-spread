@@ -4,6 +4,7 @@ import io.premiumspread.application.common.DefaultJobConfigProvider
 import io.premiumspread.application.common.JobConfigProvider
 import io.premiumspread.application.common.JobExecutor
 import io.premiumspread.application.common.JobResult
+import io.premiumspread.application.job.premium.PremiumBackfillGate
 import io.premiumspread.domain.accountpnl.OwnerAlertOutbox
 import io.premiumspread.domain.accountpnl.OwnerAlertRows
 import io.premiumspread.domain.aggregation.AggregationUnit
@@ -49,6 +50,7 @@ class PremiumBoxBaselineJob(
     private val settings: PremiumBoxSettings = PremiumBoxSettings(),
     private val zone: ZoneId = BOX_ZONE,
     private val jobConfigs: JobConfigProvider = DefaultJobConfigProvider,
+    private val backfillGate: PremiumBackfillGate = PremiumBackfillGate.OPEN,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -85,7 +87,8 @@ class PremiumBoxBaselineJob(
         }
 
         val pastDeadline = now >= at(day, settings.computeDeadline)
-        if (pastDeadline) {
+        // 정지 구간 백필이 끝나기 전에는 23:59 분봉이 곧 채워질 수 있어 BOX_UNAVAILABLE 을 미룬다(#195 D3-A)
+        if (pastDeadline && backfillGate.isOpen()) {
             val message = PremiumBoxAlertContent.unavailable(pair, day, outcome, window, now, zone)
             val rows = OwnerAlertRows.expand(message, routing.resolve(OwnerAlertKind.BOX_UNAVAILABLE))
             if (rows.isNotEmpty()) outbox.enqueue(emptyList(), rows)
