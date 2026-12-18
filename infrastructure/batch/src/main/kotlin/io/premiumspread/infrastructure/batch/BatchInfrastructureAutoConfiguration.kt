@@ -27,6 +27,7 @@ import io.premiumspread.infrastructure.batch.cache.FxCacheService
 import io.premiumspread.infrastructure.batch.cache.FxRateReadAdapter
 import io.premiumspread.infrastructure.batch.cache.PremiumAggregateAdapter
 import io.premiumspread.infrastructure.batch.cache.PremiumAggregationCacheOperationsImpl
+import io.premiumspread.infrastructure.batch.cache.PremiumBackfillWriteAdapter
 import io.premiumspread.infrastructure.batch.cache.PremiumCacheService
 import io.premiumspread.infrastructure.batch.cache.PremiumReadAdapter
 import io.premiumspread.infrastructure.batch.cache.PremiumSecondsCacheOperationsImpl
@@ -176,6 +177,7 @@ data class BatchMarketProperties(
     FxCacheService::class,
     PremiumAggregateAdapter::class,
     PremiumAggregationCacheOperationsImpl::class,
+    PremiumBackfillWriteAdapter::class,
     PremiumCacheService::class,
     PremiumReadAdapter::class,
     PremiumSecondsCacheOperationsImpl::class,
