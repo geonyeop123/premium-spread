@@ -1,6 +1,6 @@
 # 개발자 이해문서 — feat: 인프라 정지 구간 김프 시세를 자동으로 백필한다
 
-- PR/MR: (생성 전) — 이슈 [#195](https://github.com/geonyeop123/premium-spread/issues/195)
+- PR/MR: https://github.com/geonyeop123/premium-spread/pull/244 — 이슈 [#195](https://github.com/geonyeop123/premium-spread/issues/195)
 - 브랜치: feat/issue-195-premium-outage-backfill ← dev
 - 작성: 2026-12-18 · 문맥: warm
 
