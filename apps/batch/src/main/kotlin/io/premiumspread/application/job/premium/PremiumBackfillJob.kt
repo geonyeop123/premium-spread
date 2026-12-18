@@ -104,7 +104,8 @@ class PremiumBackfillJob(
 
         val failures = mutableListOf<Exception>()
         val fill = fill(target, minutes, readFrom, scanTo, now, failures)
-        if (fill.inserted) minutes = readMinutes(pair, readFrom, scanTo)
+        // 묶음이 중간에 실패해도 그 전에 commit 된 분봉이 있을 수 있어 다시 읽는다
+        if (fill.inserted || fill.failed) minutes = readMinutes(pair, readFrom, scanTo)
 
         val backfilled = minutes.filter { it.count == BackfillMinuteBars.SAMPLE_COUNT }
         val hoursOk = attempt(failures, "hours") { reconcileHours(pair, minutes, backfilled, readFrom, now) } != null
@@ -152,12 +153,17 @@ class PremiumBackfillJob(
 
         var inserted = false
         for (batch in batches.take(settings.maxBatchesPerScan)) {
-            val insertedBars = attempt(failures, "fill") { fillBatch(target, batch) } ?: return FillResult(inserted, false)
+            val insertedBars = attempt(failures, "fill") { fillBatch(target, batch) }
+            if (insertedBars == null) {
+                // insert 는 행마다 commit 한다 — 실패 전에 들어간 분봉은 이번 스캔의 rewriteRedis 가(그것도 실패하면 다음 스캔이) 쓴다
+                redisDirty = true
+                return FillResult(inserted, complete = false, failed = true)
+            }
             if (insertedBars.isEmpty()) continue
             inserted = true
             attempt(failures, "cache") { cacheRecent(insertedBars, now) }
         }
-        return FillResult(inserted, complete = batches.size <= settings.maxBatchesPerScan)
+        return FillResult(inserted, complete = batches.size <= settings.maxBatchesPerScan, failed = false)
     }
 
     private fun fillBatch(target: BatchMarket, batch: Batch): List<PremiumAggregationSnapshot> {
@@ -290,7 +296,7 @@ class PremiumBackfillJob(
         }
     }
 
-    /** 첫 스캔이거나 직전 Redis 쓰기가 실패했으면 DB 의 25시간 이내 count=4 분봉을 Redis 분봉에 다시 쓴다. */
+    /** 첫 스캔이거나 직전 Redis 쓰기·분봉 묶음이 실패했으면 DB 의 25시간 이내 count=4 분봉을 Redis 분봉에 다시 쓴다. */
     private fun rewriteRedis(backfilled: List<PremiumAggregationSnapshot>, now: Instant) {
         if (!redisDirty) return
         val recent = backfilled.filter { it.observedAt >= now.minus(settings.redisMinuteRetention) }
@@ -312,7 +318,7 @@ class PremiumBackfillJob(
 
     private data class Batch(val from: Instant, val to: Instant, val gaps: List<MinuteGap>)
 
-    private data class FillResult(val inserted: Boolean, val complete: Boolean)
+    private data class FillResult(val inserted: Boolean, val complete: Boolean, val failed: Boolean)
 
     companion object {
         const val UNSUPPORTED_PAIR = "unsupported-pair"

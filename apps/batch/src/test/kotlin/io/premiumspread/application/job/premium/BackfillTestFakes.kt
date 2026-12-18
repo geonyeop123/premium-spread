@@ -33,6 +33,9 @@ class FakeAggregationStore : PremiumAggregationReadPort, PremiumAggregatePort, P
     val failingSaves = mutableSetOf<Pair<AggregationUnit, Instant>>()
     var cacheFailure: Exception? = null
 
+    /** 값이 있으면 그만큼 분봉을 넣은 뒤 예외를 던진다(행마다 commit 하는 저장소가 중간에 끊긴 경우). */
+    var insertFailAfter: Int? = null
+
     fun put(vararg bars: PremiumAggregationSnapshot, unit: AggregationUnit = AggregationUnit.MINUTE) {
         bars.forEach { rows.getValue(unit)[it.observedAt] = it }
     }
@@ -55,7 +58,12 @@ class FakeAggregationStore : PremiumAggregationReadPort, PremiumAggregatePort, P
     override fun insertMinutesIfAbsent(bars: List<PremiumAggregationSnapshot>): List<Instant> {
         inserts += bars
         val minutes = rows.getValue(AggregationUnit.MINUTE)
-        return bars.filter { it.observedAt !in minutes }.onEach { minutes[it.observedAt] = it }.map { it.observedAt }
+        val absent = bars.filter { it.observedAt !in minutes }
+        insertFailAfter?.let { limit ->
+            absent.take(limit).forEach { minutes[it.observedAt] = it }
+            throw IllegalStateException("insert failed")
+        }
+        return absent.onEach { minutes[it.observedAt] = it }.map { it.observedAt }
     }
 
     override fun cacheMinutes(bars: List<PremiumAggregationSnapshot>) {

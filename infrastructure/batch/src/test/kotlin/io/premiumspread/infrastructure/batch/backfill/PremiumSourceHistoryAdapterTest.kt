@@ -80,6 +80,8 @@ class PremiumSourceHistoryAdapterTest {
     fun `환율은 3일 조각으로 받고 공백 앞 30분부터 담으며 키는 헤더로만 보낸다`() {
         val to = T0.plus(Duration.ofDays(7))
         exchange.fx(T0.minus(Duration.ofHours(2)), to.plus(Duration.ofHours(1)), stepMinutes = 15)
+        // 빗썸 이력이 구간 시작까지 이어져야 원천 예외가 나지 않는다(구간 첫 분 하나면 첫 페이지에서 끝난다)
+        exchange.bithumb(T0, T0.plus(Duration.ofMinutes(1)))
 
         val history = adapter().load(btc(), T0, to)
 
@@ -142,6 +144,18 @@ class PremiumSourceHistoryAdapterTest {
         assertThatThrownBy { adapter(maxRetries = 3).load(btc(), T0, T0.plus(Duration.ofMinutes(10))) }
             .isInstanceOf(PremiumSourceHistoryException::class.java)
         assertThat(exchange.requests(BINANCE_PATH)).hasSize(1)
+    }
+
+    @Test
+    fun `빗썸 페이지가 구간 시작에 닿기 전에 비면 받은 만큼 쓰지 않고 원천 예외를 던진다`() {
+        // 빗썸은 to 이전에 있는 봉을 최신순으로 주므로, 구간 시작 전에 빈 페이지가 오면 끝까지 받지 못한 것이다(D2-A)
+        exchange.bithumb(T0.plus(Duration.ofMinutes(5)), T0.plus(Duration.ofMinutes(10)))
+        exchange.binance(T0, T0.plus(Duration.ofMinutes(10)))
+        exchange.fx(T0.minus(Duration.ofHours(1)), T0.plus(Duration.ofMinutes(10)))
+
+        assertThatThrownBy { adapter().load(btc(), T0, T0.plus(Duration.ofMinutes(10))) }
+            .isInstanceOf(PremiumSourceHistoryException::class.java)
+            .hasMessageContaining("bithumb")
     }
 
     @Test

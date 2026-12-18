@@ -84,7 +84,10 @@ class PremiumSourceHistoryAdapter(
         throw PremiumSourceHistoryException("$name history request failed: ${cause.javaClass.simpleName}", cause)
     }
 
-    /** 빗썸은 `to` 이전 봉을 최신순으로 준다. 가장 오래된 봉을 다음 커서로 삼아 [from]까지 거꾸로 받는다. */
+    /**
+     * 빗썸은 `to` 이전에 있는 봉을 최신순으로 준다(체결 없는 분은 건너뛴다). 가장 오래된 봉을 다음 커서로 삼아 [from]까지
+     * 거꾸로 받는다. [from]에 닿기 전에 빈 페이지나 커서가 줄지 않는 페이지가 오면 끝까지 받지 못한 것이라 예외다(D2-A).
+     */
     private fun bithumb(market: String, from: Instant, to: Instant): List<SourceCandle> {
         val candles = TreeMap<Instant, SourceCandle>()
         var cursor = to
@@ -104,10 +107,10 @@ class PremiumSourceHistoryAdapter(
                     close = node.decimal("trade_price"),
                 )
             }
-            if (page.isEmpty()) break
+            if (page.isEmpty()) throw PremiumSourceHistoryException("bithumb history ended before the requested start")
             page.filter { it.minuteAt >= from && it.minuteAt < to }.forEach { candles[it.minuteAt] = it }
             val oldest = page.minOf { it.minuteAt }
-            if (oldest >= cursor) break
+            if (oldest >= cursor) throw PremiumSourceHistoryException("bithumb history page did not advance")
             cursor = oldest
             pause()
         }

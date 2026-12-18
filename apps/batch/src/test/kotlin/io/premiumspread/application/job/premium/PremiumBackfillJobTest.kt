@@ -166,6 +166,29 @@ class PremiumBackfillJobTest {
     }
 
     @Test
+    fun `분봉 insert 가 중간에 끊기면 이미 들어간 분봉도 Redis 에 쓰고 남은 공백은 다음 스캔에서 채운다`() {
+        twoHourOutage()
+        val clock = MutableClock(at("2026-12-10T00:00:10Z"))
+        val gate = gate(clock)
+        val job = job(clock, gate)
+        clock.set(at("2026-12-10T00:01:00Z"))
+        store.insertFailAfter = 30
+
+        assertThat(job.run()).isInstanceOf(JobResult.Failure::class.java)
+        assertThat(backfilled()).hasSize(30)
+        assertThat(gate.isOpen()).isFalse()
+
+        store.insertFailAfter = null
+        clock.set(at("2026-12-10T00:11:00Z"))
+        assertThat(job.run()).isEqualTo(JobResult.Success)
+
+        assertThat(backfilled()).hasSize(120)
+        assertThat(store.caches.flatten().map { it.observedAt }.toSet())
+            .containsExactlyInAnyOrderElementsOf(backfilled().map { it.observedAt })
+        assertThat(gate.isOpen()).isTrue()
+    }
+
+    @Test
     fun `끝난 지 rollup-settle 이 안 된 시간봉과 일봉은 다음 실행에 쓰고 그때까지 게이트를 닫아 둔다`() {
         realtimeMinutes("2026-12-09T22:00:00Z", "2026-12-09T22:30:00Z")
         realtimeMinutes("2026-12-09T23:59:00Z", "2026-12-10T01:00:00Z")
