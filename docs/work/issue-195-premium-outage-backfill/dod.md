@@ -1,0 +1,95 @@
+---
+feature: 인프라 정지 구간 김프 시세 자동 백필 (분봉·시간봉·일봉·박스)
+slug: issue-195-premium-outage-backfill
+status: DRAFT
+frozen_at:
+verdict_commit:
+source: https://github.com/geonyeop123/premium-spread/issues/195 , docs/work/issue-195-premium-outage-backfill/design.md
+---
+
+## 범위
+
+**포함**
+
+- 분봉 공백 탐지(D4): 앞뒤가 실제 분봉으로 막힌 결측, lookback 7일
+- 3원천(빗썸 1분봉·바이낸스 선물 1분봉·Twelve Data USD/KRW 1min) 과거 시세 adapter, 페이지·3일 분할·재시도, 실패 시 예외(D2)
+- 백필 분봉 계산(F3·D5·D6): 4쌍 김프, count=4, 빗썸 평탄 채움 5분 상한, 환율 as-of
+- `premium_minute` insert-if-absent + Redis 분봉(25시간 이내) 쓰기(D7)
+- 끝난 시간봉·일봉 재계산(DB+Redis), 지난 날짜 박스 saveIfAbsent(F6·D7)
+- `PremiumBackfillJob`·Scheduler·JobId·설정, 기동 게이트(D3)와 두 알림 Job의 게이트 확인
+
+**제외** *(명시적으로 하지 않는 것)*
+
+- 화면의 count=4 봉 구분, 초 단위 김프·호가·실계정 관측 복구
+- 기본 pair 외 MarketPair, 운영자 수동 엔드포인트
+- 7일보다 긴 정지, 이력 없는 새 환경 채움
+- `ticker_*` 집계(#239), Flyway migration(V36 미사용)
+- Redis key·TTL·payload 계약 변경
+
+## 기존 gate 조사
+
+| 찾아본 것 | 있었나 | 쓸 수 있나 |
+|---|---|---|
+| architecture test | 있음 — root `architectureTest` (모듈 의존, Domain 금지 import, 앱의 infrastructure import 금지) | 쓴다 — 새 포트·adapter 경계(D8)를 그대로 검사한다. 회귀 방어선 R2 |
+| lint 규칙 | 있음 — CI `ktlint` (`.ci-tools/ktlint.jar`) | CI에서 돈다. 수용기준이 아니라 회귀 방어선 |
+| custom gradle task | 있음 — `verifyTestIsolationPolicy`, `verifyCoverageExclusions`, `:infrastructure:common:verifyMigrations`, `harnessCheck` | migration을 추가하지 않으므로 `verifyMigrations`는 회귀 방어선 R3 |
+| CI job | 있음 — `.github/workflows/quality-gate.yml` (compile·architectureTest·unit+jacoco·api/batch integrationTest·ktlint) | PR에서 돈다. 로컬 최종 검증은 `.ai/rules/testing.md` 전체 명령 |
+| 기존 테스트 | `PremiumBoxBaselineJobTest`, `OwnerMarketSignalJobTest`, `PremiumAggregationJobIntegrationTest`, `PremiumBoxBaselineIntegrationTest`, `ExchangeRateClientTest`(MockWebServer) | 패턴을 따라 새 테스트를 만든다. 기존 테스트는 회귀 방어선 R1 |
+
+## 수용기준
+
+| # | 수용기준 (관찰 가능) | 근거 | 출처 | 티어 | 검증 수단 | 검증 명령 | 통과 조건 |
+|---|---|---|---|---|---|---|---|
+| AC1 | 분봉 시각 목록과 스캔 구간이 주어지면 `MinuteGaps.find`가 앞뒤 모두 실제 분봉이 있는 연속 결측만 `[첫 결측, 뒤쪽 첫 분봉)`으로 돌려주고, 마지막 분봉 뒤 결측과 구간 시작 쪽이 막히지 않은 결측은 돌려주지 않는다 | F7, D4 | `요구` | T1 | `신규테스트` `io.premiumspread.domain.premium.backfill.MinuteGapsTest` | `./gradlew :domain:test --tests io.premiumspread.domain.premium.backfill.MinuteGapsTest --offline` | exit 0 |
+| AC2 | 3원천 분봉이 주어지면 `BackfillMinuteBars.build`가 분마다 open=시가 쌍·close=종가 쌍·high/low=4쌍 최대·최소·avg=4쌍 평균(4자리 HALF_UP)·count=4·fx=as-of 환율 4자리인 봉을 만들고, 빗썸 연속 결측 5분 이하는 직전 종가로 채우며 6분 이상 연속 결측과 바이낸스 결측 분은 봉을 만들지 않는다 | F3, F4, D5, D6 | `요구` | T1 | `신규테스트` `io.premiumspread.domain.premium.backfill.BackfillMinuteBarsTest` | `./gradlew :domain:test --tests io.premiumspread.domain.premium.backfill.BackfillMinuteBarsTest --offline` | exit 0 |
+| AC3 | 하위 봉 목록이 주어지면 `PremiumRollup.of`가 high=max·low=min·open=첫 봉·close=마지막 봉·avg=Σ(avg·count)/Σcount 4자리 HALF_UP·count=Σcount·fx=마지막 봉 fx인 상위 봉을 돌려준다 | F6, D7 (`aggregateData`와 같은 공식) | `요구` | T1 | `신규테스트` `io.premiumspread.domain.premium.backfill.PremiumRollupTest` | `./gradlew :domain:test --tests io.premiumspread.domain.premium.backfill.PremiumRollupTest --offline` | exit 0 |
+| AC4 | MockWebServer 원천에 대해 `PremiumSourceHistoryAdapter.load`가 빗썸을 `to` 커서로 거꾸로 페이지 받고, 바이낸스를 1500개씩, Twelve Data를 3일 단위로 나눠 받아 구간 전체를 돌려주며, 재시도 뒤에도 실패한 요청·`status != ok`·기본 외 pair에서는 결과 없이 예외를 던진다 | F1, F2, D2-A, D8 | `요구` | T1 | `신규테스트` `io.premiumspread.infrastructure.batch.backfill.PremiumSourceHistoryAdapterTest` | `./gradlew :infrastructure:batch:test --tests io.premiumspread.infrastructure.batch.backfill.PremiumSourceHistoryAdapterTest --offline` | exit 0 |
+| AC5 | 실제 MySQL에서 `insertMinutesIfAbsent`가 이미 있는 분 행의 값을 바꾸지 않고 없는 분만 넣으며, 실제로 넣은 분 시각만 돌려준다 | D7, architecture.md "DB가 정본" | `추론` | T1 | `신규테스트` `io.premiumspread.infrastructure.common.persistence.jdbc.premium.PremiumMinuteInsertIfAbsentIntegrationTest` | `./gradlew :infrastructure:common:integrationTest --tests io.premiumspread.infrastructure.common.persistence.jdbc.premium.PremiumMinuteInsertIfAbsentIntegrationTest --offline` | exit 0 |
+| AC6 | `PremiumBackfillJob`이 (a) 기동 뒤 실시간 분봉이 없으면 `Skipped(awaiting-realtime-minute)`로 아무것도 쓰지 않고 게이트를 닫아 두며, (b) 원천 load가 예외면 그 공백에 아무것도 쓰지 않고 `Failure`를 돌려주고 다음 스캔에서 다시 load하며, (c) 시간봉·일봉 쓰기가 실패하면 다음 스캔에서 load 없이 재계산만 다시 하고, (d) 게이트가 열린 뒤에는 scan-interval 전에 스캔하지 않는다 | D1-A, D2-A, D3-A, D4, D7 | `요구` | T1 | `신규테스트` `io.premiumspread.application.job.premium.PremiumBackfillJobTest` | `./gradlew :apps:batch:test --tests io.premiumspread.application.job.premium.PremiumBackfillJobTest --offline` | exit 0 |
+| AC7 | 백필 게이트가 닫혀 있으면 `OwnerMarketSignalJob`은 일일 요약·BOX_HOURLY 알림 행을 만들지 않고 그 상태를 바꾸지 않으며, `PremiumBoxBaselineJob`은 마감 뒤 BOX_UNAVAILABLE 행을 만들지 않는다. 게이트가 열린 다음 회차에는 둘 다 기존대로 나간다. 게이트는 기동 후 gate-max-wait가 지나면 첫 정리 없이도 열린다 | F8, D3-A | `요구` | T1 | `신규테스트` `io.premiumspread.application.job.ownermarket.BackfillGateAlertTest` | `./gradlew :apps:batch:test --tests io.premiumspread.application.job.ownermarket.BackfillGateAlertTest --offline` | exit 0 |
+| AC8 | MySQL·Redis Testcontainers와 MockWebServer 원천으로 2일에 걸친 공백을 만들면 한 번의 Job 실행 뒤 (a) `premium_minute`에 count=4 분봉이 들어가고 기존 실시간 분봉은 그대로이며, (b) Redis `...:minutes`에는 25시간 이내 백필 분만 있고 키 TTL이 다시 걸리며, (c) 끝난 시간봉·일봉이 DB와 Redis `...:hours`/`...:days`(일봉 score=KST 자정)에 있고, (d) 행이 없던 지난 날짜 박스가 생기고 이미 있던 박스 행은 값이 그대로다 | F5, F6, D7 | `요구` | T1 | `신규테스트` `io.premiumspread.application.job.PremiumBackfillJobIntegrationTest` | `./gradlew :apps:batch:integrationTest --tests io.premiumspread.application.job.PremiumBackfillJobIntegrationTest --offline` | exit 0 |
+
+**기준 개수**: 8개
+
+**분할하지 않는 이유**: (8개 이하라 필수 아님)
+
+**티어 강등 사유**: 없음 (전부 T1)
+
+## 검사 산출물
+
+신규스크립트 없음.
+
+## 회귀 방어선
+
+| # | 지켜야 할 동작 | 검증 명령 |
+|---|---|---|
+| R1 | 기존 unit·integration 테스트(집계 Job·박스 Job·시장 알림 Job 포함) 통과 | `./gradlew test architectureTest :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest :apps:api:integrationTest :apps:batch:integrationTest :infrastructure:api:integrationTest --parallel --continue --offline --no-daemon` |
+| R2 | 모듈·계층 경계 (앱의 infrastructure import 금지, Domain 금지 의존) | `./gradlew architectureTest --offline` (R1에 포함) |
+| R3 | migration 무변경 (V1~V34 불변, V36 미사용) | `./gradlew :infrastructure:common:verifyMigrations --offline` (R1에 포함) |
+
+## 증거 로그
+
+> 구현 중 append only. 지우거나 고쳐 쓰지 말 것.
+> RED는 각 신규 테스트 클래스를 처음 작성한 직후(구현 전) 실행해 기대한 assertion 실패로 남긴다.
+> 작성 시점(Gate 1)에는 테스트 클래스가 아직 없어 위 명령은 "No tests found"로 실패한다 — 이것은 RED가 아니다.
+
+## 사람 확인 (T4)
+
+없음.
+
+## 변경 요청
+
+| 대상 | 변경 전 | 변경 후 | 사유 | 승인 |
+|---|---|---|---|---|
+
+## 최종 판정
+
+```
+DoD VERDICT: issue-195-premium-outage-backfill @ <commit SHA>
+  수용기준 표:     8개  (T1 8 · T2 0 · T3 0 · T4 0)
+  T1/T2 자동:      8개 중 <p>개 PASS
+  T3 기록 제출:    0개 중 0건
+  T4 사람 확인:    0개 중 0건 완료, 0건 대기
+  변경 요청:       <k>건
+  =>
+```
