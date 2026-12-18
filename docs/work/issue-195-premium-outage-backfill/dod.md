@@ -74,6 +74,13 @@ source: https://github.com/geonyeop123/premium-spread/issues/195 , docs/work/iss
 > RED는 각 신규 테스트 클래스를 처음 작성한 직후(구현 전) 실행해 기대한 assertion 실패로 남긴다.
 > 작성 시점(Gate 1)에는 테스트 클래스가 아직 없어 위 명령은 "No tests found"로 실패한다 — 이것은 RED가 아니다.
 
+| 시각 | 기준 | 단계 | 명령 | 결과 |
+|---|---|---|---|---|
+| 2026-12-18 | AC1 | RED | `./gradlew :domain:test --tests 'io.premiumspread.domain.premium.backfill.*' --offline` | MinuteGapsTest 6건 중 4건 실패: `Expecting actual: [] to contain exactly [MinuteGap(from=2026-…` (스텁이 빈 목록을 돌려줌) |
+| 2026-12-18 | AC2 | RED | 같음 | BackfillMinuteBarsTest 10건 중 9건 실패: `Expected size: 1 but was: 0`, `Expecting actual: [] to contain exactly [1000.0000, …` (빈 결과를 기대하는 1건만 통과) |
+| 2026-12-18 | AC3 | RED | `./gradlew :domain:test --tests 'io.premiumspread.domain.premium.backfill.PremiumRollupTest' --offline` | 4건 중 3건 실패: `Expecting actual not to be null` |
+| 2026-12-18 | AC1·AC2·AC3 | GREEN | `./gradlew :domain:test --tests 'io.premiumspread.domain.premium.backfill.*' --offline` | MinuteGapsTest 6/6, BackfillMinuteBarsTest 10/10, PremiumRollupTest 4/4 통과. `:domain:test` 전체 통과 |
+
 ## 사람 확인 (T4)
 
 없음.
