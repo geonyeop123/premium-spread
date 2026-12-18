@@ -159,6 +159,18 @@ class PremiumSourceHistoryAdapterTest {
     }
 
     @Test
+    fun `바이낸스 페이지가 startTime 보다 진행하지 않으면 받은 만큼 쓰지 않고 원천 예외를 던진다`() {
+        exchange.bithumb(T0, T0.plus(Duration.ofMinutes(10)))
+        exchange.binance(T0, T0.plus(Duration.ofMinutes(10)))
+        exchange.fx(T0.minus(Duration.ofHours(1)), T0.plus(Duration.ofMinutes(10)))
+        exchange.binanceStale = true
+
+        assertThatThrownBy { adapter().load(btc(), T0.plus(Duration.ofMinutes(5)), T0.plus(Duration.ofMinutes(10))) }
+            .isInstanceOf(PremiumSourceHistoryException::class.java)
+            .hasMessageContaining("binance")
+    }
+
+    @Test
     fun `환율 API가 오류 상태를 주면 키 없이 원천 예외를 던진다`() {
         exchange.bithumb(T0, T0.plus(Duration.ofMinutes(10)))
         exchange.binance(T0, T0.plus(Duration.ofMinutes(10)))
@@ -220,6 +232,9 @@ class PremiumSourceHistoryAdapterTest {
         private val recorded = CopyOnWriteArrayList<RecordedRequest>()
         var tdError = false
 
+        /** true 면 바이낸스가 startTime 이전의 오래된 봉만 준다(진행하지 않는 페이지). */
+        var binanceStale = false
+
         fun bithumb(from: Instant, to: Instant) = bithumb.addAll(minutes(from, to))
 
         fun binance(from: Instant, to: Instant) = binance.addAll(minutes(from, to))
@@ -266,7 +281,7 @@ class PremiumSourceHistoryAdapterTest {
         }
 
         private fun binancePage(start: Instant, end: Instant, limit: Int): MockResponse {
-            val page = binance.filter { it >= start && it <= end }.take(limit)
+            val page = binance.filter { if (binanceStale) it < start else it >= start && it <= end }.take(limit)
             val body = page.joinToString(",", "[", "]") { minute ->
                 val openTime = minute.toEpochMilli()
                 """[$openTime,"${foreignPrice(minute, 0)}","${foreignPrice(minute, 1)}","${foreignPrice(minute, 2)}",""" +

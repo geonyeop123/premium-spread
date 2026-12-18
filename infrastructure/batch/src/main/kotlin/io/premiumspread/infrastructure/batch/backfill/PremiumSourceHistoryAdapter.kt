@@ -117,7 +117,10 @@ class PremiumSourceHistoryAdapter(
         return candles.values.toList()
     }
 
-    /** 바이낸스는 `startTime`부터 시간순으로 [BINANCE_PAGE]개씩 준다. */
+    /**
+     * 바이낸스는 `startTime`부터 시간순으로 [BINANCE_PAGE]개씩 준다. 빈 페이지는 남은 구간에 봉이 없다는 뜻이라 결측으로
+     * 끝낸다(D2). 봉은 있는데 `startTime`보다 진행하지 않는 페이지는 잘못된 응답이라 예외다(D2-A).
+     */
     private fun binance(symbol: String, from: Instant, to: Instant): List<SourceCandle> {
         val candles = TreeMap<Instant, SourceCandle>()
         var start = from
@@ -142,7 +145,7 @@ class PremiumSourceHistoryAdapter(
             if (page.isEmpty()) break
             page.filter { it.minuteAt >= from && it.minuteAt < to }.forEach { candles[it.minuteAt] = it }
             val next = page.maxOf { it.minuteAt }.plus(ONE_MINUTE)
-            if (next <= start) break
+            if (next <= start) throw PremiumSourceHistoryException("binance history page did not advance")
             start = next
             pause()
         }
