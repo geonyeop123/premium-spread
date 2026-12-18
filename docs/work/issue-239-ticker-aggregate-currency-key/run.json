@@ -4,4 +4,4 @@
  "codex": {"mode": "standard", "spec_rounds": 0, "findings": 0, "fixed": 0, "held": 0, "timeout": false},
  "claude_review": {"findings": 4, "fixed": 3, "held": 1},
  "full_suite": {"commit": "efff3c75", "tests": 2707, "failed": 0, "skipped": 0, "offline": false},
- "dod_verdict": "PASS", "mr_url": null}
+ "dod_verdict": "PASS", "mr_url": "https://github.com/geonyeop123/premium-spread/pull/243"}
