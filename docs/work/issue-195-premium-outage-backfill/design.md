@@ -133,7 +133,7 @@ D1~D3 사용자 승인(A안, 2026-12-18) 뒤 plan.md P1~P8로 정했다. 요지�
 - 가까운 공백(6시간 이내, 묶음 3일 이하)은 원천을 한 번 받는다. 한 스캔은 최대 3묶음이고 나머지는 다음 실행(매분)으로 넘기며 그동안 게이트를 열지 않는다 — Twelve Data 분당 8회 한도
 - 처리한 묶음 구간을 프로세스 메모리에 기억해, 빗썸 점검·바이낸스 결측으로 남은 작은 결측을 다시 받지 않는다(D4 보완)
 - 박스 후보 날짜 D는 `[D−30일, D+1일)`에 count=4 분봉이 있고 행이 없는 지난 날짜다. 정지가 D일 00:05 전에 시작된 경우를 포함하기 위함이다
-- insert-if-absent는 `INSERT … SELECT … WHERE NOT EXISTS` + 중복 키 예외 무시로 한다. `INSERT IGNORE`는 값 오류까지 경고로 낮추므로 쓰지 않는다
+- insert-if-absent는 평범한 `INSERT` + 중복 키 예외(`DuplicateKeyException`)를 "넣지 않음"으로 본다(`JdbcPremiumBoxStore.saveIfAbsent`와 같은 방식). `INSERT IGNORE`는 값 오류까지 경고로 낮추므로 쓰지 않는다
 - 공백 채움 뒤 시간봉·일봉·박스는 정합 점검(D7) 한 경로로 처리한다
 - 실패한 스캔도 마지막 스캔 시각을 남겨, 재시도는 scan-interval 뒤에 한다
 
