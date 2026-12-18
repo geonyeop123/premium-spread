@@ -2,7 +2,7 @@
 feature: 인프라 정지 구간 김프 시세 자동 백필 (분봉·시간봉·일봉·박스)
 slug: issue-195-premium-outage-backfill
 status: FROZEN
-frozen_at: 2026-12-18 (계약 승인 질문 msg_531deb233ec9에 코디네이터가 답하지 않고 종료, msg_c1b630b3e7cc가 worker 결정을 지시 — 추천안 D1-A·D2-A·D3-A로 확정)
+frozen_at: 2026-12-18 (사용자가 계약 승인 질문 msg_531deb233ec9에 "이대로 승인" — msg_13059db48897로 전달. D1-A·D2-A·D3-A 확정, V36 미사용)
 verdict_commit:
 source: https://github.com/geonyeop123/premium-spread/issues/195 , docs/work/issue-195-premium-outage-backfill/design.md
 ---

@@ -126,6 +126,17 @@ infra:common PremiumAggregationRepository.insertMinutesIfAbsent
 - 새 `JobId.PREMIUM_BACKFILL`, `DefaultJobConfigProvider` 항목(lock `lock:premium:backfill`, lease 11분, timeout 10분), `batch.jobs.premium-backfill` override.
 - 설정: `premium-backfill.enabled`(기본 true), `cron`(`40 * * * * *`), `lookback`(7d), `scan-interval`(10m), `gate-max-wait`(30m), `rollup-settle`(2m), `flat-fill-max-minutes`(5). `enabled=false`이면 Job·Scheduler를 만들지 않고 게이트는 처음부터 열려 있다.
 
+### 3.1 구현 세부 (계약 승인 뒤 plan에서 정함, DoD 기준은 그대로)
+
+D1~D3 사용자 승인(A안, 2026-12-18) 뒤 plan.md P1~P8로 정했다. 요지만 적는다.
+
+- 가까운 공백(6시간 이내, 묶음 3일 이하)은 원천을 한 번 받는다. 한 스캔은 최대 3묶음이고 나머지는 다음 실행(매분)으로 넘기며 그동안 게이트를 열지 않는다 — Twelve Data 분당 8회 한도
+- 처리한 묶음 구간을 프로세스 메모리에 기억해, 빗썸 점검·바이낸스 결측으로 남은 작은 결측을 다시 받지 않는다(D4 보완)
+- 박스 후보 날짜 D는 `[D−30일, D+1일)`에 count=4 분봉이 있고 행이 없는 지난 날짜다. 정지가 D일 00:05 전에 시작된 경우를 포함하기 위함이다
+- insert-if-absent는 `INSERT … SELECT … WHERE NOT EXISTS` + 중복 키 예외 무시로 한다. `INSERT IGNORE`는 값 오류까지 경고로 낮추므로 쓰지 않는다
+- 공백 채움 뒤 시간봉·일봉·박스는 정합 점검(D7) 한 경로로 처리한다
+- 실패한 스캔도 마지막 스캔 시각을 남겨, 재시도는 scan-interval 뒤에 한다
+
 ## 4. 범위 밖
 
 - 화면에서 count=4 봉 구분 (이슈가 별도 작업으로 지정)
