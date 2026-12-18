@@ -261,12 +261,15 @@ class PremiumBackfillJobIntegrationTest : BatchIntegrationTestBase() {
             val url = request.requestUrl!!
             return when (url.encodedPath) {
                 "/v1/candles/minutes/1" -> bithumbPage(url.queryParameter("to")!!, url.queryParameter("count")!!.toInt())
+
                 "/fapi/v1/klines" -> binancePage(
                     Instant.ofEpochMilli(url.queryParameter("startTime")!!.toLong()),
                     Instant.ofEpochMilli(url.queryParameter("endTime")!!.toLong()),
                     url.queryParameter("limit")!!.toInt(),
                 )
+
                 "/time_series" -> timeSeries(url.queryParameter("start_date"), url.queryParameter("end_date")!!, url.queryParameter("outputsize")!!.toInt())
+
                 else -> MockResponse().setResponseCode(404)
             }
         }

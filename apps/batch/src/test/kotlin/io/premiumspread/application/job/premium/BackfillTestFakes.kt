@@ -21,7 +21,10 @@ import java.time.Instant
  * 분봉·시간봉·일봉을 observedAt 으로 들고 있는 단일 스레드 in-memory 저장소.
  * 읽기는 `[from, to)` 이고, 쓰기 실패를 단위·시각별로 주입할 수 있다.
  */
-class FakeAggregationStore : PremiumAggregationReadPort, PremiumAggregatePort, PremiumBackfillWritePort {
+class FakeAggregationStore :
+    PremiumAggregationReadPort,
+    PremiumAggregatePort,
+    PremiumBackfillWritePort {
     val rows: Map<AggregationUnit, MutableMap<Instant, PremiumAggregationSnapshot>> =
         AggregationUnit.entries.associateWith { sortedMapOf<Instant, PremiumAggregationSnapshot>() }
     val reads = mutableListOf<AggregationUnit>()
@@ -71,8 +74,11 @@ class FakeAggregationStore : PremiumAggregationReadPort, PremiumAggregatePort, P
         caches += bars
     }
 
-    override fun aggregate(pair: MarketPair, sourceUnit: AggregationUnit?, window: AggregationWindow): PremiumAggregationSnapshot? =
-        error("not used")
+    override fun aggregate(
+        pair: MarketPair,
+        sourceUnit: AggregationUnit?,
+        window: AggregationWindow,
+    ): PremiumAggregationSnapshot? = error("not used")
 
     override fun calculateSummary(
         pair: MarketPair,

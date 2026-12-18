@@ -196,7 +196,9 @@ class PremiumSourceHistoryAdapter(
         val retry = Retry.backoff(properties.maxRetries.toLong(), properties.initialBackoff)
             .maxBackoff(properties.maxBackoff)
             .filter(::isRetryable)
-            .doBeforeRetry { log.warn("Backfill source retry {}/{} path={}", it.totalRetries() + 1, properties.maxRetries, uri.path) }
+            .doBeforeRetry {
+                log.warn("Backfill source retry {}/{} path={}", it.totalRetries() + 1, properties.maxRetries, uri.path)
+            }
             .onRetryExhaustedThrow { _, signal -> signal.failure() }
         val body = webClient.get()
             .uri(uri)

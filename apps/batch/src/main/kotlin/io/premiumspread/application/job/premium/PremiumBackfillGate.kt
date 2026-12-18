@@ -11,11 +11,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * (#195 design D3-A). [PremiumBackfillJob] 이 대기도 실패도 없는 정리를 마쳤을 때만 [open] 한다. 실패만 이어지면
  * 기동 후 [maxWait] 이 지난 뒤 degraded 모드로 열어 알림이 무기한 막히지 않게 한다.
  */
-class PremiumBackfillGate(
-    private val clock: Clock,
-    private val maxWait: Duration,
-    initiallyOpen: Boolean,
-) {
+class PremiumBackfillGate(private val clock: Clock, private val maxWait: Duration, initiallyOpen: Boolean) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val startedAt: Instant = clock.instant()
     private val opened = AtomicBoolean(initiallyOpen)

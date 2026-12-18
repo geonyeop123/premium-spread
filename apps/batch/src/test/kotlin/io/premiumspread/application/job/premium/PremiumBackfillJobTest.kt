@@ -293,7 +293,6 @@ class PremiumBackfillJobTest {
         assertThat(gate.isOpen()).isTrue()
     }
 
-
     companion object {
         private val ONE = BigDecimal("1.00")
         private val ONE_MINUTE: Duration = Duration.ofMinutes(1)

@@ -17,11 +17,7 @@ data class SourceCandle(
 data class FxPoint(val at: Instant, val rate: BigDecimal)
 
 /** 한 구간의 한국 거래소·해외 거래소 1분봉과 환율. */
-data class PremiumSourceHistory(
-    val korea: List<SourceCandle>,
-    val foreign: List<SourceCandle>,
-    val fx: List<FxPoint>,
-)
+data class PremiumSourceHistory(val korea: List<SourceCandle>, val foreign: List<SourceCandle>, val fx: List<FxPoint>)
 
 /** 과거 원천 시세를 받는다. 세 원천을 모두 받거나 예외를 던진다. */
 interface PremiumSourceHistoryPort {

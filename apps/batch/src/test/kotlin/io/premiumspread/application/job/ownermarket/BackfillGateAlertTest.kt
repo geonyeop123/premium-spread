@@ -59,7 +59,6 @@ class BackfillGateAlertTest {
         Thread.interrupted()
     }
 
-
     // ---- 게이트 열림 규칙 ----
 
     @Test

@@ -255,7 +255,11 @@ class PremiumBackfillJob(
             if (existing[day]?.count == bars.sumOf { it.count }) return@forEach
             val dayStart = day.atStartOfDay(zone).toInstant()
             val snapshot = PremiumRollup.of(pair, bars, dayStart) ?: return@forEach
-            aggregates.save(AggregationUnit.DAY, windows.between(dayStart, day.plusDays(1).atStartOfDay(zone).toInstant()), snapshot)
+            aggregates.save(
+                AggregationUnit.DAY,
+                windows.between(dayStart, day.plusDays(1).atStartOfDay(zone).toInstant()),
+                snapshot,
+            )
             log.info("Premium backfill rewrote day: day={}, count={}", day, snapshot.count)
         }
     }
@@ -263,10 +267,12 @@ class PremiumBackfillJob(
     /** 끝난 지 rollup-settle 이 지났으면 true. 끝났지만 아직이면 대기로 표시한다. 끝나지 않았으면 대기가 아니다. */
     private fun settledAt(end: Instant, now: Instant): Boolean = when {
         now < end -> false
+
         now < end.plus(settings.rollupSettle) -> {
             pending = true
             false
         }
+
         else -> true
     }
 

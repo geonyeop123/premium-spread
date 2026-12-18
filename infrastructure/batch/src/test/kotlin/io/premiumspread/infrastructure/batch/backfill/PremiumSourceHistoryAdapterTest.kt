@@ -259,12 +259,15 @@ class PremiumSourceHistoryAdapterTest {
             failures[url.encodedPath]?.removeFirstOrNull()?.let { return MockResponse().setResponseCode(it).setBody("""{"error":"boom"}""") }
             return when (url.encodedPath) {
                 BITHUMB_PATH -> bithumbPage(url.queryParameter("to")!!, url.queryParameter("count")!!.toInt())
+
                 BINANCE_PATH -> binancePage(
                     Instant.ofEpochMilli(url.queryParameter("startTime")!!.toLong()),
                     Instant.ofEpochMilli(url.queryParameter("endTime")!!.toLong()),
                     url.queryParameter("limit")!!.toInt(),
                 )
+
                 TD_PATH -> timeSeries(url.queryParameter("start_date"), url.queryParameter("end_date")!!, url.queryParameter("outputsize")!!.toInt())
+
                 else -> MockResponse().setResponseCode(404)
             }
         }

@@ -67,6 +67,8 @@ class PremiumBackfillConfiguration {
         jobConfigs,
     )
 
-    private fun boxTarget(boxes: PremiumBoxStore?, properties: OwnerMarketBoxProperties?): BackfillBoxTarget? =
-        if (boxes != null && properties != null) BackfillBoxTarget(boxes, properties.toSettings(), PremiumBoxBaselineJob.BOX_ZONE) else null
+    private fun boxTarget(boxes: PremiumBoxStore?, properties: OwnerMarketBoxProperties?): BackfillBoxTarget? {
+        if (boxes == null || properties == null) return null
+        return BackfillBoxTarget(boxes, properties.toSettings(), PremiumBoxBaselineJob.BOX_ZONE)
+    }
 }

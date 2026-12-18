@@ -11,10 +11,8 @@ import java.time.Instant
  * 백필 분봉을 `premium_minute`에 없는 분만 넣고(DB 먼저), Redis 분봉 캐시에는 받은 봉을 그대로 쓴다.
  * 캐시 쓰기는 DB 정본을 바꾸지 않으므로 Job이 DB 쓰기 뒤에만 부른다.
  */
-class PremiumBackfillWriteAdapter(
-    private val repository: PremiumAggregationRepository,
-    private val cache: PremiumCacheService,
-) : PremiumBackfillWritePort {
+class PremiumBackfillWriteAdapter(private val repository: PremiumAggregationRepository, private val cache: PremiumCacheService) :
+    PremiumBackfillWritePort {
     override fun insertMinutesIfAbsent(bars: List<PremiumAggregationSnapshot>): List<Instant> =
         bars.groupBy { it.pair }.flatMap { (pair, pairBars) ->
             repository.insertMinutesIfAbsent(pair, pairBars.map { it.observedAt to it.toInfrastructure() })
