@@ -30,11 +30,13 @@ PremiumBackfillScheduler (cron 40초, 매분)
       4. 공백마다:
          a. PremiumSourceHistoryPort.load(market, gap)  ← 3원천 전부 받거나 예외 (all-or-nothing)
          b. BackfillMinuteBars.build → 분봉 목록 (count=4)
-         c. PremiumBackfillWritePort.saveMinutesIfAbsent → 실제로 넣은 분 목록
-         d. 넣은 분이 걸친 시간봉(끝난 것만) → PremiumRollup → PremiumAggregatePort.save(HOUR)
-         e. 다시 계산한 시간봉이 걸친 일봉(끝난 것만) → PremiumRollup → PremiumAggregatePort.save(DAY)
+         c. PremiumBackfillWritePort.saveMinutesIfAbsent(DB) → 실제로 넣은 분 목록
+            → 넣은 분 중 25시간 이내만 PremiumBackfillWritePort.cacheMinutes(Redis)
+         d. 공백이 걸친 시간봉(끝나고 rollup-settle이 지난 것만) → PremiumRollup → PremiumAggregatePort.save(HOUR)
+         e. 공백이 걸친 일봉(같은 조건) → PremiumRollup → PremiumAggregatePort.save(DAY)
          f. 공백이 걸친 지난 날짜 중 박스 행이 없는 날 → PremiumBoxCalculator.compute → saveIfAbsent
-      5. 첫 스캔이 끝나면(공백 없음·채움·실패 모두) 게이트를 연다
+      5. DB 기준 정합 점검(D7): count=4 분봉이 든 시간봉·일봉·박스·Redis 분봉을 다시 맞춘다
+      6. 4·5가 모두 성공하고 rollup-settle 대기로 남은 일이 없으면 게이트를 연다(D3)
 ```
 
 ## 3. 결정
@@ -44,7 +46,7 @@ PremiumBackfillScheduler (cron 40초, 매분)
 | 안 | 내용 | 장점 | 단점 |
 |---|---|---|---|
 | **A. 기동 시 + 주기 점검 (추천)** | 매분 40초에 Job을 부른다. 기동 직후에는 첫 실시간 분봉이 나올 때까지 매분 확인하고, 한 번 정리된 뒤에는 10분(`premium-backfill.scan-interval`)마다 스캔한다 | batch는 살아 있고 MySQL·Redis만 멈췄던 경우(재기동 없음)도 잡는다 | 10분마다 7일치 분봉(약 1만 행)을 읽는다 |
-| B. 기동 시 1회 | 기동 뒤 첫 정리 1번만 | 가장 단순하다 | batch를 재기동하지 않은 인프라 정지는 놓친다 |
+| B. 기동 시 1회 | 기동 뒤 첫 성공 정리 1번만 | 가장 단순하다 | batch를 재기동하지 않은 인프라 정지는 놓친다 |
 | C. A + 운영자 수동 엔드포인트 | batch에 HTTP 엔드포인트 추가 | 원하는 구간을 바로 채운다 | apps:batch는 지금 web 계층이 없다. 인증·포트 노출까지 새로 생긴다. 이번 범위에서 뺀다 |
 
 ### D2. 외부 API 실패·부분 응답 — **열린 결정**
@@ -60,7 +62,7 @@ PremiumBackfillScheduler (cron 40초, 매분)
 
 | 안 | 내용 | 장점 | 단점 |
 |---|---|---|---|
-| **A. 프로세스 안 게이트 (추천)** | `PremiumBackfillGate`는 기동 시 닫혀 있다. 백필 Job의 첫 스캔이 정리되면(공백 없음·채움 완료·실패) 열린다. 기동 후 `gate-max-wait`(기본 15분)이 지나면 무조건 열린다. 닫혀 있는 동안 `OwnerMarketSignalJob`은 **일일 요약·BOX_HOURLY 판정만** 미루고(상태를 바꾸지 않아 열린 뒤 그대로 나간다), `PremiumBoxBaselineJob`은 **마감 뒤 BOX_UNAVAILABLE 알림만** 미룬다(박스 계산 시도는 그대로) | 알림이 거짓 "없음"으로 나가지 않는다. 다른 Job 코드 변경은 게이트 확인 한 줄 | 게이트는 기동 직후만 지킨다. 재기동 없는 인프라 복구 직후에는 다음 스캔(최대 10분)까지 알림이 먼저 나갈 수 있다 |
+| **A. 프로세스 안 게이트 (추천)** | `PremiumBackfillGate`는 기동 시 닫혀 있다. 백필 Job의 스캔이 **성공으로 정리**되면(찾은 공백을 모두 처리했고 D7 정합 점검에 남은 일이 없음) 열린다. 원천·쓰기 실패가 있으면 닫힌 채로 다음 실행에서 다시 시도한다. 기동 후 `gate-max-wait`(기본 30분)이 지나면 degraded 모드로 강제로 연다 — warn 로그를 남기고, 그동안의 실패는 Job `Failure`가 기존 `BATCH_JOB_FAILED` 알림으로 이미 운영자에게 알렸다. 닫혀 있는 동안 `OwnerMarketSignalJob`은 **일일 요약·BOX_HOURLY 판정만** 미루고(상태를 바꾸지 않아 열린 뒤 그대로 나간다), `PremiumBoxBaselineJob`은 **마감 뒤 BOX_UNAVAILABLE 알림만** 미룬다(박스 계산 시도는 그대로) | 알림이 거짓 "없음"으로 나가지 않는다. 다른 Job 코드 변경은 게이트 확인 한 줄 | 게이트는 기동 직후만 지킨다. 재기동 없는 인프라 복구 직후에는 다음 스캔(최대 10분)까지 알림이 먼저 나갈 수 있다 |
 | B. 백필이 끝날 때까지 스케줄러 전체를 늦춘다 | 모든 Job 시작을 미룬다 | 순서가 확실하다 | 첫 실시간 분봉이 있어야 공백 끝을 알 수 있는데, 실시간 분봉 Job까지 멈추면 끝을 알 수 없다(F7과 충돌) |
 | C. 게이트 없음 | 알림이 먼저 나가는 것을 받아들인다 | 변경 없음 | 이슈가 막으려는 거짓 알림이 그대로 나간다 |
 
@@ -93,14 +95,21 @@ PremiumBackfillScheduler (cron 40초, 매분)
 | 대상 | 방법 | 이유 |
 |---|---|---|
 | `premium_minute` | **insert-if-absent**(`INSERT IGNORE`, 행마다 결과를 보고 실제로 넣은 분만 돌려준다) | 실시간 분봉을 절대 덮지 않는다. 기존 `saveMinute`는 덮어쓰기(ON DUPLICATE KEY UPDATE)라 새 메서드가 필요하다 |
-| Redis 분봉 | DB에 실제로 넣은 분 가운데 `now − 25h` 이후만 기존 `PremiumCacheService.saveAggregation(MINUTES)`로 쓴다 | 기존 경로가 같은 key·payload(`high:low:open:close:avg:count:fx`)를 쓰고 매번 TTL을 다시 건다. Redis 계약(key·TTL·payload)이 바뀌지 않아 `modules:redis` 변경이 없다 |
+| Redis 분봉 | DB에 실제로 넣은 분 가운데 `now − 25h` 이후만 기존 `PremiumCacheService.saveAggregation(MINUTES)`로 쓴다(DB-first). 같은 score를 덮어쓰므로 다시 써도 결과가 같다 | 기존 경로가 같은 key·payload(`high:low:open:close:avg:count:fx`)를 쓰고 매번 TTL을 다시 건다. Redis 계약(key·TTL·payload)이 바뀌지 않아 `modules:redis` 변경이 없다 |
 | 시간봉·일봉 | 기존 `PremiumAggregatePort.save`(DB upsert + Redis) | 파생값이라 같은 공식으로 다시 계산하면 결과가 정해진다. 행이 이미 있는 경우(원천 수집만 끊겨 일부 분으로 집계된 시간)는 백필 분을 넣어 다시 계산한 값이 맞다. 수동 SQL의 INSERT IGNORE와 다른 점이다 |
 | 박스 | `PremiumBoxStore.saveIfAbsent` | 이미 있는 행은 그날 실제로 쓰인 값이다(F6) |
 
-- 시간봉은 끝난 시간(`to ≤ 현재 시 시작`)만, 일봉은 끝난 날(`to ≤ 오늘 KST 자정`)만 다시 계산한다. 진행 중인 시간·날은 기존 집계 Job이 맡는다. 기존 집계 Job은 Redis를 읽으므로 F5가 그 입력을 채운다.
+- 시간봉은 끝난 시간 H 가운데 `now ≥ H.to + rollup-settle`(기본 2분)인 것만, 일봉은 끝난 날 D 가운데 `now ≥ D.to + rollup-settle`인 것만 다시 계산한다. 정규 집계 Job은 `H.to + 5초`(일봉은 `D.to + 10초`)에 직전 구간 하나만 한 번 처리하고 lease가 60초라, 이 여유가 지나면 정규 Job이 그 구간을 다시 쓰지 않는다. 그래서 백필이 그 구간의 마지막 쓰기가 된다. 정규 Job이 백필 분봉을 넣는 도중의 Redis를 읽어 부분 값을 썼더라도 백필 재계산이 덮는다. 여유가 안 지난 구간은 다음 스캔의 정합 점검이 계산한다. 그런 구간이 남아 있으면 점검 주기(10분)를 기다리지 않고 다음 실행(매분)에서 다시 스캔한다.
+- 일 창은 정규 `PremiumAggregationJob`과 같은 `AggregationWindowPolicy`(`aggregation.zone`, 기본 Asia/Seoul)로 만든다. 그래서 운영 설정에서 일봉 score는 KST 자정이고, zone 설정을 바꾼 배포에서도 정규 일봉과 같은 날짜 경계를 쓴다. 박스는 기존 `BOX_ZONE`(Asia/Seoul)을 그대로 쓴다.
 - 시간봉 입력은 `PremiumAggregationReadPort.read(MINUTE)`(DB+Redis 병합), 일봉 입력은 `read(HOUR)`. 공식은 `PremiumCacheOperations.aggregateData`와 같다: high=max, low=min, open=첫 봉, close=마지막 봉, avg=Σ(avg·count)/Σcount 4자리 HALF_UP, count=Σcount, fx=마지막 봉 fx.
 - 박스는 공백 시작 다음 날부터 어제까지 중 행이 없는 날만 계산한다. 오늘 박스는 기존 `PremiumBoxBaselineJob`이 계산한다(늦게 들어온 마지막 분도 저장하는 기존 동작).
-- 한 공백 안의 쓰기 순서는 분봉 → 시간봉 → 일봉 → 박스다. 분봉을 넣은 뒤 시간봉·일봉·박스 쓰기가 실패하면 Job은 `Failure`이고, 그 공백 범위를 "재계산 대기"로 프로세스 안에 기억한다. 다음 스캔은 외부 원천을 다시 받지 않고 그 범위의 시간봉·일봉·박스만 다시 계산한다. 분봉은 이미 들어가 결측에서 사라졌기 때문이다.
+- **DB 기준 정합 점검 (매 스캔):** 분봉 채움과 따로, 스캔마다 DB 분봉의 count=4 표식에서 다시 할 일을 찾는다. 프로세스 안 기억에 기대지 않으므로 중간 실패나 재기동 뒤에도 다음 스캔이 이어서 고친다.
+  1. 시간봉: lookback 안의 끝나고 rollup-settle이 지난 시간 가운데 count=4 분봉이 하나라도 있는 시간에서, 시간봉 행이 없거나 `시간봉.count ≠ Σ분봉.count`이면 다시 계산해 쓴다.
+  2. 일봉: 같은 조건의 날 가운데 count=4 분봉이 있는 날에서, 일봉 행이 없거나 `일봉.count ≠ Σ시간봉.count`이면 다시 계산해 쓴다(시간봉을 먼저 고친 뒤).
+  3. 박스: lookback 안의 지난 날짜(어제까지) 가운데 count=4 분봉이 그 날의 박스 창에 있고 박스 행이 없는 날을 계산해 `saveIfAbsent`한다.
+  4. Redis 분봉: 프로세스의 첫 스캔과, 직전 실행에서 Redis 쓰기가 실패한 뒤의 스캔에서 최근 25시간의 count=4 DB 분봉을 Redis에 다시 쓴다(같은 score 덮어쓰기라 결과가 같다). 첫 스캔이 재기동 전에 끊긴 Redis 쓰기를 메운다.
+  - 한 스캔의 순서는 공백 채움(DB → Redis) → 1 → 2 → 3 → 4다. 어느 단계든 실패하면 Job은 `Failure`이고 게이트는 닫힌 채 남는다. 다음 스캔이 같은 판정으로 남은 일을 다시 찾는다.
+  - 비용: 스캔은 이미 7일치 분봉을 읽는다. 여기에 시간봉 약 170행·일봉 7행·박스 조회 7회가 더해진다. 박스 계산(30일 분봉)은 박스 행이 없는 날에만 한다.
 
 ### D8. 경계 (architecture.md)
 
@@ -115,7 +124,7 @@ infra:common PremiumAggregationRepository.insertMinutesIfAbsent
 - 원천 adapter는 기본 MarketPair(BITHUMB/BINANCE, BTC)만 지원한다. 다른 pair는 Job이 `Skipped(unsupported-pair)`로 끝낸다. 다른 pair 데이터로 보정하지 않는다.
 - Twelve Data는 기존 `exchange-rate.endpoint`·`api-key`를 그대로 쓴다(Authorization 헤더). 빗썸·바이낸스 base URL은 `premium-backfill.source.*` 설정으로 받고 테스트는 MockWebServer로 바꾼다.
 - 새 `JobId.PREMIUM_BACKFILL`, `DefaultJobConfigProvider` 항목(lock `lock:premium:backfill`, lease 11분, timeout 10분), `batch.jobs.premium-backfill` override.
-- 설정: `premium-backfill.enabled`(기본 true), `cron`(`40 * * * * *`), `lookback`(7d), `scan-interval`(10m), `gate-max-wait`(15m), `flat-fill-max-minutes`(5). `enabled=false`이면 Job·Scheduler를 만들지 않고 게이트는 처음부터 열려 있다.
+- 설정: `premium-backfill.enabled`(기본 true), `cron`(`40 * * * * *`), `lookback`(7d), `scan-interval`(10m), `gate-max-wait`(30m), `rollup-settle`(2m), `flat-fill-max-minutes`(5). `enabled=false`이면 Job·Scheduler를 만들지 않고 게이트는 처음부터 열려 있다.
 
 ## 4. 범위 밖
 
@@ -133,4 +142,6 @@ infra:common PremiumAggregationRepository.insertMinutesIfAbsent
 | 시간봉 upsert가 같은 시간을 집계하는 시간 집계 Job과 겹친다 | 두 경로 모두 같은 공식으로 같은 분봉을 읽는다. 마지막에 쓴 값이 남아도 결과가 같다 |
 | Twelve Data 무료 요청 한도(분당 8회) | 공백 하나에 3일당 1회. 7일 공백이면 3회다 |
 | 10분마다 7일치 분봉 읽기 | 약 1만 행 1회 조회. 박스 Job이 하루 한 번 4만 3천 행을 읽는 것보다 작다 |
-| 게이트가 열리지 않아 알림이 영영 묶인다 | `gate-max-wait` 뒤에는 무조건 연다 |
+| 게이트가 열리지 않아 알림이 영영 묶인다 | `gate-max-wait` 뒤에는 degraded 모드로 연다. 실패는 이미 `BATCH_JOB_FAILED`로 알려졌다 |
+| 분봉을 넣은 뒤 Redis·시간봉·일봉·박스 쓰기가 실패하거나 프로세스가 죽는다 | 정합 점검이 DB의 count=4 표식에서 남은 일을 다시 찾는다(D7). 새 테이블이 필요 없다 |
+| 실시간 분봉이 우연히 count=4 | 정합 점검은 count 합이 어긋날 때만 다시 쓴다. 맞으면 건드리지 않는다 |
