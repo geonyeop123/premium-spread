@@ -87,6 +87,8 @@ source: https://github.com/geonyeop123/premium-spread/issues/195 , docs/work/iss
 | 2026-12-18 | AC6 | RED | `./gradlew :apps:batch:test --tests '*PremiumBackfillJobTest' --tests '*BackfillGateAlertTest' --offline` | PremiumBackfillJobTest 8건 중 8건 assertion 실패(스캔 스텁이 늘 Success): `expected: Skipped(reason=awaiting-realtime-minute) but was: Success`, `Success to be an instance of: JobResult.Failure`, `Expected size: 89 but was: 0`, `Expected size: 1 but was: 0` 등 |
 | 2026-12-18 | AC7 | RED | 같음 | BackfillGateAlertTest 6건 중 2건 실패(두 Job에 게이트 미적용): `Expecting empty but was: [AccountPnlMail(eventKey=owner-market.btc-bithumb-binance.daily-summary.2026-10-28, …`, `Expecting empty but was: [[AccountPnlMail(eventKey=box-unavailable.btc-bithumb-binance.2026-12-01, …`. 게이트 자체 규칙 2건과 게이트가 열린 경우 2건은 통과(기존 동작) |
 | 2026-12-18 | AC6·AC7 | GREEN | 같음 | PremiumBackfillJobTest 8/8, BackfillGateAlertTest 6/6 통과 |
+| 2026-12-18 | AC8 | RED | `./gradlew :apps:batch:integrationTest --tests io.premiumspread.application.job.PremiumBackfillJobIntegrationTest --offline` | Job이 T5에서 이미 구현돼 있어 뮤테이션으로 RED를 확인했다. `PremiumBackfillJob.fillBatch`의 원천 결과에서 빗썸 캔들을 비우자(`.copy(korea = emptyList())`) exit 1, 1건 중 1건 실패: `AssertionFailedError: expected: 2880L but was: 0L` (count=4 분봉 수). 뮤테이션은 되돌렸다 |
+| 2026-12-18 | AC8 | GREEN | 같음 | exit 0, 1/1 통과. (a) count=4 분봉 2880행·실시간 분봉 지문 그대로, (b) Redis minutes 869개(25시간 이내 백필 분)·count "4"·TTL 1~25h, (c) 시간봉 49행·Redis hours 49개, 일봉 3일·Redis days score KST 자정, (d) 박스 05-09·05-11 생성(sample_count 4320), 기존 05-10 행 값 그대로. 05-09/05-11 일봉 count는 DB 시간봉 합이라 존재만 단언했다 |
 
 ## 사람 확인 (T4)
 
