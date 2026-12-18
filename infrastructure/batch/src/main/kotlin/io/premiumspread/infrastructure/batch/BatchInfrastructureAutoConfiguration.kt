@@ -10,6 +10,7 @@ import io.premiumspread.domain.notification.NotificationDeliveryPort
 import io.premiumspread.domain.notification.NotificationSender
 import io.premiumspread.domain.market.MarketPair
 import io.premiumspread.domain.premium.PremiumThresholdEvaluator
+import io.premiumspread.domain.premium.backfill.PremiumSourceHistoryPort
 import io.premiumspread.domain.ticker.Currency
 import io.premiumspread.domain.ticker.Exchange
 import io.premiumspread.domain.ticker.Quote
@@ -19,6 +20,8 @@ import io.premiumspread.email.EmailSender
 import io.premiumspread.email.SmtpConnectionProperties
 import io.premiumspread.infrastructure.batch.alert.BoundedOperatorAlertAdapter
 import io.premiumspread.infrastructure.batch.alert.OperatorAlertExecutorProperties
+import io.premiumspread.infrastructure.batch.backfill.PremiumBackfillSourceProperties
+import io.premiumspread.infrastructure.batch.backfill.PremiumSourceHistoryAdapter
 import io.premiumspread.infrastructure.batch.accountpnl.AccountPnlMonitorAdapterConfiguration
 import io.premiumspread.infrastructure.batch.cache.FxCacheService
 import io.premiumspread.infrastructure.batch.cache.FxRateReadAdapter
@@ -92,6 +95,7 @@ import org.springframework.validation.annotation.Validated
     AccountPnlMonitorAdapterConfiguration::class,
     BatchCacheAdapterConfiguration::class,
     BatchExchangeAdapterConfiguration::class,
+    BatchBackfillAdapterConfiguration::class,
     BatchJobSupportConfiguration::class,
     BatchNotificationAdapterConfiguration::class,
     BatchNotificationDisabledConfiguration::class,
@@ -188,6 +192,19 @@ class BatchCacheAdapterConfiguration
 @EnableConfigurationProperties(ExchangeRateClientProperties::class)
 @Import(ExchangeWebClientConfig::class, ExchangeRateClient::class, ExchangeRateWriteAdapter::class)
 class BatchExchangeAdapterConfiguration
+
+/** 인프라 정지 구간 김프 백필(#195)의 과거 원천 조회. Twelve Data endpoint·key는 `exchange-rate.*`를 함께 쓴다. */
+@Configuration(proxyBeanMethods = false)
+@ConditionalOnBean(MeterRegistry::class, JdbcExchangeRateWriteRepository::class)
+@EnableConfigurationProperties(ExchangeRateClientProperties::class, PremiumBackfillSourceProperties::class)
+class BatchBackfillAdapterConfiguration {
+    @Bean
+    @ConditionalOnMissingBean(PremiumSourceHistoryPort::class)
+    fun premiumSourceHistoryPort(
+        properties: PremiumBackfillSourceProperties,
+        exchangeRate: ExchangeRateClientProperties,
+    ): PremiumSourceHistoryPort = PremiumSourceHistoryAdapter(properties, exchangeRate)
+}
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnBean(StringRedisTemplate::class, MeterRegistry::class, AlertService::class)

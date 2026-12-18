@@ -82,6 +82,8 @@ source: https://github.com/geonyeop123/premium-spread/issues/195 , docs/work/iss
 | 2026-12-18 | AC1·AC2·AC3 | GREEN | `./gradlew :domain:test --tests 'io.premiumspread.domain.premium.backfill.*' --offline` | MinuteGapsTest 6/6, BackfillMinuteBarsTest 10/10, PremiumRollupTest 4/4 통과. `:domain:test` 전체 통과 |
 | 2026-12-18 | AC5 | RED | `./gradlew :infrastructure:common:integrationTest --tests '*PremiumMinuteInsertIfAbsentIntegrationTest' --offline` | 4건 중 4건 실패: `Expecting actual: [] to contain exactly [2026-12-10T00:00:00Z, 2026-12-10T00:02:00Z]` (스텁이 아무것도 넣지 않음) |
 | 2026-12-18 | AC5 | GREEN | 같음 | 4/4 통과. `:infrastructure:common:test` 통과 |
+| 2026-12-18 | AC4 | RED | `./gradlew :infrastructure:batch:test --tests io.premiumspread.infrastructure.batch.backfill.PremiumSourceHistoryAdapterTest --offline` | 7건 중 7건 assertion 실패(스텁이 빈 결과·supports=false): `Expecting actual: [] to contain exactly [2026-12-10T00:00:00Z, ...]`, `Expecting code to raise a throwable` 등 |
+| 2026-12-18 | AC4 | GREEN | 같음 | 7/7 통과. `:infrastructure:batch:test` 통과(exit 0) |
 
 ## 사람 확인 (T4)
 
