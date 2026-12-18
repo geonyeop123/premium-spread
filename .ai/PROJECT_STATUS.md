@@ -218,6 +218,11 @@ Application Job 하나를 호출한다. Application은 Domain service/port만 �
   `axios`·`public/` svg·안 쓰는 export 를 지우고, 포맷터·KST 헬퍼·상태 표식을 `lib/format.ts`·`lib/time.ts`·`lib/status.ts` 로 모았고
   `StatsCurrent`·`BoxChart` 를 분할했다. 표시 변경: 0.5원 미만 원화 손익이 `+0원`(초록)에서 `0원`(중립색)으로 바뀐다.
   백엔드·API·DB·Redis 변경은 없다. [설계](../docs/work/issue-223-web-cleanup/design.md)를 따른다.
+- 인프라 정지 구간 김프 시세 자동 백필(#195, 구현 완료, PR 대기): batch `PremiumBackfillJob`(cron 매분 40초)이 기동 직후와 10분마다
+  lookback(7일) 안의 분봉 공백을 빗썸·바이낸스·Twelve Data 과거 시세로 채운다(`premium_minute` insert-if-absent + Redis 분봉 캐시, `count=4`).
+  `PremiumBackfillGate` 가 정리 전에는 일일 요약·`BOX_HOURLY`·`BOX_UNAVAILABLE` 을 미루고 `gate-max-wait`(30분) 뒤 degraded 로 연다.
+  설정 `premium-backfill.*`. migration·API·Redis 계약 변경은 없다. [설계](../docs/work/issue-195-premium-outage-backfill/design.md)와
+  [runbook](../docs/runbooks/owner-market-alert.md#인프라-정지-구간-김프-백필)을 따른다.
 - apps/web 내 포지션 카드 펀딩 수익 게이지(#235, 구현·검증 완료, PR 대기): 순수 함수 `fundingGauge`(`lib/account/positionView.ts`)가
   펀딩 수익(원화·USDT)과 수수료 합계(진입 2 + 정리 예상 2) 대비 회수율(채움 0~100 클램프)을 계산하고, `FundingGauge` 가 3줄 막대 아래에
   붙는다(3줄 막대 값·순서·스케일 불변, 색 토큰 `--funding`). 펀딩 미확보는 "미확보", 펀딩 0 이하는 "회수 없음"이다. API·DB·Redis 변경은 없다.
