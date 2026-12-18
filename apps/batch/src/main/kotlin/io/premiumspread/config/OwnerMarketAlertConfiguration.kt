@@ -4,6 +4,7 @@ import io.premiumspread.application.common.JobConfigProvider
 import io.premiumspread.application.common.JobExecutor
 import io.premiumspread.application.job.ownermarket.BoxSignalSource
 import io.premiumspread.application.job.ownermarket.OwnerMarketSignalJob
+import io.premiumspread.application.job.premium.PremiumBackfillGate
 import io.premiumspread.domain.accountpnl.AccountOpenEpisodeReadPort
 import io.premiumspread.domain.accountpnl.AccountPnlLatestStore
 import io.premiumspread.domain.aggregation.PremiumAggregationReadPort
@@ -73,6 +74,7 @@ class OwnerMarketAlertConfiguration {
         boxProperties: ObjectProvider<OwnerMarketBoxProperties>,
         boxes: ObjectProvider<PremiumBoxStore>,
         openEpisodes: ObjectProvider<AccountOpenEpisodeReadPort>,
+        backfillGate: ObjectProvider<PremiumBackfillGate>,
     ): OwnerMarketSignalJob = OwnerMarketSignalJob(
         premiums,
         aggregations,
@@ -88,6 +90,7 @@ class OwnerMarketAlertConfiguration {
         jobConfigs,
         boxSignalSource(boxProperties.ifAvailable, boxes.ifAvailable),
         openEpisodes.ifAvailable,
+        backfillGate.ifAvailable ?: PremiumBackfillGate.OPEN,
     )
 
     /** 박스 설정과 저장소가 둘 다 있을 때만 박스 신호를 켠다(`owner-alert.market.box.enabled=false` 면 설정 bean 이 없다). */

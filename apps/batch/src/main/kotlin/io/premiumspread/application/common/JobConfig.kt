@@ -127,5 +127,13 @@ object DefaultJobConfigProvider : JobConfigProvider {
             Duration.ofSeconds(50),
             Duration.ofSeconds(40),
         )
+
+        // 원천 3곳의 7일치 재시도 포함 요청이 수 분 걸릴 수 있다. 매분 호출이라 lease 가 다음 회차와 겹치지 않게 한다
+        JobId.PREMIUM_BACKFILL -> JobConfig(
+            jobId,
+            "lock:premium:backfill",
+            Duration.ofMinutes(11),
+            Duration.ofMinutes(10),
+        )
     }
 }

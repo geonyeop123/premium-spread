@@ -172,10 +172,12 @@
 - `config/PremiumBackfillProperties.kt`: `@ConfigurationProperties("premium-backfill")`. enabled, lookback, scan-interval, gate-max-wait(30m), rollup-settle, flat-fill-max-minutes, max-batches-per-scan다.
 - `config/PremiumBackfillConfiguration.kt`
   - gate bean은 항상 만든다. `enabled=false`이면 처음부터 열려 있다.
-  - Job bean은 `@ConditionalOnBatchScheduling` + `enabled=true` + `PremiumSourceHistoryPort` bean이 있을 때만 만든다.
+  - Job bean은 `@ConditionalOnBatchScheduling` + `enabled=true`일 때 만든다. 원천·쓰기 port는 필수 의존이다.
+    - 구현 중 변경: 사용자 `@Configuration`의 `@ConditionalOnBean`은 infrastructure auto-configuration보다 먼저 평가돼 bean을 못 본다. 그래서 조건 대신 필수 의존으로 두고, adapter 없는 환경에서는 `enabled=false`로 끈다.
   - 박스 target은 `ObjectProvider<PremiumBoxStore>`와 `ObjectProvider<OwnerMarketBoxProperties>`로 만든다.
 - `interfaces/scheduling/PremiumBackfillScheduler.kt`
-  - cron은 `${premium-backfill.cron:40 * * * * *}`, zone은 `${batch.scheduling.zone:Asia/Seoul}`이다.
+  - cron은 `${batch.scheduling.premium-backfill.cron:40 * * * * *}`, zone은 `${batch.scheduling.zone:Asia/Seoul}`이다.
+    - 구현 중 변경: `ScheduledTriggerValidationContractTest`는 모든 trigger 키가 `batch.scheduling.*` 등 소유 properties에서 검증되기를 요구한다. 그래서 키를 `batch.scheduling.premium-backfill.cron`으로 두고 `BatchSchedulingProperties.premiumBackfill`이 검증한다.
 - 게이트 확인
   - `OwnerMarketSignalJob`에 생성자 인자 `backfillGate: PremiumBackfillGate = PremiumBackfillGate.OPEN`를 추가한다. 일일 요약 due와 hourlyDecision 앞에서 `backfillGate.isOpen()`을 본다.
   - `PremiumBoxBaselineJob`에 같은 인자를 추가한다. 마감 뒤 enqueue 앞에서 본다.

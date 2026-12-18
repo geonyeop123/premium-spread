@@ -37,6 +37,7 @@ enum class JobId(val tag: String) {
     ACCOUNT_REALIZED_PNL("account_realized_pnl"),
     ACCOUNT_OBSERVATION_RETENTION("account_observation_retention"),
     PREMIUM_BOX_BASELINE("premium_box_baseline"),
+    PREMIUM_BACKFILL("premium_backfill"),
 }
 
 /**

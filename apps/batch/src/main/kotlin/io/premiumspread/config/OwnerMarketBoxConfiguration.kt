@@ -3,12 +3,14 @@ package io.premiumspread.config
 import io.premiumspread.application.common.JobConfigProvider
 import io.premiumspread.application.common.JobExecutor
 import io.premiumspread.application.job.ownermarket.PremiumBoxBaselineJob
+import io.premiumspread.application.job.premium.PremiumBackfillGate
 import io.premiumspread.domain.accountpnl.OwnerAlertOutbox
 import io.premiumspread.domain.aggregation.PremiumAggregationReadPort
 import io.premiumspread.domain.batch.BatchMarketProvider
 import io.premiumspread.domain.owneralert.OwnerAlertRouting
 import io.premiumspread.domain.ownermarket.PremiumBoxStore
 import io.premiumspread.interfaces.scheduling.ConditionalOnBatchScheduling
+import org.springframework.beans.factory.ObjectProvider
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
@@ -39,6 +41,7 @@ class OwnerMarketBoxConfiguration {
         clock: Clock,
         properties: OwnerMarketBoxProperties,
         jobConfigs: JobConfigProvider,
+        backfillGate: ObjectProvider<PremiumBackfillGate>,
     ): PremiumBoxBaselineJob = PremiumBoxBaselineJob(
         aggregations,
         market,
@@ -50,5 +53,6 @@ class OwnerMarketBoxConfiguration {
         properties.toSettings(),
         PremiumBoxBaselineJob.BOX_ZONE,
         jobConfigs,
+        backfillGate.ifAvailable ?: PremiumBackfillGate.OPEN,
     )
 }

@@ -84,6 +84,9 @@ source: https://github.com/geonyeop123/premium-spread/issues/195 , docs/work/iss
 | 2026-12-18 | AC5 | GREEN | 같음 | 4/4 통과. `:infrastructure:common:test` 통과 |
 | 2026-12-18 | AC4 | RED | `./gradlew :infrastructure:batch:test --tests io.premiumspread.infrastructure.batch.backfill.PremiumSourceHistoryAdapterTest --offline` | 7건 중 7건 assertion 실패(스텁이 빈 결과·supports=false): `Expecting actual: [] to contain exactly [2026-12-10T00:00:00Z, ...]`, `Expecting code to raise a throwable` 등 |
 | 2026-12-18 | AC4 | GREEN | 같음 | 7/7 통과. `:infrastructure:batch:test` 통과(exit 0) |
+| 2026-12-18 | AC6 | RED | `./gradlew :apps:batch:test --tests '*PremiumBackfillJobTest' --tests '*BackfillGateAlertTest' --offline` | PremiumBackfillJobTest 8건 중 8건 assertion 실패(스캔 스텁이 늘 Success): `expected: Skipped(reason=awaiting-realtime-minute) but was: Success`, `Success to be an instance of: JobResult.Failure`, `Expected size: 89 but was: 0`, `Expected size: 1 but was: 0` 등 |
+| 2026-12-18 | AC7 | RED | 같음 | BackfillGateAlertTest 6건 중 2건 실패(두 Job에 게이트 미적용): `Expecting empty but was: [AccountPnlMail(eventKey=owner-market.btc-bithumb-binance.daily-summary.2026-10-28, …`, `Expecting empty but was: [[AccountPnlMail(eventKey=box-unavailable.btc-bithumb-binance.2026-12-01, …`. 게이트 자체 규칙 2건과 게이트가 열린 경우 2건은 통과(기존 동작) |
+| 2026-12-18 | AC6·AC7 | GREEN | 같음 | PremiumBackfillJobTest 8/8, BackfillGateAlertTest 6/6 통과 |
 
 ## 사람 확인 (T4)
 

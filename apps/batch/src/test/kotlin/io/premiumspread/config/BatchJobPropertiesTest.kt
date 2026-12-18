@@ -24,10 +24,10 @@ import java.time.Duration
 class BatchJobPropertiesTest {
 
     @Test
-    fun `env 를 주지 않으면 yml 바인딩 결과가 20개 JobId 전부에서 DefaultJobConfigProvider 와 같다`() {
+    fun `env 를 주지 않으면 yml 바인딩 결과가 21개 JobId 전부에서 DefaultJobConfigProvider 와 같다`() {
         val properties = bind(emptyMap())
 
-        assertThat(JobId.entries).hasSize(20)
+        assertThat(JobId.entries).hasSize(21)
         JobId.entries.forEach { jobId ->
             assertThat(properties.get(jobId)).describedAs(jobId.name).isEqualTo(DefaultJobConfigProvider.get(jobId))
         }
@@ -79,12 +79,12 @@ class BatchJobPropertiesTest {
             .filter { it.type == BatchJobProperties.LockOverride::class.java }
             .onEach { it.isAccessible = true }
             .map { it.get(defaults) as BatchJobProperties.LockOverride }
-        assertThat(overrides).hasSize(20).allSatisfy { assertThat(it).isEqualTo(BatchJobProperties.LockOverride()) }
+        assertThat(overrides).hasSize(21).allSatisfy { assertThat(it).isEqualTo(BatchJobProperties.LockOverride()) }
 
         val jobValues = YamlPropertySourceLoader().load("application", ClassPathResource("application.yml"))
             .filterIsInstance<EnumerablePropertySource<*>>()
             .flatMap { source -> source.propertyNames.filter { it.startsWith("batch.jobs.") }.map { it to source.getProperty(it).toString() } }
-        assertThat(jobValues).hasSize(60)
+        assertThat(jobValues).hasSize(63)
         assertThat(jobValues).allSatisfy { (key, value) ->
             assertThat(value).describedAs(key).matches("""\$\{[A-Z_]+:}""")
         }

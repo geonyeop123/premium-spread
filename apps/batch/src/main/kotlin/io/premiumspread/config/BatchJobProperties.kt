@@ -10,7 +10,7 @@ import java.time.Duration
 /**
  * Job lock 설정의 env override. 값의 정본은 [DefaultJobConfigProvider] 하나이고, 여기와 yml 은 기본값을 두지 않는다.
  * 지정한 필드만 기본값 위에 덮고, 빈 lock key 는 미지정으로 본다. 합친 값의 범위 검증은 [JobConfig] init 이 하며,
- * 바인딩 시점에 20개 Job 을 모두 합쳐 봐서 잘못된 조합이면 기동을 멈춘다.
+ * 바인딩 시점에 21개 Job 을 모두 합쳐 봐서 잘못된 조합이면 기동을 멈춘다.
  */
 @ConfigurationProperties(prefix = "batch.jobs")
 data class BatchJobProperties(
@@ -34,6 +34,7 @@ data class BatchJobProperties(
     val accountRealizedPnl: LockOverride = LockOverride(),
     val accountObservationRetention: LockOverride = LockOverride(),
     val premiumBoxBaseline: LockOverride = LockOverride(),
+    val premiumBackfill: LockOverride = LockOverride(),
 ) : JobConfigProvider {
     init {
         JobId.entries.forEach(::get)
@@ -62,6 +63,7 @@ data class BatchJobProperties(
         JobId.ACCOUNT_REALIZED_PNL -> accountRealizedPnl
         JobId.ACCOUNT_OBSERVATION_RETENTION -> accountObservationRetention
         JobId.PREMIUM_BOX_BASELINE -> premiumBoxBaseline
+        JobId.PREMIUM_BACKFILL -> premiumBackfill
     }
 
     /** null(또는 빈 lock key)은 미지정 — [DefaultJobConfigProvider] 값을 쓴다. */
