@@ -85,6 +85,24 @@ $ ./gradlew :infrastructure:common:test :infrastructure:batch:test :infrastructu
 BUILD SUCCESSFUL (exit 0)
 ```
 
+### 리뷰 반영 후 — 2026-12-18
+
+```
+codex 표준 리뷰(--scope branch --base dev): 지적 0건
+Claude 새 컨텍스트 리뷰: Critical 0 · Major 0 · Minor 4 → 수정 2(런북 문구 범위, V35 부분 적용 복구 주석) · 커밋 1(문서) · 보류 1(USDT 문자열 테스트 — DB key 계약 테스트로 유효)
+V35 주석 수정 후: ./gradlew :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest --tests '*V35TickerAggregateCurrencyKeyMigrationIntegrationTest' --no-daemon → BUILD SUCCESSFUL (exit 0)
+```
+
+### R1 전체 스위트 — 2026-12-18 @ efff3c75 (이후 커밋 a51c89db 는 docs/work 문서만 추가)
+
+```
+$ ./gradlew test architectureTest :infrastructure:common:verifyMigrations :infrastructure:common:integrationTest :apps:api:integrationTest :apps:batch:integrationTest :infrastructure:api:integrationTest --parallel --continue --no-daemon
+BUILD SUCCESSFUL in 2m 27s · 79 actionable tasks: 50 executed, 29 up-to-date (test·integrationTest·architectureTest·verifyMigrations task 는 전부 executed)
+test-results XML 합계: tests 2707 · failures+errors 0 · skipped 0
+```
+
+※ 계약서 명령의 `--offline` 은 이 worktree 에서 build-logic 이 spring-boot-gradle-plugin 3.5.16 캐시 부재로 실패해 빼고 실행했다. 대상 task·테스트는 같다.
+
 ## 변경 요청
 
 | 대상 | 변경 전 | 변경 후 | 사유 | 승인 |
@@ -93,11 +111,11 @@ BUILD SUCCESSFUL (exit 0)
 ## 최종 판정
 
 ```
-DoD VERDICT: issue-239-ticker-aggregate-currency-key @ <commit SHA>
+DoD VERDICT: issue-239-ticker-aggregate-currency-key @ a51c89db
   수용기준 표:     4개  (T1 4 · T2 0 · T3 0 · T4 0)
-  T1/T2 자동:      4개 중 <p>개 PASS
+  T1/T2 자동:      4개 중 4개 PASS
   T3 기록 제출:    0개 중 0건
   T4 사람 확인:    0개 중 0건 완료, 0건 대기
-  변경 요청:       <k>건
-  =>
+  변경 요청:       0건
+  => VERIFIED
 ```
