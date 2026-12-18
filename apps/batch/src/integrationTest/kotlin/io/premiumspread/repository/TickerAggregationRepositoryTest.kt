@@ -210,4 +210,31 @@ class TickerAggregationRepositoryTest : BatchIntegrationTestBase() {
             assertThat(rows.findLatestDay("bithumb", "btc")).isNull()
         }
     }
+
+    @Nested
+    @DisplayName("currency identity (#239)")
+    inner class CurrencyIdentity {
+
+        @Test
+        fun `같은 거래소+심볼+시각이라도 currency가 다르면 분·시·일 모두 row가 따로 남는다`() {
+            // when
+            listOf("USD" to "89277", "USDT" to "89300").forEach { (currency, high) ->
+                val aggregate = agg(exchange = "binance", currency = currency, high = high)
+                repository.saveMinute("binance", "btc", minuteAt, aggregate)
+                repository.saveHour("binance", "btc", hourAt, aggregate)
+                repository.saveDay("binance", "btc", dayAt, aggregate)
+            }
+
+            // then
+            listOf("ticker_minute", "ticker_hour", "ticker_day").forEach { table ->
+                assertThat(highByCurrency(table)).containsExactly("USD:89277.00", "USDT:89300.00")
+            }
+        }
+
+        private fun highByCurrency(table: String): List<String> = jdbcTemplate.queryForList(
+            "SELECT CONCAT(currency, ':', high) FROM $table WHERE exchange = 'BINANCE' AND symbol = 'BTC' " +
+                "ORDER BY currency",
+            String::class.java,
+        )
+    }
 }

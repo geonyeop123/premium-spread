@@ -89,7 +89,7 @@ CREATE TABLE IF NOT EXISTS ticker_minute (
     avg DECIMAL(20,4) NOT NULL,
     count INT NOT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uk_exchange_symbol_minute (exchange, symbol, minute_at),
+    UNIQUE KEY uk_ticker_minute_exchange_symbol_currency_minute (exchange, symbol, currency, minute_at),
     INDEX idx_minute_at (minute_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -106,7 +106,7 @@ CREATE TABLE IF NOT EXISTS ticker_hour (
     avg DECIMAL(20,4) NOT NULL,
     count INT NOT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uk_exchange_symbol_hour (exchange, symbol, hour_at),
+    UNIQUE KEY uk_ticker_hour_exchange_symbol_currency_hour (exchange, symbol, currency, hour_at),
     INDEX idx_hour_at (hour_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -123,7 +123,7 @@ CREATE TABLE IF NOT EXISTS ticker_day (
     avg DECIMAL(20,4) NOT NULL,
     count INT NOT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uk_exchange_symbol_day (exchange, symbol, day_at),
+    UNIQUE KEY uk_ticker_day_exchange_symbol_currency_day (exchange, symbol, currency, day_at),
     INDEX idx_day_at (day_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

@@ -137,8 +137,11 @@ summary:{interval}:{symbol}
 key를 쓰는 구간은 없다. 롤백은 옛 batch를 다시 띄우는 것이다. 옛 key는 TTL 안이면 남아 있고 배포 이후 구간만
 비어 있어, 롤백 시점의 minute·hour·day에 같은 부분 집계 row가 한 번 더 생긴다. 새 key는 TTL로 사라진다.
 
-`ticker_minute`·`ticker_hour`·`ticker_day`의 unique key에는 아직 currency가 없다(V6). 지금은 거래소마다
-quote가 하나라 충돌하지 않지만, 같은 거래소·심볼에서 quote 두 개를 수집하면 DB row는 서로 덮어쓴다.
+`ticker_minute`·`ticker_hour`·`ticker_day`의 unique key는 `(exchange, symbol, currency, {unit}_at)`다(V35, #239).
+같은 거래소·심볼에서 currency 코드가 다른 quote는 DB row가 분리되고, upsert는 중복 시 `currency`를 갱신하지 않는다.
+USDT quote는 USD로 바뀌어 저장되므로(`MarketData`) USD quote와 분리되지 않는다.
+cache miss fallback은 거래소 region(KOREA는 KRW, 그 외 USD)으로 currency를 정해 그 currency의 최신 `ticker_minute` row만
+읽고, 알 수 없는 거래소는 집계 조회 전에 miss로 처리한다.
 
 ## Auth와 Job operational key
 

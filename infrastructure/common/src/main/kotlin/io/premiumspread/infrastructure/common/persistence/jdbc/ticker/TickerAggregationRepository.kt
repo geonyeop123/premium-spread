@@ -10,6 +10,8 @@ import java.time.LocalDate
 
 /**
  * Ticker 집계 데이터
+ *
+ * 집계 테이블 identity 는 (exchange, symbol, currency, 시각)이다(V35). currency 는 upsert 갱신 대상이 아니다.
  */
 data class TickerAggregation(
     val exchange: String,
@@ -37,8 +39,7 @@ class TickerAggregationRepository(private val jdbcTemplate: JdbcTemplate, privat
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE
             high = VALUES(high), low = VALUES(low), open = VALUES(open),
-            close = VALUES(close), avg = VALUES(avg), count = VALUES(count),
-            currency = VALUES(currency)
+            close = VALUES(close), avg = VALUES(avg), count = VALUES(count)
             """.trimIndent(),
             exchange.uppercase(),
             symbol.uppercase(),
@@ -65,8 +66,7 @@ class TickerAggregationRepository(private val jdbcTemplate: JdbcTemplate, privat
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE
             high = VALUES(high), low = VALUES(low), open = VALUES(open),
-            close = VALUES(close), avg = VALUES(avg), count = VALUES(count),
-            currency = VALUES(currency)
+            close = VALUES(close), avg = VALUES(avg), count = VALUES(count)
             """.trimIndent(),
             exchange.uppercase(),
             symbol.uppercase(),
@@ -93,8 +93,7 @@ class TickerAggregationRepository(private val jdbcTemplate: JdbcTemplate, privat
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE
             high = VALUES(high), low = VALUES(low), open = VALUES(open),
-            close = VALUES(close), avg = VALUES(avg), count = VALUES(count),
-            currency = VALUES(currency)
+            close = VALUES(close), avg = VALUES(avg), count = VALUES(count)
             """.trimIndent(),
             exchange.uppercase(),
             symbol.uppercase(),
