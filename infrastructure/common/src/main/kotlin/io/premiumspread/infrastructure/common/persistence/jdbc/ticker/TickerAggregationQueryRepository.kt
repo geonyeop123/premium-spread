@@ -12,14 +12,14 @@ import java.time.Instant
 class TickerAggregationQueryRepository(private val jdbcTemplate: JdbcTemplate) {
 
     /**
-     * 최신 분 집계 데이터 조회
+     * 요청 currency 의 최신 분 집계 데이터 조회. 다른 currency row 로 보정하지 않는다.
      */
-    fun findLatestMinute(exchange: String, symbol: String): TickerAggregationSnapshot? {
+    fun findLatestMinute(exchange: String, symbol: String, currency: String): TickerAggregationSnapshot? {
         val results = jdbcTemplate.query(
             """
             SELECT exchange, symbol, currency, minute_at, high, low, open, close, avg, count
             FROM ticker_minute
-            WHERE exchange = ? AND symbol = ?
+            WHERE exchange = ? AND symbol = ? AND currency = ?
             ORDER BY minute_at DESC
             LIMIT 1
             """.trimIndent(),
@@ -39,6 +39,7 @@ class TickerAggregationQueryRepository(private val jdbcTemplate: JdbcTemplate) {
             },
             exchange.uppercase(),
             symbol.uppercase(),
+            currency.uppercase(),
         )
         return results.firstOrNull()
     }

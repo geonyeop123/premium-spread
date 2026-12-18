@@ -61,7 +61,7 @@ class JpaTickerRepositoryAdapterTest {
             assertThat(result.currency).isEqualTo("KRW")
             assertThat(result.price).isEqualByComparingTo(BigDecimal("129555000"))
             assertThat(result.volume).isEqualByComparingTo(BigDecimal("10.5"))
-            verify(exactly = 0) { tickerAggregationQueryRepository.findLatestMinute(any(), any()) }
+            verify(exactly = 0) { tickerAggregationQueryRepository.findLatestMinute(any(), any(), any()) }
             verify(exactly = 0) { tickerJpaRepository.findLatest(any(), any(), any()) }
         }
 
@@ -81,7 +81,7 @@ class JpaTickerRepositoryAdapterTest {
                 count = 60,
                 observedAt = Instant.parse("2024-01-01T00:00:00Z"),
             )
-            every { tickerAggregationQueryRepository.findLatestMinute("bithumb", "btc") } returns aggregation
+            every { tickerAggregationQueryRepository.findLatestMinute("bithumb", "btc", "KRW") } returns aggregation
 
             val result = repository.findLatestSnapshotByExchangeAndSymbol("bithumb", "btc")
 
@@ -97,7 +97,7 @@ class JpaTickerRepositoryAdapterTest {
         @Test
         fun `캐시 miss + aggregation miss + DB hit이면 ticker에서 스냅샷을 반환한다`() {
             every { tickerCacheReader.get("bithumb", "btc") } returns null
-            every { tickerAggregationQueryRepository.findLatestMinute("bithumb", "btc") } returns null
+            every { tickerAggregationQueryRepository.findLatestMinute("bithumb", "btc", "KRW") } returns null
 
             val ticker = io.premiumspread.domain.ticker.Ticker.create(
                 exchange = Exchange.BITHUMB,
@@ -124,7 +124,7 @@ class JpaTickerRepositoryAdapterTest {
         @Test
         fun `Binance의 DB fallback은 USD ticker를 조회한다`() {
             every { tickerCacheReader.get("binance", "btc") } returns null
-            every { tickerAggregationQueryRepository.findLatestMinute("binance", "btc") } returns null
+            every { tickerAggregationQueryRepository.findLatestMinute("binance", "btc", "USD") } returns null
             val ticker = io.premiumspread.domain.ticker.Ticker.create(
                 exchange = Exchange.BINANCE,
                 quote = io.premiumspread.domain.ticker.Quote.coin(
@@ -147,7 +147,7 @@ class JpaTickerRepositoryAdapterTest {
         @Test
         fun `모든 소스에서 조회 실패하면 null을 반환한다`() {
             every { tickerCacheReader.get("bithumb", "btc") } returns null
-            every { tickerAggregationQueryRepository.findLatestMinute("bithumb", "btc") } returns null
+            every { tickerAggregationQueryRepository.findLatestMinute("bithumb", "btc", "KRW") } returns null
             every {
                 tickerJpaRepository.findLatest(Exchange.BITHUMB, "BTC", Currency.KRW)
             } returns null
@@ -158,13 +158,37 @@ class JpaTickerRepositoryAdapterTest {
         }
 
         @Test
-        fun `알 수 없는 exchange이면 null을 반환한다`() {
+        fun `알 수 없는 exchange이면 집계를 조회하지 않고 null을 반환한다`() {
             every { tickerCacheReader.get("unknown", "btc") } returns null
-            every { tickerAggregationQueryRepository.findLatestMinute("unknown", "btc") } returns null
 
             val result = repository.findLatestSnapshotByExchangeAndSymbol("unknown", "btc")
 
             assertThat(result).isNull()
+            verify(exactly = 0) { tickerAggregationQueryRepository.findLatestMinute(any(), any(), any()) }
+        }
+
+        @Test
+        fun `Binance 캐시 miss면 USD 집계를 조회해 그 row로 스냅샷을 만든다`() {
+            every { tickerCacheReader.get("binance", "btc") } returns null
+            every { tickerAggregationQueryRepository.findLatestMinute("binance", "btc", "USD") } returns
+                TickerAggregationSnapshot(
+                    exchange = "BINANCE",
+                    symbol = "BTC",
+                    currency = "USD",
+                    high = BigDecimal("89300"),
+                    low = BigDecimal("89200"),
+                    open = BigDecimal("89250"),
+                    close = BigDecimal("89277"),
+                    avg = BigDecimal("89260"),
+                    count = 60,
+                    observedAt = Instant.parse("2024-01-01T00:00:00Z"),
+                )
+
+            val result = repository.findLatestSnapshotByExchangeAndSymbol("binance", "btc")
+
+            assertThat(result!!.currency).isEqualTo("USD")
+            assertThat(result.price).isEqualByComparingTo("89277")
+            verify(exactly = 0) { tickerJpaRepository.findLatest(any(), any(), any()) }
         }
     }
 }

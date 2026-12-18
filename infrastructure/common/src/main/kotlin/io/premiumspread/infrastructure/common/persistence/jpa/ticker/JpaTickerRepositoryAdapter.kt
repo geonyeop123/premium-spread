@@ -40,9 +40,18 @@ class JpaTickerRepositoryAdapter(
             return cached.toDomain()
         }
 
-        // 2. 캐시 미스 → 집계 테이블 (ticker_minute)
-        log.debug("Ticker snapshot cache miss, falling back to aggregation: {}:{}", exchange, symbol)
-        val aggregation = tickerAggregationQueryRepository.findLatestMinute(exchange, symbol)
+        // 2. 캐시 미스 → 거래소 지역으로 조회 currency 를 정한다. 집계와 ticker 테이블 모두 이 currency row 만 본다(#239).
+        val exchangeEnum = try {
+            Exchange.valueOf(exchange.uppercase())
+        } catch (e: IllegalArgumentException) {
+            log.warn("Unknown exchange: {}", exchange)
+            return null
+        }
+        val currency = if (exchangeEnum.region == ExchangeRegion.KOREA) Currency.KRW else Currency.USD
+
+        // 3. 집계 테이블 (ticker_minute)
+        log.debug("Ticker snapshot cache miss, falling back to aggregation: {}:{}:{}", exchange, symbol, currency)
+        val aggregation = tickerAggregationQueryRepository.findLatestMinute(exchange, symbol, currency.name)
         if (aggregation != null) {
             log.debug("Ticker snapshot found in aggregation: {}:{}", exchange, symbol)
             return TickerSnapshot(
@@ -55,19 +64,12 @@ class JpaTickerRepositoryAdapter(
             )
         }
 
-        // 3. 집계 데이터도 없으면 ticker 테이블
-        log.debug("Ticker snapshot falling back to DB: {}:{}", exchange, symbol)
-        val exchangeEnum = try {
-            Exchange.valueOf(exchange.uppercase())
-        } catch (e: IllegalArgumentException) {
-            log.warn("Unknown exchange: {}", exchange)
-            return null
-        }
-
+        // 4. 집계 데이터도 없으면 ticker 테이블
+        log.debug("Ticker snapshot falling back to DB: {}:{}:{}", exchange, symbol, currency)
         return tickerJpaRepository.findLatest(
             exchange = exchangeEnum,
             baseCode = symbol.uppercase(),
-            currency = if (exchangeEnum.region == ExchangeRegion.KOREA) Currency.KRW else Currency.USD,
+            currency = currency,
         )?.let { ticker ->
             TickerSnapshot(
                 exchange = ticker.exchange.name,
