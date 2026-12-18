@@ -3,7 +3,7 @@ feature: 인프라 정지 구간 김프 시세 자동 백필 (분봉·시간봉�
 slug: issue-195-premium-outage-backfill
 status: FROZEN
 frozen_at: 2026-12-18 (사용자가 계약 승인 질문 msg_531deb233ec9에 "이대로 승인" — msg_13059db48897로 전달. D1-A·D2-A·D3-A 확정, V36 미사용)
-verdict_commit:
+verdict_commit: 1ba17fb9
 source: https://github.com/geonyeop123/premium-spread/issues/195 , docs/work/issue-195-premium-outage-backfill/design.md
 ---
 
@@ -89,6 +89,11 @@ source: https://github.com/geonyeop123/premium-spread/issues/195 , docs/work/iss
 | 2026-12-18 | AC6·AC7 | GREEN | 같음 | PremiumBackfillJobTest 8/8, BackfillGateAlertTest 6/6 통과 |
 | 2026-12-18 | AC8 | RED | `./gradlew :apps:batch:integrationTest --tests io.premiumspread.application.job.PremiumBackfillJobIntegrationTest --offline` | Job이 T5에서 이미 구현돼 있어 뮤테이션으로 RED를 확인했다. `PremiumBackfillJob.fillBatch`의 원천 결과에서 빗썸 캔들을 비우자(`.copy(korea = emptyList())`) exit 1, 1건 중 1건 실패: `AssertionFailedError: expected: 2880L but was: 0L` (count=4 분봉 수). 뮤테이션은 되돌렸다 |
 | 2026-12-18 | AC8 | GREEN | 같음 | exit 0, 1/1 통과. (a) count=4 분봉 2880행·실시간 분봉 지문 그대로, (b) Redis minutes 869개(25시간 이내 백필 분)·count "4"·TTL 1~25h, (c) 시간봉 49행·Redis hours 49개, 일봉 3일·Redis days score KST 자정, (d) 박스 05-09·05-11 생성(sample_count 4320), 기존 05-10 행 값 그대로. 05-09/05-11 일봉 count는 DB 시간봉 합이라 존재만 단언했다 |
+| 2026-12-18 | AC4 | RED | `./gradlew :infrastructure:batch:test --tests io.premiumspread.infrastructure.batch.backfill.PremiumSourceHistoryAdapterTest --offline` | 리뷰(codex 집중 ISSUE-1) 수정 전 새 테스트 2건 실패: 빗썸 페이지가 구간 시작 전에 비는 경우·바이낸스 페이지가 startTime보다 진행하지 않는 경우 `Expecting code to raise a throwable` |
+| 2026-12-18 | AC4 | GREEN | 같음 | 빈·비진행 빗썸 페이지와 비진행 바이낸스 페이지를 원천 예외로 처리한 뒤 통과(exit 0) |
+| 2026-12-18 | AC6 | RED | `./gradlew :apps:batch:test --tests io.premiumspread.application.job.premium.PremiumBackfillJobTest --offline` | 리뷰(Claude medium) 수정 전 새 테스트 `분봉 insert 가 중간에 끊기면 …` 실패: 1차 실행에서 commit된 22:00~22:29 분봉이 Redis에 없음 |
+| 2026-12-18 | AC6 | GREEN | 같음 | 묶음 실패 시 분봉을 다시 읽고 Redis 재쓰기를 표시한 뒤 통과(exit 0) |
+| 2026-12-18 | R1·R2·R3 | GREEN | R1 명령 (HEAD 1ba17fb9, #239 머지된 dev 로 rebase 뒤) | BUILD SUCCESSFUL, exit 0. 실행된 테스트 2762개 실패 0·skip 0, `:domain:test`는 UP-TO-DATE(911개 통과 결과 유지). `architectureTest`·`verifyMigrations` 통과 |
 
 ## 사람 확인 (T4)
 
@@ -102,11 +107,13 @@ source: https://github.com/geonyeop123/premium-spread/issues/195 , docs/work/iss
 ## 최종 판정
 
 ```
-DoD VERDICT: issue-195-premium-outage-backfill @ <commit SHA>
+DoD VERDICT: issue-195-premium-outage-backfill @ 1ba17fb9
   수용기준 표:     8개  (T1 8 · T2 0 · T3 0 · T4 0)
-  T1/T2 자동:      8개 중 <p>개 PASS
+  T1/T2 자동:      8개 중 8개 PASS
   T3 기록 제출:    0개 중 0건
   T4 사람 확인:    0개 중 0건 완료, 0건 대기
-  변경 요청:       <k>건
-  =>
+  변경 요청:       0건
+  => VERIFIED
 ```
+
+1ba17fb9 뒤의 커밋은 `docs/work/issue-195-premium-outage-backfill/`(dod·understanding·run.json)만 바꾼다. gate 결과에 영향이 없다.
